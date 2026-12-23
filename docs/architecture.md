@@ -164,8 +164,10 @@ shows its styled source lines on request or while its text is being written.
 Three details of Obsidian matter here:
 
 - Its own table widget replaces pipe tables as well. The first of two equal
-  ranges wins, so the field has the highest precedence. Once the cursor enters a
-  pipe table, the widget steps aside for Obsidian's cell editor.
+  ranges wins, so the field has the highest precedence. The cells of these pipe
+  tables are edited in place like those of any other table. The widget only steps
+  aside when the source is requested, and Obsidian then shows its own table editor
+  instead of plain source lines.
 - It postpones decoration updates while a mouse button is down. Table clicks are
   therefore handled on `click` rather than `mousedown`.
 - It handles the arrow keys at high precedence, so the table keymap needs the
@@ -183,6 +185,20 @@ is not a public API:
   to the source, they could misalign a column.
 - Obsidian keeps a hidden table object for each pipe table, which would open its
   own cell on any change. `reserveCellEditor()` prevents this while a cell is open.
+
+The field parses the whole document in the same transaction as each change, whereas
+the pipeline waits until typing pauses for 100 ms. Every keystroke therefore takes time
+in proportion to the length of the note, about 10 ms for 10,000 lines on a desktop
+computer. To keep it proportional, nothing which runs for each table may read the
+document again:
+
+- `parseTableDocument()` reads the document once for all tables.
+- `TableRenderContextFactory` scans for references and counts footnotes only if a
+  table needs it, and then once for all tables. `createNoteCounter()` in
+  `/shared/tables/documentTables` does the latter for both modes.
+- `getUsedLinkDefinitions()` looks up the labels in a table instead of searching the
+  table for the label of each definition.
+- Changes of the selection reuse the parsed tables.
 
 The pipeline receives the lines in `renderedTableLines` and skips them, as their
 text is not ordinary Markdown. Only processors with `decoratesTableLines`, such as
@@ -258,6 +274,7 @@ section of its own. These sections must not reach the other processors.
 | **tableSource** | Parses and caches a text as `TableBlock`s: tables, and definition lists which contain tables |
 | **tableRegions** | Maps blocks to the sections which cover their lines, and joins blocks which share a section |
 | **tablePreview** | `TablePreview` tracks the sections of one preview, and decides which regions to show |
+| **sectionPositions** | Finds the renderer of a preview, and reads the positions of all its sections at once |
 | **previewSection** | `PreviewSection` keeps what Obsidian rendered while a table takes its place, and restores it |
 | **regionRenderer** | `RegionRenderer` shows a region in its last section, or where a fenced div put its table |
 | **readingTableRenderer** | Renders blocks, and the Markdown around them |
@@ -279,7 +296,14 @@ section of its own. These sections must not reach the other processors.
 - The original nodes of a section are kept, and return when its table is gone.
 - Obsidian does not render sections whose HTML stays the same, although an edit may
   have moved a column border or removed a caption. `refreshTablePreviews()` runs on
-  `layout-change` and metadata changes to compare all regions with the current text.
+  `layout-change`, and when the metadata of the shown file changes, to compare all
+  regions with the current text. It does nothing if the text is the same as in the
+  last refresh and no section was rendered since.
+- `getSectionInfo()` goes through all sections of a note to find one. Calling it for
+  every section takes about a second in a note with 10,000 of them, so
+  `readSectionPositions()` reads the same data from the renderer, which is not a public
+  API. `TablePreview` falls back to `getSectionInfo()` if the renderer lacks it, or
+  belongs to a preview outside of a tab, such as a page preview.
 - Tables have the class `pem-table`. Fenced div processing treats them as blocks
   which it moves into the open div, and does not look for fences in their cells.
 - Tables which only Obsidian recognizes are left alone.
@@ -510,6 +534,7 @@ Pipeline processors should orchestrate work only. Feature-specific parsing, rend
 | **fenced-divs/** | Owns fenced-div scheduling, source-opening validation, DOM candidate splitting, block rendering, label hydration, and reference hydration |
 | **custom-labels/** | Owns custom-label list parsing, marker rendering, definition paragraph rendering, and reference replacement |
 | **native-lists/** | Reconciles native-list paragraphs and blockquote/footnote container placement without dropping source-backed content or live DOM tails |
+| **tables/** | Shows Pandoc tables in place of the sections which Obsidian made of their lines, see [Tables](#tables-reading-modefeaturestables) |
 | **super-sub/** | Provides the legacy whole-element superscript/subscript processor used by focused tests and compatibility paths |
 | **unordered-lists/** | Maps source unordered-list markers to rendered reading-mode list item classes |
 
@@ -640,7 +665,7 @@ follow the behavior of Pandoc 3.11 and its `gridtables` 0.1.1.0 library.
 
 | Module | Purpose |
 |--------|---------|
-| **documentTables** | Entry point: `parseTableDocument()` returns tables, link definitions, and footnote labels |
+| **documentTables** | Entry point: `parseTableDocument()` returns tables, link definitions, and footnote labels; `createNoteCounter()` counts the footnote references before each table |
 | **blockWalker** | Finds blocks in the document and its containers, as a table can only start at a block boundary |
 | **tableParser** | Tries each enabled table syntax and attaches captions |
 | **pipeTable**, **dashTable**, **gridTable**, **gridTrace** | Parsers for pipe, simple and multiline, and grid tables |
@@ -691,6 +716,8 @@ hooks for footnote references and for the syntax of this plugin.
 | Utility | Purpose | Used For |
 |---------|---------|----------|
 | **domUtils** | DOM traversal helpers | Reading mode processors and feature implementations |
+| **fragmentRenderer** | Renders source fragments through Obsidian, with the link definitions of their document | Definition lists, native lists, fenced divs |
+| **internalFragment** | Marks elements which this plugin renders into, so that its own post-processor skips them | fragmentRenderer, tables |
 
 ## Processing Pipeline Details
 
@@ -780,8 +807,13 @@ For each content region from Phase 1:
    - ProcessorConfig and RenderContext
    - document counters and label maps from PluginStateManager
    - source lines for Pandoc list validation
-3. createDefaultReadingModePipeline() registers block and inline processors
-4. ReadingModePipeline runs enabled processors by priority:
+3. processWithTables() replaces the tables, and decides what the pipeline processes:
+   - sections without tables go to the pipeline as they are
+   - sections of a table are emptied, and the last one shows the table
+   - embedded and printed notes with tables are rendered again from their file
+   - it returns a promise if some content loads later, which Obsidian waits for
+4. createDefaultReadingModePipeline() registers block and inline processors
+5. ReadingModePipeline runs enabled processors by priority:
    - source-aware marker classes
    - delayed definition list normalization
    - section-scoped fenced div rendering
@@ -789,8 +821,8 @@ For each content region from Phase 1:
    - extended list paragraph rendering
    - shared inline text replacement
    - custom label list post-pass
-5. Processors own any required scheduling or source lookup
-6. Idempotency is enforced with processed-element state and inline skip rules
+6. Processors own any required scheduling or source lookup
+7. Idempotency is enforced with processed-element state and inline skip rules
 ```
 
 ### State Management Flow

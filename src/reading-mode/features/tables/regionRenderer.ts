@@ -138,8 +138,9 @@ function isUpToDate({ sections }: PreviewRegion, host: PreviewSection, key: stri
         (!host.rendered.table || isPresent(host, host.rendered.table));
 }
 
-function isPresent({ context }: PreviewSection, node: HTMLElement): boolean {
-    return context.postProcessorContext.getSectionInfo(node) !== null;
+/** Obsidian only has to search its sections for a table which a fenced div has moved. */
+function isPresent({ context, element }: PreviewSection, node: HTMLElement): boolean {
+    return element.contains(node) || context.postProcessorContext.getSectionInfo(node) !== null;
 }
 
 /** List items outside of tables, whose lines Obsidian may have taken for lists too. */

@@ -2,6 +2,7 @@
  * Extended type definitions for Obsidian's internal APIs.
  * These are not officially documented but are used for compatibility.
  */
+import type { TFile, View } from 'obsidian';
 
 /**
  * Section information returned by getSection() method.
@@ -64,12 +65,31 @@ export interface ExtendedPostProcessorContext {
 }
 
 /**
+ * Extended type for the renderer of a reading view, which splits a note into sections.
+ */
+export interface ExtendedPreviewRenderer {
+    /** Runs a callback once the current text is rendered, or at once if it is. */
+    onRendered?: (callback: () => void) => void;
+    /** Element which holds all sections. */
+    sizerEl?: HTMLElement;
+    /** The text which the sections were made of. */
+    lastText?: string | null;
+    sections?: Array<{ el: HTMLElement; start: { line: number }; end: { line: number } }>;
+}
+
+/**
  * Extended type for the reading view of a note.
  */
 export interface ExtendedPreviewMode {
     containerEl?: HTMLElement;
-    renderer?: {
-        /** Runs a callback once the current text is rendered, or at once if it is. */
-        onRendered?: (callback: () => void) => void;
-    };
+    renderer?: ExtendedPreviewRenderer;
+}
+
+/**
+ * Extended type for the view of a note. The view of a tab which was not opened yet
+ * has none of these properties.
+ */
+export interface ExtendedMarkdownView extends View {
+    file?: TFile | null;
+    previewMode?: ExtendedPreviewMode;
 }

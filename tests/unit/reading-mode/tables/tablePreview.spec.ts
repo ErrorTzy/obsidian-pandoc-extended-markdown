@@ -1,5 +1,6 @@
-import { MarkdownRenderer } from 'obsidian';
+import { MarkdownRenderer, TFile } from 'obsidian';
 
+import { refreshTablePreviews } from '../../../../src/reading-mode/features/tables/processor';
 import { FakePreview, SectionInput, mockHtmlRendering, settle } from './fakePreview';
 
 const HTML_TABLE = '<table class="pem-table"><thead><tr><th style="text-align: left;">A</th>' +
@@ -11,7 +12,10 @@ function tableSections(line: number, row = '1    2'): SectionInput[] {
     return [['<p>A    B</p>', line], ['<hr>', line + 1], [`<p>${row}</p>`, line + 2]];
 }
 
-describe('tables in reading mode sections', () => {
+describe.each([
+    ['with the sections of the renderer', true],
+    ['with the public API only', false]
+])('tables in reading mode sections, %s', (_name, exposesSections) => {
     const renderMock = MarkdownRenderer.render as jest.Mock;
     const original = renderMock.getMockImplementation();
     let preview: FakePreview;
@@ -19,7 +23,7 @@ describe('tables in reading mode sections', () => {
     beforeEach(() => {
         renderMock.mockClear();
         mockHtmlRendering();
-        preview = new FakePreview();
+        preview = new FakePreview(exposesSections);
     });
 
     afterEach(() => renderMock.mockImplementation(original));
@@ -164,5 +168,80 @@ describe('tables in reading mode sections', () => {
 
         expect(preview.container.querySelector('li')?.innerHTML)
             .toBe(`<p>First</p>${HTML_TABLE}${back}`);
+    });
+
+    describe('refreshing', () => {
+        const refresh = (file?: TFile): void => refreshTablePreviews(preview.app, file);
+
+        it('follows an edit for which Obsidian rendered nothing', () => {
+            const wide = 'A    B\n---- ---\n1    2';
+            preview.render(wide, tableSections(0));
+            expect(preview.container.querySelector('th')?.style.textAlign).toBe('left');
+
+            preview.render(wide.replace('---- ', '-    '), tableSections(0));
+            refresh(preview.file);
+
+            expect(preview.container.querySelector('th')?.style.textAlign).toBe('');
+        });
+
+        it('shows the sections of a table which never became complete', () => {
+            preview.render(TABLE, tableSections(0).slice(0, 2));
+            expect(preview.html).toBe('|');
+
+            refresh();
+            expect(preview.html).toBe('<p>A    B</p>|<hr>');
+
+            preview.render(TABLE, tableSections(0));
+            expect(preview.html).toBe(`||${HTML_TABLE}`);
+        });
+
+        it('does nothing for other files, or if nothing has changed', () => {
+            preview.render(TABLE, tableSections(0));
+            preview.searches = 0;
+            refresh({ path: 'other.md' } as TFile);
+            expect(preview.searches).toBe(0);
+
+            refresh(preview.file);
+            preview.searches = 0;
+            refresh(preview.file);
+            refresh();
+            expect(preview.searches).toBeLessThanOrEqual(2);
+        });
+    });
+});
+
+describe('long notes in reading mode', () => {
+    /** Paragraphs with a table after each of them. */
+    function createNote(count: number): { text: string; sections: SectionInput[] } {
+        const parts = Array.from({ length: count }, (_, index) => ({
+            text: `text ${index}\n\n${TABLE}\n`,
+            sections: [[`<p>text ${index}</p>`, 6 * index], ...tableSections(6 * index + 2)]
+        }));
+        return {
+            text: parts.map(({ text }) => text).join('\n'),
+            sections: parts.flatMap(({ sections }) => sections as SectionInput[])
+        };
+    }
+
+    it('does not search all sections for each of them after an edit', async () => {
+        const preview = new FakePreview();
+        // Without a file to read, definition lists look up each section by themselves.
+        preview.settings = { enableDefinitionLists: false };
+        const { text, sections } = createNote(50);
+        preview.render(text, sections);
+        const tables = Array.from(preview.container.querySelectorAll('table'));
+        expect(tables).toHaveLength(50);
+        preview.searches = 0;
+
+        preview.render(`new\n\n${text}`, [
+            ['<p>new</p>', 0],
+            ...sections.map(([html, line]): SectionInput => [html, line + 2])
+        ]);
+        await settle();
+        refreshTablePreviews(preview.app, preview.file);
+
+        // Only the new section is looked up, for its own context.
+        expect(preview.searches).toBeLessThan(10);
+        expect(Array.from(preview.container.querySelectorAll('table'))).toEqual(tables);
     });
 });

@@ -11,6 +11,7 @@ import type {
     PandocContainerContext,
     PandocNote
 } from './blockWalker';
+import { countNoteReferences } from './noteReferences';
 import { expandTabs } from './sourceLines';
 
 /** The lines of a table and its caption, without the markup of their container. */
@@ -35,6 +36,7 @@ export interface DocumentTable {
 }
 
 export interface TableDocument {
+    /** In the order of their lines. */
     tables: DocumentTable[];
     /** Sources of link reference definitions, which table cells may refer to. */
     linkDefinitions: string[];
@@ -76,13 +78,60 @@ export function parseTableDocument(
     return result;
 }
 
+/** Positions of link definitions by label, as all tables of a document share them. */
+const definitionIndexes = new WeakMap<readonly string[], Map<string, number[]>>();
+
 /** Select the link definitions whose label occurs in a source text. */
 export function getUsedLinkDefinitions(definitions: readonly string[], source: string): string[] {
-    const text = source.toLowerCase();
-    return definitions.filter(definition => {
-        const label = definition.match(/^\s*(\[[^\]]+\]):/)?.[1];
-        return label !== undefined && text.includes(label.toLowerCase());
-    });
+    const indexes = getDefinitionIndexes(definitions);
+    const used = new Set<number>();
+    for (const [bracketed] of source.toLowerCase().matchAll(/\[[^\]]+\]/g)) {
+        // A label may contain opening brackets, but may also start at any of them.
+        for (let start = 0; start >= 0; start = bracketed.indexOf('[', start + 1)) {
+            indexes.get(bracketed.slice(start))?.forEach(index => used.add(index));
+        }
+    }
+    return Array.from(used).sort((left, right) => left - right).map(index => definitions[index]);
+}
+
+function getDefinitionIndexes(definitions: readonly string[]): Map<string, number[]> {
+    let indexes = definitionIndexes.get(definitions);
+    if (!indexes) {
+        indexes = new Map();
+        for (const [index, definition] of definitions.entries()) {
+            const label = definition.match(/^\s*(\[[^\]]+\]):/)?.[1].toLowerCase();
+            if (label !== undefined) {
+                indexes.set(label, [...indexes.get(label) ?? [], index]);
+            }
+        }
+        definitionIndexes.set(definitions, indexes);
+    }
+    return indexes;
+}
+
+/**
+ * Return a function which counts the footnote references before the first line of a
+ * table. The first call counts them for all tables, so that each line is read once.
+ */
+export function createNoteCounter(
+    lines: readonly string[],
+    { tables, noteLabels }: Pick<TableDocument, 'tables' | 'noteLabels'>
+): (startLine: number) => number {
+    let counts: Map<number, number> | null = null;
+    const countAll = (): Map<number, number> => {
+        let count = 0;
+        let previousLine = 0;
+        return new Map(tables.map(({ table: { startLine } }) => {
+            const text = lines.slice(previousLine, startLine).join('\n');
+            count += countNoteReferences(text, noteLabels);
+            previousLine = startLine;
+            return [startLine, count];
+        }));
+    };
+    return startLine => {
+        counts ??= countAll();
+        return counts.get(startLine) ?? 0;
+    };
 }
 
 function getContainedLines(

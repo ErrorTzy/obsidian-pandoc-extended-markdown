@@ -8,8 +8,7 @@ import type { PandocBlockOptions } from '../../shared/tables/blockWalker';
 import type { DocumentTable, TableDocument } from '../../shared/tables/documentTables';
 
 import { processContent } from '../../shared/rendering/ContentProcessorRegistry';
-import { getUsedLinkDefinitions } from '../../shared/tables/documentTables';
-import { countNoteReferences } from '../../shared/tables/noteReferences';
+import { createNoteCounter, getUsedLinkDefinitions } from '../../shared/tables/documentTables';
 import { PlaceholderContext } from '../../shared/utils/placeholderProcessor';
 import { scanExampleLabelsFromDoc } from '../pipeline/context/exampleLabelScan';
 import { detectMarkdownCodeBlockRegions } from '../pipeline/utils/codeDetection';
@@ -19,16 +18,19 @@ import { scanFencedDivs } from '../scanners/fencedDivScanner';
 /** Creates per-table contexts, scanning the document only when a table needs it. */
 export class TableRenderContextFactory {
     private references: ProcessingContext | undefined;
+    private readonly countPrecedingNotes: (startLine: number) => number;
 
     constructor(
         private readonly doc: Text,
-        private readonly lines: readonly string[],
+        lines: readonly string[],
         private readonly document: TableDocument,
         private readonly options: PandocBlockOptions,
         private readonly settings: PandocExtendedMarkdownSettings,
         private readonly app: App | undefined,
         private readonly sourcePath: string
-    ) {}
+    ) {
+        this.countPrecedingNotes = createNoteCounter(lines, document);
+    }
 
     create({ table }: DocumentTable, source: string): TableRenderContext {
         const { noteLabels, linkDefinitions } = this.document;
@@ -42,9 +44,7 @@ export class TableRenderContextFactory {
             options: this.options,
             linkDefinitions: getUsedLinkDefinitions(linkDefinitions, source),
             noteLabels,
-            precedingNotes: hasNotes
-                ? countNoteReferences(this.lines.slice(0, table.startLine).join('\n'), noteLabels)
-                : 0,
+            precedingNotes: hasNotes ? this.countPrecedingNotes(table.startLine) : 0,
             transformText
         };
     }

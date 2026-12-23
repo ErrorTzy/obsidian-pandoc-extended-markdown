@@ -2,7 +2,7 @@ import type { ProcessorConfig } from '../../../shared/types/processorConfig';
 import type { PandocBlockOptions, PandocNote } from '../../../shared/tables/blockWalker';
 import type { DocumentTable, TableDocument } from '../../../shared/tables/documentTables';
 
-import { parseTableDocument } from '../../../shared/tables/documentTables';
+import { createNoteCounter, parseTableDocument } from '../../../shared/tables/documentTables';
 import { createTableOptions } from '../../../shared/utils/tableOptions';
 import {
     PandocDefinitionListBlock,
@@ -27,6 +27,8 @@ export interface TableSource {
     blocks: TableBlock[];
     /** Footnotes with tables, which are rendered at the end of the document. */
     notes: PandocNote[];
+    /** Counts the footnote references before the table which starts at a line. */
+    countPrecedingNotes: (startLine: number) => number;
 }
 
 const CACHE_SIZE = 4;
@@ -58,7 +60,12 @@ export function createFragmentSource(
     config: ProcessorConfig
 ): TableSource {
     const source = createTableSource(fragment, config);
-    return { ...source, document: { ...source.document, linkDefinitions, noteLabels } };
+    const document = { ...source.document, linkDefinitions, noteLabels };
+    return {
+        ...source,
+        document,
+        countPrecedingNotes: createNoteCounter(source.lines, document)
+    };
 }
 
 function createTableSource(text: string, config: ProcessorConfig): TableSource {
@@ -87,7 +94,8 @@ function createTableSource(text: string, config: ProcessorConfig): TableSource {
         blocks: [...tables, ...definitions.filter(block => !tables.some(table =>
             table.startLine <= block.endLine && table.endLine >= block.startLine))]
             .sort((left, right) => left.startLine - right.startLine),
-        notes: Array.from(notes)
+        notes: Array.from(notes),
+        countPrecedingNotes: createNoteCounter(lines, document)
     };
 }
 

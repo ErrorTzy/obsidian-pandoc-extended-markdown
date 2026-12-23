@@ -11,7 +11,7 @@ import type {
 
 import {
     getRawHtmlBlockEndIndex,
-    getRawTexEnvironmentOpening,
+    getRawTexEnvironmentEndIndex,
     isFenceClosing,
     isFencedDivOpening,
     isHtmlBlockBoundary,
@@ -265,13 +265,8 @@ class PandocBlockWalker {
         if (!/^ {0,3}\\/.test(texts[index])) {
             return null;
         }
-        const environment = getRawTexEnvironmentOpening(texts, index, texts[index]);
-        if (environment) {
-            const closing = `\\end{${environment}}`;
-            return texts.findIndex((line, lineIndex) =>
-                lineIndex >= index && line.includes(closing)) + 1;
-        }
-        const end = getRawTexCommandBlockEndIndex(texts, index);
+        const end = getRawTexEnvironmentEndIndex(texts, index, texts[index]) ??
+            getRawTexCommandBlockEndIndex(texts, index);
         return end === null ? null : end + 1;
     }
 

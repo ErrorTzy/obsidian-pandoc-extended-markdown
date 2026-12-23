@@ -3,7 +3,8 @@ import {
     Component,
     MarkdownPostProcessorContext,
     MarkdownRenderChild,
-    MarkdownRenderer
+    MarkdownRenderer,
+    TFile
 } from 'obsidian';
 
 import { processReadingMode } from '../../../../src/reading-mode/processor';
@@ -26,14 +27,25 @@ export type SectionInput = [html: string, lineStart: number, lineEnd?: number];
 /** Renders sections like Obsidian, which keeps the elements of those with the same HTML. */
 export class FakePreview extends Component {
     readonly container = document.createElement('div');
+    readonly file = { path: 'note.md' } as TFile;
+    readonly app: App;
+    /** How often Obsidian had to go through its sections to find one. */
+    searches = 0;
     settings: Partial<PandocExtendedMarkdownSettings> = {};
     private sections: FakeSection[] = [];
     private renderChildren: MarkdownRenderChild[] = [];
     private text = '';
 
-    constructor() {
+    constructor(
+        /** Whether the renderer has the properties which are not part of the public API. */
+        private readonly exposesSections = true
+    ) {
         super();
         this.container.className = 'markdown-preview-sizer markdown-preview-section';
+        const containerEl = document.createElement('div');
+        containerEl.append(this.container);
+        const view = { file: this.file, previewMode: { containerEl, renderer: this.createRenderer() } };
+        this.app = createApp([{ view }]);
         this.load();
     }
 
@@ -70,6 +82,26 @@ export class FakePreview extends Component {
         return this.sections.map(({ element }) => element.className);
     }
 
+    private createRenderer(): object {
+        const onRendered = (callback: () => void): void => callback();
+        if (!this.exposesSections) {
+            return { onRendered };
+        }
+        const getText = (): string => this.text;
+        const getSections = (): object[] => this.sections.map(({ element, lineStart, lineEnd }) =>
+            ({ el: element, start: { line: lineStart }, end: { line: lineEnd } }));
+        return {
+            onRendered,
+            sizerEl: this.container,
+            get lastText() {
+                return getText();
+            },
+            get sections() {
+                return getSections();
+            }
+        };
+    }
+
     private unloadRemovedChildren(): void {
         const isRemoved = ({ containerEl }: MarkdownRenderChild) =>
             !this.sections.some(({ element }) => element.contains(containerEl));
@@ -91,6 +123,7 @@ export class FakePreview extends Component {
                 this.addChild(child);
             },
             getSectionInfo: (target: HTMLElement) => {
+                this.searches++;
                 const section = this.sections.find(candidate => candidate.element.contains(target));
                 return section
                     ? { text: this.text, lineStart: section.lineStart, lineEnd: section.lineEnd }
@@ -101,15 +134,15 @@ export class FakePreview extends Component {
             element,
             context,
             createProcessorConfig({}, normalizeSettings(this.settings)),
-            createApp()
+            this.app
         );
     }
 }
 
-export function createApp(): App {
+export function createApp(leaves: object[] = []): App {
     return {
         metadataCache: { getFirstLinkpathDest: () => null },
-        workspace: { getActiveFile: () => null },
+        workspace: { getActiveFile: () => null, getLeavesOfType: () => leaves },
         vault: { getAbstractFileByPath: () => null }
     } as unknown as App;
 }

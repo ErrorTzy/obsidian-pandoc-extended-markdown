@@ -1,3 +1,6 @@
+import type { App } from 'obsidian';
+
+import type { ExtendedPreviewRenderer } from '../../../shared/types/obsidian-extended';
 import type { ReadingModeContext } from '../../pipeline/types';
 import type { Loading, SectionProcessor } from './regionRenderer';
 import type { TableRegion } from './tableRegions';
@@ -9,6 +12,7 @@ import { renderNoteTables } from './noteTables';
 import { PreviewSection } from './previewSection';
 import { RegionRenderer } from './regionRenderer';
 import { getNoteReferences } from './renderedNotes';
+import { findPreviewRenderer, readSectionPositions } from './sectionPositions';
 import { findTableRegions, overlapsBlock } from './tableRegions';
 import { getTableSource } from './tableSource';
 
@@ -27,9 +31,19 @@ export class TablePreview {
     private text: string | null = null;
     private checkedSections = 0;
     private isUpdatePending = false;
+    /** Whether Obsidian has rendered or removed no section since the last refresh. */
+    private isRefreshed = false;
 
-    constructor(private readonly runPipeline: SectionProcessor) {
+    constructor(
+        /** Element which holds all sections. */
+        private readonly container: HTMLElement,
+        private readonly runPipeline: SectionProcessor
+    ) {
         this.regionRenderer = new RegionRenderer(runPipeline, this.findNoteReference);
+    }
+
+    get sourcePath(): string | null {
+        return this.latest?.sourcePath ?? null;
     }
 
     /** Process a section after Obsidian has rendered it. */
@@ -46,6 +60,7 @@ export class TablePreview {
         this.sections.set(element, section);
         this.latest = context;
         this.text = text;
+        this.isRefreshed = false;
         if (isEdit || this.sections.size > 2 * this.checkedSections + MAX_UNCHECKED_SECTIONS) {
             this.refreshPositions();
         }
@@ -72,8 +87,12 @@ export class TablePreview {
 
     /** Follow edits which left the HTML of sections as it was, once all are rendered. */
     refresh(): void {
+        if (this.isRefreshed && this.getCurrentText() === this.text) {
+            return;
+        }
         this.refreshPositions();
         this.update(true);
+        this.isRefreshed = true;
     }
 
     /** Wait for other sections of the same pass, all before anything is painted. */
@@ -114,9 +133,27 @@ export class TablePreview {
         );
     }
 
+    private getRenderer(): ExtendedPreviewRenderer | null {
+        return findPreviewRenderer(this.latest?.app as App | undefined, this.container);
+    }
+
+    /** The text which Obsidian shows, even if it had nothing to render after an edit. */
+    private getCurrentText(): string | null {
+        const { lastText } = this.getRenderer() ?? {};
+        if (lastText !== undefined) {
+            return lastText;
+        }
+        const [section] = Array.from(this.sections.values());
+        return section?.context.postProcessorContext.getSectionInfo(section.element)?.text ?? null;
+    }
+
     private refreshPositions(): void {
+        const positions = readSectionPositions(this.getRenderer());
         for (const section of Array.from(this.sections.values())) {
-            const info = section.context.postProcessorContext.getSectionInfo(section.element);
+            const { context, element } = section;
+            const info = positions
+                ? positions.get(element)
+                : context.postProcessorContext.getSectionInfo(element);
             if (info) {
                 section.lineStart = info.lineStart;
                 section.lineEnd = info.lineEnd;
@@ -155,6 +192,7 @@ export class TablePreview {
 
     private readonly handleRemoval = (section: PreviewSection): void => {
         if (this.sections.get(section.element) === section) {
+            this.isRefreshed = false;
             this.refreshPositions();
             this.requestUpdate();
         }

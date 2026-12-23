@@ -135,9 +135,10 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
             return processReadingMode(element, context, config, this.app);
         });
 
-        const refreshTables = () => refreshTablePreviews(this.app);
-        this.registerEvent(this.app.workspace.on('layout-change', refreshTables));
-        this.registerEvent(this.app.metadataCache.on('changed', refreshTables));
+        this.registerEvent(this.app.workspace.on('layout-change', () =>
+            refreshTablePreviews(this.app)));
+        this.registerEvent(this.app.metadataCache.on('changed', file =>
+            refreshTablePreviews(this.app, file)));
     }
 
     private setupModeChangeDetection(): void {

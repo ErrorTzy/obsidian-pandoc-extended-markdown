@@ -263,6 +263,7 @@ The plugin adds these commands:
 - `Format document to pandoc standard`: adds blank lines around lists/headings and fixes uppercase letter list spacing.
 - `Toggle definition list bold style`: toggles explicit `**Term**` markup on definition terms.
 - `Toggle definition list underline style`: toggles explicit `<span class="underline">Term</span>` markup on definition terms.
+- `Edit table source`: shows the source of the table at the cursor in Live Preview. It is not available for pipe tables which stay in Obsidian's own table editor.
 - `Open list panel`: opens the sidebar panel.
 
 ## Settings

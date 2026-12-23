@@ -11,7 +11,7 @@ import { CSS_CLASSES } from '../../../core/constants';
 import { TableContentRenderer } from '../../../shared/rendering/tableContentRenderer';
 import { renderPandocTable } from '../../../shared/rendering/tableRenderer';
 import { getUsedLinkDefinitions } from '../../../shared/tables/documentTables';
-import { countNoteReferences, replaceNoteReferences } from '../../../shared/tables/noteReferences';
+import { replaceNoteReferences } from '../../../shared/tables/noteReferences';
 import { createInternalFragmentTarget } from '../../utils/internalFragment';
 import { PandocDefinitionListBlock } from '../definition-lists/sourceParser';
 import { CellProcessor, createTableCellProcessor } from './cellProcessor';
@@ -112,7 +112,7 @@ export class ReadingTableRenderer {
                 linkDefinitions: getUsedLinkDefinitions(linkDefinitions, tableSource),
                 noteLabels,
                 precedingNotes: hasNotes
-                    ? countNoteReferences(lines.slice(0, table.startLine).join('\n'), noteLabels)
+                    ? this.source.countPrecedingNotes(table.startLine)
                     : 0,
                 transformText: text => text
             },

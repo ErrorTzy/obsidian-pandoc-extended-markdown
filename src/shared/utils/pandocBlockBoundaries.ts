@@ -71,15 +71,30 @@ export function getRawTexEnvironmentOpening(
     index: number,
     content: string
 ): string | null {
+    return getRawTexEnvironmentEndIndex(lines, index, content) === null
+        ? null
+        : content.match(RAW_TEX_ENVIRONMENT)?.[1] ?? null;
+}
+
+/** Find the line which closes the environment opened by `content`, the line at `index`. */
+export function getRawTexEnvironmentEndIndex(
+    lines: string[],
+    index: number,
+    content: string
+): number | null {
     const environment = content.match(RAW_TEX_ENVIRONMENT)?.[1];
     if (!environment) {
         return null;
     }
 
     const closingText = `\\end{${environment}}`;
-    return lines.slice(index).some(line =>
-        getPandocContainerContent(line).includes(closingText)
-    ) ? environment : null;
+    // Long documents may have many environments, so no other lines are read or copied.
+    for (let endIndex = index; endIndex < lines.length; endIndex++) {
+        if (getPandocContainerContent(lines[endIndex]).includes(closingText)) {
+            return endIndex;
+        }
+    }
+    return null;
 }
 
 export function isFencedDivOpening(content: string): boolean {
