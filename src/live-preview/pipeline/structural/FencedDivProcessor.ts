@@ -22,6 +22,7 @@ import {
 export class FencedDivProcessor extends BaseStructuralProcessor {
     name = 'fenced-div';
     priority = 18;
+    readonly decoratesTableLines = true;
     private readonly maxDepthClass = 6;
 
     canProcess(line: Line, context: ProcessingContext): boolean {

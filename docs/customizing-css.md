@@ -147,6 +147,24 @@ so element-qualified selectors such as
 `table.custom-label-view-container` no longer match. Use the class selector
 without `table`, `tr`, or `td`.
 
+## Tables
+
+Pandoc tables use Obsidian's table styles in Live Preview. These classes identify
+their parts:
+
+- Rendered table and caption: `pem-table-widget`
+- Cell or caption which is being edited: `pem-table-cell-editing`
+- Source line of a table: `cm-pem-table-source`
+
+An id, class, or attribute in a table caption applies to the `table` element.
+A table captioned `: Prices {.striped}` can be styled like this:
+
+```css
+.pem-table-widget > table.striped tbody tr:nth-child(even) {
+    background: var(--background-secondary);
+}
+```
+
 ## Definition Lists
 
 Definition lists can be styled in both Live Preview and Reading mode.

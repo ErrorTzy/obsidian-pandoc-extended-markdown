@@ -1,3 +1,4 @@
+import { createTableOptions } from '../../../src/live-preview/tables/tableRenderContext';
 import { createProcessorConfig } from '../../../src/shared/types/processorConfig';
 import { normalizeSettings } from '../../../src/shared/types/settingsTypes';
 
@@ -11,6 +12,19 @@ describe('Syntax feature settings', () => {
         expect(settings.enableFencedDivExtras).toBe(true);
         expect(settings.enableSmartDashes).toBe(true);
         expect(settings.autoRenumberLists).toBe(true);
+    });
+
+    it.each([
+        ['enablePipeTables', 'pipeTables'],
+        ['enableSimpleTables', 'simpleTables'],
+        ['enableMultilineTables', 'multilineTables'],
+        ['enableGridTables', 'gridTables'],
+        ['enableTableCaptions', 'tableCaptions'],
+        ['enableTableAttributes', 'tableAttributes']
+    ] as const)('enables %s by default and passes it to the table parser', (setting, option) => {
+        expect(normalizeSettings({})[setting]).toBe(true);
+        expect(createTableOptions(normalizeSettings({}))[option]).toBe(true);
+        expect(createTableOptions(normalizeSettings({ [setting]: false }))[option]).toBe(false);
     });
 
     it('ignores the legacy strict Pandoc mode setting', () => {

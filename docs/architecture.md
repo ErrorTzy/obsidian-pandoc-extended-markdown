@@ -31,6 +31,7 @@ The optional Pandoc export backend is a separate desktop-only module. It is not 
 | **Custom Labels** | `{::LABEL}` with placeholders | CustomLabelProcessor |
 | **Definition Lists** | `: definition`, `~ definition` | DefinitionProcessor |
 | **Fenced Divs** | `::: {.theorem #id title="Theorem &"}` or readable `::: Theorem & #id` renders `Theorem 1`; `@id` → `Theorem 1` | FencedDivProcessor + FencedDivReferenceProcessor |
+| **Tables** (Live Preview only) | Pipe, simple, multiline, and grid tables with captions and attributes | pandocTableExtension |
 | **Superscript** | `^text^` with escaped spaces | SuperscriptProcessor |
 | **Subscript** | `~text~` with escaped spaces | SubscriptProcessor |
 | **Smart Dashes** | `--` → en dash, `---` → em dash | SmartDashProcessor |
@@ -137,6 +138,56 @@ plugin that listens for left-button drags that begin on a fenced-div rail and
 moves the matching source block as whole lines. It is intentionally separate
 from `FencedDivProcessor`, which remains responsible only for parsing and
 decorations.
+
+#### Tables (`/live-preview/tables/`)
+
+CodeMirror accepts decorations which replace whole lines only from a state
+field, so `pandocTableExtension` is separate from the viewport-based pipeline.
+Its field parses the document after each change and replaces every table with a
+`PandocTableWidget`. A table stays rendered while one of its cells is edited, and
+shows its styled source lines on request or while its text is being written.
+
+| Module | Purpose |
+|--------|---------|
+| **tableExtension** | State field, decorations, and the `renderedTableLines` facet |
+| **nativeTables** | Finds pipe tables which Obsidian shows like Pandoc, and leaves them to its table editor |
+| **tableModel** | Facet, annotation, and effect which the other modules share |
+| **tableWidget**, **tableView**, **tableCellView** | The widget and its elements, which are updated in place so that an open cell survives edits |
+| **tableCellController** | Opens and closes cells, writes their text to the source, and follows other changes such as undo |
+| **tableCellMapping**, **tableSourceMap** | Map text, selections, and changes between a cell, its table, and the document |
+| **cellEditorHost**, **editableTable** | Boundary to Obsidian's cell editor, and the adapters which present a Pandoc table to it |
+| **tableContentRenderer** | Renders cells and captions with `MarkdownRenderer`, and numbers footnotes |
+| **tableRenderContext** | Collects parser options, link definitions, footnotes, and references for a table |
+| **tableInteractions** | Handles clicks on source lines, and opens internal links |
+| **tableNavigation** | Keys in cells, and arrow keys which enter tables and reach dashed lines |
+| **tableSource** | Shows literal source while editing, by undoing inline replacements of other extensions |
+
+Three details of Obsidian matter here:
+
+- Its own table widget replaces pipe tables as well. The first of two equal
+  ranges wins, so the field has the highest precedence. Once the cursor enters a
+  pipe table, the widget steps aside for Obsidian's cell editor.
+- It postpones decoration updates while a mouse button is down. Table clicks are
+  therefore handled on `click` rather than `mousedown`.
+- It handles the arrow keys at high precedence, so the table keymap needs the
+  highest.
+
+Editing a cell in place reuses the nested editor of Obsidian's own tables, which
+is not a public API:
+
+- `getCellEditorHost()` checks for its methods. Without them, a click shows the
+  source of the table instead.
+- The nested editor only talks to `EditableTable`, never to the document. The
+  controller turns its text into an edit with the `cellEdit` annotation.
+- Changes of the main editor inside an open cell, such as those of formatting
+  commands, are redirected to the cell by a transaction filter. Written directly
+  to the source, they could misalign a column.
+- Obsidian keeps a hidden table object for each pipe table, which would open its
+  own cell on any change. `reserveCellEditor()` prevents this while a cell is open.
+
+The pipeline receives the lines in `renderedTableLines` and skips them, as their
+text is not ordinary Markdown. Only processors with `decoratesTableLines`, such as
+`FencedDivProcessor`, still style them.
 
 #### Inline Processors (`/live-preview/pipeline/inline/`)
 
@@ -544,6 +595,38 @@ listAutocompletion/
 | **fencedDivExtractor** | FencedDivPanelItem[] | Fenced div panel, scanner context |
 | **footnoteExtractor** | FootnotePanelItem[] | Footnote panel, cursor positioning |
 
+#### Tables (`/shared/tables/`)
+
+These modules parse Pandoc tables without Obsidian, CodeMirror, or Pandoc. They
+follow the behavior of Pandoc 3.11 and its `gridtables` 0.1.1.0 library.
+
+| Module | Purpose |
+|--------|---------|
+| **documentTables** | Entry point: `parseTableDocument()` returns tables, link definitions, and footnote labels |
+| **blockWalker** | Finds blocks in the document and its containers, as a table can only start at a block boundary |
+| **tableParser** | Tries each enabled table syntax and attaches captions |
+| **pipeTable**, **dashTable**, **gridTable**, **gridTrace** | Parsers for pipe, simple and multiline, and grid tables |
+| **tableSections** | Clips row and column spans to their section |
+| **tableCaption**, **tableAttributes**, **htmlAttributes** | Captions, attributes, and their HTML names |
+| **cellSource**, **noteReferences** | Prepare cell Markdown so that a CommonMark renderer produces Pandoc's blocks and line breaks |
+| **inlineChunks**, **sourceLines**, **textWidth** | Inline spans, line classification, and display width |
+
+`/shared/tables/editing/` rewrites the source of a table for the new text of a cell:
+
+| Module | Responsibility |
+|--------|----------------|
+| **tableEditor** | Entry point: `PandocTableEditor` reads and writes cells and captions, and inserts rows |
+| **pipeLayout**, **dashLayout**, **gridLayout**, **captionLayout** | Write text into each kind of table, moving as few characters as possible |
+| **cellText**, **cellLocation** | Map between the source of a cell and the text which is shown for editing |
+| **textWrapping** | Wraps text at the width of a column |
+
+Each candidate is parsed again. It is only used if the edited cell contains the new
+text and nothing else changed; otherwise the next one, with more escapes, is tried,
+and `null` is returned if none fits. The controller then restores the previous text.
+
+`/shared/rendering/tableRenderer` builds the same markup as Pandoc's HTML writer.
+A callback fills the cells, so Reading mode can reuse the parsers and the renderer.
+
 #### Utilities (`/shared/utils/`)
 
 | Utility | Purpose | Used For |
@@ -604,7 +687,7 @@ listAutocompletion/
 #### Phase 1: Structural Processing
 ```typescript
 For each line in the disjoint visible processing ranges (top to bottom):
-  1. Skip if in code block
+  1. Skip if in code block, or if the table extension renders the line
   2. Try processors by priority:
      - HashListProcessor (10)
      - CustomLabelProcessor (15)
@@ -992,6 +1075,7 @@ async function myAsyncFunction() {
     /structural/        → Structural processors
       customLabel/      → CustomLabelProcessor modules
     /inline/           → Inline processors
+  /tables/              → Table widgets, source view, and editing
   /widgets/             → DOM decorations
 /reading-mode/          → Post-processing
   /pipeline/            → DOM/source processor pipeline
@@ -1002,6 +1086,7 @@ async function myAsyncFunction() {
 /views/panels/          → Sidebar panels
 /pandoc/                → Optional desktop-only Pandoc export backend
 /shared/                → Cross-mode utilities
+  /tables/              → Pandoc table parsers
   /utils/               → Shared utilities
   /patterns.ts          → All regex patterns
 ```
@@ -1042,6 +1127,7 @@ interface InlineTextProcessor extends ReadingModeProcessor {
 - **Unit tests**: `/tests/unit/` - Mock dependencies
 - **Integration tests**: `/tests/integration/` - Component interaction
 - **E2E tests**: `/tests/e2e/` - Real Obsidian environment
+- **Pandoc table fixture**: `/tests/fixtures/pandocTables.txt` - Documents with the tables Pandoc made of them. `pandocTables.spec.ts` compares the parsers with this recording, and `pandocTableOracle.spec.ts` compares them with the installed Pandoc, if there is one.
 
 ## Pandoc Export Module
 

@@ -9,6 +9,7 @@ import { ProcessingPipeline } from './pipeline/ProcessingPipeline';
 import { HashListProcessor, FancyListProcessor, ExampleListProcessor, CustomLabelProcessor, DefinitionProcessor, FencedDivProcessor, StandardListProcessor, ListContinuationProcessor } from './pipeline/structural';
 import { ExampleReferenceProcessor, SuperscriptProcessor, SubscriptProcessor, SmartDashProcessor, CustomLabelReferenceProcessor, FencedDivReferenceProcessor } from './pipeline/inline';
 import { fencedDivDragExtension } from './fencedDivDragExtension';
+import { pandocTableExtension, renderedTableLines } from './tables/tableExtension';
 
 // Main view plugin for rendering Pandoc extended markdown
 const pandocExtendedMarkdownPlugin = (
@@ -152,7 +153,7 @@ const pandocExtendedMarkdownPlugin = (
             }
             
             const settings = getSettings();
-            return this.pipeline.process(view, settings);
+            return this.pipeline.process(view, settings, view.state.facet(renderedTableLines));
         }
     },
     {
@@ -167,6 +168,7 @@ export function pandocExtendedMarkdownExtension(
     getComponent?: () => Component | undefined
 ): Extension {
     return [
+        pandocTableExtension(getSettings, getApp),
         pandocExtendedMarkdownPlugin(getSettings, getDocPath, getApp, getComponent),
         fencedDivDragExtension(getSettings)
     ];

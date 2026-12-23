@@ -70,6 +70,12 @@ export interface PandocExtendedMarkdownSettings {
     enableSuperscript?: boolean;
     enableSubscript?: boolean;
     enableSmartDashes?: boolean;
+    enablePipeTables?: boolean;
+    enableSimpleTables?: boolean;
+    enableMultilineTables?: boolean;
+    enableGridTables?: boolean;
+    enableTableCaptions?: boolean;
+    enableTableAttributes?: boolean;
     enableCustomLabelLists?: boolean;
     enableUnorderedListMarkerCycling?: boolean;
     enableUnorderedListMarkerStyles?: boolean;
@@ -100,6 +106,12 @@ export const DEFAULT_SETTINGS: PandocExtendedMarkdownSettings = {
     enableSuperscript: true,
     enableSubscript: true,
     enableSmartDashes: true,
+    enablePipeTables: true,
+    enableSimpleTables: true,
+    enableMultilineTables: true,
+    enableGridTables: true,
+    enableTableCaptions: true,
+    enableTableAttributes: true,
     enableCustomLabelLists: true,
     enableUnorderedListMarkerCycling: true,
     enableUnorderedListMarkerStyles: true,
@@ -121,6 +133,12 @@ export type SyntaxFeatureSettingKey =
     | 'enableSuperscript'
     | 'enableSubscript'
     | 'enableSmartDashes'
+    | 'enablePipeTables'
+    | 'enableSimpleTables'
+    | 'enableMultilineTables'
+    | 'enableGridTables'
+    | 'enableTableCaptions'
+    | 'enableTableAttributes'
     | 'enableCustomLabelLists'
     | 'enableUnorderedListMarkerCycling'
     | 'enableUnorderedListMarkerStyles'
@@ -167,6 +185,12 @@ export function normalizeSettings(
         enableSuperscript: isSyntaxFeatureEnabled(sourceSettings, 'enableSuperscript'),
         enableSubscript: isSyntaxFeatureEnabled(sourceSettings, 'enableSubscript'),
         enableSmartDashes: isSyntaxFeatureEnabled(sourceSettings, 'enableSmartDashes'),
+        enablePipeTables: isSyntaxFeatureEnabled(sourceSettings, 'enablePipeTables'),
+        enableSimpleTables: isSyntaxFeatureEnabled(sourceSettings, 'enableSimpleTables'),
+        enableMultilineTables: isSyntaxFeatureEnabled(sourceSettings, 'enableMultilineTables'),
+        enableGridTables: isSyntaxFeatureEnabled(sourceSettings, 'enableGridTables'),
+        enableTableCaptions: isSyntaxFeatureEnabled(sourceSettings, 'enableTableCaptions'),
+        enableTableAttributes: isSyntaxFeatureEnabled(sourceSettings, 'enableTableAttributes'),
         enableCustomLabelLists: isSyntaxFeatureEnabled(sourceSettings, 'enableCustomLabelLists'),
         enableUnorderedListMarkerCycling: isSyntaxFeatureEnabled(sourceSettings, 'enableUnorderedListMarkerCycling'),
         enableUnorderedListMarkerStyles: isSyntaxFeatureEnabled(sourceSettings, 'enableUnorderedListMarkerStyles'),

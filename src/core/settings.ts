@@ -141,6 +141,21 @@ export class PandocExtendedMarkdownSettingTab extends PluginSettingTab {
             SETTINGS_UI.SMART_DASHES.DESCRIPTION,
             'enableSmartDashes'
         );
+        this.renderTableSettings(containerEl);
+    }
+
+    private renderTableSettings(containerEl: HTMLElement): void {
+        const features = [
+            [SETTINGS_UI.PIPE_TABLES, 'enablePipeTables'],
+            [SETTINGS_UI.SIMPLE_TABLES, 'enableSimpleTables'],
+            [SETTINGS_UI.MULTILINE_TABLES, 'enableMultilineTables'],
+            [SETTINGS_UI.GRID_TABLES, 'enableGridTables'],
+            [SETTINGS_UI.TABLE_CAPTIONS, 'enableTableCaptions'],
+            [SETTINGS_UI.TABLE_ATTRIBUTES, 'enableTableAttributes']
+        ] as const;
+        features.forEach(([text, key]) =>
+            this.createFeatureToggle(containerEl, text.NAME, text.DESCRIPTION, key)
+        );
     }
 
     private renderNonNativeSyntaxSettings(containerEl: HTMLElement): void {

@@ -1,0 +1,96 @@
+import type {
+    PandocTableAttributes,
+    PandocTableCaption,
+    PandocTableParseContext
+} from './types';
+
+import { getFenceOpening, isHtmlBlockBoundary } from '../utils/pandocBlockBoundaries';
+import { readInlineChunk } from './inlineChunks';
+import { isBlankLine, isFencedDivEnd, isListStart } from './sourceLines';
+import { createEmptyTableAttributes, parseTableAttributes } from './tableAttributes';
+
+const CAPTION_START = /^ {0,3}(?::(?!\p{P})|[Tt]able:)/u;
+
+/** Parse a `Table:`/`:` caption paragraph, including any trailing table attributes. */
+export function parseTableCaption(
+    lines: string[],
+    startLine: number,
+    context: PandocTableParseContext
+): PandocTableCaption | null {
+    if (!context.options.tableCaptions) {
+        return null;
+    }
+    const prefix = lines[startLine]?.match(CAPTION_START)?.[0];
+    if (prefix === undefined) {
+        return null;
+    }
+
+    const paragraphEnd = getParagraphEndLine(lines, startLine, context);
+    const text = lines.slice(startLine, paragraphEnd + 1).join('\n');
+    const trailing = context.options.tableAttributes
+        ? findTrailingAttributes(text, prefix.length)
+        : null;
+    if (!trailing && paragraphEnd === lines.length - 1 && !context.endsWithBlankLine) {
+        return null;
+    }
+    const sourceEnd = trailing?.start ?? text.length;
+    const source = text.slice(prefix.length, sourceEnd);
+    // Block-level HTML is not inline content, so it invalidates the caption.
+    if (source.split('\n').slice(1).some(isHtmlBlockBoundary)) {
+        return null;
+    }
+    const leadingSpace = source.match(/^[ ]*/)?.[0].length ?? 0;
+
+    return {
+        source: source.trim(),
+        attributes: trailing?.attributes ?? createEmptyTableAttributes(),
+        position: { line: startLine, column: prefix.length + leadingSpace },
+        startLine,
+        endLine: trailing
+            ? startLine + text.slice(0, trailing.end).split('\n').length - 1
+            : paragraphEnd
+    };
+}
+
+/** Find the last line reached by an inline sequence starting on `startLine`. */
+export function getParagraphEndLine(
+    lines: string[],
+    startLine: number,
+    context: PandocTableParseContext
+): number {
+    let end = startLine;
+    while (end + 1 < lines.length && !endsParagraph(lines, end + 1, context)) {
+        end++;
+    }
+    return end;
+}
+
+function endsParagraph(
+    lines: string[],
+    index: number,
+    context: PandocTableParseContext
+): boolean {
+    const line = lines[index];
+    return isBlankLine(line) ||
+        (context.inFencedDiv && isFencedDivEnd(line)) ||
+        (context.listsInterruptParagraphs && isListStart(line)) ||
+        (line.startsWith('```') && getFenceOpening(lines, index, line) !== null);
+}
+
+/** Attributes end the caption at the first line on which nothing follows them. */
+function findTrailingAttributes(
+    text: string,
+    startOffset: number
+): { attributes: PandocTableAttributes; start: number; end: number } | null {
+    let offset = startOffset;
+    while (offset < text.length) {
+        if (text[offset] === '{') {
+            const parsed = parseTableAttributes(text, offset);
+            if (parsed && /^ *(?:\n|$)/.test(text.slice(parsed.end))) {
+                return { attributes: parsed.attributes, start: offset, end: parsed.end };
+            }
+        }
+        offset = readInlineChunk(text, offset)?.end ?? offset + 1;
+    }
+    return null;
+}

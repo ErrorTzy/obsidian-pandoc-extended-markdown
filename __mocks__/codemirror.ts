@@ -199,6 +199,10 @@ export class EditorState {
       }
     }];
   }
+
+  static transactionFilter = {
+    of: (_filter: unknown) => ({})
+  };
 }
 
 export const EditorSelection = {
@@ -215,6 +219,8 @@ export const EditorSelection = {
       ranges: [{ from, to }]
     };
   },
+  single: (anchor: number, head = anchor): EditorSelectionShape =>
+    EditorSelection.range(anchor, head),
   create: (ranges: EditorSelectionShape[]): EditorSelectionShape => {
     return ranges[0] ?? EditorSelection.cursor(0);
   }
@@ -225,7 +231,11 @@ export class EditorView {
     return {};
   }
   static decorations = {
-    from: (_field: unknown, _fn: unknown) => ({})
+    from: (_field: unknown, _fn: unknown) => ({}),
+    of: (_value: unknown) => ({})
+  };
+  static updateListener = {
+    of: (_listener: unknown) => ({})
   };
   static pluginField = {
     init: () => ({}),
@@ -294,6 +304,31 @@ export const StateField = {
 
 export const StateEffect = {
   define: () => ({})
+};
+
+export const Annotation = {
+  define: () => ({ of: (value: unknown) => ({ value }) })
+};
+
+export const Transaction = {
+  userEvent: Annotation.define(),
+  addToHistory: Annotation.define()
+};
+
+export const Facet = {
+  define: (_config?: unknown) => ({
+    from: (_field: unknown, _fn?: unknown) => ({}),
+    of: (_value: unknown) => ({})
+  })
+};
+
+export const Prec = {
+  highest: <T>(extension: T): T => extension,
+  high: <T>(extension: T): T => extension
+};
+
+export const keymap = {
+  of: <T>(bindings: T): T => bindings
 };
 
 export const ViewPlugin = {

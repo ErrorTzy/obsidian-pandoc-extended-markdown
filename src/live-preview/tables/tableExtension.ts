@@ -1,0 +1,225 @@
+import {
+    EditorState,
+    Extension,
+    Facet,
+    Prec,
+    Range,
+    StateField,
+    Transaction
+} from '@codemirror/state';
+import { Decoration, DecorationSet, EditorView, keymap } from '@codemirror/view';
+import { App, editorInfoField, editorLivePreviewField } from 'obsidian';
+
+import type { PandocExtendedMarkdownSettings } from '../../core/settings';
+import type { RenderedTable } from './tableModel';
+
+import { parseTableDocument } from '../../shared/tables/documentTables';
+import { getCellEditorHost, getEditorView, isCellEditor } from './cellEditorHost';
+import { isRenderedNatively } from './nativeTables';
+import { tableCellController } from './tableCellController';
+import { createEditor, locateSelection } from './tableCellMapping';
+import { cellEdit, renderedTables, showTableSource } from './tableModel';
+import { tableBlockKeymap, tableCellKeymap, tableKeymap } from './tableNavigation';
+import { TableRenderContextFactory, createTableOptions } from './tableRenderContext';
+import { DocumentRange, createSourceLineDecorations, literalTableSource } from './tableSource';
+import { PandocTableWidget } from './tableWidget';
+
+/** A table as it was parsed, independent of the selection. */
+interface ParsedTable extends RenderedTable {
+    widget: PandocTableWidget;
+    /** Whether Obsidian's table editor could show the same table. */
+    matchesNative: boolean;
+}
+
+interface TableState {
+    livePreview: boolean;
+    tables: ParsedTable[];
+    tableLines: ReadonlySet<number>;
+    /** Tables which show their source. */
+    sourceRanges: DocumentRange[];
+    decorations: DecorationSet;
+}
+
+/** One-based numbers of lines which belong to tables rendered by this plugin. */
+export const renderedTableLines = Facet.define<ReadonlySet<number>, ReadonlySet<number>>({
+    combine: values => values[0] ?? new Set()
+});
+
+/**
+ * Tables replace whole lines, which CodeMirror only accepts from a state field,
+ * so they are separate from the viewport-based processing pipeline.
+ */
+export function pandocTableExtension(
+    getSettings: () => PandocExtendedMarkdownSettings,
+    getApp?: () => App | undefined
+): Extension {
+    const parse = (state: EditorState): ParsedTable[] =>
+        findTables(state, getSettings(), getApp?.());
+    const field = StateField.define<TableState>({
+        create: state => createTableState(state, isLivePreview(state) ? parse(state) : []),
+        update: (value, transaction) => updateTableState(value, transaction, parse),
+        provide: self => [
+            EditorView.decorations.from(self, value => value.decorations),
+            renderedTableLines.from(self, value => value.tableLines),
+            renderedTables.from(self, value => value.tables)
+        ]
+    });
+    // Obsidian replaces pipe tables too. The first of two equal ranges wins.
+    return [
+        Prec.highest(field),
+        literalTableSource(state => state.field(field, false)?.sourceRanges ?? []),
+        tableCellController,
+        EditorView.updateListener.of(update =>
+            update.view.plugin(tableCellController)?.receiveUpdate(update)),
+        EditorState.transactionFilter.of(transaction => {
+            const controller = getEditorView(transaction.startState)?.plugin(tableCellController);
+            return controller?.redirect(transaction) ? [] : transaction;
+        }),
+        // Obsidian moves the cursor past block widgets at high precedence.
+        Prec.highest(keymap.of([...tableKeymap, ...tableCellKeymap])),
+        Prec.high(keymap.of(tableBlockKeymap))
+    ];
+}
+
+/** The editor of a cell is in Live Preview too, but it cannot contain a table widget. */
+function isLivePreview(state: EditorState): boolean {
+    return state.field(editorLivePreviewField, false) === true && !isCellEditor(state);
+}
+
+function updateTableState(
+    value: TableState,
+    transaction: Transaction,
+    parse: (state: EditorState) => ParsedTable[]
+): TableState {
+    const { state } = transaction;
+    const livePreview = isLivePreview(state);
+    const isParsed = !transaction.docChanged && !transaction.reconfigured &&
+        livePreview === value.livePreview;
+    if (isParsed && (value.tables.length === 0 ||
+        (!transaction.selection && transaction.effects.length === 0))) {
+        return value;
+    }
+    const tables = isParsed ? value.tables : livePreview ? parse(state) : [];
+    return createTableState(state, tables.map(table => {
+        const isEditing = getEditorView(state)?.plugin(tableCellController)
+            ?.isEditing(table.from, transaction) ?? false;
+        return {
+            ...table,
+            showsSource: !isEditing && showsSource(value.tables, table, transaction),
+            isNative: table.matchesNative && !isEditing
+        };
+    }), livePreview);
+}
+
+function createTableState(
+    state: EditorState,
+    tables: ParsedTable[],
+    livePreview = isLivePreview(state)
+): TableState {
+    const tableLines = new Set<number>();
+    const sourceRanges: DocumentRange[] = [];
+    const decorations = tables
+        .filter(table => !table.isNative)
+        .flatMap((table): Range<Decoration>[] => {
+            const { startLine, endLine, from, to, widget } = table;
+            for (let line = startLine; line <= endLine; line++) {
+                tableLines.add(line);
+            }
+            if (table.showsSource) {
+                sourceRanges.push({ from, to });
+                return createSourceLineDecorations(state, startLine, endLine);
+            }
+            return [
+                Decoration.replace({ widget, block: true, inclusiveStart: true }).range(from, to)
+            ];
+        });
+    return {
+        livePreview,
+        tables,
+        tableLines,
+        sourceRanges,
+        decorations: Decoration.set(decorations)
+    };
+}
+
+/**
+ * Decide whether a table shows its source. It stays rendered while the selection
+ * is in it, as its cells can be edited in place, unless the source was asked for
+ * or is being written.
+ */
+function showsSource(
+    previousTables: ParsedTable[],
+    table: ParsedTable,
+    transaction: Transaction
+): boolean {
+    const { state, changes } = transaction;
+    const { from, to } = table;
+    const touching = state.selection.ranges.filter(range => range.from <= to && range.to >= from);
+    if (touching.length === 0 || transaction.annotation(cellEdit)) {
+        return false;
+    }
+    if (!getCellEditorHost(state)) {
+        return true;
+    }
+    if (transaction.effects.some(effect => effect.is(showTableSource) && effect.value === from)) {
+        return true;
+    }
+    const isReverted = transaction.isUserEvent('undo') || transaction.isUserEvent('redo');
+    const isPartlySelected = touching.some(range =>
+        !range.empty && (range.from > from || range.to < to)) && !isCellSelected(state, table);
+    const previous = previousTables.find(other => changes.mapPos(other.from, -1) === from);
+    if (previous?.showsSource || (isPartlySelected && !isReverted)) {
+        return true;
+    }
+    const isWritten = transaction.docChanged && !isReverted && !transaction.isUserEvent('set');
+    return isWritten && previous?.sourceLines.join('\n') !== table.sourceLines.join('\n');
+}
+
+/** Whether the selection is in one cell, such as a search match, so that the cell can show it. */
+function isCellSelected(state: EditorState, table: ParsedTable): boolean {
+    const { main, ranges } = state.selection;
+    const editor = ranges.length === 1 && main.from >= table.from && main.to <= table.to
+        ? createEditor(table)
+        : null;
+    return editor !== null && locateSelection(state, table, editor) !== null;
+}
+
+function findTables(
+    state: EditorState,
+    settings: PandocExtendedMarkdownSettings,
+    app: App | undefined
+): ParsedTable[] {
+    const lines = state.doc.toString().split('\n');
+    const options = createTableOptions(settings);
+    const document = parseTableDocument(lines, options);
+    const contexts = new TableRenderContextFactory(
+        state.doc,
+        lines,
+        document,
+        options,
+        settings,
+        app,
+        state.field(editorInfoField, false)?.file?.path ?? ''
+    );
+    return document.tables.map(located => {
+        const { startLine, endLine } = located.table;
+        const sourceLines = lines.slice(startLine, endLine + 1);
+        const content = {
+            located,
+            sourceLines,
+            context: contexts.create(located, sourceLines.join('\n')),
+            startLine: startLine + 1
+        };
+        const matchesNative = isRenderedNatively(located, lines);
+        return {
+            ...content,
+            endLine: endLine + 1,
+            from: state.doc.line(startLine + 1).from,
+            to: state.doc.line(endLine + 1).to,
+            widget: new PandocTableWidget(content),
+            showsSource: false,
+            matchesNative,
+            isNative: matchesNative
+        };
+    });
+}

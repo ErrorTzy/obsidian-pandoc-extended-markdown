@@ -21,6 +21,7 @@ import { ListPatterns } from '../shared/patterns';
 
 // Internal modules
 import { pandocExtendedMarkdownExtension } from '../live-preview/extension';
+import { editTableSource } from '../live-preview/tables/tableCellController';
 import { processReadingMode } from '../reading-mode/processor';
 import { isInternalMarkdownFragment } from '../reading-mode/utils/fragmentRenderer';
 import { ExampleReferenceSuggest } from '../editor-extensions/suggestions/exampleReferenceSuggest';
@@ -235,6 +236,13 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
             }
         });
         
+        // Add command to show the source of a table whose cells are edited in place
+        this.addCommand({
+            id: COMMANDS.EDIT_TABLE_SOURCE,
+            name: 'Edit table source',
+            editorCheckCallback: (checking, editor) => editTableSource(editor, checking)
+        });
+
         // Add command to open list panel view
         this.addCommand({
             id: COMMANDS.OPEN_LIST_PANEL,

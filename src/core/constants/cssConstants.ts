@@ -44,6 +44,14 @@ export const CSS_CLASSES = {
     SUBSCRIPT: 'pem-subscript',
     SMART_DASH: 'pem-smart-dash',
 
+    // Table Classes
+    TABLE_WIDGET: 'pem-table-widget',
+    TABLE_CELL_EDITING: 'pem-table-cell-editing',
+    TABLE_SOURCE: 'cm-pem-table-source',
+    TABLE_NESTED: 'pem-table-nested',
+    TABLE_LIST_MARKER: 'pem-table-list-marker',
+    TABLE_NOTE_REFERENCE: 'pem-table-note-reference',
+
     // Suggestion Classes
     SUGGESTION_CONTENT: 'pem-suggestion-content',
     SUGGESTION_TITLE: 'pem-suggestion-title',

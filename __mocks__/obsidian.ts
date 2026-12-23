@@ -159,6 +159,11 @@ export class MarkdownPostProcessorContext {
   }
 }
 
+export class Component {
+  load(): void {}
+  unload(): void {}
+}
+
 export class MarkdownRenderChild {
   containerEl: HTMLElement;
 
@@ -618,6 +623,13 @@ export const Platform = {
 export function normalizePath(path: string): string {
   return path.replace(/\\/g, '/').replace(/\/+/g, '/');
 }
+
+export const Keymap = {
+  isModEvent: (_event: unknown) => false
+};
+
+// Mock editorInfoField
+export const editorInfoField = {};
 
 // Mock editorLivePreviewField
 export const editorLivePreviewField = {

@@ -1,0 +1,484 @@
+/**
+ * Walks the block structure of a Markdown document in the order used by Pandoc's
+ * reader, descending into quotes, lists, definitions, and footnotes. Tables are
+ * only recognized at the start of a block, so finding them requires this context.
+ */
+import type {
+    PandocTable,
+    PandocTableOptions,
+    PandocTableParseContext
+} from './types';
+
+import {
+    getRawHtmlBlockEndIndex,
+    getRawTexEnvironmentOpening,
+    isFenceClosing,
+    isFencedDivOpening,
+    isHtmlBlockBoundary,
+    isLineBlockContinuation
+} from '../utils/pandocBlockBoundaries';
+import type { FenceState } from '../utils/pandocBlockBoundaries';
+import { isPandocThematicBreak, parsePandocListMarker } from '../utils/pandocListMarkers';
+import { getRawTexCommandBlockEndIndex } from '../utils/pandocRawTexBlocks';
+import { getReferenceDefinitionEndIndex } from '../utils/pandocReferenceDefinitions';
+import {
+    isBlankLine,
+    isFencedDivEnd,
+    isListStart,
+    skipBlankLines
+} from './sourceLines';
+import { getParagraphEndLine } from './tableCaption';
+import { parsePandocTable } from './tableParser';
+
+export interface PandocBlockOptions extends PandocTableOptions {
+    /** Mirrors `lists_without_preceding_blankline`; always in effect within lists. */
+    listsInterruptParagraphs?: boolean;
+    /** Recognizes fenced div openings, including any enabled shorthand. */
+    isFencedDivOpening?: (line: string) => boolean;
+}
+
+/** One line of a container, with its container prefix removed. */
+export interface PandocContainerLine {
+    text: string;
+    line: number;
+    offset: number;
+}
+
+export interface PandocBlockContainer {
+    lines: PandocContainerLine[];
+    texts: string[];
+    fencedDivDepth: number;
+    inList: boolean;
+    quoteDepth: number;
+    /** List items end without the blank line which closes a trailing caption. */
+    endsWithBlankLine: boolean;
+}
+
+type BlockReader = (container: PandocBlockContainer, index: number) => number | null;
+
+const FENCE_OPENING = /^( {0,3})(`{3,}(?=[^`]*$)|~{3,})/;
+const ATX_HEADING = /^#{1,6}(?: |$)/;
+const SETEXT_UNDERLINE = /^(?:=+|-+) *$/;
+const METADATA_MAPPING = /^(?:#.*|[^\s:#][^:]*:(?: .*)?)$/;
+const QUOTE_PREFIX = /^ {0,3}> ?/;
+const NOTE_PREFIX = /^ {0,3}\[\^[^\s^[\]]+\]:/;
+const HTML_DIV = /^ {0,3}<\/?div\b/i;
+const LINE_BLOCK = /^\|(?: |$)/;
+const INDENTED_CODE = /^ {4}/;
+const EXAMPLE_MARKER = /^ {0,3}\(?@/;
+const CONTINUATION_COLUMNS = 4;
+
+/** Receives blocks as container-relative, inclusive line index ranges. */
+export interface PandocBlockVisitor {
+    onTable?(container: PandocBlockContainer, table: PandocTable): void;
+    onParagraph?(container: PandocBlockContainer, start: number, end: number): void;
+    onReference?(container: PandocBlockContainer, start: number, end: number): void;
+    onNote?(label: string): void;
+}
+
+/** Container state which affects how the blocks inside are read. */
+export type PandocContainerContext = Pick<PandocBlockContainer, 'fencedDivDepth' | 'inList'>;
+
+export function walkPandocBlocks(
+    lines: PandocContainerLine[],
+    options: PandocBlockOptions,
+    visitor: PandocBlockVisitor,
+    context?: PandocContainerContext
+): void {
+    new PandocBlockWalker(options, visitor).walk({ ...createContainer(lines), ...context });
+}
+
+class PandocBlockWalker {
+    private readonly isDivOpening: (line: string) => boolean;
+    /** Reader precedence matters: a bullet precedes a table, a number follows it. */
+    private readonly blockReaders: BlockReader[] = [
+        (container, index) => this.readFencedCode(container, index),
+        (container, index) => this.readMetadata(container, index),
+        (container, index) => this.readListItem(container, index, 'bullet'),
+        (container, index) => HTML_DIV.test(container.texts[index])
+            ? this.readHtml(container, index)
+            : null,
+        (container, index) => this.readFencedDivBoundary(container, index),
+        (container, index) => this.readHeading(container, index),
+        (container, index) => this.readHtml(container, index),
+        (container, index) => this.readTable(container, index),
+        (container, index) => this.readIndentedCode(container, index),
+        (container, index) => this.readRawTex(container, index),
+        (container, index) => this.readLineBlock(container, index),
+        (container, index) => this.readQuote(container, index),
+        (container, index) => isPandocThematicBreak(container.texts[index]) ? index + 1 : null,
+        (container, index) => this.readListItem(container, index, 'ordered'),
+        (container, index) => this.readDefinition(container, index),
+        (container, index) => this.readNote(container, index),
+        (container, index) => this.readReference(container, index)
+    ];
+
+    constructor(
+        private readonly options: PandocBlockOptions,
+        private readonly visitor: PandocBlockVisitor
+    ) {
+        this.isDivOpening = options.isFencedDivOpening ?? isFencedDivOpening;
+    }
+
+    walk(container: PandocBlockContainer): void {
+        let index = 0;
+        while (index < container.lines.length) {
+            index = isBlankLine(container.texts[index])
+                ? index + 1
+                : this.readBlock(container, index);
+        }
+    }
+
+    private readBlock(container: PandocBlockContainer, index: number): number {
+        for (const reader of this.blockReaders) {
+            const next = reader(container, index);
+            if (next !== null) {
+                return next;
+            }
+        }
+        const end = this.getParagraphEnd(container, index);
+        this.visitor.onParagraph?.(container, index, end - 1);
+        return end;
+    }
+
+    /** Block-level HTML cannot occur within a paragraph, so it always ends one. */
+    private getParagraphEnd(container: PandocBlockContainer, index: number): number {
+        const { texts } = container;
+        const end = getParagraphEndLine(texts, index, this.getContext(container)) + 1;
+        for (let line = index + 1; line < end; line++) {
+            if (isHtmlBlockBoundary(texts[line])) {
+                return line;
+            }
+        }
+        return end;
+    }
+
+    private getContext(container: PandocBlockContainer): PandocTableParseContext {
+        return {
+            options: this.options,
+            inFencedDiv: container.fencedDivDepth > 0,
+            listsInterruptParagraphs: container.inList ||
+                this.options.listsInterruptParagraphs === true,
+            endsWithBlankLine: container.endsWithBlankLine
+        };
+    }
+
+    private readTable(container: PandocBlockContainer, index: number): number | null {
+        const table = parsePandocTable(container.texts, index, this.getContext(container));
+        if (!table) {
+            return null;
+        }
+        this.visitor.onTable?.(container, table);
+        return table.endLine + 1;
+    }
+
+    private readFencedCode(container: PandocBlockContainer, index: number): number | null {
+        const closing = getFencedCodeEnd(container.texts, index);
+        return closing === null ? null : closing + 1;
+    }
+
+    private readMetadata(container: PandocBlockContainer, index: number): number | null {
+        const { texts } = container;
+        if (texts[index].trimEnd() !== '---' || !METADATA_MAPPING.test(texts[index + 1] ?? '')) {
+            return null;
+        }
+        for (let line = index + 1; line < texts.length; line++) {
+            if (/^(?:---|\.\.\.) *$/.test(texts[line])) {
+                return line + 1;
+            }
+        }
+        return null;
+    }
+
+    private readFencedDivBoundary(container: PandocBlockContainer, index: number): number | null {
+        const line = container.texts[index];
+        if (container.fencedDivDepth > 0 && isFencedDivEnd(line)) {
+            container.fencedDivDepth--;
+            return index + 1;
+        }
+        if (line.startsWith(':::') && this.isDivOpening(line)) {
+            container.fencedDivDepth++;
+            return index + 1;
+        }
+        return null;
+    }
+
+    private readHeading(container: PandocBlockContainer, index: number): number | null {
+        const { texts } = container;
+        // Pandoc tries setext first, so `# Title` can itself be underlined.
+        if (SETEXT_UNDERLINE.test(texts[index + 1] ?? '')) {
+            return index + 2;
+        }
+        return ATX_HEADING.test(texts[index]) ? index + 1 : null;
+    }
+
+    private readHtml(container: PandocBlockContainer, index: number): number | null {
+        const { texts } = container;
+        const line = texts[index];
+        if (!/^ {0,3}</.test(line)) {
+            return null;
+        }
+        const rawEnd = getRawHtmlBlockEndIndex(texts, index, line);
+        if (rawEnd !== null) {
+            return rawEnd + 1;
+        }
+        if (!isHtmlBlockBoundary(line)) {
+            return null;
+        }
+        let end = index;
+        while (end < texts.length && !isBlankLine(texts[end]) && !texts[end].includes('>')) {
+            end++;
+        }
+        // A tag followed by text on its own line continues as a paragraph.
+        return end < texts.length && />\s*$/.test(texts[end]) ? end + 1 : null;
+    }
+
+    private readIndentedCode(container: PandocBlockContainer, index: number): number | null {
+        const { texts } = container;
+        if (!INDENTED_CODE.test(texts[index])) {
+            return null;
+        }
+        let end = index + 1;
+        for (let line = end; line < texts.length; line++) {
+            if (isBlankLine(texts[line])) {
+                continue;
+            }
+            if (!INDENTED_CODE.test(texts[line])) {
+                break;
+            }
+            end = line + 1;
+        }
+        return end;
+    }
+
+    private readRawTex(container: PandocBlockContainer, index: number): number | null {
+        const { texts } = container;
+        if (!/^ {0,3}\\/.test(texts[index])) {
+            return null;
+        }
+        const environment = getRawTexEnvironmentOpening(texts, index, texts[index]);
+        if (environment) {
+            const closing = `\\end{${environment}}`;
+            return texts.findIndex((line, lineIndex) =>
+                lineIndex >= index && line.includes(closing)) + 1;
+        }
+        const end = getRawTexCommandBlockEndIndex(texts, index);
+        return end === null ? null : end + 1;
+    }
+
+    private readLineBlock(container: PandocBlockContainer, index: number): number | null {
+        const { texts } = container;
+        if (!LINE_BLOCK.test(texts[index])) {
+            return null;
+        }
+        let end = index + 1;
+        while (end < texts.length &&
+            (LINE_BLOCK.test(texts[end]) || isLineBlockContinuation(texts[end]))) {
+            end++;
+        }
+        return end;
+    }
+
+    private readQuote(container: PandocBlockContainer, index: number): number | null {
+        const { texts, lines } = container;
+        if (!QUOTE_PREFIX.test(texts[index])) {
+            return null;
+        }
+        const quoted: PandocContainerLine[] = [];
+        let end = index;
+        for (; end < texts.length; end++) {
+            const prefix = texts[end].match(QUOTE_PREFIX)?.[0];
+            if (prefix === undefined &&
+                (isBlankLine(texts[end]) || this.endsLazyLine(container, end))) {
+                break;
+            }
+            // Unmarked lines lazily continue the quote, without their indentation.
+            quoted.push(stripColumns(lines[end], prefix?.length ?? getIndentation(texts[end])));
+        }
+        this.walk({
+            ...createContainer(quoted, container),
+            quoteDepth: container.quoteDepth + 1
+        });
+        return end;
+    }
+
+    private endsLazyLine(container: PandocBlockContainer, index: number): boolean {
+        const line = container.texts[index];
+        return (container.fencedDivDepth > 0 && isFencedDivEnd(line)) ||
+            (this.getContext(container).listsInterruptParagraphs && isListStart(line)) ||
+            (line.startsWith('```') && getFencedCodeEnd(container.texts, index) !== null);
+    }
+
+    private readListItem(
+        container: PandocBlockContainer,
+        index: number,
+        kind: 'bullet' | 'ordered' | 'definition'
+    ): number | null {
+        const { texts, lines } = container;
+        if (!isListStart(texts[index])) {
+            return null;
+        }
+        const marker = parsePandocListMarker(texts[index], false);
+        if (marker?.kind !== kind) {
+            return null;
+        }
+        const continuationColumns = EXAMPLE_MARKER.test(texts[index])
+            ? CONTINUATION_COLUMNS
+            : marker.contentIndentColumns;
+        const end = getListItemEnd(container, index, continuationColumns);
+        // A line with too little indentation belongs to the item with all of it kept.
+        const itemLines = lines.slice(index, end).map((line, itemIndex) => {
+            if (itemIndex === 0) {
+                return stripColumns(line, marker.contentIndentColumns);
+            }
+            return stripColumns(
+                line,
+                getIndentation(line.text) >= continuationColumns ? continuationColumns : 0
+            );
+        });
+        this.walk({
+            ...createContainer(itemLines, container),
+            inList: true,
+            endsWithBlankLine: end >= texts.length
+                ? container.endsWithBlankLine
+                : isBlankLine(texts[end - 1])
+        });
+        return end;
+    }
+
+    private readDefinition(container: PandocBlockContainer, index: number): number | null {
+        const { texts } = container;
+        let definition = index + 1;
+        if (definition < texts.length && isBlankLine(texts[definition])) {
+            // At most one blank line may separate a term from its definition.
+            definition++;
+            // A caption after one line of text belongs to the table below it.
+            if (parsePandocTable(texts, definition, this.getContext(container))) {
+                return null;
+            }
+        }
+        if (definition >= texts.length || !isListStart(texts[definition])) {
+            return null;
+        }
+
+        let end = definition;
+        for (let next: number | null = definition; next !== null && next < texts.length;) {
+            next = this.readListItem(container, next, 'definition');
+            end = next ?? end;
+        }
+        return end === definition ? null : end;
+    }
+
+    private readNote(container: PandocBlockContainer, index: number): number | null {
+        const { texts, lines } = container;
+        const prefix = texts[index].match(NOTE_PREFIX)?.[0];
+        if (prefix === undefined) {
+            return null;
+        }
+        this.visitor.onNote?.(prefix.trim().slice('[^'.length, -']:'.length));
+        const noteLines = [stripColumns(lines[index], prefix.length)];
+        let end = index + 1;
+        for (; end < texts.length; end++) {
+            const line = texts[end];
+            const startsNote = NOTE_PREFIX.test(line);
+            const endsDiv = container.fencedDivDepth > 0 && isFencedDivEnd(line);
+            const isUnindentedBlock = isBlankLine(texts[end - 1]) && !INDENTED_CODE.test(line);
+            if (!isBlankLine(line) && (startsNote || endsDiv || isUnindentedBlock)) {
+                break;
+            }
+            noteLines.push(stripColumns(
+                lines[end],
+                INDENTED_CODE.test(line) ? CONTINUATION_COLUMNS : 0
+            ));
+        }
+        this.walk(createContainer(noteLines, container));
+        return end;
+    }
+
+    private readReference(container: PandocBlockContainer, index: number): number | null {
+        const end = getReferenceDefinitionEndIndex(container.texts, index);
+        if (end === null) {
+            return null;
+        }
+        this.visitor.onReference?.(container, index, end);
+        return end + 1;
+    }
+}
+
+function createContainer(lines: PandocContainerLine[], parent?: PandocBlockContainer): PandocBlockContainer {
+    return {
+        lines,
+        texts: lines.map(line => line.text),
+        fencedDivDepth: parent?.fencedDivDepth ?? 0,
+        inList: parent?.inList ?? false,
+        quoteDepth: parent?.quoteDepth ?? 0,
+        endsWithBlankLine: true
+    };
+}
+
+function stripColumns(line: PandocContainerLine, columns: number): PandocContainerLine {
+    return {
+        text: line.text.slice(columns),
+        line: line.line,
+        offset: line.offset + Math.min(columns, line.text.length)
+    };
+}
+
+function getFencedCodeEnd(texts: string[], index: number): number | null {
+    const opening = texts[index].match(FENCE_OPENING);
+    if (!opening) {
+        return null;
+    }
+    const fence: FenceState = {
+        character: opening[2][0] as FenceState['character'],
+        length: opening[2].length,
+        indentColumns: opening[1].length
+    };
+    for (let line = index + 1; line < texts.length; line++) {
+        if (isFenceClosing(texts[line], fence)) {
+            return line;
+        }
+    }
+    return null;
+}
+
+/** Follow `rawListItem` and `listContinuation` to the end of one list item. */
+function getListItemEnd(
+    container: PandocBlockContainer,
+    index: number,
+    continuationColumns: number
+): number {
+    const { texts } = container;
+    const endsDiv = (line: string): boolean =>
+        container.fencedDivDepth > 0 && isFencedDivEnd(line);
+    let end = index + 1;
+    while (end < texts.length && !isBlankLine(texts[end]) && !endsDiv(texts[end]) &&
+        !isListStart(texts[end]) && !isIndentedListStart(texts[end], continuationColumns) &&
+        getFencedCodeEnd(texts, end) === null) {
+        end++;
+    }
+
+    while (end < texts.length) {
+        const start = skipBlankLines(texts, end);
+        if (start >= texts.length) {
+            return texts.length;
+        }
+        if (getIndentation(texts[start]) < continuationColumns || endsDiv(texts[start])) {
+            return start;
+        }
+        end = start + 1;
+        while (end < texts.length && !isBlankLine(texts[end]) && !endsDiv(texts[end]) &&
+            (getIndentation(texts[end]) >= continuationColumns || !isListStart(texts[end]))) {
+            end++;
+        }
+    }
+    return end;
+}
+
+function isIndentedListStart(line: string, continuationColumns: number): boolean {
+    return getIndentation(line) >= continuationColumns && isListStart(line.trimStart());
+}
+
+function getIndentation(line: string): number {
+    return line.length - line.trimStart().length;
+}

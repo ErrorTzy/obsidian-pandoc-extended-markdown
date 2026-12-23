@@ -1,0 +1,1330 @@
+Tables written by pandoc 3.11 with: pandoc -f markdown -t html --wrap=preserve
+Each case has a name, the Markdown document, and the tables in the output.
+
+%%% manual simple
+  Right     Left     Center     Default
+-------     ------ ----------   -------
+     12     12        12            12
+    123     123       123          123
+      1     1          1             1
+
+Table:  Demonstration of simple table syntax.
+%%%
+<table>
+<caption>Demonstration of simple table syntax.</caption>
+<thead>
+<tr><th style="text-align: right;">Right</th><th style="text-align: left;">Left</th><th style="text-align: center;">Center</th><th>Default</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align: right;">12</td><td style="text-align: left;">12</td><td style="text-align: center;">12</td><td>12</td></tr>
+<tr><td style="text-align: right;">123</td><td style="text-align: left;">123</td><td style="text-align: center;">123</td><td>123</td></tr>
+<tr><td style="text-align: right;">1</td><td style="text-align: left;">1</td><td style="text-align: center;">1</td><td>1</td></tr>
+</tbody>
+</table>
+%%% manual simple headless
+-------     ------ ----------   -------
+     12     12        12             12
+    123     123       123           123
+      1     1          1              1
+-------     ------ ----------   -------
+%%%
+<table>
+<tbody>
+<tr><td style="text-align: right;">12</td><td style="text-align: left;">12</td><td style="text-align: center;">12</td><td style="text-align: right;">12</td></tr>
+<tr><td style="text-align: right;">123</td><td style="text-align: left;">123</td><td style="text-align: center;">123</td><td style="text-align: right;">123</td></tr>
+<tr><td style="text-align: right;">1</td><td style="text-align: left;">1</td><td style="text-align: center;">1</td><td style="text-align: right;">1</td></tr>
+</tbody>
+</table>
+%%% manual multiline
+-------------------------------------------------------------
+ Centered   Default           Right Left
+  Header    Aligned         Aligned Aligned
+----------- ------- --------------- -------------------------
+   First    row                12.0 Example of a row that
+                                    spans multiple lines.
+
+  Second    row                 5.0 Here's another one. Note
+                                    the blank line between
+                                    rows.
+-------------------------------------------------------------
+
+Table: Here's the caption. It, too, may span
+multiple lines.
+%%%
+<table style="width:86%;">
+<caption>Here’s the caption. It, too, may span
+multiple lines.</caption>
+<colgroup><col style="width: 16%"><col style="width: 11%"><col style="width: 22%"><col style="width: 36%"></colgroup>
+<thead>
+<tr><th style="text-align: center;">Centered
+Header</th><th>Default
+Aligned</th><th style="text-align: right;">Right
+Aligned</th><th style="text-align: left;">Left
+Aligned</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align: center;">First</td><td>row</td><td style="text-align: right;">12.0</td><td style="text-align: left;">Example of a row that
+spans multiple lines.</td></tr>
+<tr><td style="text-align: center;">Second</td><td>row</td><td style="text-align: right;">5.0</td><td style="text-align: left;">Here’s another one. Note
+the blank line between
+rows.</td></tr>
+</tbody>
+</table>
+%%% manual multiline headless
+----------- ------- --------------- -------------------------
+   First    row                12.0 Example of a row that
+                                    spans multiple lines.
+
+  Second    row                 5.0 Here's another one. Note
+                                    the blank line between
+                                    rows.
+----------- ------- --------------- -------------------------
+
+: Here's a multiline table without a header.
+%%%
+<table style="width:86%;">
+<caption>Here’s a multiline table without a header.</caption>
+<colgroup><col style="width: 16%"><col style="width: 11%"><col style="width: 22%"><col style="width: 36%"></colgroup>
+<tbody>
+<tr><td style="text-align: center;">First</td><td style="text-align: left;">row</td><td style="text-align: right;">12.0</td><td style="text-align: left;">Example of a row that
+spans multiple lines.</td></tr>
+<tr><td style="text-align: center;">Second</td><td style="text-align: left;">row</td><td style="text-align: right;">5.0</td><td style="text-align: left;">Here’s another one. Note
+the blank line between
+rows.</td></tr>
+</tbody>
+</table>
+%%% manual grid
+: Sample grid table.
+
++---------------+---------------+--------------------+
+| Fruit         | Price         | Advantages         |
++===============+===============+====================+
+| Bananas       | $1.34         | - built-in wrapper |
+|               |               | - bright color     |
++---------------+---------------+--------------------+
+| Oranges       | $2.10         | - cures scurvy     |
+|               |               | - tasty            |
++---------------+---------------+--------------------+
+%%%
+<table style="width:74%;">
+<caption>Sample grid table.</caption>
+<colgroup><col style="width: 22%"><col style="width: 22%"><col style="width: 29%"></colgroup>
+<thead>
+<tr><th>Fruit</th><th>Price</th><th>Advantages</th></tr>
+</thead>
+<tbody>
+<tr><td>Bananas</td><td>$1.34</td><td><ul>
+<li>built-in wrapper</li>
+<li>bright color</li>
+</ul></td></tr>
+<tr><td>Oranges</td><td>$2.10</td><td><ul>
+<li>cures scurvy</li>
+<li>tasty</li>
+</ul></td></tr>
+</tbody>
+</table>
+%%% manual grid align
++---------------+---------------+--------------------+
+| Right         | Left          | Centered           |
++==============:+:==============+:==================:+
+| Bananas       | $1.34         | built-in wrapper   |
++---------------+---------------+--------------------+
+%%%
+<table style="width:74%;">
+<colgroup><col style="width: 22%"><col style="width: 22%"><col style="width: 29%"></colgroup>
+<thead>
+<tr><th style="text-align: right;">Right</th><th style="text-align: left;">Left</th><th style="text-align: center;">Centered</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align: right;">Bananas</td><td style="text-align: left;">$1.34</td><td style="text-align: center;">built-in wrapper</td></tr>
+</tbody>
+</table>
+%%% manual grid align headless
++--------------:+:--------------+:------------------:+
+| Right         | Left          | Centered           |
++---------------+---------------+--------------------+
+%%%
+<table style="width:74%;">
+<colgroup><col style="width: 22%"><col style="width: 22%"><col style="width: 29%"></colgroup>
+<tbody>
+<tr><td style="text-align: right;">Right</td><td style="text-align: left;">Left</td><td style="text-align: center;">Centered</td></tr>
+</tbody>
+</table>
+%%% manual pipe
+| Right | Left | Default | Center |
+|------:|:-----|---------|:------:|
+|   12  |  12  |    12   |    12  |
+|  123  |  123 |   123   |   123  |
+|    1  |    1 |     1   |     1  |
+
+  : Demonstration of pipe table syntax.
+%%%
+<table>
+<caption>Demonstration of pipe table syntax.</caption>
+<thead>
+<tr><th style="text-align: right;">Right</th><th style="text-align: left;">Left</th><th>Default</th><th style="text-align: center;">Center</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align: right;">12</td><td style="text-align: left;">12</td><td>12</td><td style="text-align: center;">12</td></tr>
+<tr><td style="text-align: right;">123</td><td style="text-align: left;">123</td><td>123</td><td style="text-align: center;">123</td></tr>
+<tr><td style="text-align: right;">1</td><td style="text-align: left;">1</td><td>1</td><td style="text-align: center;">1</td></tr>
+</tbody>
+</table>
+%%% manual pipe bare
+fruit| price
+-----|-----:
+apple|2.05
+pear|1.37
+orange|3.09
+%%%
+<table>
+<thead>
+<tr><th>fruit</th><th style="text-align: right;">price</th></tr>
+</thead>
+<tbody>
+<tr><td>apple</td><td style="text-align: right;">2.05</td></tr>
+<tr><td>pear</td><td style="text-align: right;">1.37</td></tr>
+<tr><td>orange</td><td style="text-align: right;">3.09</td></tr>
+</tbody>
+</table>
+%%% manual attributes
+| a | b |
+|---|---|
+| 1 | 2 |
+
+: Caption {#ident .class1 .class2 style="color:red" width=3 foo=bar data-x=1}
+%%%
+<table id="ident" class="class1 class2" style="color:red" width="3" data-foo="bar" data-x="1">
+<caption>Caption</caption>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% after heading
+# H
+A    B
+---- ----
+1    2
+%%%
+<table>
+<thead>
+<tr><th style="text-align: left;">A</th><th style="text-align: left;">B</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align: left;">1</td><td style="text-align: left;">2</td></tr>
+</tbody>
+</table>
+%%% cap before pipe
+: cap *em*
+
+| a | b |
+|---|---|
+| 1 | 2 |
+%%%
+<table>
+<caption>cap <em>em</em></caption>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% cap both
+Table: front
+
+| a | b |
+|---|---|
+| 1 | 2 |
+
+: back
+%%%
+<table>
+<caption>front</caption>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% cap multi
+| a | b |
+|---|---|
+| 1 | 2 |
+
+Table: line one
+line two {#x}
+
+after
+%%%
+<table id="x">
+<caption>line one
+line two</caption>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% cap no blank after
+| a | b |
+|---|---|
+| 1 | 2 |
+
+: cap
+text more
+
+after
+%%%
+<table>
+<caption>cap
+text more</caption>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% cap no space
+| a | b |
+|---|---|
+| 1 | 2 |
+
+:cap
+%%%
+<table>
+<caption>cap</caption>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% cjk
+姓名   年龄
+------ ----
+张三   18
+%%%
+<table>
+<thead>
+<tr><th style="text-align: left;">姓名</th><th>年龄</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align: left;">张三</td><td>18</td></tr>
+</tbody>
+</table>
+%%% colon punct
+| a | b |
+|---|---|
+| 1 | 2 |
+
+:: cap
+%%%
+<table>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% def cap
+term
+
+: def
+%%%
+%%% div
+::: note
+A    B
+---- ----
+1    2
+:::
+%%%
+<table>
+<thead>
+<tr><th style="text-align: left;">A</th><th style="text-align: left;">B</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align: left;">1</td><td style="text-align: left;">2</td></tr>
+</tbody>
+</table>
+%%% grid cjk
++------+----+
+| 姓名 | 年 |
++======+====+
+| 张三 | 18 |
++------+----+
+%%%
+<table style="width:17%;">
+<colgroup><col style="width: 9%"><col style="width: 6%"></colgroup>
+<thead>
+<tr><th>姓名</th><th>年</th></tr>
+</thead>
+<tbody>
+<tr><td>张三</td><td>18</td></tr>
+</tbody>
+</table>
+%%% grid in quote
+> +---+---+
+> | a | b |
+> +===+===+
+> | 1 | 2 |
+> +---+---+
+%%%
+<table style="width:11%;">
+<colgroup><col style="width: 5%"><col style="width: 5%"></colgroup>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% grid indent2
+  +---+---+
+  | a | b |
+  +---+---+
+%%%
+<table style="width:11%;">
+<colgroup><col style="width: 5%"><col style="width: 5%"></colgroup>
+<tbody>
+<tr><td>a</td><td>b</td></tr>
+</tbody>
+</table>
+%%% grid no blank after
++---+---+
+| a | b |
++---+---+
+text after
+%%%
+<table style="width:11%;">
+<colgroup><col style="width: 5%"><col style="width: 5%"></colgroup>
+<tbody>
+<tr><td>a</td><td>b</td></tr>
+</tbody>
+</table>
+%%% heading like header
+# A   B
+----- ----
+1     2
+%%%
+%%% headless simple
+-------     ------ ----------   -------
+     12     12        12             12
+    123     123       123           123
+-------     ------ ----------   -------
+%%%
+<table>
+<tbody>
+<tr><td style="text-align: right;">12</td><td style="text-align: left;">12</td><td style="text-align: center;">12</td><td style="text-align: right;">12</td></tr>
+<tr><td style="text-align: right;">123</td><td style="text-align: left;">123</td><td style="text-align: center;">123</td><td style="text-align: right;">123</td></tr>
+</tbody>
+</table>
+%%% indent3
+   A    B
+   ---- ----
+   1    2
+%%%
+<table>
+<thead>
+<tr><th style="text-align: left;">A</th><th style="text-align: left;">B</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align: left;">1</td><td style="text-align: left;">2</td></tr>
+</tbody>
+</table>
+%%% indent4
+    A    B
+    ---- ----
+    1    2
+%%%
+%%% list like header
+- A    B
+------ ----
+1     2
+%%%
+<table>
+<thead>
+<tr><th>A B</th><th></th></tr>
+</thead>
+<tbody>
+<tr><td>1 2</td><td></td></tr>
+</tbody>
+</table>
+%%% manual grid foot
++---------------+---------------+
+| Fruit         | Price         |
++===============+===============+
+| Bananas       | $1.34         |
++---------------+---------------+
+| Oranges       | $2.10         |
++===============+===============+
+| Sum           | $3.44         |
++===============+===============+
+%%%
+<table style="width:44%;">
+<colgroup><col style="width: 22%"><col style="width: 22%"></colgroup>
+<thead>
+<tr><th>Fruit</th><th>Price</th></tr>
+</thead>
+<tbody>
+<tr><td>Bananas</td><td>$1.34</td></tr>
+<tr><td>Oranges</td><td>$2.10</td></tr>
+</tbody><tfoot>
+<tr><td>Sum</td><td>$3.44</td></tr>
+</tfoot>
+
+</table>
+%%% manual grid span
++---------------------+----------+
+| Property            | Earth    |
++=============+=======+==========+
+|             | min   | -89.2 °C |
+| Temperature +-------+----------+
+| 1961-1990   | mean  | 14 °C    |
+|             +-------+----------+
+|             | max   | 56.7 °C  |
++-------------+-------+----------+
+%%%
+<table style="width:46%;">
+<colgroup><col style="width: 19%"><col style="width: 11%"><col style="width: 15%"></colgroup>
+<thead>
+<tr><th colspan="2">Property</th><th>Earth</th></tr>
+</thead>
+<tbody>
+<tr><td rowspan="3">Temperature
+1961-1990</td><td>min</td><td>-89.2 °C</td></tr>
+<tr><td>mean</td><td>14 °C</td></tr>
+<tr><td>max</td><td>56.7 °C</td></tr>
+</tbody>
+</table>
+%%% ml blank in cell
+-----------------
+A       B
+------- ---------
+a       x
+        y
+
+b       z
+-----------------
+%%%
+<table style="width:25%;">
+<colgroup><col style="width: 11%"><col style="width: 13%"></colgroup>
+<thead>
+<tr><th style="text-align: left;">A</th><th style="text-align: left;">B</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align: left;">a</td><td style="text-align: left;">x
+y</td></tr>
+<tr><td style="text-align: left;">b</td><td style="text-align: left;">z</td></tr>
+</tbody>
+</table>
+%%% ml no trailing blank one row
+------- ---------
+a       x
+        y
+------- ---------
+%%%
+<table>
+<tbody>
+<tr><td style="text-align: left;">a</td><td style="text-align: left;">x</td></tr>
+<tr><td style="text-align: left;"></td><td style="text-align: left;">y</td></tr>
+</tbody>
+</table>
+%%% pipe empty head
+|  |  |
+|--|--|
+| 1 | 2 |
+%%%
+<table>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% pipe header fewer
+| a |
+|---|---|
+| 1 | 2 |
+%%%
+<table>
+<thead>
+<tr><th>a</th><th></th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% pipe header more
+| a | b | c |
+|---|---|
+| 1 | 2 |
+%%%
+<table>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% pipe one dash
+a|b
+-|-
+1|2
+%%%
+<table>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% pipe orgtbl
+| One | Two   |
+|-----+-------|
+| my  | table |
+%%%
+<table>
+<thead>
+<tr><th>One</th><th>Two</th></tr>
+</thead>
+<tbody>
+<tr><td>my</td><td>table</td></tr>
+</tbody>
+</table>
+%%% pipe short row
+| a | b | c |
+|---|---|---|
+| 1 |
+| 1 | 2 | 3 | 4 |
+%%%
+<table>
+<thead>
+<tr><th>a</th><th>b</th><th>c</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td></td><td></td></tr>
+<tr><td>1</td><td>2</td><td>3</td></tr>
+</tbody>
+</table>
+%%% pipe wide
+| a | b |
+|---|------|
+| 1111111111111111111111111111111111111111 | 222222222222222222222222222222222222222222222 |
+%%%
+<table>
+<colgroup><col style="width: 33%"><col style="width: 66%"></colgroup>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1111111111111111111111111111111111111111</td><td>222222222222222222222222222222222222222222222</td></tr>
+</tbody>
+</table>
+%%% quote like header
+> A    B
+------ ----
+1     2
+%%%
+<table>
+<thead>
+<tr><th style="text-align: left;">&gt; A</th><th style="text-align: left;">B</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align: left;">1 2</td><td style="text-align: left;"></td></tr>
+</tbody>
+</table>
+%%% simple in list
+- item
+
+  A    B
+  ---- ----
+  1    2
+%%%
+<table>
+<thead>
+<tr><th style="text-align: left;">A</th><th style="text-align: left;">B</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align: left;">1</td><td style="text-align: left;">2</td></tr>
+</tbody>
+</table>
+%%% simple para before
+text
+A    B
+---- ----
+1    2
+%%%
+%%% tab simple
+A	B
+---	---
+1	2
+%%%
+<table>
+<thead>
+<tr><th style="text-align: left;">A</th><th style="text-align: left;">B</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align: left;">1</td><td style="text-align: left;">2</td></tr>
+</tbody>
+</table>
+%%% two tables cap between
+| a | b |
+|---|---|
+| 1 | 2 |
+
+: cap
+
+| c | d |
+|---|---|
+| 3 | 4 |
+%%%
+<table>
+<caption>cap</caption>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr><th>c</th><th>d</th></tr>
+</thead>
+<tbody>
+<tr><td>3</td><td>4</td></tr>
+</tbody>
+</table>
+%%% atx then pipe
+# head
+| a | b |
+|---|---|
+| 1 | 2 |
+%%%
+<table>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% cap attr mid
+| a | b |
+|---|---|
+| 1 | 2 |
+
+: cap {#x}
+more text
+%%%
+<table id="x">
+<caption>cap</caption>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% cap attr nl
+| a | b |
+|---|---|
+| 1 | 2 |
+
+: cap {#x
+.y}
+%%%
+<table id="x" class="y">
+<caption>cap</caption>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% cap badattr
+| a | b |
+|---|---|
+| 1 | 2 |
+
+: cap {x}
+%%%
+<table>
+<caption>cap {x}</caption>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% cap empty
+| a | b |
+|---|---|
+| 1 | 2 |
+
+:
+
+text
+%%%
+<table>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% cap list
+| a | b |
+|---|---|
+| 1 | 2 |
+
+: cap
+- item
+%%%
+<table>
+<caption>cap
+- item</caption>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% cap only attr
+| a | b |
+|---|---|
+| 1 | 2 |
+
+: {#x}
+%%%
+<table id="x">
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% code fence in para
+para
+```
+x
+```
+A    B
+---- ----
+1    2
+%%%
+<table>
+<thead>
+<tr><th style="text-align: left;">A</th><th style="text-align: left;">B</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align: left;">1</td><td style="text-align: left;">2</td></tr>
+</tbody>
+</table>
+%%% def body
+term
+:   | a | b |
+    |---|---|
+    | 1 | 2 |
+%%%
+<table>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% grid blocks
++----------+---+
+| - a      | b |
+| - c      |   |
+|          | d |
+| para     |   |
++----------+---+
+%%%
+<table style="width:21%;">
+<colgroup><col style="width: 15%"><col style="width: 5%"></colgroup>
+<tbody>
+<tr><td><ul>
+<li>a</li>
+<li>c</li>
+</ul>
+<p>para</p></td><td><p>b</p>
+<p>d</p></td></tr>
+</tbody>
+</table>
+%%% grid colon
++--:+:--+:-:+
+| a | b | c |
++---+---+---+
+%%%
+<table style="width:17%;">
+<colgroup><col style="width: 5%"><col style="width: 5%"><col style="width: 5%"></colgroup>
+<tbody>
+<tr><td style="text-align: right;">a</td><td style="text-align: left;">b</td><td style="text-align: center;">c</td></tr>
+</tbody>
+</table>
+%%% grid interrupted
++---+---+
+| a | b |
++---+---+
+| c | d |
+%%%
+<table style="width:11%;">
+<colgroup><col style="width: 5%"><col style="width: 5%"></colgroup>
+<tbody>
+<tr><td>a</td><td>b</td></tr>
+</tbody>
+</table>
+%%% grid nested
++--------------+---+
+| +---+---+    | b |
+| | x | y |    |   |
+| +---+---+    |   |
++--------------+---+
+%%%
+<table style="width:26%;">
+<colgroup><col style="width: 20%"><col style="width: 5%"></colgroup>
+<tbody>
+<tr><td><table style="width:11%;">
+<colgroup><col style="width: 5%"><col style="width: 5%"></colgroup>
+<tbody>
+<tr><td>x</td><td>y</td></tr>
+</tbody>
+</table></td><td>b</td></tr>
+</tbody>
+</table>
+%%% grid no row
++---+---+
+%%%
+%%% grid short lines
++---+---+
+| a | b |
++---+---+
+| c | d
++---+---+
+%%%
+<table style="width:11%;">
+<colgroup><col style="width: 5%"><col style="width: 5%"></colgroup>
+<tbody>
+<tr><td>a</td><td>b</td></tr>
+<tr><td>c</td><td>d</td></tr>
+</tbody>
+</table>
+%%% grid wide
++--------------------------------------------------+--------------------------------------------------+
+| a                                                | b                                                |
++--------------------------------------------------+--------------------------------------------------+
+%%%
+<table>
+<colgroup><col style="width: 50%"><col style="width: 50%"></colgroup>
+<tbody>
+<tr><td>a</td><td>b</td></tr>
+</tbody>
+</table>
+%%% hr3
+text
+
+---
+foo bar
+
+---
+baz
+
+---
+
+end
+%%%
+<table style="width:6%;">
+<colgroup><col style="width: 5%"></colgroup>
+<thead>
+<tr><th>foo bar</th></tr>
+</thead>
+<tbody>
+<tr><td>baz</td></tr>
+</tbody>
+</table>
+%%% hr3 blank
+text
+
+---
+
+foo bar
+
+---
+
+baz
+
+---
+
+end
+%%%
+%%% hr4
+text
+
+----
+foo bar
+
+----
+baz
+
+----
+
+end
+%%%
+<table style="width:7%;">
+<colgroup><col style="width: 6%"></colgroup>
+<thead>
+<tr><th>foo bar</th></tr>
+</thead>
+<tbody>
+<tr><td>baz</td></tr>
+</tbody>
+</table>
+%%% html before
+<div>
+
+A    B
+---- ----
+1    2
+
+</div>
+%%%
+<table>
+<thead>
+<tr><th style="text-align: left;">A</th><th style="text-align: left;">B</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align: left;">1</td><td style="text-align: left;">2</td></tr>
+</tbody>
+</table>
+%%% indented underline
+A
+ -----
+1
+%%%
+<table>
+<tbody>
+<tr><td></td></tr>
+</tbody>
+</table>
+%%% list first
+- | a | b |
+  |---|---|
+  | 1 | 2 |
+%%%
+<table>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% list table pipe
+1. x
+
+    | a | b |
+    |---|---|
+    | 1 | 2 |
+
+    : cap
+
+2. y
+%%%
+<table>
+<caption>cap</caption>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% ml cell gap
+------- ---------
+a       x
+        y
+c       w
+
+b       z
+------- ---------
+%%%
+<table style="width:25%;">
+<colgroup><col style="width: 11%"><col style="width: 13%"></colgroup>
+<tbody>
+<tr><td style="text-align: left;">a</td><td style="text-align: left;">x
+y
+w</td></tr>
+<tr><td style="text-align: left;">b</td><td style="text-align: left;">z</td></tr>
+</tbody>
+</table>
+%%% ml cell lead1
+------- ---------
+        x
+a       y
+
+b       z
+------- ---------
+%%%
+<table style="width:25%;">
+<colgroup><col style="width: 11%"><col style="width: 13%"></colgroup>
+<tbody>
+<tr><td>a</td><td style="text-align: left;">x
+y</td></tr>
+<tr><td>b</td><td style="text-align: left;">z</td></tr>
+</tbody>
+</table>
+%%% ml cell lead2
+------- ---------
+        x
+        y
+a       w
+
+b       z
+------- ---------
+%%%
+<table style="width:25%;">
+<colgroup><col style="width: 11%"><col style="width: 13%"></colgroup>
+<tbody>
+<tr><td></td><td style="text-align: left;">x
+y
+w</td></tr>
+<tr><td>b</td><td style="text-align: left;">z</td></tr>
+</tbody>
+</table>
+%%% ml hardbreak
+------- ---------
+a\      x
+b       y
+
+b       z
+------- ---------
+%%%
+<table style="width:25%;">
+<colgroup><col style="width: 11%"><col style="width: 13%"></colgroup>
+<tbody>
+<tr><td style="text-align: left;">a<br>
+b</td><td style="text-align: left;">x
+y</td></tr>
+<tr><td style="text-align: left;">b</td><td style="text-align: left;">z</td></tr>
+</tbody>
+</table>
+%%% ml head blank
+-----------------
+A       B
+
+C       D
+------- ---------
+a       x
+
+b       z
+-----------------
+%%%
+<table style="width:25%;">
+<colgroup><col style="width: 11%"><col style="width: 13%"></colgroup>
+<thead>
+<tr><th style="text-align: left;">A</th><th style="text-align: left;">B</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align: left;">a</td><td style="text-align: left;">x</td></tr>
+<tr><td style="text-align: left;">b</td><td style="text-align: left;">z</td></tr>
+</tbody>
+</table>
+%%% one col pipe
+| a |
+|---|
+| 1 |
+%%%
+<table>
+<thead>
+<tr><th>a</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td></tr>
+</tbody>
+</table>
+%%% para def table
+term
+
+: cap
+
+| a | b |
+|---|---|
+| 1 | 2 |
+%%%
+<table>
+<caption>cap</caption>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% pipe after list
+- item
+
+| a | b |
+|---|---|
+| 1 | 2 |
+%%%
+<table>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% pipe codenl
+| a | b |
+|---|---|
+| `1 | 2 |
+| 3` | 4 |
+%%%
+<table>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td><code>1 | 2 | | 3</code></td><td>4</td></tr>
+</tbody>
+</table>
+%%% pipe escnl
+| a | b |
+|---|---|
+| 1 | 2 \
+| 3 | 4 |
+%%%
+<table>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2 \</td></tr>
+<tr><td>3</td><td>4</td></tr>
+</tbody>
+</table>
+%%% pipe lazy list
+- item
+| a | b |
+|---|---|
+| 1 | 2 |
+%%%
+%%% pipe starts list
+- a | b
+----|---
+1 | 2
+%%%
+<table>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% pipe text after
+| a | b |
+|---|---|
+| 1 | 2 |
+text
+%%%
+<table>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% quote caption
+> | a | b |
+> |---|---|
+> | 1 | 2 |
+>
+> : cap
+%%%
+<table>
+<caption>cap</caption>
+<thead>
+<tr><th>a</th><th>b</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+%%% simple mixed rows
+A    B
+---- ----
+# x  - y
+> z  1. w
+%%%
+<table>
+<thead>
+<tr><th style="text-align: left;">A</th><th style="text-align: left;">B</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align: left;"># x</td><td style="text-align: left;">- y</td></tr>
+<tr><td style="text-align: left;">&gt; z</td><td style="text-align: left;">1. w</td></tr>
+</tbody>
+</table>
+%%% sum100
+|a|b|c|
+|---|---|---|
+|xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx|yyyyyyyyyyyyyyyyyyyyyyyyyyyyyy|zzzzzzzzzzzzzzzzzzzzzzzzzzzzzz|
+%%%
+<table>
+<colgroup><col style="width: 33%"><col style="width: 33%"><col style="width: 33%"></colgroup>
+<thead>
+<tr><th>a</th><th>b</th><th>c</th></tr>
+</thead>
+<tbody>
+<tr><td>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</td><td>yyyyyyyyyyyyyyyyyyyyyyyyyyyyyy</td><td>zzzzzzzzzzzzzzzzzzzzzzzzzzzzzz</td></tr>
+</tbody>
+</table>
+%%% grid list
++----------+
+| Items:   |
+| - one    |
++----------+
+%%%
+<table style="width:15%;">
+<colgroup><col style="width: 15%"></colgroup>
+<tbody>
+<tr><td>Items:
+- one</td></tr>
+</tbody>
+</table>
+%%% ml list
+------- ---------
+a       Items:
+        - one
+
+b       z
+------- ---------
+%%%
+<table style="width:25%;">
+<colgroup><col style="width: 11%"><col style="width: 13%"></colgroup>
+<tbody>
+<tr><td style="text-align: left;">a</td><td style="text-align: left;">Items:
+- one</td></tr>
+<tr><td style="text-align: left;">b</td><td style="text-align: left;">z</td></tr>
+</tbody>
+</table>

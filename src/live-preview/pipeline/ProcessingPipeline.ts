@@ -1,6 +1,6 @@
 // External libraries
 import { EditorView, DecorationSet, Decoration } from '@codemirror/view';
-import { RangeSetBuilder } from '@codemirror/state';
+import { Line, RangeSetBuilder } from '@codemirror/state';
 import { App, Component } from 'obsidian';
 
 // Types
@@ -81,17 +81,26 @@ export class ProcessingPipeline {
     
     /**
      * Process the document through both phases
+     * @param tableLines Lines of rendered tables, whose text is not ordinary Markdown
      */
-    process(view: EditorView, settings: PandocExtendedMarkdownSettings): DecorationSet {
-        const context = this.createContext(view, settings);
+    process(
+        view: EditorView,
+        settings: PandocExtendedMarkdownSettings,
+        tableLines?: ReadonlySet<number>
+    ): DecorationSet {
+        const context = this.createContext(view, settings, tableLines);
         
         this.processStructural(context);
         this.processInline(context);
         return this.buildDecorationSet(context);
     }
 
-    private createContext(view: EditorView, settings: PandocExtendedMarkdownSettings): ProcessingContext {
-        return this.contextFactory.create(view, settings);
+    private createContext(
+        view: EditorView,
+        settings: PandocExtendedMarkdownSettings,
+        tableLines?: ReadonlySet<number>
+    ): ProcessingContext {
+        return this.contextFactory.create(view, settings, tableLines);
     }
 
     private processStructural(context: ProcessingContext): void {
@@ -126,6 +135,12 @@ export class ProcessingPipeline {
         for (let lineNum = startLine; lineNum <= endLine; lineNum++) {
             const line = doc.line(lineNum);
             context.fencedDivCanOpenAtCurrentLine = fencedDivCanOpenAtCurrentLine;
+
+            if (context.tableLines?.has(lineNum)) {
+                this.decorateTableLine(line, context);
+                fencedDivCanOpenAtCurrentLine = true;
+                continue;
+            }
             
             // An invalid line is invalid only as a Pandoc list item. Keep running the
             // structural pipeline so containers can decorate it as ordinary content
@@ -199,6 +214,15 @@ export class ProcessingPipeline {
         }
 
         context.fencedDivCanOpenAtCurrentLine = fencedDivCanOpenAtCurrentLine;
+    }
+
+    /** Table source only receives the styling of its surrounding containers. */
+    private decorateTableLine(line: Line, context: ProcessingContext): void {
+        this.structuralProcessors
+            .filter(processor => processor.decoratesTableLines && processor.canProcess(line, context))
+            .forEach(processor => {
+                context.structuralDecorations.push(...processor.process(line, context).decorations);
+            });
     }
 
     private decorateInvalidNativeListLine(

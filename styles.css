@@ -2619,3 +2619,121 @@ button.pem-panel-identity-token {
     line-height: 1.5;
     color: var(--text-normal);
 }
+
+/* Pandoc tables in Live Preview */
+.pem-table-widget {
+    cursor: text;
+    overflow-x: auto;
+    padding-block: var(--p-spacing, 1em);
+}
+
+/* The editor and its tables preserve whitespace, which would show the breaks between blocks. */
+.markdown-source-view.mod-cm6 .cm-content > .pem-table-widget,
+.markdown-source-view.mod-cm6 .pem-table-widget :is(th, td) {
+    white-space: normal;
+}
+
+.pem-table-widget > table {
+    margin-block: 0;
+    margin-inline-start: var(--pem-table-indent, 0);
+}
+
+/* A relative width applies to the table rather than to its content. */
+.pem-table-widget > table[style*="width"] {
+    min-width: min-content;
+}
+
+.pem-table-widget caption {
+    caption-side: top;
+    color: var(--text-muted);
+    padding-block-end: 0.5em;
+    text-align: center;
+}
+
+.pem-table-widget :is(th, td) > :first-child {
+    margin-block-start: 0;
+}
+
+.pem-table-widget :is(th, td) > :last-child {
+    margin-block-end: 0;
+}
+
+/* A row without any text is as high as a line, so that its cells can be clicked. */
+.pem-table-widget :is(th, td):empty::before {
+    content: "\200b";
+}
+
+/* A cell being edited mirrors Obsidian's own tables, whose editor it uses. */
+.pem-table-widget.has-focus tr {
+    height: 1px;
+}
+
+.pem-table-widget .pem-table-cell-editing {
+    height: inherit;
+    overflow: visible;
+    padding: 0;
+    position: relative;
+}
+
+.pem-table-widget .table-cell-wrapper {
+    height: 100%;
+    padding: var(--size-2-2) var(--size-4-2);
+}
+
+.pem-table-widget .table-cell-wrapper :is(.cm-content, .cm-line) {
+    max-width: none;
+}
+
+.pem-table-widget .table-cell-wrapper .cm-content {
+    width: auto;
+}
+
+.pem-table-widget .table-cell-wrapper .cm-content.cm-lineWrapping {
+    overflow-wrap: normal;
+    white-space: var(--table-white-space);
+    word-break: normal;
+}
+
+.pem-table-widget .table-cell-wrapper .cm-scroller {
+    line-height: var(--table-line-height);
+    overflow-y: hidden;
+    scrollbar-gutter: auto;
+}
+
+.pem-table-widget tfoot {
+    border-block-start: 2px solid var(--table-border-color);
+}
+
+.pem-table-widget .pem-table-list-marker {
+    color: var(--list-marker-color);
+    display: block;
+}
+
+/* Columns only line up while editing if every character has the same width. */
+.cm-s-obsidian .cm-line.cm-pem-table-source,
+.cm-s-obsidian .cm-line.cm-pem-table-source span {
+    background: none;
+    font-family: var(--font-monospace);
+    font-size: inherit;
+    font-style: normal;
+    font-weight: var(--font-normal);
+    letter-spacing: normal;
+    text-decoration: none;
+}
+
+.cm-s-obsidian .cm-line.cm-pem-table-source {
+    font-size: var(--code-size);
+    line-height: var(--line-height-normal);
+    padding-block: 0;
+}
+
+/* Obsidian sets a hanging indent on the element of each indented line. */
+.cm-s-obsidian .cm-line.cm-pem-table-source:not(.cm-pem-fenced-div-line) {
+    padding-inline-start: 0 !important;
+    text-indent: 0 !important;
+}
+
+.cm-line.cm-pem-table-source .cm-indent::before,
+.cm-line.cm-pem-table-source .cm-fold-indicator {
+    display: none;
+}

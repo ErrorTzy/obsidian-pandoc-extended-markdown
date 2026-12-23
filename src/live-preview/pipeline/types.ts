@@ -68,6 +68,8 @@ export interface ProcessingContext {
     fencedDivLabels?: Map<string, FencedDivReference>;
     placeholderContext: PlaceholderContext;
     invalidLines: Set<number>;
+    /** One-based lines of tables which the table extension renders. */
+    tableLines?: ReadonlySet<number>;
     
     // Processing metadata
     contentRegions: ContentRegion[];
@@ -110,6 +112,8 @@ export interface StructuralResult {
 export interface StructuralProcessor {
     name: string;
     priority: number; // Lower numbers process first
+    /** Whether the processor also styles the source lines of rendered tables. */
+    decoratesTableLines?: boolean;
     
     canProcess(line: Line, context: ProcessingContext): boolean;
     process(line: Line, context: ProcessingContext): StructuralResult;

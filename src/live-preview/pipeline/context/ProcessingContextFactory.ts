@@ -35,7 +35,11 @@ export class ProcessingContextFactory {
         private readonly component?: Component
     ) {}
 
-    create(view: EditorView, settings: PandocExtendedMarkdownSettings): ProcessingContext {
+    create(
+        view: EditorView,
+        settings: PandocExtendedMarkdownSettings,
+        tableLines?: ReadonlySet<number>
+    ): ProcessingContext {
         const doc = view.state.doc;
         const docPath = this.getDocumentPath();
         const documentText = doc.toString();
@@ -89,6 +93,7 @@ export class ProcessingContextFactory {
             customScanResult,
             fencedDivLabels,
             invalidLines,
+            tableLines,
             codeRegions
         });
         primeContextBeforeRange(context, processingRange.startLine, codeRegions);
@@ -147,6 +152,7 @@ export class ProcessingContextFactory {
         customScanResult: CustomLabelScanResult;
         fencedDivLabels: ReturnType<typeof scanFencedDivs>;
         invalidLines: Set<number>;
+        tableLines?: ReadonlySet<number>;
         codeRegions: CodeRegion[];
     }): ProcessingContext {
         return {
@@ -171,6 +177,7 @@ export class ProcessingContextFactory {
             fencedDivLabels: args.fencedDivLabels,
             placeholderContext: args.customScanResult.placeholderContext,
             invalidLines: args.invalidLines,
+            tableLines: args.tableLines,
             contentRegions: [],
             structuralDecorations: [],
             inlineDecorations: [],

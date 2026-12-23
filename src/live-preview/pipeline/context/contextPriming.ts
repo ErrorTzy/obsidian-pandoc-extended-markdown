@@ -53,6 +53,11 @@ export function primeContextBetweenLines(
         const lineText = lines[lineNum - 1] || '';
         const line = doc.line(lineNum);
 
+        if (context.tableLines?.has(lineNum)) {
+            fencedDivCanOpenAtCurrentLine = true;
+            continue;
+        }
+
         if (context.invalidLines.has(lineNum)) {
             fencedDivCanOpenAtCurrentLine = false;
             continue;

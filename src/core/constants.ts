@@ -42,6 +42,8 @@ export const MESSAGES = {
     NO_FOOTNOTES: 'No footnotes found',
     FOOTNOTE_REFERENCE_NOT_FOUND: 'No matching footnote reference found',
     LIST_PANEL_DISABLED: 'List panel is disabled in settings',
+    TABLE_TEXT_REFUSED: 'This text does not fit into the table cell. Edit the table source instead.',
+    TABLE_COMMAND_UNSUPPORTED: 'This table can only be changed this way in its source. Use "Edit table source".',
     CUSTOM_LABELS_VIEW_TITLE: 'Custom Labels',
     EXAMPLE_LISTS_VIEW_TITLE: 'Example Lists',
     DEFINITION_LISTS_VIEW_TITLE: 'Definition Lists',
@@ -59,6 +61,7 @@ export const COMMANDS = {
     TOGGLE_DEFINITION_BOLD: 'toggle-definition-bold-style',
     TOGGLE_DEFINITION_UNDERLINE: 'toggle-definition-underline-style',
     OPEN_LIST_PANEL: 'open-list-panel',
+    EDIT_TABLE_SOURCE: 'edit-table-source',
     PANDOC_EXPORT: 'pandoc-export',
     PANDOC_EXPORT_PREVIOUS: 'pandoc-export-previous',
 } as const;
@@ -77,6 +80,12 @@ export const SETTINGS = {
     SUPERSCRIPT: 'enableSuperscript',
     SUBSCRIPT: 'enableSubscript',
     SMART_DASHES: 'enableSmartDashes',
+    PIPE_TABLES: 'enablePipeTables',
+    SIMPLE_TABLES: 'enableSimpleTables',
+    MULTILINE_TABLES: 'enableMultilineTables',
+    GRID_TABLES: 'enableGridTables',
+    TABLE_CAPTIONS: 'enableTableCaptions',
+    TABLE_ATTRIBUTES: 'enableTableAttributes',
     CUSTOM_LABEL: 'enableCustomLabelLists',
     UNORDERED_LIST_MARKER_ORDER: 'unorderedListMarkerOrder',
     ORDERED_LIST_MARKER_CYCLING: 'enableOrderedListMarkerCycling',
@@ -150,6 +159,30 @@ export const SETTINGS_UI = {
     SMART_DASHES: {
         NAME: 'Smart dashes',
         DESCRIPTION: 'Render Pandoc smart dash syntax: `--` as en dash and `---` as em dash.'
+    },
+    PIPE_TABLES: {
+        NAME: 'Pipe tables',
+        DESCRIPTION: 'Render `pipe_tables` as Pandoc does, including relative column widths and captions. Pipe tables that Obsidian already renders the same way keep its table editor. Live Preview only.'
+    },
+    SIMPLE_TABLES: {
+        NAME: 'Simple tables',
+        DESCRIPTION: 'Render `simple_tables`: one line per row, with columns marked by a line of dashes. Live Preview only.'
+    },
+    MULTILINE_TABLES: {
+        NAME: 'Multiline tables',
+        DESCRIPTION: 'Render `multiline_tables`: dashed tables whose rows span several lines and are separated by blank lines. Live Preview only.'
+    },
+    GRID_TABLES: {
+        NAME: 'Grid tables',
+        DESCRIPTION: 'Render `grid_tables`: boxed tables with block content, column and row spans, and table feet. Live Preview only.'
+    },
+    TABLE_CAPTIONS: {
+        NAME: 'Table captions',
+        DESCRIPTION: 'Render `table_captions`: a `: Caption` or `Table: Caption` paragraph before or after a table. Live Preview only.'
+    },
+    TABLE_ATTRIBUTES: {
+        NAME: 'Table attributes',
+        DESCRIPTION: 'Apply `table_attributes` such as `{#tbl:id .class key="value"}` at the end of a caption. Live Preview only.'
     },
     CUSTOM_LABEL: {
         NAME: 'Custom label lists',

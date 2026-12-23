@@ -1,6 +1,6 @@
 # Syntax Reference
 
-Pandoc Extended Markdown renders supported Pandoc-style syntax in Live Preview and Reading mode. Source mode stays unchanged.
+Pandoc Extended Markdown renders supported Pandoc-style syntax in Live Preview and Reading mode. Pandoc tables are currently limited to Live Preview. Source mode stays unchanged.
 
 Supported syntax families are enabled by default. Custom label lists are a core plugin extension and need the bundled Lua filter for matching Pandoc export.
 
@@ -127,6 +127,85 @@ Fenced div CSS can be customized in Obsidian snippets with cross-mode hooks such
 
 See [Fenced divs](fenced-divs.md) for the full guide.
 
+## Tables
+
+Live Preview renders the tables of Pandoc's `simple_tables`, `multiline_tables`, `grid_tables`, `pipe_tables`, `table_captions`, and `table_attributes` extensions with the structure, alignment, spans, and column widths which Pandoc gives them. Reading mode does not support them yet.
+
+Simple tables have one line per row. The position of a header over its dashed line sets the alignment:
+
+```markdown
+  Right     Left     Center     Default
+-------     ------ ----------   -------
+     12     12        12            12
+
+Table: Demonstration of simple table syntax.
+```
+
+Multiline tables separate rows with blank lines, so that a row can span several lines:
+
+```markdown
+-------------------------------------------------------------
+ Centered   Default           Right Left
+  Header    Aligned         Aligned Aligned
+----------- ------- --------------- -------------------------
+   First    row                12.0 Example of a row that
+                                    spans multiple lines.
+
+  Second    row                 5.0 Here's another one.
+-------------------------------------------------------------
+```
+
+Cells of grid tables can span rows and columns and contain blocks such as lists. `=` separates the header, and optionally a footer:
+
+```markdown
++---------------------+----------+
+| Property            | Earth    |
++=============+=======+=========:+
+| Temperature | min   | -89.2 °C |
+| 1961-1990   +-------+----------+
+|             | max   | 56.7 °C  |
++-------------+-------+----------+
+```
+
+Pipe tables may leave out the outer pipes. If a line is longer than 72 columns, the dashes set the relative column widths:
+
+```markdown
+fruit| price
+-----|-----:
+apple|2.05
+
+: Prices {#tbl:prices .striped}
+```
+
+A caption is a paragraph before or after the table which begins with `Table:`, `table:`, or `:`. Attributes at its end apply to the table.
+
+### Editing tables
+
+Click a cell or a caption to edit it in place, while the rest of the table stays rendered. The plugin writes the text back to the source: it widens columns, wraps text in multiline tables, adds lines to the rows of grid tables, and escapes characters such as `|` where necessary. Pipe tables which look the same in Obsidian and Pandoc stay in Obsidian's own table editor.
+
+| Key | Action |
+| --- | --- |
+| `Tab`, `Shift+Tab` | Go to the next or previous cell. `Tab` in the last cell adds a row. |
+| `Enter` | Go to the next row, or add one after the last. In a grid table cell, start a new line or list item. |
+| `Shift+Enter` | Insert a line break, except in grid tables. |
+| Arrow keys | Move between cells, and into or out of the table. |
+
+Right-click a cell to add a row below it. A row cannot be added inside a cell which spans several rows.
+
+To delete or move rows, or to change columns, spans, alignment, or attributes, edit the source of the table. Select the button in the corner of the table, **Edit table source** in the menu of a cell, or the command **Edit table source**. The table is rendered again when the cursor leaves it.
+
+In-place editing uses the cell editor of Obsidian's own tables, which is not a public API. If a version of Obsidian lacks it, clicking a cell shows the source of the table instead.
+
+Some differences from Pandoc remain:
+
+- A `---` block at the start of a note is Obsidian's front matter, not a table.
+- Attributes which would run scripts, such as `onclick`, are ignored.
+- Tables inside a raw HTML block are displayed by Obsidian as HTML.
+- Fenced divs, and definition lists with blank lines between items, stay as text inside grid cells.
+- Quotes are not converted to typographic quotes.
+
+One consequence of matching Pandoc: a `---` line directly followed by text starts a multiline table with one column, which ends at the next `---` line. Put a blank line after each `---` which is meant as a horizontal rule, or turn off `Multiline tables`.
+
 ## Custom Label Lists
 
 Custom label lists are a plugin-specific core extension. They are enabled by default and can be disabled with the `Custom label lists` setting.
@@ -194,6 +273,12 @@ The plugin adds these commands:
 | Example lists | On | Enables `(@label)` examples and references. |
 | Definition lists | On | Enables Pandoc definition lists. |
 | Fenced divs | On | Enables fenced div rendering and scanning. |
+| Pipe tables | On | Enables Pandoc's `pipe_tables` in Live Preview. Obsidian keeps displaying its own pipe tables when this is off. |
+| Simple tables | On | Enables `simple_tables` in Live Preview. |
+| Multiline tables | On | Enables `multiline_tables` in Live Preview. |
+| Grid tables | On | Enables `grid_tables` in Live Preview. |
+| Table captions | On | Enables `table_captions` in Live Preview. |
+| Table attributes | On | Enables `table_attributes` in Live Preview. |
 | Distinct unordered list markers | On | Gives `+` and `*` separate rendered marker styles. |
 | Superscript | On | Enables `^text^`. |
 | Subscript | On | Enables `~text~`. |
