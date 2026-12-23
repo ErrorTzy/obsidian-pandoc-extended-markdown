@@ -2,12 +2,14 @@ import { MarkdownPostProcessorContext } from 'obsidian';
 
 import { SectionInfo } from '../shared/types/obsidian-extended';
 import { ProcessorConfig } from '../shared/types/processorConfig';
+import { getEnabledTextStyles, mayContainStyledAttributes } from '../shared/textStyles/textStyles';
 
 import { processWithTables } from './features/tables/processor';
 import {
     createDefaultReadingModePipeline,
     createReadingModeContext
 } from './pipeline/registry';
+import { isShownFromFile, readShownSource } from './pipeline/shownSource';
 import { ObsidianAppLike, ReadingModeContext } from './pipeline/types';
 
 export function processReadingMode(
@@ -16,7 +18,19 @@ export function processReadingMode(
     config: ProcessorConfig,
     app?: ObsidianAppLike
 ): Promise<void> | void {
-    return processWithTables(createReadingModeContext(element, context, config, app), runPipeline);
+    const readingContext = createReadingModeContext(element, context, config, app);
+    if (!needsShownSource(readingContext)) {
+        return processWithTables(readingContext, runPipeline);
+    }
+    return readShownSource(readingContext).then(shownSource =>
+        processWithTables({ ...readingContext, shownSource }, runPipeline));
+}
+
+/** Whether an element has syntax whose rendered text can also be that of other source. */
+function needsShownSource(context: ReadingModeContext): boolean {
+    return !context.sectionInfo && isShownFromFile(context) &&
+        getEnabledTextStyles(context.config).length > 0 &&
+        mayContainStyledAttributes(context.element.textContent ?? '');
 }
 
 /** Process an element, whose source may have changed since its context was created. */

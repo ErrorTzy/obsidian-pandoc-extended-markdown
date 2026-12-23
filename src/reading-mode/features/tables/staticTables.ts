@@ -1,9 +1,9 @@
-import { App, MarkdownRenderChild, parseLinktext, resolveSubpath } from 'obsidian';
+import { MarkdownRenderChild } from 'obsidian';
 
 import type { ReadingModeContext } from '../../pipeline/types';
 import type { SectionProcessor } from './regionRenderer';
 
-import { readFullSourceText } from '../../pipeline/sourceText';
+import { EMBED_SELECTOR, PRINT_SELECTOR, readShownSource } from '../../pipeline/shownSource';
 import { getElementNodes } from '../../utils/domUtils';
 import { createDocumentRenderer } from './documentRenderer';
 import { renderNoteTables } from './noteTables';
@@ -11,8 +11,6 @@ import { RenderedNotes, getNoteReferences } from './renderedNotes';
 import { getTableSource } from './tableSource';
 
 const DOCUMENT_SELECTOR = '.markdown-preview-view';
-const EMBED_SELECTOR = '.internal-embed';
-const PRINT_SELECTOR = '.print';
 /** Every table has dashes or pipes, unless Obsidian made rules or tables of them. */
 const POSSIBLE_TABLE = /--|\||\+[-=:]/;
 
@@ -31,10 +29,9 @@ export async function processStaticDocument(
     context: ReadingModeContext,
     runPipeline: SectionProcessor
 ): Promise<void> {
-    const { element, app, sourcePath, postProcessorContext } = context;
-    const fileText = await readFullSourceText(sourcePath, app);
-    const text = fileText === undefined ? null : getShownText(fileText, context);
-    const source = text === null ? null : getTableSource(text, context.config);
+    const { element, postProcessorContext } = context;
+    const text = context.shownSource ?? await readShownSource(context);
+    const source = text === undefined ? null : getTableSource(text, context.config);
     if (!source || (source.blocks.length === 0 && source.notes.length === 0)) {
         runPipeline(context);
         return;
@@ -86,23 +83,4 @@ function wrapPrintedBlock(block: HTMLElement): HTMLElement {
     const wrapper = document.createElement('div');
     wrapper.appendChild(block);
     return wrapper;
-}
-
-/** An embed can show one heading or block of its note, and other views any part of it. */
-function getShownText(
-    text: string,
-    { element, app, sourcePath }: ReadingModeContext
-): string | null {
-    const embed = element.closest(EMBED_SELECTOR);
-    if (!embed && !element.closest(PRINT_SELECTOR)) {
-        return null;
-    }
-    const link = embed?.getAttribute('src');
-    const subpath = link ? parseLinktext(link).subpath : '';
-    if (!subpath) {
-        return text;
-    }
-    const cache = (app as App | undefined)?.metadataCache.getCache(sourcePath);
-    const target = cache ? resolveSubpath(cache, subpath) : null;
-    return target ? text.slice(target.start.offset, target.end?.offset) : null;
 }

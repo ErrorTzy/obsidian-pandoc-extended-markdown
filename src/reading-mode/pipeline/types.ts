@@ -15,6 +15,8 @@ export interface ReadingModeContext {
     sectionInfo: SectionInfo | null;
     sourcePath: string;
     fullSource?: string;
+    /** The source of an element which shows a note at once, and has no section. */
+    shownSource?: string;
     config: ProcessorConfig;
     renderContext: RenderContext;
     counters: DocumentCounters;

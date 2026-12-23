@@ -160,11 +160,11 @@ export const SETTINGS_UI = {
     },
     UNDERLINE: {
         NAME: 'Underline',
-        DESCRIPTION: 'Render text with the `underline` or `ul` class, like `[text]{.underline}`, as underlined in Live Preview.'
+        DESCRIPTION: 'Render text with the `underline` or `ul` class, like `[text]{.underline}`, as underlined in Live Preview and Reading mode.'
     },
     SMALL_CAPS: {
         NAME: 'Small caps',
-        DESCRIPTION: 'Render text with the `smallcaps` class, like `[text]{.smallcaps}`, in small caps in Live Preview.'
+        DESCRIPTION: 'Render text with the `smallcaps` class, like `[text]{.smallcaps}`, in small caps in Live Preview and Reading mode.'
     },
     SMART_DASHES: {
         NAME: 'Smart dashes',

@@ -3,6 +3,7 @@ import { MarkdownRenderChild } from 'obsidian';
 import type { ReadingModeContext } from '../../pipeline/types';
 import type { TableSource } from './tableSource';
 
+import { styleContentOfSource } from '../text-styles/textStyles';
 import { ReadingTableRenderer } from './readingTableRenderer';
 import { RenderedNotes } from './renderedNotes';
 import { createFragmentSource } from './tableSource';
@@ -58,6 +59,7 @@ function renderNote(
     const backReferences = Array.from(item.querySelectorAll(BACK_REFERENCE));
     item.replaceChildren(...Array.from(content.childNodes));
     renderer.processContent(item);
+    styleContentOfSource(item, source.text, context.config);
     renderer.insertBlocks(item, blocks);
     // Like Pandoc, put the way back in the last paragraph, or after another block.
     const lastBlock = item.lastElementChild;

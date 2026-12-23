@@ -9,8 +9,8 @@ It focuses on syntax that is useful while writing notes: fancy lists, definition
 | Feature | Example | What it does |
 | --- | --- | --- |
 | Superscript and subscript | `2^10^`, `H~2~O` | Renders Pandoc-style inline super/subscripts. |
-| Underline | `[text]{.underline}` | Underlines Pandoc's `underline` and `ul` spans in Live Preview. |
-| Small caps | `[text]{.smallcaps}` | Shows Pandoc's `smallcaps` spans in small caps in Live Preview. |
+| Underline | `[text]{.underline}` | Underlines Pandoc's `underline` and `ul` spans in Live Preview and Reading mode. |
+| Small caps | `[text]{.smallcaps}` | Shows Pandoc's `smallcaps` spans in small caps in Live Preview and Reading mode. |
 | Fancy lists | `A.`, `a)`, `iv.`, `#.` | Renders alphabetic, Roman numeral, and hash auto-numbered lists. |
 | Unordered list markers | `-`, `+`, `*` | Keeps `-` as the default round marker, renders `+` as a square, and renders `*` as a hollow round marker. |
 | Definition lists | `Term` followed by `: definition` | Renders Pandoc definition lists in Live Preview and Reading mode. |

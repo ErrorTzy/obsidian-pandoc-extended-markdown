@@ -1,3 +1,5 @@
+import type { PandocTableAttributes } from './types';
+
 /** HTML5 and RDFa attributes which Pandoc's writer keeps without a `data-` prefix. */
 const KNOWN_HTML_ATTRIBUTES = new Set([
     'abbr', 'about', 'accept', 'accept-charset', 'accesskey', 'action', 'allow',
@@ -31,4 +33,27 @@ export function getHtmlAttributeName(name: string): string | null {
     return KNOWN_HTML_ATTRIBUTES.has(name) || name.includes(':') || /^(?:data|aria)-/.test(name)
         ? name
         : `data-${name}`;
+}
+
+/** Set attributes as Pandoc's HTML5 writer does, which ignores repeated ones. */
+export function applyHtmlAttributes(
+    element: HTMLElement,
+    { id, classes, keyValues }: PandocTableAttributes
+): void {
+    if (id) {
+        element.id = id;
+    }
+    const names = Array.from(new Set(classes));
+    if (names.length > 0) {
+        element.className = names.join(' ');
+    }
+    const applied = new Set<string>();
+    keyValues.forEach(([key, value]) => {
+        const name = getHtmlAttributeName(key);
+        if (name === null || applied.has(key)) {
+            return;
+        }
+        applied.add(key);
+        element.setAttribute(name, value);
+    });
 }

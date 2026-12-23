@@ -1,7 +1,4 @@
-import type { InlineSpan } from '../../../shared/textStyles/inlineSpans';
-import type { TextStyle } from '../../../shared/textStyles/textStyles';
-
-import { findStyledSpans } from '../../../shared/textStyles/inlineSpans';
+import type { InlineSpan } from './inlineSpans';
 
 export interface ScriptMatch {
     from: number;
@@ -15,15 +12,14 @@ const DELIMITER_MASK = '\uFFFC';
 const UNESCAPED_SPACE = /(?<!\\)\s/;
 
 /**
- * Find superscripts or subscripts, whose patterns exclude brackets. A script may
- * still contain styled text, as in `H~[2]{.underline}~O`, but not a part of it.
+ * Find superscripts or subscripts in text with the given styled spans. A script may
+ * contain styled text, as in `H~[2]{.underline}~O`, but not a part of it.
  */
 export function findScriptMatches(
     text: string,
     pattern: RegExp,
-    styles: readonly TextStyle[]
+    spans: InlineSpan[]
 ): ScriptMatch[] {
-    const spans = findStyledSpans(text, styles);
     const masked = maskDelimiters(text, spans);
     const matches: ScriptMatch[] = [];
     const matcher = new RegExp(pattern.source, pattern.flags);

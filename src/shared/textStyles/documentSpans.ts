@@ -1,7 +1,7 @@
 /** Locates styled text in a document, or in other text with several blocks. */
 import type { PandocBlockContainer, PandocBlockOptions } from '../tables/blockWalker';
 import type { InlineSpan, InlineSpanKind } from './inlineSpans';
-import type { TextStyle } from './textStyles';
+import type { SpanStyle, TextStyle } from './textStyles';
 
 import { walkPandocBlocks } from '../tables/blockWalker';
 import { createDocumentLines, getRawColumn } from '../tables/documentTables';
@@ -17,9 +17,8 @@ export interface DocumentRange {
  * A span at raw document offsets. Its parts have one range per line, which leave
  * out the quote markers and indentation of the containers around the span.
  */
-export interface DocumentSpan extends DocumentRange {
+export interface DocumentSpan extends DocumentRange, SpanStyle {
     kind: InlineSpanKind;
-    styles: readonly TextStyle[];
     opening: DocumentRange[];
     content: DocumentRange[];
     closing: DocumentRange[];

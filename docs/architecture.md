@@ -35,8 +35,8 @@ The optional Pandoc export backend is a separate desktop-only module. It is not 
 | **Superscript** | `^text^` with escaped spaces | SuperscriptProcessor |
 | **Subscript** | `~text~` with escaped spaces | SubscriptProcessor |
 | **Smart Dashes** | `--` → en dash, `---` → em dash | SmartDashProcessor |
-| **Underline** | `[text]{.underline}`, `[text]{.ul}` (Live Preview only) | createTextStyleDecorations |
-| **Small Caps** | `[text]{.smallcaps}` (Live Preview only) | createTextStyleDecorations |
+| **Underline** | `[text]{.underline}`, `[text]{.ul}` | createTextStyleDecorations, TextStyleProcessor |
+| **Small Caps** | `[text]{.smallcaps}` | createTextStyleDecorations, TextStyleProcessor |
 
 ## Core Architecture
 
@@ -242,7 +242,8 @@ precedence, and rebuilds and maps both sets together.
 - Superscripts and subscripts replace their text with a widget, so `findScriptMatches()`
   lets them contain whole spans, and the widget adds the elements of the styles.
 - Cells and captions of Pandoc tables get these elements in their Markdown for every style
-  in `TableRenderContext.textStyles`. Reading mode does not set it.
+  in `TableRenderContext.textStyles`. Reading mode does not set it, and styles the
+  rendered cell instead, after its other inline syntax.
 
 #### Widgets (`/live-preview/widgets/`)
 
@@ -288,6 +289,7 @@ Reading mode uses a small processor pipeline around rendered preview DOM. The pu
 | **ReadingModePipeline.ts** | Registers processors and runs enabled processors in priority order |
 | **types.ts** | Defines `ReadingModeContext`, `ReadingModeProcessor`, `BlockDomProcessor`, `InlineTextProcessor`, and Obsidian app adapter types |
 | **registry.ts** | Builds the default processor set and shared context |
+| **shownSource.ts** | Reads the source of embeds and printed notes, which have no section info |
 
 `ReadingModeContext` contains the rendered root element, Obsidian post-processor context, preview section and section info, source path, optional full source, processor config, render context, document counters, app adapter, and source lines used for Pandoc list validation.
 
@@ -338,6 +340,29 @@ section of its own. These sections must not reach the other processors.
   which it moves into the open div, and does not look for fences in their cells.
 - Tables which only Obsidian recognizes are left alone.
 
+#### Text Styles (`/reading-mode/features/text-styles/`)
+
+Obsidian renders `[*a* b]{.smallcaps}` as text with brackets around other elements.
+`TextStyleProcessor` replaces the brackets with the elements which Pandoc creates.
+
+| Module | Purpose |
+|--------|---------|
+| **textStyles** | Styles a section, a whole note, or a cell, and marks HTML such as `<span class="smallcaps">` |
+| **sourceSpans** | Finds the spans of a document, and matches them with brackets in rendered text |
+
+- Rendered text does not tell `[a]{.smallcaps}` from `\[a]{.smallcaps}`, and formatting
+  changes attributes such as `k="*v*"`. `getSourceSpans()` therefore lists everything in
+  the source which looks like a span once it is rendered. `matchSourceSpans()` assigns
+  the rendered brackets to it in order, by their letters and digits. Only spans whose
+  text the plugin has replaced, as in references, are matched by their attributes alone.
+- Without a source, as in some views of other plugins, text is styled by its look.
+- Footnotes are in a section of their own, whose text is anywhere in the source.
+- `renderMarkdownFragment()` renders source again for definition lists, native lists, and
+  fenced divs. It writes the elements into the source, so there is nothing to match.
+- These features compare rendered text with source or with other rendered text, which may
+  be styled already. `removeStyleDelimiters()` makes both the same.
+- Fenced div openings keep brackets in their attributes, as Pandoc does.
+
 #### Block/DOM Processors (`/reading-mode/pipeline/processors/`)
 
 | Processor | Priority | Purpose |
@@ -349,6 +374,7 @@ section of its own. These sections must not reach the other processors.
 | **ExtendedListBlockProcessor** | 120 | Preserves existing rendered behavior for hash, fancy, example, and source-backed definition list paragraphs |
 | **InlineTextEngineProcessor** | 300 | Runs registered inline processors through the shared text-node replacement engine |
 | **CustomLabelListProcessor** | 400 | Runs the existing two-pass custom label list processor after other replacements |
+| **TextStyleProcessor** | 450 | Shows underlined text and small caps, after all processors which match their syntax in single text nodes |
 
 Extended ordered-list rendering emits Pandoc-compatible task item content and
 Obsidian task classes. Checkbox inputs carry section-relative source line
@@ -730,7 +756,11 @@ hooks for footnote references and for the syntax of this plugin.
 | **textStyles** | Defines each style with its setting, element, and CSS classes, and reads the styles from the attributes of a span |
 | **inlineSpans** | Reads brackets in the order of Pandoc's reader, and returns styled text with the links, wikilinks, math, and inline notes in it |
 | **documentSpans** | Applies this to every run of inline content which `blockWalker` finds, and maps the result to document offsets per line |
-| **textStyleMarkup** | Writes the elements of the styles into Markdown, plain text, or content which was already rendered |
+| **styleElements** | Creates the elements of a span, with its other attributes on an element around them |
+| **textStyleMarkup** | Writes these elements into Markdown or plain text |
+| **renderedTextStyles** | Puts these elements into rendered content, whose brackets can be in different text nodes |
+| **renderedText** | Tells which text Obsidian shows for a source, and where each character comes from |
+| **scriptMatches** | Finds superscripts and subscripts which contain whole spans, for both modes |
 
 A span can have several styles, which nest in the order of Pandoc. Only enabled styles
 are passed to the parser. `tests/integration/pipeline/pandocTextStyleOracle.spec.ts`
@@ -760,6 +790,7 @@ compares it with the installed Pandoc.
 |---------|---------|----------|
 | **domUtils** | DOM traversal helpers | Reading mode processors and feature implementations |
 | **fragmentRenderer** | Renders source fragments through Obsidian, with the link definitions of their document | Definition lists, native lists, fenced divs |
+| **documentCache** | Keeps what was parsed from the last few documents | tables, text styles, definition lists |
 | **internalFragment** | Marks elements which this plugin renders into, so that its own post-processor skips them | fragmentRenderer, tables |
 
 ## Processing Pipeline Details
@@ -1200,6 +1231,7 @@ async function myAsyncFunction() {
     /inline/            → Inline text processors and replacement engine
   /features/            → Feature-owned parsing, rendering, DOM repair, and source matching
     /tables/            → Tables in sections, embeds, printed notes, definitions, and footnotes
+    /text-styles/       → Underlined text and small caps in rendered content
   /utils/               → DOM utilities
 /views/panels/          → Sidebar panels
 /pandoc/                → Optional desktop-only Pandoc export backend

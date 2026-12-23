@@ -4,6 +4,7 @@ import type { DocumentTable, TableDocument } from '../../../shared/tables/docume
 
 import { createNoteCounter, parseTableDocument } from '../../../shared/tables/documentTables';
 import { createTableOptions } from '../../../shared/utils/tableOptions';
+import { createDocumentCache } from '../../utils/documentCache';
 import {
     PandocDefinitionListBlock,
     findPandocDefinitionListBlocks
@@ -31,9 +32,6 @@ export interface TableSource {
     countPrecedingNotes: (startLine: number) => number;
 }
 
-const CACHE_SIZE = 4;
-const cache: Array<{ configKey: string; source: TableSource }> = [];
-
 /** Whether any kind of table is enabled. */
 export function hasTableSyntax(config: ProcessorConfig): boolean {
     const { pipeTables, simpleTables, multilineTables, gridTables } = createTableOptions(config);
@@ -41,17 +39,7 @@ export function hasTableSyntax(config: ProcessorConfig): boolean {
 }
 
 /** Parse a source text, which the sections of a document share. */
-export function getTableSource(text: string, config: ProcessorConfig): TableSource {
-    const configKey = JSON.stringify(config);
-    const index = cache.findIndex(entry =>
-        entry.source.text === text && entry.configKey === configKey);
-    const [entry] = index < 0
-        ? [{ configKey, source: createTableSource(text, config) }]
-        : cache.splice(index, 1);
-    cache.unshift(entry);
-    cache.length = Math.min(cache.length, CACHE_SIZE);
-    return entry.source;
-}
+export const getTableSource = createDocumentCache(createTableSource);
 
 /** Parse a part of a document, whose content can refer to the rest of it. */
 export function createFragmentSource(

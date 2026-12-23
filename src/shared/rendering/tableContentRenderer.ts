@@ -28,7 +28,7 @@ export interface TableRenderContext {
     /** Number of footnote references before the table. */
     precedingNotes: number;
     transformText: (text: string) => string;
-    /** The styles to show for spans like `[text]{.underline}`. */
+    /** The styles to show for spans like `[text]{.underline}`, unless a hook does it. */
     textStyles?: readonly TextStyle[];
 }
 
@@ -38,7 +38,7 @@ export interface TableContentHooks {
     renderNote?: (label: string | null, number: number) => string;
     createTarget?: () => HTMLElement;
     /** Completes Markdown content after it was placed in its element. */
-    finishContent?: (element: HTMLElement) => void;
+    finishContent?: (element: HTMLElement, source: string) => void;
 }
 
 /** Renders cell and caption Markdown through Obsidian's Markdown renderer. */
@@ -80,7 +80,7 @@ export class TableContentRenderer {
             element.textContent = content.markdown;
             return;
         }
-        this.pending.push(this.renderMarkdown(element, content));
+        this.pending.push(this.renderMarkdown(element, content, source));
     };
 
     private renderTextStyles(source: string, blocks: boolean): string {
@@ -100,7 +100,8 @@ export class TableContentRenderer {
 
     private async renderMarkdown(
         element: HTMLElement,
-        content: PreparedTableContent
+        content: PreparedTableContent,
+        source: string
     ): Promise<void> {
         const { app, sourcePath, linkDefinitions } = this.context;
         if (!app) {
@@ -128,7 +129,7 @@ export class TableContentRenderer {
             nestedElements.forEach((nested, index) =>
                 target.querySelector(`.${CSS_CLASSES.TABLE_NESTED}-${index}`)?.replaceWith(nested));
             element.replaceChildren(...getContentNodes(target, content.inline));
-            this.hooks.finishContent?.(element);
+            this.hooks.finishContent?.(element, source);
             await loaded;
         } catch (error) {
             element.textContent = content.markdown;

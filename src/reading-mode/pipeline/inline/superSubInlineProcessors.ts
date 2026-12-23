@@ -1,5 +1,8 @@
 import { CSS_CLASSES } from '../../../core/constants';
 import { ListPatterns } from '../../../shared/patterns';
+import { findRenderedStyledSpans } from '../../../shared/textStyles/inlineSpans';
+import { findScriptMatches } from '../../../shared/textStyles/scriptMatches';
+import { getEnabledTextStyles } from '../../../shared/textStyles/textStyles';
 import { InlineTextMatch, InlineTextProcessor, ReadingModeContext } from '../types';
 
 abstract class BaseSuperSubInlineProcessor implements InlineTextProcessor {
@@ -11,21 +14,19 @@ abstract class BaseSuperSubInlineProcessor implements InlineTextProcessor {
     abstract className: string;
     abstract isEnabled(context: ReadingModeContext): boolean;
 
-    findMatches(text: string): InlineTextMatch[] {
-        const matches = this.type === 'superscript'
-            ? ListPatterns.findSuperscripts(text)
-            : ListPatterns.findSubscripts(text);
+    findMatches(text: string, _node: Text, { config }: ReadingModeContext): InlineTextMatch[] {
+        const pattern = this.type === 'superscript'
+            ? ListPatterns.SUPERSCRIPT
+            : ListPatterns.SUBSCRIPT;
+        const spans = findRenderedStyledSpans(text, getEnabledTextStyles(config));
 
-        return matches
-            .filter(match => match.index !== undefined)
-            .map(match => ({
-                start: match.index!,
-                end: match.index! + match[0].length,
-                type: this.type,
-                data: {
-                    content: ListPatterns.unescapeSpaces(match[0].slice(1, -1))
-                }
-            }));
+        return findScriptMatches(text, pattern, spans).map(({ from, to, content }) => ({
+            start: from,
+            end: to,
+            type: this.type,
+            // Styled text in the script is still written as its source.
+            data: { content: ListPatterns.unescapeSpaces(content) }
+        }));
     }
 
     createReplacement(match: InlineTextMatch): Node {

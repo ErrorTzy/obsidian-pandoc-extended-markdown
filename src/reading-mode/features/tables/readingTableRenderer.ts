@@ -14,6 +14,7 @@ import { getUsedLinkDefinitions } from '../../../shared/tables/documentTables';
 import { replaceNoteReferences } from '../../../shared/tables/noteReferences';
 import { createInternalFragmentTarget } from '../../utils/internalFragment';
 import { PandocDefinitionListBlock } from '../definition-lists/sourceParser';
+import { styleContentOfSource } from '../text-styles/textStyles';
 import { CellProcessor, createTableCellProcessor } from './cellProcessor';
 import { createPlaceholderSource, findPlaceholder } from './placeholderSource';
 
@@ -122,9 +123,10 @@ export class ReadingTableRenderer {
             {
                 renderNote: this.notes.render,
                 createTarget: createInternalFragmentTarget,
-                finishContent: element => {
+                finishContent: (element, source) => {
                     this.notes.restore(element);
                     this.processContent(element);
+                    styleContentOfSource(element, source, this.context.config);
                     this.markUnresolvedLinks(element);
                 }
             }

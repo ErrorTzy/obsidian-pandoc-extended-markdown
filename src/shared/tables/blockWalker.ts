@@ -83,6 +83,8 @@ export interface PandocBlockVisitor {
     onParagraph?(container: PandocBlockContainer, start: number, end: number): void;
     /** Receives every run of inline content: paragraphs, headings, terms, and verse lines. */
     onInlines?(container: PandocBlockContainer, start: number, end: number): void;
+    /** Receives the lines of a tag which starts a block, and any text between tags on them. */
+    onHtml?(container: PandocBlockContainer, start: number, end: number): void;
     onReference?(container: PandocBlockContainer, start: number, end: number): void;
     onNote?(label: string): void;
 }
@@ -244,7 +246,11 @@ class PandocBlockWalker {
             end++;
         }
         // A tag followed by text on its own line continues as a paragraph.
-        return end < texts.length && />\s*$/.test(texts[end]) ? end + 1 : null;
+        if (end >= texts.length || !/>\s*$/.test(texts[end])) {
+            return null;
+        }
+        this.visitor.onHtml?.(container, index, end);
+        return end + 1;
     }
 
     private readIndentedCode(container: PandocBlockContainer, index: number): number | null {

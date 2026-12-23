@@ -5,7 +5,8 @@ import { getEnabledTextStyles } from '../../../shared/textStyles/textStyles';
 import { ListPatterns } from '../../../shared/patterns';
 import { SuperscriptWidget } from '../../widgets';
 import { getRegionCursorPosition } from '../../../shared/utils/cursorUtils';
-import { findScriptMatches } from '../utils/scriptMatches';
+import { findStyledSpans } from '../../../shared/textStyles/inlineSpans';
+import { findScriptMatches } from '../../../shared/textStyles/scriptMatches';
 
 /**
  * Processes superscript syntax (^text^) in content
@@ -30,7 +31,7 @@ export class SuperscriptProcessor implements InlineProcessor {
         const regionCursorPos = getRegionCursorPosition(context, region);
         
         const styles = getEnabledTextStyles(context.settings);
-        for (const match of findScriptMatches(text, pattern, styles)) {
+        for (const match of findScriptMatches(text, pattern, findStyledSpans(text, styles))) {
             const { from: supStart, to: supEnd } = match;
             const cursorInSup = regionCursorPos >= supStart && regionCursorPos <= supEnd;
             

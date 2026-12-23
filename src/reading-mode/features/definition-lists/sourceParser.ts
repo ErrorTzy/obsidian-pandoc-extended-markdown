@@ -302,7 +302,7 @@ function normalizeIndentedLazyDefinitionMarkers(
 
 export function isStandalonePandocDefinitionList(
     sourceText: string,
-    blocks: PandocDefinitionListBlock[] = findPandocDefinitionListBlocks(sourceText)
+    blocks: readonly PandocDefinitionListBlock[] = findPandocDefinitionListBlocks(sourceText)
 ): boolean {
     if (blocks.length === 0) {
         return false;

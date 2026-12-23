@@ -1,6 +1,6 @@
-import type { PandocTable, PandocTableAttributes, PandocTableCell } from '../tables/types';
+import type { PandocTable, PandocTableCell } from '../tables/types';
 
-import { getHtmlAttributeName } from '../tables/htmlAttributes';
+import { applyHtmlAttributes } from '../tables/htmlAttributes';
 import { getPandocTableCells } from '../tables/types';
 
 export interface PandocTableContent {
@@ -34,7 +34,7 @@ export function renderPandocTable(
 ): HTMLTableElement {
     const element = document.createElement('table');
     if (table.caption) {
-        applyAttributes(element, table.caption.attributes);
+        applyHtmlAttributes(element, table.caption.attributes);
     }
     applyTableWidth(element, table);
 
@@ -51,25 +51,6 @@ export function renderPandocTable(
     appendSection(element, table, 'tbody', table.body, renderContent);
     appendSection(element, table, 'tfoot', table.foot, renderContent);
     return element;
-}
-
-function applyAttributes(element: HTMLElement, attributes: PandocTableAttributes): void {
-    if (attributes.id) {
-        element.id = attributes.id;
-    }
-    const classes = Array.from(new Set(attributes.classes));
-    if (classes.length > 0) {
-        element.className = classes.join(' ');
-    }
-    const applied = new Set<string>();
-    attributes.keyValues.forEach(([key, value]) => {
-        const name = getHtmlAttributeName(key);
-        if (name === null || applied.has(key)) {
-            return;
-        }
-        applied.add(key);
-        element.setAttribute(name, value);
-    });
 }
 
 /** A table narrower than the page gets a total width unless the author set a style. */

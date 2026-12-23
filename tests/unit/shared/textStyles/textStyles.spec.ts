@@ -1,17 +1,21 @@
-import { findInlineSpans, getAttributedInlineEnd } from '../../../../src/shared/textStyles/inlineSpans';
+import {
+    findInlineSpans,
+    getAttributedInlineEnd,
+    removeStyleDelimiters
+} from '../../../../src/shared/textStyles/inlineSpans';
 import {
     appendStyledText,
     renderBlockTextStyles,
-    renderInlineTextStyles,
-    styleRenderedContent
+    renderInlineTextStyles
 } from '../../../../src/shared/textStyles/textStyleMarkup';
+import { styleRenderedContent } from '../../../../src/shared/textStyles/renderedTextStyles';
 import { getEnabledTextStyles, TEXT_STYLES } from '../../../../src/shared/textStyles/textStyles';
 import { normalizeSettings } from '../../../../src/shared/types/settingsTypes';
 import { ALL_TABLE_OPTIONS } from '../../../fixtures/pandocTables';
 import { describeStyledText, findSpans } from '../../../fixtures/textStyles';
 
 const U = '<u class="pem-underline">';
-const S = '<span class="pem-smallcaps">';
+const S = '<span class="smallcaps pem-smallcaps">';
 
 function getKinds(text: string): string[] {
     return findInlineSpans(text, TEXT_STYLES).map(({ kind, from, to }) => `${kind} ${text.slice(from, to)}`);
@@ -105,6 +109,13 @@ describe('styled markup', () => {
             .toBe(`a ${U}b ${S}c</span> \`[d]{.ul}\`</u> ${U}${S}e</span></u>`);
     });
 
+    it('writes other attributes to an element around the styles', () => {
+        expect(renderInlineTextStyles(
+            '[a]{.smallcaps #i .x k="\\"&" onclick="b" title="t"} [b]{.y .mark .x .kbd .z .smallcaps}', TEXT_STYLES))
+            .toBe(`<span id="i" class="x" data-k="&quot;&amp;" title="t">${S}a</span></span> ` +
+                `<mark class="z x"><kbd>${S}b</span></kbd></mark>`);
+    });
+
     it('writes blocks as HTML', () => {
         expect(renderBlockTextStyles(
             '- [a\n  b]{.ul} [d]{.smallcaps}\n\n```\n[c]{.ul}\n```', ALL_TABLE_OPTIONS, TEXT_STYLES))
@@ -126,11 +137,18 @@ describe('styled markup', () => {
         ['[one <strong>two</strong>]{.underline} x', `${U}one <strong>two</strong></u> x`],
         ['[<em>a</em> <code>]{.ul}</code>]{.ul}', `${U}<em>a</em> <code>]{.ul}</code></u>`],
         ['[a [b]{.ul} c]{.ul}', `${U}a ${U}b</u> c</u>`],
+        ['[[b]{.smallcaps}]{.smallcaps}', `${S}${S}b</span></span>`],
+        ['[<em>a</em>]{.ul}', `${U}<em>a</em></u>`],
+        ['<em>[a</em> b]{.ul}', `${U}<em>a</em> b</u>`],
+        ['[a]{.ul <a class="tag" href="#i">#i</a>}', `<span id="i">${U}a</u></span>`],
+        ['[<a class="internal-link">a</a>]{.ul} <a class="internal-link">b</a>{.ul}',
+            `${U}<a class="internal-link">a</a></u> <a class="internal-link">b</a>{.ul}`],
         ['[a [b]{.smallcaps} <em>c]{.ul</em>}', `${U}a ${S}b</span> <em>c</em></u>`],
         ['[a]{style="font-variant:small-caps"}', `${S}a</span>`],
         ['[<em>a</em> b]{.ul .smallcaps}', `${U}${S}<em>a</em> b</span></u>`],
         ['<code>[a]{.ul}</code> [b] {.ul}', '<code>[a]{.ul}</code> [b] {.ul}'],
-        ['a[]{.ul}b', 'ab'],
+        // Like Pandoc, which keeps spans without text.
+        ['a[]{.ul}b', `a${U}</u>b`],
         // Styled text cannot continue in another block.
         ['<p>[a</p><p>b]{.ul} [c]{.ul}</p>', `<p>[a</p><p>b]{.ul} ${U}c</u></p>`],
         ['<ul><li>[a <ul><li>b]{.ul}</li></ul>c]{.ul}</li></ul>',
@@ -142,7 +160,7 @@ describe('styled markup', () => {
         element.innerHTML = html;
         styleRenderedContent(element, TEXT_STYLES);
 
-        expect(element.innerHTML.replace(/<(\w+)[^>]*><\/\1>/g, '')).toBe(expected);
+        expect(element.innerHTML).toBe(expected);
     });
 });
 
@@ -161,5 +179,18 @@ describe('enabled styles', () => {
 
         expect(spans.map(({ from, styles }) => ({ from, styles })))
             .toEqual([{ from: 3, styles: ['smallcaps'] }]);
+    });
+});
+
+describe('removeStyleDelimiters', () => {
+    it.each([
+        ['a [b]{.smallcaps} c', 'a b c'],
+        ['[a [b]{.ul} c]{.smallcaps #i}[ d ]{.ul}', 'a b cd'],
+        ['[[a]{.ul}]{.ul}', 'a'],
+        ['x []{.ul}y [ ]{.smallcaps}z', 'x y z'],
+        ['[a]{.x} [b] {.ul}', '[a]{.x} [b] {.ul}'],
+        ['', '']
+    ])('leaves the text of %j', (text, expected) => {
+        expect(removeStyleDelimiters(text)).toBe(expected);
     });
 });

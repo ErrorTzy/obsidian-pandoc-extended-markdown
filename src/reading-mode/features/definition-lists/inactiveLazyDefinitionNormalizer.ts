@@ -102,30 +102,33 @@ export function replaceLazyContainerDefinition(
 export function restoreInactiveLazyDefinitions(
     root: HTMLElement,
     sourceText: string,
-    inactiveBlocks: PandocDefinitionListBlock[]
+    inactiveBlocks: readonly PandocDefinitionListBlock[]
 ): void {
+    const lists = root.querySelectorAll<HTMLElement>(`dl.${LAZY_CONTAINER_DEFINITION_CLASS}`);
+    if (lists.length === 0) {
+        return;
+    }
     const normalizedSource = normalizeCandidateText(sourceText);
     const inactiveBlockKeys = new Set(inactiveBlocks.map(getDefinitionBlockKey));
-    root.querySelectorAll<HTMLElement>(`dl.${LAZY_CONTAINER_DEFINITION_CLASS}`)
-        .forEach(list => {
-            const restoration = lazyDefinitionRestorations.get(list);
-            if (!restoration || !list.parentNode ||
-                !inactiveBlockKeys.has(restoration.blockKey) ||
-                !restoration.requiredTexts.every(text => normalizedSource.includes(text)) ||
-                restoration.trailing.some(({ parent }) =>
-                    !root.contains(parent) && parent !== root
-                )) {
-                return;
-            }
-            list.replaceWith(restoration.term);
-            restoration.trailing.forEach(({ node, parent, nextSibling }) => {
-                parent.insertBefore(
-                    node,
-                    nextSibling?.parentNode === parent ? nextSibling : null
-                );
-            });
-            lazyDefinitionRestorations.delete(list);
+    lists.forEach(list => {
+        const restoration = lazyDefinitionRestorations.get(list);
+        if (!restoration || !list.parentNode ||
+            !inactiveBlockKeys.has(restoration.blockKey) ||
+            !restoration.requiredTexts.every(text => normalizedSource.includes(text)) ||
+            restoration.trailing.some(({ parent }) =>
+                !root.contains(parent) && parent !== root
+            )) {
+            return;
+        }
+        list.replaceWith(restoration.term);
+        restoration.trailing.forEach(({ node, parent, nextSibling }) => {
+            parent.insertBefore(
+                node,
+                nextSibling?.parentNode === parent ? nextSibling : null
+            );
         });
+        lazyDefinitionRestorations.delete(list);
+    });
 }
 
 function getDefinitionBlockKey(block: PandocDefinitionListBlock): string {
@@ -138,7 +141,7 @@ function getDefinitionBlockKey(block: PandocDefinitionListBlock): string {
 
 export function normalizeInactiveLazyDefinitions(
     root: HTMLElement,
-    blocks: PandocDefinitionListBlock[],
+    blocks: readonly PandocDefinitionListBlock[],
     renderBlock: (block: PandocDefinitionListBlock) => HTMLElement,
     usedCandidates: Set<HTMLElement>
 ): void {
@@ -358,7 +361,7 @@ function splitInactiveLazyDefinitionList(
 
 function restoreInactiveLazySplitMarkers(
     root: HTMLElement,
-    blocks: PandocDefinitionListBlock[]
+    blocks: readonly PandocDefinitionListBlock[]
 ): void {
     const activeBlocks = new Map(blocks.map(block => [getDefinitionBlockKey(block), block]));
     root.querySelectorAll<HTMLElement>(`.${INACTIVE_LAZY_TERM_CLASS}`)

@@ -5,7 +5,8 @@ import { getEnabledTextStyles } from '../../../shared/textStyles/textStyles';
 import { ListPatterns } from '../../../shared/patterns';
 import { SubscriptWidget } from '../../widgets';
 import { getRegionCursorPosition } from '../../../shared/utils/cursorUtils';
-import { findScriptMatches } from '../utils/scriptMatches';
+import { findStyledSpans } from '../../../shared/textStyles/inlineSpans';
+import { findScriptMatches } from '../../../shared/textStyles/scriptMatches';
 
 /**
  * Processes subscript syntax (~text~) in content
@@ -29,7 +30,7 @@ export class SubscriptProcessor implements InlineProcessor {
         const regionCursorPos = getRegionCursorPosition(context, region);
         
         const styles = getEnabledTextStyles(context.settings);
-        for (const match of findScriptMatches(text, pattern, styles)) {
+        for (const match of findScriptMatches(text, pattern, findStyledSpans(text, styles))) {
             const { from: subStart, to: subEnd } = match;
             const cursorInSub = regionCursorPos >= subStart && regionCursorPos <= subEnd;
             const isPartOfDoubleTilde = this.isTouchingTilde(text, region, context, subStart, subEnd);

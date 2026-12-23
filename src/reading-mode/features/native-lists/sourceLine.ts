@@ -17,6 +17,8 @@ import {
     stripBlockQuoteDepth
 } from '../../../shared/utils/pandocBlockBoundaries';
 
+import { removeStyleDelimiters } from '../../../shared/textStyles/inlineSpans';
+
 export type NativeListKind = 'ul' | 'ol';
 
 export interface ParsedNativeListLine {
@@ -288,7 +290,7 @@ function stripMarkdownEmphasis(text: string): string {
 }
 
 export function normalizeNativeListText(text: string): string {
-    return text.replace(/\s+/g, ' ').trim();
+    return removeStyleDelimiters(text).replace(/\s+/g, ' ').trim();
 }
 
 export function rewriteIndentedBacktickCodeSpans(lines: string[]): string[] {

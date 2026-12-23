@@ -9,8 +9,11 @@ export interface ReadingModeCase {
     settings?: Record<string, boolean>;
 }
 
+/** Describes an element in Obsidian, so it must not refer to anything outside of it. */
+export type StructureDescriber = (root: Element) => string[];
+
 export interface RenderedCase {
-    /** Descriptions of the tables after each step. */
+    /** Descriptions of the note after each step. */
     steps: string[][];
     /** Descriptions after rendering the last version from scratch. */
     rerendered: string[];
@@ -23,10 +26,13 @@ const PANDOC_ARGS = [
 ];
 
 /**
- * Show notes in reading mode, and describe their tables. All notes are shown by one
- * script, which is much faster than one command for each step.
+ * Show notes in reading mode, and describe them. All notes are shown by one script,
+ * which is much faster than one command for each step.
  */
-export async function renderInReadingMode(cases: ReadingModeCase[]): Promise<RenderedCase[]> {
+export async function renderInReadingMode(
+    cases: ReadingModeCase[],
+    describe: StructureDescriber = describeTables
+): Promise<RenderedCase[]> {
     return browser.executeAsync((
         inputs: ReadingModeCase[],
         describeSource: string,
@@ -86,25 +92,25 @@ export async function renderInReadingMode(cases: ReadingModeCase[]): Promise<Ren
             console.error = error;
             done(results);
         })();
-    }, cases, describeTables.toString()) as Promise<RenderedCase[]>;
+    }, cases, describe.toString()) as Promise<RenderedCase[]>;
 }
 
-/** Describe the tables which the installed Pandoc makes of each text. */
-export async function renderWithPandoc(texts: string[]): Promise<string[][]> {
+/** Describe what the installed Pandoc makes of each text. */
+export async function renderWithPandoc(
+    texts: string[],
+    describe: StructureDescriber = describeTables
+): Promise<string[][]> {
     const documents = texts.map(text =>
-        // Curly quotes are text of the `smart` extension, which is not about tables.
+        // Curly quotes are text of the `smart` extension, which Obsidian does not have.
         renderPandocHtml(text, PANDOC_ARGS).replace(/[‘’]/g, '\''));
     return browser.execute((inputs: string[], describeSource: string) => {
         const describe = new Function(`return (${describeSource})`)() as (root: Element) => string[];
         return inputs.map(html =>
             describe(new DOMParser().parseFromString(html, 'text/html').body));
-    }, documents, describeTables.toString()) as Promise<string[][]>;
+    }, documents, describe.toString()) as Promise<string[][]>;
 }
 
-/**
- * Describe every outermost table: the blocks which contain it, and its complete DOM.
- * This runs in Obsidian, so it must not refer to anything outside of it.
- */
+/** Describe every outermost table: the blocks which contain it, and its complete DOM. */
 function describeTables(root: Element): string[] {
     const containers = ['UL', 'OL', 'LI', 'BLOCKQUOTE', 'DL', 'DD', 'SECTION'];
     const describeContainer = (element: Element): string[] => {

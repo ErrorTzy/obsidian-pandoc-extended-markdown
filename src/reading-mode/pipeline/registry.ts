@@ -9,6 +9,7 @@ import { ExtendedListBlockProcessor } from './processors/extendedListBlockProces
 import { FencedDivBlockProcessor } from './processors/fencedDivBlockProcessor';
 import { InlineTextEngineProcessor } from './processors/inlineTextProcessor';
 import { NativeListSpacingProcessor } from './processors/nativeListSpacingProcessor';
+import { TextStyleProcessor } from './processors/textStyleProcessor';
 import { UnorderedListMarkerProcessor } from './processors/unorderedListMarkerProcessor';
 import { ReadingModeContext } from './types';
 
@@ -22,6 +23,7 @@ export function createDefaultReadingModePipeline(): ReadingModePipeline {
     pipeline.registerProcessor(new ExtendedListBlockProcessor());
     pipeline.registerProcessor(new InlineTextEngineProcessor(createInlineProcessors()));
     pipeline.registerProcessor(new CustomLabelListProcessor());
+    pipeline.registerProcessor(new TextStyleProcessor());
 
     return pipeline;
 }

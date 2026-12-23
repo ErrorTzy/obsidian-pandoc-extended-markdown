@@ -1,4 +1,5 @@
 import { isFencedDivClosing } from '../../../live-preview/pipeline/structural/fencedDiv/parser';
+import { removeStyleDelimiters } from '../../../shared/textStyles/inlineSpans';
 import { parsePandocListMarker } from '../../../shared/utils/pandocListMarkers';
 
 import { getCandidateBlock, getTextWithLineBreaks, removeTrailingFencedDivClosing } from './candidateDom';
@@ -141,7 +142,7 @@ function findSourceClosing(capture: CapturedListClosing, state: SourceOpeningSta
 }
 
 function comparableWords(text: string): string {
-    return (text.normalize('NFC').match(/[\p{L}\p{N}_]+/gu) ?? []).join('\n');
+    return (removeStyleDelimiters(text).normalize('NFC').match(/[\p{L}\p{N}_]+/gu) ?? []).join('\n');
 }
 
 function splitListPrefix(block: Element, list: Element, lastItem: Element): Element {

@@ -4,11 +4,11 @@
  * span takes precedence over emphasis, citations, and links, while code, math,
  * raw HTML, and raw TeX hide the brackets within them.
  */
-import type { TextStyle } from './textStyles';
+import type { SpanStyle, TextStyle } from './textStyles';
 
 import { readInlineChunk } from '../tables/inlineChunks';
 import { parseTableAttributes } from '../tables/tableAttributes';
-import { getTextStyles, mayContainStyledText } from './textStyles';
+import { getSpanStyle, mayContainStyledText, TEXT_STYLES } from './textStyles';
 
 /**
  * Links are only reported if they are within styled text or contain some, and
@@ -17,10 +17,9 @@ import { getTextStyles, mayContainStyledText } from './textStyles';
  */
 export type InlineSpanKind = 'styled' | 'link' | 'wikilink' | 'math' | 'note';
 
-export interface InlineSpan {
+/** Only styled text has any styles or attributes. */
+export interface InlineSpan extends SpanStyle {
     kind: InlineSpanKind;
-    /** The styles of styled text, from the outermost to the innermost. */
-    styles: readonly TextStyle[];
     from: number;
     /** The shown text, without the delimiters and the whitespace next to them. */
     contentFrom: number;
@@ -45,7 +44,7 @@ interface LinkTarget {
 const AUTOLINK = /^<(?:https?|ftps?|file|mailto|obsidian|doi|tel|data):[^\s<>]*>/i;
 /** Elements whose content Pandoc keeps as it is, and processing instructions. */
 const VERBATIM_HTML = /^(?:<(pre|script|textarea)\b[^>]*>[\s\S]*?<\/\1\s*>|<\?[\s\S]*?\?>)/i;
-const WIKILINK = /^\[\[[^[\]|\n]+(\|)?[^[\]\n]*\]\]/;
+export const WIKILINK = /^\[\[[^[\]|\n]+(\|)?[^[\]\n]*\]\]/;
 const CITATION_KEY = /(?:^|[^\p{L}\p{N}\\])@(?:[\p{L}\p{N}_*]|\{[^\s{}]+\})/u;
 const LINK_TITLE = /^\s+(?:"[\s\S]*?"|'[\s\S]*?')\s*\)/;
 
@@ -75,6 +74,30 @@ export function findRenderedStyledSpans(
 /** Return the offset after a bracketed span, link, or image with attributes of its own. */
 export function getAttributedInlineEnd(text: string, offset: number): number | null {
     return new InlineSpanScanner(text, true, []).getAttributedInlineEnd(offset);
+}
+
+/**
+ * Remove what is not shown of styled text, so that rendered text compares equal to
+ * itself before it was styled, whichever styles are enabled.
+ */
+export function removeStyleDelimiters(text: string): string {
+    const removed = findRenderedStyledSpans(text, TEXT_STYLES)
+        .flatMap(({ from, contentFrom, contentTo, to }) => [[from, contentFrom], [contentTo, to]])
+        .sort(([left], [right]) => left - right);
+    // This can be a whole note, so its text is only copied once.
+    const shown = removed.map(([from], index) =>
+        text.slice(index > 0 ? removed[index - 1][1] : 0, from));
+    return shown.join('') + text.slice(removed[removed.length - 1]?.[1] ?? 0);
+}
+
+/** Return the offset after the brackets which open at an offset. */
+export function getBracketEnd(text: string, offset: number): number | null {
+    return new InlineSpanScanner(text, true, []).getBracketEnd(offset, text.length);
+}
+
+/** Return the offset after the `(destination "title")` which starts at an offset. */
+export function getLinkTargetEnd(text: string, offset: number): number | null {
+    return new InlineSpanScanner(text, true, []).readLinkTarget(offset, text.length)?.end ?? null;
 }
 
 class InlineSpanScanner {
@@ -159,15 +182,13 @@ class InlineSpanScanner {
         }
         const attributes = isImage ? null : parseTableAttributes(text, end);
         if (attributes && attributes.end <= to) {
-            const styles = getTextStyles(attributes.attributes)
-                .filter(style => this.styles.includes(style));
-            const isStyled = styles.length > 0;
-            if (isStyled) {
-                this.addSpan('styled', from, from + 1, end - 1, attributes.end, context, { styles });
+            const style = getSpanStyle(attributes.attributes, this.styles);
+            if (style) {
+                this.addSpan('styled', from, from + 1, end - 1, attributes.end, context, style);
             }
             this.scanRange(from + 1, end - 1, {
                 ...context,
-                inStyledText: context.inStyledText || isStyled
+                inStyledText: context.inStyledText || style !== null
             });
             return attributes.end;
         }
@@ -220,7 +241,7 @@ class InlineSpanScanner {
     }
 
     /** Return the offset after the bracket which closes the one at an offset. */
-    private getBracketEnd(from: number, to: number): number | null {
+    getBracketEnd(from: number, to: number): number | null {
         let depth = 0;
         for (let offset = from; offset < to;) {
             const character = this.text[offset];
@@ -257,7 +278,7 @@ class InlineSpanScanner {
     }
 
     /** Read the `(destination "title")` of an inline link. */
-    private readLinkTarget(from: number, to: number): LinkTarget | null {
+    readLinkTarget(from: number, to: number): LinkTarget | null {
         const { text } = this;
         if (text[from] !== '(') {
             return null;
@@ -295,24 +316,35 @@ class InlineSpanScanner {
         contentTo: number,
         to: number,
         { inLink }: InlineContext,
-        { styles = [], target }: Partial<Pick<InlineSpan, 'styles' | 'target'>> = {}
+        { styles = [], attributes, target }: Partial<SpanStyle & Pick<InlineSpan, 'target'>> = {}
     ): void {
-        const content = this.text.slice(contentFrom, contentTo);
-        const leading = content.length - content.trimStart().length;
-        // An escaped space is a character, so it is not trimmed.
-        const trailing = content.match(/(?:^|[^\\\s])(\s+)$/)?.[1].length ?? 0;
-        const isBlank = content.trim() === '';
         this.spans.push({
             kind,
             styles,
+            attributes,
             from,
-            contentFrom: isBlank ? contentTo : contentFrom + leading,
-            contentTo: isBlank ? contentTo : contentTo - trailing,
+            ...trimContent(this.text, contentFrom, contentTo),
             to,
             inLink,
             target
         });
     }
+}
+
+/** Leave out the whitespace at both ends of the content of a span. */
+function trimContent(
+    text: string,
+    from: number,
+    to: number
+): Pick<InlineSpan, 'contentFrom' | 'contentTo'> {
+    const content = text.slice(from, to);
+    if (content.trim() === '') {
+        return { contentFrom: to, contentTo: to };
+    }
+    const leading = content.length - content.trimStart().length;
+    // An escaped space is a character, so it is not trimmed.
+    const trailing = content.match(/(?:^|[^\\\s])(\s+)$/)?.[1].length ?? 0;
+    return { contentFrom: from + leading, contentTo: to - trailing };
 }
 
 /** Every part of a citation has a key, as in `[see @one; @two, p. 3]`. */

@@ -1,5 +1,7 @@
 import { execFileSync } from 'child_process';
 
+import { renderInlineTextStyles } from '../../../src/shared/textStyles/textStyleMarkup';
+import { TEXT_STYLES } from '../../../src/shared/textStyles/textStyles';
 import { describeHtmlStyledText, describeStyledText } from '../../fixtures/textStyles';
 
 function hasPandoc(): boolean {
@@ -123,6 +125,31 @@ const ATTRIBUTE_VALUES = [
     '[a]{.smallcaps k="\\ x"}', '[a]{.smallcaps k=" }"}'
 ];
 
+const OTHER_ATTRIBUTES = [
+    '#i', '.x', '.x .y', '.x .x', '#i #j', 'id=i', '#i .x .y k="v w" title="t"', 'k=v k=w', 'k="<&\\"\'>"',
+    'style="color:red"', '-', 'width=1', 'data-x=1', 'lang=en', 'role=note', 'href=u', 'k:l=1',
+    '.mark', '.kbd #i .x', '.x .dfn .y .z', '.mark .x .kbd .y', '.kbd .kbd k=v', '.underline .x'
+].map(attributes => `[a]{${attributes} .smallcaps}`);
+
+/** The elements of the only paragraph, without the classes of this plugin. */
+function normalizeHtml(html: string): string {
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    const paragraph = container.querySelector('p') ?? container;
+    paragraph.querySelectorAll('*').forEach(element => {
+        const classes = Array.from(element.classList).filter(name => !name.startsWith('pem-'));
+        const attributes = Array.from(element.attributes).filter(({ name }) => name !== 'class')
+            .map(({ name, value }): [string, string] => [name, value])
+            .sort(([left], [right]) => left < right ? -1 : 1);
+        Array.from(element.attributes).forEach(({ name }) => element.removeAttribute(name));
+        attributes.forEach(([name, value]) => element.setAttribute(name, value));
+        if (classes.length > 0) {
+            element.setAttribute('class', classes.join(' '));
+        }
+    });
+    return paragraph.innerHTML;
+}
+
 // Pandoc is an optional development oracle, never a runtime dependency.
 const oracleDescribe = hasPandoc() ? describe : describe.skip;
 
@@ -134,6 +161,13 @@ oracleDescribe('styled text against installed Pandoc', () => {
         expect(describeStyledText(markdown).sort())
             .toEqual(describeHtmlStyledText(convertWithPandoc(markdown)).sort());
     });
+
+    it.each([...OTHER_ATTRIBUTES, ...COMBINED_STYLES.filter(markdown => !/[>^`]/.test(markdown))])(
+        'creates the elements of %j', markdown => {
+            expect(normalizeHtml(renderInlineTextStyles(markdown, TEXT_STYLES)))
+                .toBe(normalizeHtml(convertWithPandoc(markdown)));
+        }
+    );
 
     it('nests the styles of a span in the order of Pandoc', () => {
         const markdown = '[a]{.ul style="font-variant:small-caps"} [b]{.smallcaps .underline}';

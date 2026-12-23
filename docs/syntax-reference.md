@@ -40,7 +40,7 @@ P~a\ cat~
 <span class="underline">HTML span</span> and <span class="smallcaps">HTML span</span>
 ```
 
-In Live Preview, bracketed spans with these classes render as in Pandoc's own output. The source appears while the cursor touches the span. Reading mode does not render this syntax yet.
+In Live Preview and Reading mode, bracketed spans with these classes render as in Pandoc's own output. In Live Preview, the source appears while the cursor touches the span. In Reading mode, the elements have the same structure and attributes as in Pandoc's HTML, except that `on…` attributes such as `onclick` are left out.
 
 - Class names are case-sensitive, and there is no space between `]` and `{`.
 - The `style` attribute only works for small caps, and only without other declarations.
@@ -51,6 +51,13 @@ In Live Preview, bracketed spans with these classes render as in Pandoc's own ou
 - `![text]{.underline}` and `[one][two]{.underline}` are not underlined, because Pandoc reads them as an image and a reference link.
 
 Where Obsidian and Pandoc disagree about the document, Live Preview follows Obsidian. Markdown inside HTML elements stays as source, and an unclosed code fence hides the rest of the note. In callouts and in the cells of Obsidian's own pipe tables, a backslash before `[` does not prevent a style.
+
+Reading mode starts from what Obsidian rendered, which leads to other differences from Pandoc:
+
+- A span with a single escaped bracket, such as `[a\] b]{.smallcaps}`, stays as text.
+- In `*a [b*]{.smallcaps}`, Obsidian reads the asterisks as emphasis, although one of them is in the span. Its text is then in small caps and in italics.
+- `[[Page]]{.smallcaps}` puts the wikilink in small caps.
+- Classes on links and code, such as `[a](url){.smallcaps}`, are not applied, and their attributes stay visible.
 
 ## Fancy Lists
 
@@ -309,8 +316,8 @@ The plugin adds these commands:
 | Distinct unordered list markers | On | Gives `+` and `*` separate rendered marker styles. |
 | Superscript | On | Enables `^text^`. |
 | Subscript | On | Enables `~text~`. |
-| Underline | On | Enables `[text]{.underline}` and `[text]{.ul}` in Live Preview. |
-| Small caps | On | Enables `[text]{.smallcaps}` in Live Preview. |
+| Underline | On | Enables `[text]{.underline}` and `[text]{.ul}` in Live Preview and Reading mode. |
+| Small caps | On | Enables `[text]{.smallcaps}` in Live Preview and Reading mode. |
 | Custom label lists | On | Enables plugin-specific `{::LABEL}` lists and references. |
 | Auto-renumber lists | On | Renumbers affected ordered/fancy list items after insertion. |
 | Cycle unordered list markers | On | Chooses `-`, `+`, or `*` by depth on indent/outdent. |

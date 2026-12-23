@@ -6,6 +6,7 @@ import { ProcessorConfig } from '../../../shared/types/processorConfig';
 
 import { ReadingModeRenderer, RenderContext } from '../extended-lists/lineRenderer';
 import { ReadingModeContext } from '../../pipeline/types';
+import { createDocumentCache } from '../../utils/documentCache';
 import {
     containsCompleteDefinitionBlockCandidateText,
     extractDroppedDefinitionTerm,
@@ -41,8 +42,8 @@ import {
 } from './sourceRenderer';
 
 interface DefinitionBlockSets {
-    active: PandocDefinitionListBlock[];
-    inactiveLazy: PandocDefinitionListBlock[];
+    readonly active: readonly Readonly<PandocDefinitionListBlock>[];
+    readonly inactiveLazy: readonly Readonly<PandocDefinitionListBlock>[];
 }
 
 // Public orchestration: prefer source-backed reconstruction when source is available.
@@ -151,19 +152,15 @@ function normalizePreparedDefinitionLists(
     });
 }
 
-function getDefinitionBlockSets(
-    sourceText: string,
-    config: ProcessorConfig
-): DefinitionBlockSets {
-    return {
-        active: findPandocDefinitionListBlocks(sourceText, config),
-        inactiveLazy: config.enableListsWithoutPrecedingBlankline
-            ? findPandocDefinitionListBlocks(sourceText, {
-                enableListsWithoutPrecedingBlankline: false
-            }).filter(block => block.joinsLazyContainer)
-            : []
-    };
-}
+/** Cached, because every change of the rendered content asks for the same blocks again. */
+const getDefinitionBlockSets = createDocumentCache((sourceText, config): DefinitionBlockSets => ({
+    active: findPandocDefinitionListBlocks(sourceText, config),
+    inactiveLazy: config.enableListsWithoutPrecedingBlankline
+        ? findPandocDefinitionListBlocks(sourceText, {
+            enableListsWithoutPrecedingBlankline: false
+        }).filter(block => block.joinsLazyContainer)
+        : []
+}));
 
 async function renderDefinitionBlocksWithHost(
     blocks: DefinitionBlockSets,

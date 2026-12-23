@@ -2,6 +2,10 @@ import { App, MarkdownRenderChild, MarkdownRenderer } from 'obsidian';
 
 import { getPandocContainerContent } from '../../shared/utils/pandocListMarkers';
 import { ListBlockValidator } from '../../shared/utils/listBlockValidator';
+import { createTableOptions } from '../../shared/utils/tableOptions';
+import { renderBlockTextStyles } from '../../shared/textStyles/textStyleMarkup';
+import { getEnabledTextStyles } from '../../shared/textStyles/textStyles';
+import { markSmallCapsElements } from '../features/text-styles/textStyles';
 import { readFullSourceText } from '../pipeline/sourceText';
 import { ReadingModeContext } from '../pipeline/types';
 import { markInternalMarkdownFragment } from './internalFragment';
@@ -24,10 +28,13 @@ export async function renderMarkdownFragment(
         documentReferences.set(context, references);
     }
     const definitions = await references;
+    const styled = renderBlockTextStyles(
+        source, createTableOptions(context.config), getEnabledTextStyles(context.config));
     // Document definitions come first, retaining normal first-definition wins
     // behavior even when the fragment contains a later duplicate definition.
-    const sourceWithContext = definitions ? `${definitions}\n\n${source}` : source;
+    const sourceWithContext = definitions ? `${definitions}\n\n${styled}` : styled;
     await MarkdownRenderer.render(context.app as App, sourceWithContext, target, context.sourcePath, child);
+    markSmallCapsElements(target, context.config);
 }
 
 async function prepareDocumentReferences(context: ReadingModeContext): Promise<string> {

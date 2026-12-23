@@ -1,5 +1,6 @@
 import { CSS_CLASSES } from '../../../core/constants';
 
+import { removeStyleDelimiters } from '../../../shared/textStyles/inlineSpans';
 import type { PandocDefinitionListBlock } from './sourceParser';
 
 export interface DefinitionDomSignature {
@@ -84,7 +85,7 @@ export function isDefinitionBlockContentElement(element: HTMLElement): boolean {
 }
 
 export function normalizeCandidateText(text: string): string {
-    return text.replace(/\s+/g, ' ').trim();
+    return removeStyleDelimiters(text).replace(/\s+/g, ' ').trim();
 }
 
 function getComparableElementText(element: Element): string {

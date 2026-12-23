@@ -30,6 +30,8 @@ export interface ProcessorConfig {
     enableSuperSubscripts?: boolean;
     enableSuperscript?: boolean;
     enableSubscript?: boolean;
+    enableUnderline?: boolean;
+    enableSmallCaps?: boolean;
     enableSmartDashes?: boolean;
     enablePipeTables?: boolean;
     enableSimpleTables?: boolean;
@@ -63,6 +65,8 @@ export function createProcessorConfig(
             || isSyntaxFeatureEnabled(pluginSettings, 'enableSubscript'),
         enableSuperscript: isSyntaxFeatureEnabled(pluginSettings, 'enableSuperscript'),
         enableSubscript: isSyntaxFeatureEnabled(pluginSettings, 'enableSubscript'),
+        enableUnderline: isSyntaxFeatureEnabled(pluginSettings, 'enableUnderline'),
+        enableSmallCaps: isSyntaxFeatureEnabled(pluginSettings, 'enableSmallCaps'),
         enableSmartDashes: isSyntaxFeatureEnabled(pluginSettings, 'enableSmartDashes'),
         enablePipeTables: isSyntaxFeatureEnabled(pluginSettings, 'enablePipeTables'),
         enableSimpleTables: isSyntaxFeatureEnabled(pluginSettings, 'enableSimpleTables'),
