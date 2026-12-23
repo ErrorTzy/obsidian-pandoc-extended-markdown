@@ -81,6 +81,8 @@ const CONTINUATION_COLUMNS = 4;
 export interface PandocBlockVisitor {
     onTable?(container: PandocBlockContainer, table: PandocTable): void;
     onParagraph?(container: PandocBlockContainer, start: number, end: number): void;
+    /** Receives every run of inline content: paragraphs, headings, terms, and verse lines. */
+    onInlines?(container: PandocBlockContainer, start: number, end: number): void;
     onReference?(container: PandocBlockContainer, start: number, end: number): void;
     onNote?(label: string): void;
 }
@@ -147,6 +149,7 @@ class PandocBlockWalker {
         }
         const end = this.getParagraphEnd(container, index);
         this.visitor.onParagraph?.(container, index, end - 1);
+        this.visitor.onInlines?.(container, index, end - 1);
         return end;
     }
 
@@ -215,10 +218,12 @@ class PandocBlockWalker {
     private readHeading(container: PandocBlockContainer, index: number): number | null {
         const { texts } = container;
         // Pandoc tries setext first, so `# Title` can itself be underlined.
-        if (SETEXT_UNDERLINE.test(texts[index + 1] ?? '')) {
-            return index + 2;
+        const isSetext = SETEXT_UNDERLINE.test(texts[index + 1] ?? '');
+        if (!isSetext && !ATX_HEADING.test(texts[index])) {
+            return null;
         }
-        return ATX_HEADING.test(texts[index]) ? index + 1 : null;
+        this.visitor.onInlines?.(container, index, index);
+        return index + (isSetext ? 2 : 1);
     }
 
     private readHtml(container: PandocBlockContainer, index: number): number | null {
@@ -275,11 +280,19 @@ class PandocBlockWalker {
         if (!LINE_BLOCK.test(texts[index])) {
             return null;
         }
+        let start = index;
         let end = index + 1;
-        while (end < texts.length &&
-            (LINE_BLOCK.test(texts[end]) || isLineBlockContinuation(texts[end]))) {
-            end++;
+        for (; end < texts.length; end++) {
+            const startsLine = LINE_BLOCK.test(texts[end]);
+            if (!startsLine && !isLineBlockContinuation(texts[end])) {
+                break;
+            }
+            if (startsLine) {
+                this.visitor.onInlines?.(container, start, end - 1);
+                start = end;
+            }
         }
+        this.visitor.onInlines?.(container, start, end - 1);
         return end;
     }
 
@@ -362,10 +375,12 @@ class PandocBlockWalker {
                 return null;
             }
         }
-        if (definition >= texts.length || !isListStart(texts[definition])) {
+        if (definition >= texts.length || !isListStart(texts[definition]) ||
+            parsePandocListMarker(texts[definition], false)?.kind !== 'definition') {
             return null;
         }
 
+        this.visitor.onInlines?.(container, index, index);
         let end = definition;
         for (let next: number | null = definition; next !== null && next < texts.length;) {
             next = this.readListItem(container, next, 'definition');

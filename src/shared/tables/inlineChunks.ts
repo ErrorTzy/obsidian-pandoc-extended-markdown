@@ -1,10 +1,14 @@
 /**
- * Inline constructs whose contents hide table and caption delimiters. Each
+ * Inline constructs whose contents hide table, caption, and span delimiters. Each
  * function returns the offset after the construct, or null when none starts here.
  */
+import { takesPandocTexOptions } from '../utils/pandocTexCommandNames';
 
 const HTML_TAG = /^(?:<[A-Za-z][\w:-]*(?:\s+[\w:@.-]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?>|<\/[A-Za-z][\w:-]*\s*>|<!--[\s\S]*?-->)/;
-const TEX_COMMAND = /^\\[A-Za-z]+\*?/;
+const TEX_COMMAND = /^\\(\p{L}+)\*?/u;
+/** TeX ignores spaces, and at most one line break, after the name of a command. */
+const TEX_COMMAND_SPACING = /^[ \t]*(?:\n[ \t]*)?(?=[[{])/;
+const TEX_ENVIRONMENT = /^\\begin\{([^}]+)\}/;
 const BLANK_LINE_AHEAD = /^[ \t]*(?:\n|$)/;
 
 export type InlineChunkKind = 'code' | 'math' | 'html' | 'escape' | 'tex';
@@ -103,14 +107,37 @@ function getEscapeEnd(text: string, offset: number): number | null {
     return escaped ? offset + 1 + escaped.length : null;
 }
 
+/** Optional arguments precede the braced ones, so `\foo{x}[y]` ends before `[y]`. */
 function getTexCommandEnd(text: string, offset: number): number | null {
-    const command = text.slice(offset).match(TEX_COMMAND)?.[0];
+    const remaining = text.slice(offset);
+    const command = remaining.match(TEX_COMMAND);
     if (!command) {
         return null;
     }
-    let end = offset + command.length;
-    while (text[end] === '{' || text[end] === '[') {
-        const argumentEnd = getBalancedEnd(text, end, text[end], text[end] === '{' ? '}' : ']');
+    if (command[1] === 'begin' || command[1] === 'end') {
+        return getTexEnvironmentEnd(remaining, offset);
+    }
+    const nameEnd = offset + command[0].length;
+    const spacing = text.slice(nameEnd).match(TEX_COMMAND_SPACING)?.[0].length ?? 0;
+    const start = nameEnd + spacing;
+    const optionsEnd = takesPandocTexOptions(command[1])
+        ? skipArguments(text, start, '[', ']')
+        : start;
+    const end = skipArguments(text, optionsEnd, '{', '}');
+    return end === start ? nameEnd : end;
+}
+
+function getTexEnvironmentEnd(remaining: string, offset: number): number | null {
+    const name = remaining.match(TEX_ENVIRONMENT)?.[1];
+    const closing = `\\end{${name}}`;
+    const index = name === undefined ? -1 : remaining.indexOf(closing);
+    return index === -1 ? null : offset + index + closing.length;
+}
+
+function skipArguments(text: string, offset: number, opening: string, closing: string): number {
+    let end = offset;
+    while (text[end] === opening) {
+        const argumentEnd = getBalancedEnd(text, end, opening, closing);
         if (argumentEnd === null) {
             break;
         }

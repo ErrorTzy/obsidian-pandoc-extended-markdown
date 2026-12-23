@@ -18,10 +18,12 @@ export class PandocTableWidget extends WidgetType {
     constructor(readonly content: TableViewContent & { startLine: number }) {
         super();
         const { located, sourceLines, context } = content;
-        const { options, linkDefinitions, precedingNotes, sourcePath, transformText } = context;
+        const { options, linkDefinitions, precedingNotes, sourcePath, transformText, underline } =
+            context;
         const source = sourceLines.join('\n');
         this.key = JSON.stringify([
             transformText(source),
+            underline,
             options,
             linkDefinitions,
             Array.from(context.noteLabels).filter(label => source.includes(`[^${label}]`)),

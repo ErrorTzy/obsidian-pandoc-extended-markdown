@@ -11,7 +11,12 @@ describe('Syntax feature settings', () => {
         expect(settings.enableCustomLabelLists).toBe(true);
         expect(settings.enableFencedDivExtras).toBe(true);
         expect(settings.enableSmartDashes).toBe(true);
+        expect(settings.enableUnderline).toBe(true);
         expect(settings.autoRenumberLists).toBe(true);
+    });
+
+    it('keeps underlines disabled', () => {
+        expect(normalizeSettings({ enableUnderline: false }).enableUnderline).toBe(false);
     });
 
     it.each([

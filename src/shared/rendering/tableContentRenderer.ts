@@ -8,6 +8,7 @@ import { CSS_CLASSES } from '../../core/constants';
 
 import { joinInlineLines, prepareBlockContent } from '../tables/cellSource';
 import { replaceNoteReferences } from '../tables/noteReferences';
+import { renderBlockUnderlines, renderInlineUnderlines } from '../underline/underlineMarkup';
 import { handleError } from '../utils/errorHandler';
 import { renderPandocTable } from './tableRenderer';
 
@@ -26,6 +27,8 @@ export interface TableRenderContext {
     /** Number of footnote references before the table. */
     precedingNotes: number;
     transformText: (text: string) => string;
+    /** Whether to show `[text]{.underline}` as underlined text. */
+    underline?: boolean;
 }
 
 /** Adapts rendered content to the view which shows the table. */
@@ -58,16 +61,17 @@ export class TableContentRenderer {
         const renderNote = this.hooks.renderNote ?? renderNoteNumber;
         const numbered = replaceNoteReferences(source, this.context.noteLabels, label =>
             renderNote(label, ++this.noteNumber));
+        const markdown = this.renderUnderlines(numbered, blocks);
         const content = blocks
             ? prepareBlockContent(
-                numbered,
+                markdown,
                 this.context.options,
                 index => `<div class="${CSS_CLASSES.TABLE_NESTED}-${index}"></div>`,
                 this.context.transformText
             )
             : {
                 inline: true,
-                markdown: joinInlineLines(numbered, this.context.transformText),
+                markdown: joinInlineLines(markdown, this.context.transformText),
                 nestedTables: []
             };
 
@@ -77,6 +81,15 @@ export class TableContentRenderer {
         }
         this.pending.push(this.renderMarkdown(element, content));
     };
+
+    private renderUnderlines(source: string, blocks: boolean): string {
+        if (!this.context.underline) {
+            return source;
+        }
+        return blocks
+            ? renderBlockUnderlines(source, this.context.options)
+            : renderInlineUnderlines(source);
+    }
 
     /** Resolves when all content which was passed to `render` is in place. */
     async whenRendered(): Promise<void> {

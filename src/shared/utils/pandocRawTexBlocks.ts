@@ -1,6 +1,9 @@
 import { getPandocContainerContent } from './pandocListMarkers';
 import { isPandocInlineTexCommand } from './pandocTexCommandNames';
 
+/** Only these take an optional argument after a braced one, as in `\newcommand{\x}[1]{...}`. */
+const DEFINITION_COMMAND = /^(?:(?:re)?new|provide|Declare)/;
+
 /** A raw command block starts in column zero and contains complete commands. */
 export function getRawTexCommandBlockEndIndex(lines: string[], index: number): number | null {
     const firstLine = getPandocContainerContent(lines[index] ?? '');
@@ -50,7 +53,12 @@ function commandSequenceEnd(source: string): number | null {
         if (dimension) {
             cursor = skipHorizontalSpace(source, cursor + dimension[0].length);
         }
+        let hasBracedArgument = false;
         while (source[cursor] === '[' || source[cursor] === '{' || source[cursor] === '<') {
+            if (source[cursor] === '[' && hasBracedArgument && !DEFINITION_COMMAND.test(command[1])) {
+                return null;
+            }
+            hasBracedArgument ||= source[cursor] === '{';
             const end = argumentEnd(source, cursor);
             if (end === null) {
                 return null;

@@ -35,6 +35,7 @@ The optional Pandoc export backend is a separate desktop-only module. It is not 
 | **Superscript** | `^text^` with escaped spaces | SuperscriptProcessor |
 | **Subscript** | `~text~` with escaped spaces | SubscriptProcessor |
 | **Smart Dashes** | `--` → en dash, `---` → em dash | SmartDashProcessor |
+| **Underline** | `[text]{.underline}`, `[text]{.ul}` (Live Preview only) | createUnderlineDecorations |
 
 ## Core Architecture
 
@@ -215,6 +216,31 @@ text is not ordinary Markdown. Only processors with `decoratesTableLines`, such 
 | **SmartDashProcessor** | 35 | Pandoc smart dash runs: `--` → en dash and `---` → em dash; longer runs are consumed greedily as triples, then doubles, with a final single hyphen preserved | normal, fenced-div-content, list-content, definition-content |
 | **CustomLabelReferenceProcessor** | 40 | `{::ref}` → processed | list-content, definition-content |
 
+#### Underline (`/live-preview/underline/`)
+
+Underlined text encloses other syntax, and can continue on the next line. It is
+therefore not an inline processor, whose matches replace text of one line and cannot
+overlap. The view plugin keeps its decorations in a second set with the lowest
+precedence, and rebuilds and maps both sets together.
+
+| Module | Purpose |
+|--------|---------|
+| **underlineDecorations** | Marks the text of each visible span and hides its delimiters, unless a selection touches the span |
+| **underlineLinks** | Opens links in underlined text which Obsidian does not recognize |
+| **nativeTableCells** | Underlines text in cells of Obsidian's own tables, from the Markdown post-processor |
+
+- `scanUnderlines()` in `/live-preview/scanners/` finds the spans of the whole document
+  once per version of the document. `/shared/underline/` does the parsing.
+- Obsidian reads `[text]` as a link without a destination. Within it, Obsidian neither
+  hides formatting characters nor recognizes math and links. The decorations add what is
+  missing, and `styles.css` removes the link color. `hmd-barelink` tokens tell where.
+- Spans which start in a token for code blocks or math stay as source, as Obsidian ends
+  some of these blocks later than Pandoc does.
+- Superscripts and subscripts replace their text with a widget, so `findScriptMatches()`
+  lets them contain whole spans, and the widget adds the `<u>` elements.
+- Cells and captions of Pandoc tables get `<u>` in their Markdown if
+  `TableRenderContext.underline` is set. Reading mode does not set it.
+
 #### Widgets (`/live-preview/widgets/`)
 
 All widgets extend `BaseWidget` which provides:
@@ -246,6 +272,7 @@ All widgets extend `BaseWidget` which provides:
 | **SuperscriptWidget** | BaseWidget | Superscript formatting |
 | **SubscriptWidget** | BaseWidget | Subscript formatting |
 | **SmartDashWidget** | BaseWidget | Rendered Pandoc smart dash text |
+| **InlineMathWidget** | BaseWidget | Math in underlined text |
 
 ### Reading Mode Components
 
@@ -666,7 +693,7 @@ follow the behavior of Pandoc 3.11 and its `gridtables` 0.1.1.0 library.
 | Module | Purpose |
 |--------|---------|
 | **documentTables** | Entry point: `parseTableDocument()` returns tables, link definitions, and footnote labels; `createNoteCounter()` counts the footnote references before each table |
-| **blockWalker** | Finds blocks in the document and its containers, as a table can only start at a block boundary |
+| **blockWalker** | Finds blocks in the document and its containers, as a table can only start at a block boundary. `onInlines` receives every run of inline content |
 | **tableParser** | Tries each enabled table syntax and attaches captions |
 | **pipeTable**, **dashTable**, **gridTable**, **gridTrace** | Parsers for pipe, simple and multiline, and grid tables |
 | **tableSections** | Clips row and column spans to their section |
@@ -692,6 +719,17 @@ A callback fills the cells. Both modes pass `/shared/rendering/tableContentRende
 which renders cells and captions with Obsidian's `MarkdownRenderer`; Reading mode adds
 hooks for footnote references and for the syntax of this plugin.
 `createTableOptions()` in `/shared/utils/tableOptions` turns settings into parser options.
+
+#### Underline (`/shared/underline/`)
+
+| Module | Purpose |
+|--------|---------|
+| **inlineSpans** | Reads brackets in the order of Pandoc's reader, and returns underlined text with the links, wikilinks, and math in it |
+| **documentSpans** | Applies this to every run of inline content which `blockWalker` finds, and maps the result to document offsets per line |
+| **underlineMarkup** | Writes `<u>` into Markdown, plain text, or content which was already rendered |
+
+`tests/integration/pipeline/pandocUnderlineOracle.spec.ts` compares the parser with the
+installed Pandoc.
 
 #### Utilities (`/shared/utils/`)
 
@@ -794,7 +832,7 @@ For each content region from Phase 1:
 2. Sort by position
 3. Validate document bounds
 4. Build RangeSet
-5. Return to CodeMirror
+5. Return to CodeMirror, with a second set for underlined text
 ```
 
 ### Reading Mode Processing Flow
@@ -1149,6 +1187,7 @@ async function myAsyncFunction() {
       customLabel/      → CustomLabelProcessor modules
     /inline/           → Inline processors
   /tables/              → Table widgets, source view, and editing
+  /underline/           → Decorations and links of underlined text
   /widgets/             → DOM decorations
 /reading-mode/          → Post-processing
   /pipeline/            → DOM/source processor pipeline
@@ -1161,6 +1200,7 @@ async function myAsyncFunction() {
 /pandoc/                → Optional desktop-only Pandoc export backend
 /shared/                → Cross-mode utilities
   /tables/              → Pandoc table parsers
+  /underline/           → Underlined span parser and markup
   /utils/               → Shared utilities
   /patterns.ts          → All regex patterns
 ```

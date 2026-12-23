@@ -4,6 +4,7 @@ import { isSyntaxFeatureEnabled } from '../../../shared/types/settingsTypes';
 import { ListPatterns } from '../../../shared/patterns';
 import { SuperscriptWidget } from '../../widgets';
 import { getRegionCursorPosition } from '../../../shared/utils/cursorUtils';
+import { findScriptMatches } from '../utils/scriptMatches';
 
 /**
  * Processes superscript syntax (^text^) in content
@@ -27,10 +28,9 @@ export class SuperscriptProcessor implements InlineProcessor {
         // Get cursor position relative to region
         const regionCursorPos = getRegionCursorPosition(context, region);
         
-        let match;
-        while ((match = pattern.exec(text)) !== null) {
-            const supStart = match.index;
-            const supEnd = match.index + match[0].length;
+        const allowUnderline = isSyntaxFeatureEnabled(context.settings, 'enableUnderline');
+        for (const match of findScriptMatches(text, pattern, allowUnderline)) {
+            const { from: supStart, to: supEnd } = match;
             const cursorInSup = regionCursorPos >= supStart && regionCursorPos <= supEnd;
             
             // Only create match if cursor is not within it
@@ -40,8 +40,8 @@ export class SuperscriptProcessor implements InlineProcessor {
                     to: supEnd,
                     type: 'superscript',
                     data: {
-                        content: match[1],
-                        rawText: match[0],
+                        content: match.content,
+                        rawText: match.rawText,
                         absoluteFrom: region.from + supStart
                     }
                 });

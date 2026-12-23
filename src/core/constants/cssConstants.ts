@@ -44,6 +44,14 @@ export const CSS_CLASSES = {
     SUBSCRIPT: 'pem-subscript',
     SMART_DASH: 'pem-smart-dash',
 
+    // Underline Classes
+    UNDERLINE: 'pem-underline',
+    UNDERLINE_IN_LINK: 'pem-underline-in-link',
+    UNDERLINE_DELIMITER: 'pem-underline-delimiter',
+    UNDERLINE_LINK: 'pem-underline-link',
+    UNDERLINE_MATH: 'pem-underline-math',
+    UNDERLINE_ENABLED: 'pem-underline-enabled',
+
     // Table Classes
     TABLE_WIDGET: 'pem-table-widget',
     TABLE_CELL_EDITING: 'pem-table-cell-editing',

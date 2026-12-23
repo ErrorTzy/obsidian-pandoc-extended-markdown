@@ -69,6 +69,7 @@ export interface PandocExtendedMarkdownSettings {
     enableFencedDivExtras?: boolean;
     enableSuperscript?: boolean;
     enableSubscript?: boolean;
+    enableUnderline?: boolean;
     enableSmartDashes?: boolean;
     enablePipeTables?: boolean;
     enableSimpleTables?: boolean;
@@ -105,6 +106,7 @@ export const DEFAULT_SETTINGS: PandocExtendedMarkdownSettings = {
     enableFencedDivExtras: true,
     enableSuperscript: true,
     enableSubscript: true,
+    enableUnderline: true,
     enableSmartDashes: true,
     enablePipeTables: true,
     enableSimpleTables: true,
@@ -132,6 +134,7 @@ export type SyntaxFeatureSettingKey =
     | 'enableFencedDivExtras'
     | 'enableSuperscript'
     | 'enableSubscript'
+    | 'enableUnderline'
     | 'enableSmartDashes'
     | 'enablePipeTables'
     | 'enableSimpleTables'
@@ -184,6 +187,7 @@ export function normalizeSettings(
         enableFencedDivExtras: isSyntaxFeatureEnabled(sourceSettings, 'enableFencedDivExtras'),
         enableSuperscript: isSyntaxFeatureEnabled(sourceSettings, 'enableSuperscript'),
         enableSubscript: isSyntaxFeatureEnabled(sourceSettings, 'enableSubscript'),
+        enableUnderline: isSyntaxFeatureEnabled(sourceSettings, 'enableUnderline'),
         enableSmartDashes: isSyntaxFeatureEnabled(sourceSettings, 'enableSmartDashes'),
         enablePipeTables: isSyntaxFeatureEnabled(sourceSettings, 'enablePipeTables'),
         enableSimpleTables: isSyntaxFeatureEnabled(sourceSettings, 'enableSimpleTables'),

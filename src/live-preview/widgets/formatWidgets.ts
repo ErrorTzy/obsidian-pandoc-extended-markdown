@@ -1,5 +1,6 @@
 import { EditorView } from '@codemirror/view';
 import { CSS_CLASSES } from '../../core/constants';
+import { appendUnderlinedText } from '../../shared/underline/underlineMarkup';
 import { BaseWidget } from './BaseWidget';
 
 // Widget for superscript
@@ -21,7 +22,7 @@ export class SuperscriptWidget extends BaseWidget {
     }
 
     protected setContent(element: HTMLElement): void {
-        element.textContent = this.content;
+        appendUnderlinedText(element, this.content);
     }
 
     eq(other: SuperscriptWidget): boolean {
@@ -48,7 +49,7 @@ export class SubscriptWidget extends BaseWidget {
     }
 
     protected setContent(element: HTMLElement): void {
-        element.textContent = this.content;
+        appendUnderlinedText(element, this.content);
     }
 
     eq(other: SubscriptWidget): boolean {

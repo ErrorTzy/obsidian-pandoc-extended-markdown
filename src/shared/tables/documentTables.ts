@@ -9,6 +9,7 @@ import type {
     PandocBlockContainer,
     PandocBlockOptions,
     PandocContainerContext,
+    PandocContainerLine,
     PandocNote
 } from './blockWalker';
 import { countNoteReferences } from './noteReferences';
@@ -53,13 +54,7 @@ export function parseTableDocument(
         linkDefinitions: [],
         noteLabels: new Set()
     };
-    const start = getFrontMatterEnd(documentLines);
-    const lines = documentLines.slice(start).map((line, index) => ({
-        text: expandTabs(line),
-        line: start + index,
-        offset: 0
-    }));
-    walkPandocBlocks(lines, options, {
+    walkPandocBlocks(createDocumentLines(documentLines), options, {
         onTable: (container, table) => result.tables.push({
             table: locateTable(table, container, documentLines),
             contained: getContainedLines(container, table),
@@ -143,6 +138,16 @@ function getContainedLines(
         offsets: lines.slice(startLine, endLine + 1).map(line => line.offset),
         context: { fencedDivDepth, inList }
     };
+}
+
+/** Prepare the lines of a document, apart from its properties, for the block walker. */
+export function createDocumentLines(documentLines: readonly string[]): PandocContainerLine[] {
+    const start = getFrontMatterEnd(documentLines);
+    return documentLines.slice(start).map((line, index) => ({
+        text: expandTabs(line),
+        line: start + index,
+        offset: 0
+    }));
 }
 
 /** Obsidian reads properties from any delimited block on the first line. */

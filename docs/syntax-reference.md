@@ -29,6 +29,24 @@ P~a\ cat~
 - Escape spaces inside the expression with `\ `.
 - Inline code, footnotes, and LaTeX math are avoided where possible so the plugin does not rewrite unrelated syntax.
 
+## Underline
+
+```markdown
+[Underlined text]{.underline}
+[Short class, with other attributes]{.ul #id key="value"}
+<span class="underline">HTML span</span>
+```
+
+In Live Preview, bracketed spans with the class `underline` or `ul` render as underlined text, as in Pandoc's own output. The source appears while the cursor touches the span. Reading mode does not render this syntax yet.
+
+- Class names are case-sensitive, and there is no space between `]` and `{`.
+- A span may contain other formatting, links, wikilinks, math, and other spans, and may continue over several lines of a paragraph.
+- It works in headings, lists, block quotes, definition lists, footnotes, fenced divs, line blocks, and in table cells and captions.
+- Code, math, link destinations, and raw TeX keep the brackets as they are.
+- `![text]{.underline}` and `[one][two]{.underline}` are not underlined, because Pandoc reads them as an image and a reference link.
+
+Where Obsidian and Pandoc disagree about the document, Live Preview follows Obsidian. Markdown inside HTML elements stays as source, and an unclosed code fence hides the rest of the note. In the cells of Obsidian's own pipe tables, a backslash before `[` does not prevent an underline.
+
 ## Fancy Lists
 
 ```markdown
@@ -286,6 +304,7 @@ The plugin adds these commands:
 | Distinct unordered list markers | On | Gives `+` and `*` separate rendered marker styles. |
 | Superscript | On | Enables `^text^`. |
 | Subscript | On | Enables `~text~`. |
+| Underline | On | Enables `[text]{.underline}` and `[text]{.ul}` in Live Preview. |
 | Custom label lists | On | Enables plugin-specific `{::LABEL}` lists and references. |
 | Auto-renumber lists | On | Renumbers affected ordered/fancy list items after insertion. |
 | Cycle unordered list markers | On | Chooses `-`, `+`, or `*` by depth on indent/outdent. |

@@ -57,3 +57,34 @@ toggletrue tt u ul uline underline unit uppercase url v vbox vdots verb vref
 export function isPandocInlineTexCommand(name: string): boolean {
     return INLINE_TEX_COMMANDS.has(name);
 }
+
+/**
+ * Commands without arguments, and others after which Pandoc's inline reader does
+ * not look for optional arguments. Brackets after these are ordinary text.
+ */
+const COMMANDS_WITHOUT_OPTIONS: ReadonlySet<string> = new Set(`
+AA AE Ac Acf Acfp Acl Aclp Acp Acrfull Acrlong Acrshort Acs Acsp GLSdesc GLSdescplural
+Gls Glsdesc Glsdescplural Glspl Huge L LARGE LaTeX Large O OE P RN Rn S SIrange TeX aa
+abstractname ac acf acfp acl aclp acp acrfull acrlong acrshort acs acsp addabbrvspace
+adddot adddotspace ae backslash bar bibname bibstring bshyp ccname chaptername
+citetext colonhyp contentsname copyright dothyp dots dq enclname ensuremath euro
+faCheck faClose figurename flq flqq footnotesize frq frqq fshyp glossaryname glq glqq
+gls glsdesc glsdescplural glspl grq grqq guillemetleft guillemetright guillemotleft
+guillemotright guilsinglleft guilsinglright headtoname hfil hfill huge hyp hyphen i
+ifdim iftoggle indexname j l large ldots listfigurename listtablename lq
+lstlistingname mdots mintinline newline newtoggle nolinkurl normalsize o oe pagename
+partname pounds prefacename proofname ps qed qtyrange quotedblbase quotesinglbase
+refname rq scriptsize seealsoname seename sep sim slash small ss tablename
+textasciicircum textasciitilde textbackslash textbaht textbigcircle textblank
+textbrokenbar textbullet textcentoldstyle textcopyright textdagger textdegree
+textdollar textdong textgreater textless textlira textmu textmusicalnote textonehalf
+textonequarter textparagraph textpertenthousand textpeso textquotedbl textquotedblleft
+textquotedblright textquoteleft textquoteright textquotesingle textregistered
+textsection textsterling textthreequarters textthreesuperior texttwosuperior textyen
+tiny today togglefalse toggletrue url vdots vfill
+`.trim().split(/\s+/));
+
+/** Whether brackets after an inline command are its optional arguments. */
+export function takesPandocTexOptions(name: string): boolean {
+    return !COMMANDS_WITHOUT_OPTIONS.has(name);
+}

@@ -2084,6 +2084,53 @@ sub.pem-subscript {
     font-variant-ligatures: none;
 }
 
+/* Underline Styles */
+.pem-underline,
+.pem-underline-enabled .cm-html-embed span.underline,
+.pem-underline-enabled .cm-html-embed span.ul {
+    text-decoration-line: underline;
+}
+
+.cm-s-obsidian .pem-underline-delimiter,
+.cm-s-obsidian .pem-underline-delimiter span {
+    color: var(--text-faint);
+    text-decoration-line: none;
+}
+
+/*
+ * The editor styles all text in brackets as a link. Its elements are outside those
+ * of underlined text, or inside them for text with several styles.
+ */
+.markdown-source-view.mod-cm6 span.cm-link:not(.cm-hmd-internal-link, .cm-footref):has(> .pem-underline:not(.pem-underline-in-link)),
+.markdown-source-view.mod-cm6 .pem-underline:not(.pem-underline-in-link) span.cm-link:not(.cm-hmd-internal-link, .cm-footref) {
+    color: inherit;
+    cursor: text;
+}
+
+.markdown-source-view.mod-cm6 span.cm-link.cm-strong:has(> .pem-underline:not(.pem-underline-in-link)) {
+    color: var(--bold-color, inherit);
+}
+
+.markdown-source-view.mod-cm6 span.cm-link.cm-em:has(> .pem-underline:not(.pem-underline-in-link)) {
+    color: var(--italic-color, inherit);
+}
+
+.markdown-source-view.mod-cm6 span.cm-link.cm-inline-code:has(> .pem-underline:not(.pem-underline-in-link)) {
+    color: var(--code-normal);
+}
+
+.markdown-source-view.mod-cm6 span.cm-link:not(.cm-hmd-internal-link, .cm-footref) > .pem-underline:not(.pem-underline-in-link) .cm-underline,
+.markdown-source-view.mod-cm6 .pem-underline:not(.pem-underline-in-link) span.cm-link:not(.cm-hmd-internal-link, .cm-footref) .cm-underline {
+    color: inherit;
+    text-decoration-line: none;
+}
+
+.markdown-source-view.mod-cm6 .pem-underline-link,
+.markdown-source-view.mod-cm6 .pem-underline-link .pem-underline {
+    color: var(--link-external-color);
+    cursor: var(--cursor-link);
+}
+
 /* List Panel View Styles */
 .pem-list-panel-view-container {
     display: flex;

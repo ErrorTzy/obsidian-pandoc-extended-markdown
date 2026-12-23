@@ -79,6 +79,7 @@ export const SETTINGS = {
     FENCED_DIV_EXTRAS: 'enableFencedDivExtras',
     SUPERSCRIPT: 'enableSuperscript',
     SUBSCRIPT: 'enableSubscript',
+    UNDERLINE: 'enableUnderline',
     SMART_DASHES: 'enableSmartDashes',
     PIPE_TABLES: 'enablePipeTables',
     SIMPLE_TABLES: 'enableSimpleTables',
@@ -155,6 +156,10 @@ export const SETTINGS_UI = {
     SUBSCRIPT: {
         NAME: 'Subscript',
         DESCRIPTION: 'Render inline subscript syntax like `H~2~O`.'
+    },
+    UNDERLINE: {
+        NAME: 'Underline',
+        DESCRIPTION: 'Render text with the `underline` or `ul` class, like `[text]{.underline}`, as underlined in Live Preview.'
     },
     SMART_DASHES: {
         NAME: 'Smart dashes',

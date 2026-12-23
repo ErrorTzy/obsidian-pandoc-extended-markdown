@@ -234,6 +234,12 @@ export class EditorView {
     from: (_field: unknown, _fn: unknown) => ({}),
     of: (_value: unknown) => ({})
   };
+  static editorAttributes = {
+    of: (_value: unknown) => ({})
+  };
+  static domEventHandlers(_handlers: unknown) {
+    return {};
+  }
   static updateListener = {
     of: (_listener: unknown) => ({})
   };
@@ -324,7 +330,8 @@ export const Facet = {
 
 export const Prec = {
   highest: <T>(extension: T): T => extension,
-  high: <T>(extension: T): T => extension
+  high: <T>(extension: T): T => extension,
+  lowest: <T>(extension: T): T => extension
 };
 
 export const keymap = {

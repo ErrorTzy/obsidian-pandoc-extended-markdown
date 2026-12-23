@@ -4,6 +4,7 @@ import { isSyntaxFeatureEnabled } from '../../../shared/types/settingsTypes';
 import { ListPatterns } from '../../../shared/patterns';
 import { SubscriptWidget } from '../../widgets';
 import { getRegionCursorPosition } from '../../../shared/utils/cursorUtils';
+import { findScriptMatches } from '../utils/scriptMatches';
 
 /**
  * Processes subscript syntax (~text~) in content
@@ -26,10 +27,9 @@ export class SubscriptProcessor implements InlineProcessor {
         // Get cursor position relative to region
         const regionCursorPos = getRegionCursorPosition(context, region);
         
-        let match;
-        while ((match = pattern.exec(text)) !== null) {
-            const subStart = match.index;
-            const subEnd = match.index + match[0].length;
+        const allowUnderline = isSyntaxFeatureEnabled(context.settings, 'enableUnderline');
+        for (const match of findScriptMatches(text, pattern, allowUnderline)) {
+            const { from: subStart, to: subEnd } = match;
             const cursorInSub = regionCursorPos >= subStart && regionCursorPos <= subEnd;
             const isPartOfDoubleTilde = this.isTouchingTilde(text, region, context, subStart, subEnd);
             
@@ -40,8 +40,8 @@ export class SubscriptProcessor implements InlineProcessor {
                     to: subEnd,
                     type: 'subscript',
                     data: {
-                        content: match[1],
-                        rawText: match[0],
+                        content: match.content,
+                        rawText: match.rawText,
                         absoluteFrom: region.from + subStart
                     }
                 });

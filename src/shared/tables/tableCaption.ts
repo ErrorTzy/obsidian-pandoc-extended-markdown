@@ -4,6 +4,7 @@ import type {
     PandocTableParseContext
 } from './types';
 
+import { getAttributedInlineEnd } from '../underline/inlineSpans';
 import { getFenceOpening, isHtmlBlockBoundary } from '../utils/pandocBlockBoundaries';
 import { readInlineChunk } from './inlineChunks';
 import { isBlankLine, isFencedDivEnd, isListStart } from './sourceLines';
@@ -90,7 +91,16 @@ function findTrailingAttributes(
                 return { attributes: parsed.attributes, start: offset, end: parsed.end };
             }
         }
-        offset = readInlineChunk(text, offset)?.end ?? offset + 1;
+        offset = getAttributedInlineEnd(text, offset) ??
+            getInlineChunkEnd(text, offset) ?? offset + 1;
     }
     return null;
+}
+
+/** Attributes right after a code span belong to the code. */
+function getInlineChunkEnd(text: string, offset: number): number | null {
+    const chunk = readInlineChunk(text, offset);
+    return chunk?.kind === 'code'
+        ? parseTableAttributes(text, chunk.end)?.end ?? chunk.end
+        : chunk?.end ?? null;
 }

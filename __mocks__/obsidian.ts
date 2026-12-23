@@ -145,6 +145,10 @@ export function renderMath(source: string, display: boolean): HTMLElement {
   return element;
 }
 
+export function loadMathJax(): Promise<void> {
+  return Promise.resolve();
+}
+
 export function finishRenderMath(): Promise<void> {
   return Promise.resolve();
 }

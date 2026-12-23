@@ -137,6 +137,12 @@ export class PandocExtendedMarkdownSettingTab extends PluginSettingTab {
         );
         this.createFeatureToggle(
             containerEl,
+            SETTINGS_UI.UNDERLINE.NAME,
+            SETTINGS_UI.UNDERLINE.DESCRIPTION,
+            'enableUnderline'
+        );
+        this.createFeatureToggle(
+            containerEl,
             SETTINGS_UI.SMART_DASHES.NAME,
             SETTINGS_UI.SMART_DASHES.DESCRIPTION,
             'enableSmartDashes'

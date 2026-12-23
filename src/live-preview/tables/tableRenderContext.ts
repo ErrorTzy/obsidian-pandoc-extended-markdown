@@ -8,6 +8,7 @@ import type { PandocBlockOptions } from '../../shared/tables/blockWalker';
 import type { DocumentTable, TableDocument } from '../../shared/tables/documentTables';
 
 import { processContent } from '../../shared/rendering/ContentProcessorRegistry';
+import { isSyntaxFeatureEnabled } from '../../shared/types/settingsTypes';
 import { createNoteCounter, getUsedLinkDefinitions } from '../../shared/tables/documentTables';
 import { PlaceholderContext } from '../../shared/utils/placeholderProcessor';
 import { scanExampleLabelsFromDoc } from '../pipeline/context/exampleLabelScan';
@@ -45,7 +46,8 @@ export class TableRenderContextFactory {
             linkDefinitions: getUsedLinkDefinitions(linkDefinitions, source),
             noteLabels,
             precedingNotes: hasNotes ? this.countPrecedingNotes(table.startLine) : 0,
-            transformText
+            transformText,
+            underline: isSyntaxFeatureEnabled(this.settings, 'enableUnderline')
         };
     }
 
