@@ -2620,16 +2620,17 @@ button.pem-panel-identity-token {
     color: var(--text-normal);
 }
 
-/* Pandoc tables in Live Preview */
+/* Pandoc tables */
 .pem-table-widget {
     cursor: text;
     overflow-x: auto;
     padding-block: var(--p-spacing, 1em);
 }
 
-/* The editor and its tables preserve whitespace, which would show the breaks between blocks. */
+/* The editor and all tables preserve whitespace, which would show the breaks between blocks. */
 .markdown-source-view.mod-cm6 .cm-content > .pem-table-widget,
-.markdown-source-view.mod-cm6 .pem-table-widget :is(th, td) {
+.markdown-source-view.mod-cm6 .pem-table-widget :is(th, td),
+.markdown-rendered .pem-table :is(th, td) {
     white-space: normal;
 }
 
@@ -2639,23 +2640,32 @@ button.pem-panel-identity-token {
 }
 
 /* A relative width applies to the table rather than to its content. */
-.pem-table-widget > table[style*="width"] {
+:is(.pem-table-widget > table, table.pem-table)[style*="width"] {
     min-width: min-content;
 }
 
-.pem-table-widget caption {
+:is(.pem-table-widget, .pem-table) caption {
     caption-side: top;
     color: var(--text-muted);
     padding-block-end: 0.5em;
     text-align: center;
 }
 
-.pem-table-widget :is(th, td) > :first-child {
+:is(.pem-table-widget, .pem-table) :is(th, td) > :first-child {
     margin-block-start: 0;
 }
 
-.pem-table-widget :is(th, td) > :last-child {
+:is(.pem-table-widget, .pem-table) :is(th, td) > :last-child {
     margin-block-end: 0;
+}
+
+:is(.pem-table-widget, .pem-table) tfoot {
+    border-block-start: 2px solid var(--table-border-color);
+}
+
+/* Pandoc tables in Reading mode scroll like the ones which Obsidian renders. */
+.markdown-rendered .el-table:has(> .pem-table) {
+    overflow-x: auto;
 }
 
 /* A row without any text is as high as a line, so that its cells can be clicked. */
@@ -2698,10 +2708,6 @@ button.pem-panel-identity-token {
     line-height: var(--table-line-height);
     overflow-y: hidden;
     scrollbar-gutter: auto;
-}
-
-.pem-table-widget tfoot {
-    border-block-start: 2px solid var(--table-border-color);
 }
 
 .pem-table-widget .pem-table-list-marker {

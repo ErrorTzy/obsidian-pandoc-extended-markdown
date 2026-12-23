@@ -10,11 +10,14 @@ import {
 } from '../../../shared/utils/fencedDivReferenceMetadata';
 
 import {
+    CANDIDATE_SELECTOR,
     appendContentLine,
     appendRenderedLineNode,
+    appendTableToFencedDiv,
     getCandidateBlock,
     getTextWithLineBreaks,
     insertFencedDiv,
+    isRenderedTable,
     replaceCandidateWithFragments,
     shouldSkipElement,
     splitCandidateIntoLines
@@ -132,7 +135,7 @@ export function processFencedDivs(
         documentTypeCounters.set(docPath, new Map());
     }
     const typeCounters = getDocumentTypeCounters(docPath);
-    const candidates = Array.from(element.querySelectorAll('p, li'));
+    const candidates = Array.from(element.querySelectorAll(CANDIDATE_SELECTOR));
     const sourceOpeningState = sourceText
         ? createSourceOpeningState(sourceText, config, capturedListClosingSignatures)
         : undefined;
@@ -143,6 +146,12 @@ export function processFencedDivs(
 
     for (const candidate of candidates) {
         if (shouldSkipElement(candidate)) {
+            continue;
+        }
+        if (isRenderedTable(candidate)) {
+            appendTableToFencedDiv(candidate, stack);
+            canOpenAtCurrentLine = true;
+            lastProcessedFenceWasClosing = false;
             continue;
         }
 

@@ -1,7 +1,7 @@
 import { Component, setIcon } from 'obsidian';
 
 import type { DocumentTable } from '../../shared/tables/documentTables';
-import type { TableRenderContext } from './tableRenderContext';
+import type { TableRenderContext } from '../../shared/rendering/tableContentRenderer';
 
 import { CSS_CLASSES } from '../../core/constants';
 

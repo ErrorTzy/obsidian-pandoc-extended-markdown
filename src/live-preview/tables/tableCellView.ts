@@ -1,11 +1,11 @@
 import { Component } from 'obsidian';
 
 import type { PandocTableContent } from '../../shared/rendering/tableRenderer';
-import type { TableRenderContext } from './tableRenderContext';
+import type { TableRenderContext } from '../../shared/rendering/tableContentRenderer';
 
 import { CSS_CLASSES } from '../../core/constants';
 
-import { TableContentRenderer } from './tableContentRenderer';
+import { TableContentRenderer } from '../../shared/rendering/tableContentRenderer';
 
 interface CellContent {
     /** Identifies everything which affects the rendered content. */

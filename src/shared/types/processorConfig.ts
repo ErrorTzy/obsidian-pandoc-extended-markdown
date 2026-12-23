@@ -31,6 +31,12 @@ export interface ProcessorConfig {
     enableSuperscript?: boolean;
     enableSubscript?: boolean;
     enableSmartDashes?: boolean;
+    enablePipeTables?: boolean;
+    enableSimpleTables?: boolean;
+    enableMultilineTables?: boolean;
+    enableGridTables?: boolean;
+    enableTableCaptions?: boolean;
+    enableTableAttributes?: boolean;
     enableCustomLabelLists?: boolean;
     enableUnorderedListMarkerStyles?: boolean;
 }
@@ -58,6 +64,12 @@ export function createProcessorConfig(
         enableSuperscript: isSyntaxFeatureEnabled(pluginSettings, 'enableSuperscript'),
         enableSubscript: isSyntaxFeatureEnabled(pluginSettings, 'enableSubscript'),
         enableSmartDashes: isSyntaxFeatureEnabled(pluginSettings, 'enableSmartDashes'),
+        enablePipeTables: isSyntaxFeatureEnabled(pluginSettings, 'enablePipeTables'),
+        enableSimpleTables: isSyntaxFeatureEnabled(pluginSettings, 'enableSimpleTables'),
+        enableMultilineTables: isSyntaxFeatureEnabled(pluginSettings, 'enableMultilineTables'),
+        enableGridTables: isSyntaxFeatureEnabled(pluginSettings, 'enableGridTables'),
+        enableTableCaptions: isSyntaxFeatureEnabled(pluginSettings, 'enableTableCaptions'),
+        enableTableAttributes: isSyntaxFeatureEnabled(pluginSettings, 'enableTableAttributes'),
         enableCustomLabelLists: isCustomLabelListsEnabled(pluginSettings),
         enableUnorderedListMarkerStyles: isSyntaxFeatureEnabled(pluginSettings, 'enableUnorderedListMarkerStyles')
     };

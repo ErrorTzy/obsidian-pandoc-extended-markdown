@@ -2,6 +2,7 @@ import { MarkdownRenderChild, MarkdownRenderer } from 'obsidian';
 
 import { ReadingModeContext } from '../../pipeline/types';
 import { renderMarkdownFragment } from '../../utils/fragmentRenderer';
+import { FragmentTables, prepareFragmentTables } from '../tables/fragmentTables';
 
 import { PandocDefinitionListBlock } from './sourceParser';
 import { renderPandocDefinitionListBlock } from './sourceRenderer';
@@ -12,6 +13,7 @@ interface PendingInlineFragment {
     hardBreakToken?: string;
     normalizeLineBreaks: boolean;
     source: string;
+    tables?: FragmentTables;
     unwrapSingleParagraph: boolean;
 }
 
@@ -46,7 +48,8 @@ export async function renderDefinitionBlockWithHost(
                 target,
                 source,
                 unwrapSingleParagraph,
-                pending
+                pending,
+                context
             )
     );
     const child = new MarkdownRenderChild(list);
@@ -84,9 +87,11 @@ function queueDefinitionBodyFragment(
     target: HTMLElement,
     source: string,
     unwrapSingleParagraph: boolean,
-    pending: PendingInlineFragment[]
+    pending: PendingInlineFragment[],
+    context: ReadingModeContext
 ): void {
-    const prepared = preparePandocLineBreaks(source);
+    const tables = prepareFragmentTables(source, context);
+    const prepared = preparePandocLineBreaks(tables?.source ?? source);
     const lines = prepared.source.split('\n');
     const wrappedSource = [
         `- ${lines[0]}`,
@@ -100,6 +105,7 @@ function queueDefinitionBodyFragment(
         hardBreakToken: prepared.token,
         normalizeLineBreaks: true,
         source: wrappedSource,
+        tables,
         unwrapSingleParagraph
     });
 }
@@ -125,7 +131,11 @@ async function renderInlineFragment(
     if (nodes.length === 0 && fragment.source.trim()) {
         throw new Error('MarkdownRenderer returned no inline definition content');
     }
-    fragment.anchor.replaceWith(...nodes);
+    const content = document.createElement('div');
+    content.append(...nodes);
+    // Tables come last, as their cells are complete.
+    await fragment.tables?.insert(content, child);
+    fragment.anchor.replaceWith(...Array.from(content.childNodes));
 }
 
 /**

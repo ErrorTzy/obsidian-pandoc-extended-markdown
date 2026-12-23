@@ -1,19 +1,46 @@
 import { MarkdownPostProcessorContext } from 'obsidian';
 
+import { SectionInfo } from '../shared/types/obsidian-extended';
 import { ProcessorConfig } from '../shared/types/processorConfig';
 
+import { processWithTables } from './features/tables/processor';
 import {
     createDefaultReadingModePipeline,
     createReadingModeContext
 } from './pipeline/registry';
-import { ObsidianAppLike } from './pipeline/types';
+import { ObsidianAppLike, ReadingModeContext } from './pipeline/types';
 
 export function processReadingMode(
     element: HTMLElement, 
     context: MarkdownPostProcessorContext, 
     config: ProcessorConfig,
     app?: ObsidianAppLike
-): void {
-    const readingModeContext = createReadingModeContext(element, context, config, app);
-    createDefaultReadingModePipeline().process(readingModeContext);
+): Promise<void> | void {
+    return processWithTables(createReadingModeContext(element, context, config, app), runPipeline);
+}
+
+/** Process an element, whose source may have changed since its context was created. */
+function runPipeline(context: ReadingModeContext, sectionInfo?: SectionInfo): void {
+    const current = context.sectionInfo;
+    const isUnchanged = !sectionInfo || (current?.text === sectionInfo.text &&
+        current.lineStart === sectionInfo.lineStart && current.lineEnd === sectionInfo.lineEnd);
+    createDefaultReadingModePipeline().process(
+        isUnchanged ? context : withSectionInfo(context, sectionInfo)
+    );
+}
+
+function withSectionInfo(context: ReadingModeContext, sectionInfo: SectionInfo): ReadingModeContext {
+    const { element, postProcessorContext, config, app } = context;
+    return createReadingModeContext(
+        element,
+        {
+            docId: postProcessorContext.docId,
+            sourcePath: postProcessorContext.sourcePath,
+            frontmatter: postProcessorContext.frontmatter as unknown,
+            addChild: child => postProcessorContext.addChild(child),
+            getSectionInfo: () => sectionInfo
+        },
+        config,
+        app
+    );
 }

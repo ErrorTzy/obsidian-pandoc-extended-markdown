@@ -1,0 +1,174 @@
+import type { ReadingModeContext } from '../../pipeline/types';
+import type { Loading, SectionProcessor } from './regionRenderer';
+import type { TableRegion } from './tableRegions';
+import type { TableSource } from './tableSource';
+
+import { withErrorBoundary } from '../../../shared/utils/errorHandler';
+import { getElementNodes } from '../../utils/domUtils';
+import { renderNoteTables } from './noteTables';
+import { PreviewSection } from './previewSection';
+import { RegionRenderer } from './regionRenderer';
+import { getNoteReferences } from './renderedNotes';
+import { findTableRegions, overlapsBlock } from './tableRegions';
+import { getTableSource } from './tableSource';
+
+/** Removed sections are only noticed when positions are refreshed. */
+const MAX_UNCHECKED_SECTIONS = 200;
+
+/**
+ * Shows the tables of one preview. Obsidian splits most tables into several
+ * sections. They are emptied one after another, and the last one shows the table.
+ * It is then complete before Obsidian measures its height.
+ */
+export class TablePreview {
+    private readonly sections = new Map<HTMLElement, PreviewSection>();
+    private readonly regionRenderer: RegionRenderer;
+    private latest: ReadingModeContext | null = null;
+    private text: string | null = null;
+    private checkedSections = 0;
+    private isUpdatePending = false;
+
+    constructor(private readonly runPipeline: SectionProcessor) {
+        this.regionRenderer = new RegionRenderer(runPipeline, this.findNoteReference);
+    }
+
+    /** Process a section after Obsidian has rendered it. */
+    process(context: ReadingModeContext): Loading {
+        const { element, sectionInfo } = context;
+        if (!sectionInfo) {
+            return;
+        }
+        const { text } = sectionInfo;
+        const isEdit = this.text !== null && this.text !== text;
+        const isKnown = this.sections.has(element);
+        this.forget(element);
+        const section = new PreviewSection(context, sectionInfo, this.handleRemoval);
+        this.sections.set(element, section);
+        this.latest = context;
+        this.text = text;
+        if (isEdit || this.sections.size > 2 * this.checkedSections + MAX_UNCHECKED_SECTIONS) {
+            this.refreshPositions();
+        }
+        if (isEdit || isKnown) {
+            // Obsidian keeps sections with the same HTML, which may no longer be a table.
+            this.requestUpdate();
+        }
+
+        const source = getTableSource(text, context.config);
+        if (section.isFootnotes) {
+            this.processSection(section);
+            return renderNoteTables(element, source, context, this.findNoteReference);
+        }
+        if (!overlapsBlock(section, source.blocks)) {
+            this.processSection(section);
+            return;
+        }
+        section.claim();
+        const region = this.findRegions(source).find(({ sections }) => sections.includes(section));
+        if (region && region.sections[region.sections.length - 1] === section) {
+            return this.regionRenderer.show(region, source);
+        }
+    }
+
+    /** Follow edits which left the HTML of sections as it was, once all are rendered. */
+    refresh(): void {
+        this.refreshPositions();
+        this.update(true);
+    }
+
+    /** Wait for other sections of the same pass, all before anything is painted. */
+    private requestUpdate(): void {
+        if (this.isUpdatePending) {
+            return;
+        }
+        this.isUpdatePending = true;
+        void Promise.resolve().then(() => {
+            this.isUpdatePending = false;
+            this.update(false);
+        });
+    }
+
+    private update(isComplete: boolean): void {
+        withErrorBoundary(() => {
+            if (this.latest === null || this.text === null) {
+                return;
+            }
+            const source = getTableSource(this.text, this.latest.config);
+            const regions = this.findRegions(source);
+            const shown = new Set(regions.flatMap(({ sections }) => sections));
+            this.sections.forEach(section => {
+                if (section.isClaimed && !shown.has(section) &&
+                    (isComplete || !overlapsBlock(section, source.blocks))) {
+                    this.release(section);
+                }
+            });
+            regions.forEach(region => void this.regionRenderer.show(region, source));
+            this.regionRenderer.removeDisplacedTables();
+        }, undefined, 'Render tables in reading mode');
+    }
+
+    private findRegions(source: TableSource): TableRegion<PreviewSection>[] {
+        return findTableRegions(
+            source.blocks,
+            Array.from(this.sections.values()).filter(({ isFootnotes }) => !isFootnotes)
+        );
+    }
+
+    private refreshPositions(): void {
+        for (const section of Array.from(this.sections.values())) {
+            const info = section.context.postProcessorContext.getSectionInfo(section.element);
+            if (info) {
+                section.lineStart = info.lineStart;
+                section.lineEnd = info.lineEnd;
+                this.text = info.text;
+            } else {
+                this.forget(section.element);
+            }
+        }
+        this.checkedSections = this.sections.size;
+    }
+
+    private processSection(section: PreviewSection): void {
+        const { context, lineStart, lineEnd } = section;
+        section.isProcessed = true;
+        this.runPipeline(context, { text: this.text ?? '', lineStart, lineEnd });
+    }
+
+    /** Show a section as Obsidian rendered it, now that it is no longer part of a table. */
+    private release(section: PreviewSection): void {
+        this.regionRenderer.discard(section);
+        section.restore();
+        if (!section.isProcessed) {
+            this.processSection(section);
+        }
+    }
+
+    /** Drop a section which is gone, or which Obsidian has just rendered from scratch. */
+    private forget(element: HTMLElement): void {
+        const section = this.sections.get(element);
+        this.sections.delete(element);
+        if (section && this.regionRenderer.keepMovedTable(section)) {
+            this.requestUpdate();
+        }
+        section?.abandon();
+    }
+
+    private readonly handleRemoval = (section: PreviewSection): void => {
+        if (this.sections.get(section.element) === section) {
+            this.refreshPositions();
+            this.requestUpdate();
+        }
+    };
+
+    private readonly findNoteReference = (label: string): HTMLElement | null => {
+        for (const { element, originalNodes } of Array.from(this.sections.values())) {
+            for (const root of [element, ...getElementNodes(originalNodes)]) {
+                const reference = getNoteReferences(root).find(note => note.label === label);
+                if (reference) {
+                    return reference.element;
+                }
+            }
+        }
+        return null;
+    };
+}

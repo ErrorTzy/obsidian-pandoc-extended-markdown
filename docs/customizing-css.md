@@ -149,8 +149,9 @@ without `table`, `tr`, or `td`.
 
 ## Tables
 
-Pandoc tables use Obsidian's table styles in Live Preview. These classes identify
-their parts:
+Pandoc tables use Obsidian's table styles. In Reading mode, the `table` element
+has the class `pem-table`. In Live Preview, these classes identify the parts of a
+table:
 
 - Rendered table and caption: `pem-table-widget`
 - Cell or caption which is being edited: `pem-table-cell-editing`
@@ -160,7 +161,7 @@ An id, class, or attribute in a table caption applies to the `table` element.
 A table captioned `: Prices {.striped}` can be styled like this:
 
 ```css
-.pem-table-widget > table.striped tbody tr:nth-child(even) {
+table.striped tbody tr:nth-child(even) {
     background: var(--background-secondary);
 }
 ```

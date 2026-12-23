@@ -162,27 +162,27 @@ export const SETTINGS_UI = {
     },
     PIPE_TABLES: {
         NAME: 'Pipe tables',
-        DESCRIPTION: 'Render `pipe_tables` as Pandoc does, including relative column widths and captions. Pipe tables that Obsidian already renders the same way keep its table editor. Live Preview only.'
+        DESCRIPTION: 'Render `pipe_tables` as Pandoc does, including relative column widths and captions. In Live Preview, pipe tables that Obsidian already renders the same way keep its table editor.'
     },
     SIMPLE_TABLES: {
         NAME: 'Simple tables',
-        DESCRIPTION: 'Render `simple_tables`: one line per row, with columns marked by a line of dashes. Live Preview only.'
+        DESCRIPTION: 'Render `simple_tables`: one line per row, with columns marked by a line of dashes.'
     },
     MULTILINE_TABLES: {
         NAME: 'Multiline tables',
-        DESCRIPTION: 'Render `multiline_tables`: dashed tables whose rows span several lines and are separated by blank lines. Live Preview only.'
+        DESCRIPTION: 'Render `multiline_tables`: dashed tables whose rows span several lines and are separated by blank lines.'
     },
     GRID_TABLES: {
         NAME: 'Grid tables',
-        DESCRIPTION: 'Render `grid_tables`: boxed tables with block content, column and row spans, and table feet. Live Preview only.'
+        DESCRIPTION: 'Render `grid_tables`: boxed tables with block content, column and row spans, and table feet.'
     },
     TABLE_CAPTIONS: {
         NAME: 'Table captions',
-        DESCRIPTION: 'Render `table_captions`: a `: Caption` or `Table: Caption` paragraph before or after a table. Live Preview only.'
+        DESCRIPTION: 'Render `table_captions`: a `: Caption` or `Table: Caption` paragraph before or after a table.'
     },
     TABLE_ATTRIBUTES: {
         NAME: 'Table attributes',
-        DESCRIPTION: 'Apply `table_attributes` such as `{#tbl:id .class key="value"}` at the end of a caption. Live Preview only.'
+        DESCRIPTION: 'Apply `table_attributes` such as `{#tbl:id .class key="value"}` at the end of a caption.'
     },
     CUSTOM_LABEL: {
         NAME: 'Custom label lists',

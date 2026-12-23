@@ -1,4 +1,4 @@
-import { createTableOptions } from '../../../src/live-preview/tables/tableRenderContext';
+import { createTableOptions } from '../../../src/shared/utils/tableOptions';
 import { createProcessorConfig } from '../../../src/shared/types/processorConfig';
 import { normalizeSettings } from '../../../src/shared/types/settingsTypes';
 

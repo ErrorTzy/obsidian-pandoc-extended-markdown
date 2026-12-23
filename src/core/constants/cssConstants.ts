@@ -51,6 +51,8 @@ export const CSS_CLASSES = {
     TABLE_NESTED: 'pem-table-nested',
     TABLE_LIST_MARKER: 'pem-table-list-marker',
     TABLE_NOTE_REFERENCE: 'pem-table-note-reference',
+    TABLE: 'pem-table',
+    TABLE_PLACEHOLDER: 'pem-table-placeholder',
 
     // Suggestion Classes
     SUGGESTION_CONTENT: 'pem-suggestion-content',

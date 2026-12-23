@@ -8,7 +8,8 @@ import { walkPandocBlocks } from './blockWalker';
 import type {
     PandocBlockContainer,
     PandocBlockOptions,
-    PandocContainerContext
+    PandocContainerContext,
+    PandocNote
 } from './blockWalker';
 import { expandTabs } from './sourceLines';
 
@@ -28,6 +29,9 @@ export interface DocumentTable {
     containerColumns: number;
     quoteDepth: number;
     fencedDivDepth: number;
+    inDefinition: boolean;
+    /** The footnote which contains the table, and is rendered elsewhere. */
+    note: PandocNote | null;
 }
 
 export interface TableDocument {
@@ -59,7 +63,9 @@ export function parseTableDocument(
             contained: getContainedLines(container, table),
             containerColumns: container.lines[table.gridStartLine].offset,
             quoteDepth: container.quoteDepth,
-            fencedDivDepth: container.fencedDivDepth
+            fencedDivDepth: container.fencedDivDepth,
+            inDefinition: container.inDefinition,
+            note: container.note
         }),
         onReference: (container, first, last) => {
             result.linkDefinitions.push(container.texts.slice(first, last + 1).join('\n'));
@@ -68,6 +74,15 @@ export function parseTableDocument(
     });
     result.tables.sort((left, right) => left.table.startLine - right.table.startLine);
     return result;
+}
+
+/** Select the link definitions whose label occurs in a source text. */
+export function getUsedLinkDefinitions(definitions: readonly string[], source: string): string[] {
+    const text = source.toLowerCase();
+    return definitions.filter(definition => {
+        const label = definition.match(/^\s*(\[[^\]]+\]):/)?.[1];
+        return label !== undefined && text.includes(label.toLowerCase());
+    });
 }
 
 function getContainedLines(

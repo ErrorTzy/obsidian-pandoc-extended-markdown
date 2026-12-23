@@ -160,21 +160,44 @@ export class MarkdownPostProcessorContext {
 }
 
 export class Component {
-  load(): void {}
-  unload(): void {}
+  private isLoaded = false;
+  private readonly children = new Set<Component>();
+
+  load(): void {
+    if (!this.isLoaded) {
+      this.isLoaded = true;
+      this.onload();
+      this.children.forEach(child => child.load());
+    }
+  }
+  onload(): void {}
+  unload(): void {
+    if (this.isLoaded) {
+      this.isLoaded = false;
+      this.children.forEach(child => child.unload());
+      this.onunload();
+    }
+  }
+  onunload(): void {}
+  addChild<T extends Component>(child: T): T {
+    this.children.add(child);
+    if (this.isLoaded) child.load();
+    return child;
+  }
+  removeChild<T extends Component>(child: T): T {
+    this.children.delete(child);
+    child.unload();
+    return child;
+  }
 }
 
-export class MarkdownRenderChild {
+export class MarkdownRenderChild extends Component {
   containerEl: HTMLElement;
 
   constructor(containerEl: HTMLElement) {
+    super();
     this.containerEl = containerEl;
   }
-
-  load(): void {}
-  onload(): void {}
-  unload(): void {}
-  onunload(): void {}
 }
 
 export const MarkdownRenderer = {
@@ -637,3 +660,18 @@ export const editorLivePreviewField = {
     provide: () => true
   }))
 };
+
+export function setIcon(element: HTMLElement, icon: string): void {
+  element.dataset.icon = icon;
+}
+
+export function getLinkpath(linktext: string): string {
+  return linktext.split(/[#|]/)[0];
+}
+
+export function parseLinktext(linktext: string): { path: string; subpath: string } {
+  const path = getLinkpath(linktext);
+  return { path, subpath: linktext.slice(path.length) };
+}
+
+export const resolveSubpath = jest.fn((_cache: unknown, _subpath: string): unknown => null);

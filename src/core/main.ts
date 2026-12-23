@@ -22,6 +22,7 @@ import { ListPatterns } from '../shared/patterns';
 // Internal modules
 import { pandocExtendedMarkdownExtension } from '../live-preview/extension';
 import { editTableSource } from '../live-preview/tables/tableCellController';
+import { refreshTablePreviews } from '../reading-mode/features/tables/processor';
 import { processReadingMode } from '../reading-mode/processor';
 import { isInternalMarkdownFragment } from '../reading-mode/utils/fragmentRenderer';
 import { ExampleReferenceSuggest } from '../editor-extensions/suggestions/exampleReferenceSuggest';
@@ -131,8 +132,12 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
                 getConfig(key: 'strictLineBreaks'): boolean;
             };
             const config = createProcessorConfig({ strictLineBreaks: vault.getConfig('strictLineBreaks') }, this.settings);
-            processReadingMode(element, context, config, this.app);
+            return processReadingMode(element, context, config, this.app);
         });
+
+        const refreshTables = () => refreshTablePreviews(this.app);
+        this.registerEvent(this.app.workspace.on('layout-change', refreshTables));
+        this.registerEvent(this.app.metadataCache.on('changed', refreshTables));
     }
 
     private setupModeChangeDetection(): void {

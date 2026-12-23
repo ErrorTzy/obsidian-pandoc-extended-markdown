@@ -1,41 +1,63 @@
-import { Component, MarkdownRenderer } from 'obsidian';
+import { App, Component, MarkdownRenderer } from 'obsidian';
 
-import type { PandocTableContentRenderer } from '../../shared/rendering/tableRenderer';
-import type { PreparedTableContent } from '../../shared/tables/cellSource';
-import type { TableRenderContext } from './tableRenderContext';
+import type { PandocBlockOptions } from '../tables/blockWalker';
+import type { PreparedTableContent } from '../tables/cellSource';
+import type { PandocTableContentRenderer } from './tableRenderer';
 
 import { CSS_CLASSES } from '../../core/constants';
 
-import { renderPandocTable } from '../../shared/rendering/tableRenderer';
-import { joinInlineLines, prepareBlockContent } from '../../shared/tables/cellSource';
-import { replaceNoteReferences } from '../../shared/tables/noteReferences';
-import { handleError } from '../../shared/utils/errorHandler';
+import { joinInlineLines, prepareBlockContent } from '../tables/cellSource';
+import { replaceNoteReferences } from '../tables/noteReferences';
+import { handleError } from '../utils/errorHandler';
+import { renderPandocTable } from './tableRenderer';
 
 /** Text without any character which could start Markdown or plugin syntax. */
 const PLAIN_TEXT = /^(?:[\p{L}\p{M}\p{N} ,.;?()'"%/+]|-(?!-)|:(?!\/))*$/u;
 /** Starts a paragraph, so that list or heading markers in a cell stay literal. */
 const INLINE_START = '<span></span> ';
 
+/** Everything outside a table which affects how its content renders. */
+export interface TableRenderContext {
+    app: App | undefined;
+    sourcePath: string;
+    options: PandocBlockOptions;
+    linkDefinitions: string[];
+    noteLabels: ReadonlySet<string>;
+    /** Number of footnote references before the table. */
+    precedingNotes: number;
+    transformText: (text: string) => string;
+}
+
+/** Adapts rendered content to the view which shows the table. */
+export interface TableContentHooks {
+    /** Markup for a footnote reference. The label of an inline note is null. */
+    renderNote?: (label: string | null, number: number) => string;
+    createTarget?: () => HTMLElement;
+    /** Completes Markdown content after it was placed in its element. */
+    finishContent?: (element: HTMLElement) => void;
+}
+
 /** Renders cell and caption Markdown through Obsidian's Markdown renderer. */
 export class TableContentRenderer {
     private noteNumber: number;
+    private readonly pending: Promise<void>[] = [];
 
     constructor(
         private readonly context: TableRenderContext,
         private readonly component: Component,
         private readonly onRendered: () => void,
         /** Whether nothing has replaced the content while it was being rendered. */
-        private readonly isCurrent: () => boolean = () => true
+        private readonly isCurrent: () => boolean = () => true,
+        private readonly hooks: TableContentHooks = {}
     ) {
         this.noteNumber = context.precedingNotes;
     }
 
     /** Called in reading order, which numbers footnotes as Pandoc does. */
     readonly render: PandocTableContentRenderer = (element, { source, blocks }) => {
+        const renderNote = this.hooks.renderNote ?? renderNoteNumber;
         const numbered = replaceNoteReferences(source, this.context.noteLabels, label =>
-            `<sup class="footnote-ref ${CSS_CLASSES.TABLE_NOTE_REFERENCE}"${
-                label === null ? '' : ` data-footnote-id="${label.replace(/["<>&]/g, '')}"`
-            }>${++this.noteNumber}</sup>`);
+            renderNote(label, ++this.noteNumber));
         const content = blocks
             ? prepareBlockContent(
                 numbered,
@@ -53,8 +75,16 @@ export class TableContentRenderer {
             element.textContent = content.markdown;
             return;
         }
-        void this.renderMarkdown(element, content);
+        this.pending.push(this.renderMarkdown(element, content));
     };
+
+    /** Resolves when all content which was passed to `render` is in place. */
+    async whenRendered(): Promise<void> {
+        // Rendering a cell can add the cells of a nested table.
+        for (let index = 0; index < this.pending.length; index++) {
+            await this.pending[index];
+        }
+    }
 
     private async renderMarkdown(
         element: HTMLElement,
@@ -73,20 +103,32 @@ export class TableContentRenderer {
             renderPandocTable(table, this.render));
 
         try {
-            const target = document.createElement('div');
-            await MarkdownRenderer.render(app, markdown, target, sourcePath, this.component);
+            const target = this.hooks.createTarget?.() ?? document.createElement('div');
+            const loaded = MarkdownRenderer.render(
+                app, markdown, target, sourcePath, this.component);
+            if (!target.hasChildNodes()) {
+                await loaded;
+            }
             if (!this.isCurrent()) {
                 return;
             }
+            // Obsidian creates all elements at once, and only loads embeds and such later.
             nestedElements.forEach((nested, index) =>
                 target.querySelector(`.${CSS_CLASSES.TABLE_NESTED}-${index}`)?.replaceWith(nested));
             element.replaceChildren(...getContentNodes(target, content.inline));
+            this.hooks.finishContent?.(element);
+            await loaded;
         } catch (error) {
             element.textContent = content.markdown;
             handleError(error, 'Render table cell');
         }
         this.onRendered();
     }
+}
+
+export function renderNoteNumber(label: string | null, number: number): string {
+    const id = label === null ? '' : ` data-footnote-id="${label.replace(/["<>&]/g, '')}"`;
+    return `<sup class="footnote-ref ${CSS_CLASSES.TABLE_NOTE_REFERENCE}"${id}>${number}</sup>`;
 }
 
 function getContentNodes(target: HTMLElement, inline: boolean): Node[] {

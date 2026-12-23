@@ -1,8 +1,8 @@
 import { App, Component, MarkdownRenderer } from 'obsidian';
 
-import type { TableRenderContext } from '../../../../src/live-preview/tables/tableRenderContext';
+import type { TableRenderContext } from '../../../../src/shared/rendering/tableContentRenderer';
 
-import { TableContentRenderer } from '../../../../src/live-preview/tables/tableContentRenderer';
+import { TableContentRenderer } from '../../../../src/shared/rendering/tableContentRenderer';
 import { ALL_TABLE_OPTIONS } from '../../../fixtures/pandocTables';
 
 const render = MarkdownRenderer.render as jest.Mock;

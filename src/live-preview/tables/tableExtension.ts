@@ -14,13 +14,14 @@ import type { PandocExtendedMarkdownSettings } from '../../core/settings';
 import type { RenderedTable } from './tableModel';
 
 import { parseTableDocument } from '../../shared/tables/documentTables';
+import { createTableOptions } from '../../shared/utils/tableOptions';
 import { getCellEditorHost, getEditorView, isCellEditor } from './cellEditorHost';
 import { isRenderedNatively } from './nativeTables';
 import { tableCellController } from './tableCellController';
 import { createEditor, locateSelection } from './tableCellMapping';
 import { cellEdit, renderedTables, showTableSource } from './tableModel';
 import { tableBlockKeymap, tableCellKeymap, tableKeymap } from './tableNavigation';
-import { TableRenderContextFactory, createTableOptions } from './tableRenderContext';
+import { TableRenderContextFactory } from './tableRenderContext';
 import { DocumentRange, createSourceLineDecorations, literalTableSource } from './tableSource';
 import { PandocTableWidget } from './tableWidget';
 

@@ -54,3 +54,22 @@ export function getSectionInfo(element: HTMLElement | null): SectionInfo | null 
     
     return null;
 }
+
+/**
+ * Extended type for the context of a Markdown postprocessor.
+ */
+export interface ExtendedPostProcessorContext {
+    /** Element which holds all sections of a preview, even while a section is detached. */
+    containerEl?: HTMLElement;
+}
+
+/**
+ * Extended type for the reading view of a note.
+ */
+export interface ExtendedPreviewMode {
+    containerEl?: HTMLElement;
+    renderer?: {
+        /** Runs a callback once the current text is rendered, or at once if it is. */
+        onRendered?: (callback: () => void) => void;
+    };
+}

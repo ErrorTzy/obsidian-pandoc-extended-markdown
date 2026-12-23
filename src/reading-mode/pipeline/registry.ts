@@ -2,14 +2,7 @@ import { pluginStateManager } from '../../core/state/pluginStateManager';
 import { extractFencedDivs } from '../../shared/extractors/fencedDivExtractor';
 
 import { ReadingModePipeline } from './ReadingModePipeline';
-import { CustomLabelReferenceInlineProcessor } from './inline/customLabelReferenceInlineProcessor';
-import { ExampleReferenceInlineProcessor } from './inline/exampleReferenceInlineProcessor';
-import { FencedDivReferenceInlineProcessor } from './inline/fencedDivReferenceInlineProcessor';
-import {
-    SubscriptInlineProcessor,
-    SuperscriptInlineProcessor
-} from './inline/superSubInlineProcessors';
-import { SmartDashInlineProcessor } from './inline/smartDashInlineProcessor';
+import { createInlineProcessors } from './inline/createInlineProcessors';
 import { CustomLabelListProcessor } from './processors/customLabelListProcessor';
 import { DefinitionListNormalizationProcessor } from './processors/definitionListNormalizationProcessor';
 import { ExtendedListBlockProcessor } from './processors/extendedListBlockProcessor';
@@ -21,21 +14,13 @@ import { ReadingModeContext } from './types';
 
 export function createDefaultReadingModePipeline(): ReadingModePipeline {
     const pipeline = new ReadingModePipeline();
-    const inlineProcessors = [
-        new ExampleReferenceInlineProcessor(),
-        new FencedDivReferenceInlineProcessor(),
-        new SuperscriptInlineProcessor(),
-        new SubscriptInlineProcessor(),
-        new SmartDashInlineProcessor(),
-        new CustomLabelReferenceInlineProcessor()
-    ];
 
     pipeline.registerProcessor(new UnorderedListMarkerProcessor());
     pipeline.registerProcessor(new NativeListSpacingProcessor());
     pipeline.registerProcessor(new DefinitionListNormalizationProcessor());
     pipeline.registerProcessor(new FencedDivBlockProcessor());
     pipeline.registerProcessor(new ExtendedListBlockProcessor());
-    pipeline.registerProcessor(new InlineTextEngineProcessor(inlineProcessors));
+    pipeline.registerProcessor(new InlineTextEngineProcessor(createInlineProcessors()));
     pipeline.registerProcessor(new CustomLabelListProcessor());
 
     return pipeline;

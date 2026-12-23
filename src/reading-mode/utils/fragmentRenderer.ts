@@ -4,14 +4,11 @@ import { getPandocContainerContent } from '../../shared/utils/pandocListMarkers'
 import { ListBlockValidator } from '../../shared/utils/listBlockValidator';
 import { readFullSourceText } from '../pipeline/sourceText';
 import { ReadingModeContext } from '../pipeline/types';
+import { markInternalMarkdownFragment } from './internalFragment';
+
+export { isInternalMarkdownFragment } from './internalFragment';
 
 const documentReferences = new WeakMap<ReadingModeContext, Promise<string>>();
-const INTERNAL_MARKDOWN_FRAGMENT_ATTRIBUTE = 'data-pem-internal-markdown-fragment';
-
-/** Return whether an Obsidian postprocessor target belongs to our own fragment render. */
-export function isInternalMarkdownFragment(element: Element): boolean {
-    return element.closest(`[${INTERNAL_MARKDOWN_FRAGMENT_ATTRIBUTE}]`) !== null;
-}
 
 /** Render a source fragment with the document's non-rendering link definitions. */
 export async function renderMarkdownFragment(
@@ -65,8 +62,4 @@ async function isNonRenderingDefinition(source: string, context: ReadingModeCont
     } finally {
         child.unload();
     }
-}
-
-function markInternalMarkdownFragment(element: HTMLElement): void {
-    element.setAttribute(INTERNAL_MARKDOWN_FRAGMENT_ATTRIBUTE, '');
 }

@@ -51,3 +51,8 @@ export function createSmartTextNodeWalker(element: HTMLElement | Element): TreeW
         return NodeFilter.FILTER_ACCEPT;
     });
 }
+
+/** Return the elements among a list of nodes. */
+export function getElementNodes(nodes: readonly Node[]): HTMLElement[] {
+    return nodes.filter((node): node is HTMLElement => node.nodeType === Node.ELEMENT_NODE);
+}

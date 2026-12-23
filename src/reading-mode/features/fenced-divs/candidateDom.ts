@@ -1,4 +1,32 @@
+import { CSS_CLASSES } from '../../../core/constants';
+
 import { ActiveFencedDiv, CandidateLine } from './types';
+
+const RENDERED_TABLE_SELECTOR = `table.${CSS_CLASSES.TABLE}`;
+/** Elements which hold a delimiter, or content to move into the open fenced div. */
+export const CANDIDATE_SELECTOR = `p, li, ${RENDERED_TABLE_SELECTOR}`;
+
+export function isRenderedTable(element: Element): element is HTMLTableElement {
+    return element.matches(RENDERED_TABLE_SELECTOR);
+}
+
+/** Move a table, which cannot hold a delimiter of a fenced div, into the open one. */
+export function appendTableToFencedDiv(table: HTMLTableElement, stack: ActiveFencedDiv[]): void {
+    const active = stack[stack.length - 1];
+    if (!active) {
+        return;
+    }
+    const text = [
+        table.caption?.textContent ?? '',
+        ...Array.from(table.rows).map(row =>
+            Array.from(row.cells).map(cell => cell.textContent?.trim() ?? '').join(' '))
+    ].filter(line => line.trim()).join('\n');
+    for (const { contentLines, reference } of stack) {
+        contentLines.push(text);
+        reference.content = contentLines.join('\n').trim();
+    }
+    active.contentElement.appendChild(getCandidateBlock(table));
+}
 
 export function getTextWithLineBreaks(elem: Element): string {
     const parts: string[] = [];
@@ -91,11 +119,17 @@ export function shouldSkipElement(element: Element): boolean {
     return Boolean(
         element.closest('h1, h2, h3, h4, h5, h6') ||
         element.closest('pre, code') ||
-        element.closest('.pem-fenced-div')
+        element.closest('.pem-fenced-div') ||
+        // The content of a cell moves with its table, and a table with its list.
+        element.parentElement?.closest(RENDERED_TABLE_SELECTOR) ||
+        (isRenderedTable(element) && element.closest('li'))
     );
 }
 
 export function getCandidateBlock(element: Element): Element {
+    if (isRenderedTable(element)) {
+        return getOutermostQuote(element) ?? element;
+    }
     if (!element.matches('li')) {
         return element;
     }
@@ -113,6 +147,16 @@ export function getCandidateBlock(element: Element): Element {
     return list.parentElement?.matches('.el-ul, .el-ol')
         ? list.parentElement
         : list;
+}
+
+function getOutermostQuote(element: Element): Element | null {
+    let outermost: Element | null = null;
+    let quote = element.closest('blockquote, .callout');
+    while (quote) {
+        outermost = quote;
+        quote = quote.parentElement?.closest('blockquote, .callout') ?? null;
+    }
+    return outermost;
 }
 
 /**

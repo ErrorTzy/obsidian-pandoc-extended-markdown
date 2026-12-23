@@ -3,43 +3,18 @@ import { App } from 'obsidian';
 
 import type { PandocExtendedMarkdownSettings } from '../../core/settings';
 import type { ProcessingContext } from '../../shared/rendering/ContentProcessorRegistry';
+import type { TableRenderContext } from '../../shared/rendering/tableContentRenderer';
 import type { PandocBlockOptions } from '../../shared/tables/blockWalker';
 import type { DocumentTable, TableDocument } from '../../shared/tables/documentTables';
 
 import { processContent } from '../../shared/rendering/ContentProcessorRegistry';
+import { getUsedLinkDefinitions } from '../../shared/tables/documentTables';
 import { countNoteReferences } from '../../shared/tables/noteReferences';
-import { isSyntaxFeatureEnabled } from '../../shared/types/settingsTypes';
 import { PlaceholderContext } from '../../shared/utils/placeholderProcessor';
 import { scanExampleLabelsFromDoc } from '../pipeline/context/exampleLabelScan';
-import { parseFencedDivOpening } from '../pipeline/structural/fencedDiv/parser';
 import { detectMarkdownCodeBlockRegions } from '../pipeline/utils/codeDetection';
 import { scanCustomLabels } from '../scanners/customLabelScanner';
 import { scanFencedDivs } from '../scanners/fencedDivScanner';
-
-/** Everything outside a table which affects how its content renders. */
-export interface TableRenderContext {
-    app: App | undefined;
-    sourcePath: string;
-    options: PandocBlockOptions;
-    linkDefinitions: string[];
-    noteLabels: ReadonlySet<string>;
-    /** Number of footnote references before the table. */
-    precedingNotes: number;
-    transformText: (text: string) => string;
-}
-
-export function createTableOptions(settings: PandocExtendedMarkdownSettings): PandocBlockOptions {
-    return {
-        pipeTables: isSyntaxFeatureEnabled(settings, 'enablePipeTables'),
-        simpleTables: isSyntaxFeatureEnabled(settings, 'enableSimpleTables'),
-        multilineTables: isSyntaxFeatureEnabled(settings, 'enableMultilineTables'),
-        gridTables: isSyntaxFeatureEnabled(settings, 'enableGridTables'),
-        tableCaptions: isSyntaxFeatureEnabled(settings, 'enableTableCaptions'),
-        tableAttributes: isSyntaxFeatureEnabled(settings, 'enableTableAttributes'),
-        listsInterruptParagraphs: settings.enableListsWithoutPrecedingBlankline,
-        isFencedDivOpening: line => parseFencedDivOpening(line, settings) !== null
-    };
-}
 
 /** Creates per-table contexts, scanning the document only when a table needs it. */
 export class TableRenderContextFactory {
@@ -65,10 +40,7 @@ export class TableRenderContextFactory {
             app: this.app,
             sourcePath: this.sourcePath,
             options: this.options,
-            linkDefinitions: linkDefinitions.filter(definition => {
-                const label = definition.match(/^\s*(\[[^\]]+\]):/)?.[1];
-                return label && source.toLowerCase().includes(label.toLowerCase());
-            }),
+            linkDefinitions: getUsedLinkDefinitions(linkDefinitions, source),
             noteLabels,
             precedingNotes: hasNotes
                 ? countNoteReferences(this.lines.slice(0, table.startLine).join('\n'), noteLabels)

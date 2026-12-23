@@ -31,7 +31,7 @@ The optional Pandoc export backend is a separate desktop-only module. It is not 
 | **Custom Labels** | `{::LABEL}` with placeholders | CustomLabelProcessor |
 | **Definition Lists** | `: definition`, `~ definition` | DefinitionProcessor |
 | **Fenced Divs** | `::: {.theorem #id title="Theorem &"}` or readable `::: Theorem & #id` renders `Theorem 1`; `@id` → `Theorem 1` | FencedDivProcessor + FencedDivReferenceProcessor |
-| **Tables** (Live Preview only) | Pipe, simple, multiline, and grid tables with captions and attributes | pandocTableExtension |
+| **Tables** | Pipe, simple, multiline, and grid tables with captions and attributes | pandocTableExtension + TablePreview |
 | **Superscript** | `^text^` with escaped spaces | SuperscriptProcessor |
 | **Subscript** | `~text~` with escaped spaces | SubscriptProcessor |
 | **Smart Dashes** | `--` → en dash, `---` → em dash | SmartDashProcessor |
@@ -156,7 +156,6 @@ shows its styled source lines on request or while its text is being written.
 | **tableCellController** | Opens and closes cells, writes their text to the source, and follows other changes such as undo |
 | **tableCellMapping**, **tableSourceMap** | Map text, selections, and changes between a cell, its table, and the document |
 | **cellEditorHost**, **editableTable** | Boundary to Obsidian's cell editor, and the adapters which present a Pandoc table to it |
-| **tableContentRenderer** | Renders cells and captions with `MarkdownRenderer`, and numbers footnotes |
 | **tableRenderContext** | Collects parser options, link definitions, footnotes, and references for a table |
 | **tableInteractions** | Handles clicks on source lines, and opens internal links |
 | **tableNavigation** | Keys in cells, and arrow keys which enter tables and reach dashed lines |
@@ -245,6 +244,45 @@ Reading mode uses a small processor pipeline around rendered preview DOM. The pu
 | **registry.ts** | Builds the default processor set and shared context |
 
 `ReadingModeContext` contains the rendered root element, Obsidian post-processor context, preview section and section info, source path, optional full source, processor config, render context, document counters, app adapter, and source lines used for Pandoc list validation.
+
+#### Tables (`/reading-mode/features/tables/`)
+
+`processReadingMode()` passes every element to `processWithTables()` before the
+pipeline. Tables come first because Obsidian has parsed their lines as something
+else: a simple table becomes a paragraph, a rule, and another paragraph, each in a
+section of its own. These sections must not reach the other processors.
+
+| Module | Purpose |
+|--------|---------|
+| **processor** | Entry point: chooses between sections, whole notes, and elements without a source |
+| **tableSource** | Parses and caches a text as `TableBlock`s: tables, and definition lists which contain tables |
+| **tableRegions** | Maps blocks to the sections which cover their lines, and joins blocks which share a section |
+| **tablePreview** | `TablePreview` tracks the sections of one preview, and decides which regions to show |
+| **previewSection** | `PreviewSection` keeps what Obsidian rendered while a table takes its place, and restores it |
+| **regionRenderer** | `RegionRenderer` shows a region in its last section, or where a fenced div put its table |
+| **readingTableRenderer** | Renders blocks, and the Markdown around them |
+| **documentRenderer** | Creates a `ReadingTableRenderer` for whole documents, which also renders definition lists |
+| **placeholderSource** | Replaces the lines of blocks with `pre` elements, keeping all line numbers |
+| **renderedNotes**, **listItems** | Carry footnote references and the source lines of list items over to new elements |
+| **noteTables**, **fragmentTables** | Tables in footnotes, and in the definitions of the definition list processor |
+| **staticTables** | Embedded and printed notes, which Obsidian renders at once and without section info |
+| **cellProcessor** | Runs the list and inline processors on the content of a cell |
+
+- The sections of a table are emptied one by one, and `RegionRenderer` shows the table in
+  the last one. This is synchronous, so Obsidian measures the final height right
+  after. A promise is only returned for content which loads later, such as embeds:
+  when it resolves, Obsidian puts all section elements back in their places, which
+  also takes lists out of the fenced divs they were moved into.
+- A table on its own is placed directly in the section. If it is in a list or quote, or
+  next to text, the lines of all its sections are rendered again with placeholders,
+  processed by the pipeline, and then completed with the tables.
+- The original nodes of a section are kept, and return when its table is gone.
+- Obsidian does not render sections whose HTML stays the same, although an edit may
+  have moved a column border or removed a caption. `refreshTablePreviews()` runs on
+  `layout-change` and metadata changes to compare all regions with the current text.
+- Tables have the class `pem-table`. Fenced div processing treats them as blocks
+  which it moves into the open div, and does not look for fences in their cells.
+- Tables which only Obsidian recognizes are left alone.
 
 #### Block/DOM Processors (`/reading-mode/pipeline/processors/`)
 
@@ -625,7 +663,10 @@ text and nothing else changed; otherwise the next one, with more escapes, is tri
 and `null` is returned if none fits. The controller then restores the previous text.
 
 `/shared/rendering/tableRenderer` builds the same markup as Pandoc's HTML writer.
-A callback fills the cells, so Reading mode can reuse the parsers and the renderer.
+A callback fills the cells. Both modes pass `/shared/rendering/tableContentRenderer`,
+which renders cells and captions with Obsidian's `MarkdownRenderer`; Reading mode adds
+hooks for footnote references and for the syntax of this plugin.
+`createTableOptions()` in `/shared/utils/tableOptions` turns settings into parser options.
 
 #### Utilities (`/shared/utils/`)
 
@@ -1082,6 +1123,7 @@ async function myAsyncFunction() {
     /processors/        → Block and orchestration processors
     /inline/            → Inline text processors and replacement engine
   /features/            → Feature-owned parsing, rendering, DOM repair, and source matching
+    /tables/            → Tables in sections, embeds, printed notes, definitions, and footnotes
   /utils/               → DOM utilities
 /views/panels/          → Sidebar panels
 /pandoc/                → Optional desktop-only Pandoc export backend
@@ -1127,7 +1169,7 @@ interface InlineTextProcessor extends ReadingModeProcessor {
 - **Unit tests**: `/tests/unit/` - Mock dependencies
 - **Integration tests**: `/tests/integration/` - Component interaction
 - **E2E tests**: `/tests/e2e/` - Real Obsidian environment
-- **Pandoc table fixture**: `/tests/fixtures/pandocTables.txt` - Documents with the tables Pandoc made of them. `pandocTables.spec.ts` compares the parsers with this recording, and `pandocTableOracle.spec.ts` compares them with the installed Pandoc, if there is one.
+- **Pandoc table fixture**: `/tests/fixtures/pandocTables.txt` - Documents with the tables Pandoc made of them. `pandocTables.spec.ts` compares the parsers with this recording, and `pandocTableOracle.spec.ts` compares them with the installed Pandoc, if there is one. `pandocTablesReadingMode.e2e.ts` compares the complete DOM of the same documents in Reading mode with the installed Pandoc.
 
 ## Pandoc Export Module
 

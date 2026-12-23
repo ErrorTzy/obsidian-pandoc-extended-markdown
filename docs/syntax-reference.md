@@ -1,6 +1,6 @@
 # Syntax Reference
 
-Pandoc Extended Markdown renders supported Pandoc-style syntax in Live Preview and Reading mode. Pandoc tables are currently limited to Live Preview. Source mode stays unchanged.
+Pandoc Extended Markdown renders supported Pandoc-style syntax in Live Preview and Reading mode. Source mode stays unchanged.
 
 Supported syntax families are enabled by default. Custom label lists are a core plugin extension and need the bundled Lua filter for matching Pandoc export.
 
@@ -129,7 +129,7 @@ See [Fenced divs](fenced-divs.md) for the full guide.
 
 ## Tables
 
-Live Preview renders the tables of Pandoc's `simple_tables`, `multiline_tables`, `grid_tables`, `pipe_tables`, `table_captions`, and `table_attributes` extensions with the structure, alignment, spans, and column widths which Pandoc gives them. Reading mode does not support them yet.
+Live Preview and Reading mode render the tables of Pandoc's `simple_tables`, `multiline_tables`, `grid_tables`, `pipe_tables`, `table_captions`, and `table_attributes` extensions with the structure, alignment, spans, and column widths which Pandoc gives them. Reading mode also covers tables in lists, quotes, callouts, fenced divs, definitions, footnotes, embedded notes, and PDF exports.
 
 Simple tables have one line per row. The position of a header over its dashed line sets the alignment:
 
@@ -181,7 +181,7 @@ A caption is a paragraph before or after the table which begins with `Table:`, `
 
 ### Editing tables
 
-Click a cell or a caption to edit it in place, while the rest of the table stays rendered. The plugin writes the text back to the source: it widens columns, wraps text in multiline tables, adds lines to the rows of grid tables, and escapes characters such as `|` where necessary. Pipe tables which look the same in Obsidian and Pandoc stay in Obsidian's own table editor.
+In Live Preview, click a cell or a caption to edit it in place, while the rest of the table stays rendered. The plugin writes the text back to the source: it widens columns, wraps text in multiline tables, adds lines to the rows of grid tables, and escapes characters such as `|` where necessary. Pipe tables which look the same in Obsidian and Pandoc stay in Obsidian's own table editor.
 
 | Key | Action |
 | --- | --- |
@@ -203,6 +203,9 @@ Some differences from Pandoc remain:
 - Tables inside a raw HTML block are displayed by Obsidian as HTML.
 - Fenced divs, and definition lists with blank lines between items, stay as text inside grid cells.
 - Quotes are not converted to typographic quotes.
+- Links, footnote references, and callouts in Reading mode keep the elements which Obsidian creates for them.
+- Reading mode leaves pipe tables alone which only Obsidian recognizes, such as one directly below a line of text or the title of a callout. Pandoc needs a blank line before a table.
+- Definition lists which are themselves in a quote or a list item may show their tables as text in Reading mode.
 
 One consequence of matching Pandoc: a `---` line directly followed by text starts a multiline table with one column, which ends at the next `---` line. Put a blank line after each `---` which is meant as a horizontal rule, or turn off `Multiline tables`.
 
@@ -273,12 +276,12 @@ The plugin adds these commands:
 | Example lists | On | Enables `(@label)` examples and references. |
 | Definition lists | On | Enables Pandoc definition lists. |
 | Fenced divs | On | Enables fenced div rendering and scanning. |
-| Pipe tables | On | Enables Pandoc's `pipe_tables` in Live Preview. Obsidian keeps displaying its own pipe tables when this is off. |
-| Simple tables | On | Enables `simple_tables` in Live Preview. |
-| Multiline tables | On | Enables `multiline_tables` in Live Preview. |
-| Grid tables | On | Enables `grid_tables` in Live Preview. |
-| Table captions | On | Enables `table_captions` in Live Preview. |
-| Table attributes | On | Enables `table_attributes` in Live Preview. |
+| Pipe tables | On | Enables Pandoc's `pipe_tables`. Obsidian keeps displaying its own pipe tables when this is off. |
+| Simple tables | On | Enables `simple_tables`. |
+| Multiline tables | On | Enables `multiline_tables`. |
+| Grid tables | On | Enables `grid_tables`. |
+| Table captions | On | Enables `table_captions`. |
+| Table attributes | On | Enables `table_attributes`. |
 | Distinct unordered list markers | On | Gives `+` and `*` separate rendered marker styles. |
 | Superscript | On | Enables `^text^`. |
 | Subscript | On | Enables `~text~`. |

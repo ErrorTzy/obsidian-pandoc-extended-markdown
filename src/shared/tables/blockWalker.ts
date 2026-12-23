@@ -44,12 +44,21 @@ export interface PandocContainerLine {
     offset: number;
 }
 
+/** A footnote definition, whose text is without label and indentation. */
+export interface PandocNote {
+    label: string;
+    text: string;
+}
+
 export interface PandocBlockContainer {
     lines: PandocContainerLine[];
     texts: string[];
     fencedDivDepth: number;
     inList: boolean;
     quoteDepth: number;
+    inDefinition: boolean;
+    /** The footnote which contains the blocks. */
+    note: PandocNote | null;
     /** List items end without the blank line which closes a trailing caption. */
     endsWithBlankLine: boolean;
 }
@@ -339,6 +348,7 @@ class PandocBlockWalker {
         this.walk({
             ...createContainer(itemLines, container),
             inList: true,
+            inDefinition: container.inDefinition || kind === 'definition',
             endsWithBlankLine: end >= texts.length
                 ? container.endsWithBlankLine
                 : isBlankLine(texts[end - 1])
@@ -375,7 +385,8 @@ class PandocBlockWalker {
         if (prefix === undefined) {
             return null;
         }
-        this.visitor.onNote?.(prefix.trim().slice('[^'.length, -']:'.length));
+        const label = prefix.trim().slice('[^'.length, -']:'.length);
+        this.visitor.onNote?.(label);
         const noteLines = [stripColumns(lines[index], prefix.length)];
         let end = index + 1;
         for (; end < texts.length; end++) {
@@ -391,7 +402,8 @@ class PandocBlockWalker {
                 INDENTED_CODE.test(line) ? CONTINUATION_COLUMNS : 0
             ));
         }
-        this.walk(createContainer(noteLines, container));
+        const noteContainer = createContainer(noteLines, container);
+        this.walk({ ...noteContainer, note: { label, text: noteContainer.texts.join('\n').replace(/^ +/, '') } });
         return end;
     }
 
@@ -412,6 +424,8 @@ function createContainer(lines: PandocContainerLine[], parent?: PandocBlockConta
         fencedDivDepth: parent?.fencedDivDepth ?? 0,
         inList: parent?.inList ?? false,
         quoteDepth: parent?.quoteDepth ?? 0,
+        inDefinition: parent?.inDefinition ?? false,
+        note: parent?.note ?? null,
         endsWithBlankLine: true
     };
 }

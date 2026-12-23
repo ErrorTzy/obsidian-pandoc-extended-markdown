@@ -319,7 +319,7 @@ export class PandocExtendedMarkdownSettingTab extends PluginSettingTab {
                 .onChange(async (value) => {
                     this.plugin.settings[settingKey] = value;
                     await this.plugin.saveSettings();
-                    this.app.workspace.updateOptions();
+                    this.refreshMarkdownRendering();
                     this.refreshListPanels();
                     this.refreshPanelOrderList();
                 }));

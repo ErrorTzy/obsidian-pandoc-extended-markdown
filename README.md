@@ -14,7 +14,7 @@ It focuses on syntax that is useful while writing notes: fancy lists, definition
 | Definition lists | `Term` followed by `: definition` | Renders Pandoc definition lists in Live Preview and Reading mode. |
 | Example lists | `(@label) Example` and `(@label)` | Numbers examples and resolves local example references. |
 | Fenced divs | `::: {.theorem #thm title="Theorem &"}` | Renders Pandoc fenced divs with optional titles, numbering, local `@id` references, and rail-drag block moves in Live Preview. |
-| Tables | Grid, multiline, simple, and pipe tables with `: Caption {#id}` | Renders Pandoc's table syntax in Live Preview, including captions, attributes, spans, and relative column widths. Cells are edited in place. |
+| Tables | Grid, multiline, simple, and pipe tables with `: Caption {#id}` | Renders Pandoc's table syntax in Live Preview and Reading mode, including captions, attributes, spans, and relative column widths. In Live Preview, cells are edited in place. |
 | Custom label lists | `{::P} Premise` | Adds custom labels, references, and placeholder numbering. |
 | List editing helpers | Enter, Tab, Shift+Tab | Continues lists, cycles ordered marker styles by context, and can renumber affected list items. |
 | List panel | Command: `Open list panel` | Shows expandable custom labels, examples, definition lists, fenced divs, and footnotes from the active note. Long labels wrap above their content. |
@@ -85,7 +85,7 @@ Start here if you want more than the quick start:
 ## Modes And Settings
 
 - Live Preview is the main editing surface.
-- Reading mode renders the implemented syntax after Obsidian has produced its HTML. Pandoc tables are not supported there yet.
+- Reading mode renders the implemented syntax after Obsidian has produced its HTML. Tables get the same HTML structure as in Pandoc's output.
 - Source mode preserves plain Markdown.
 - Pandoc list lenient spacing maps to Pandoc's `lists_without_preceding_blankline` extension: enable it to let a list interrupt paragraph text without a blank line; disable it to keep those markers in the paragraph. The rule applies within containers such as block quotes, footnotes, and fenced divs too. It does not impose a blank line after a list; a list following a heading can still contain nested lists with either setting.
 - Readable fenced div shorthand can be disabled separately when you want source closer to native Pandoc Markdown.
