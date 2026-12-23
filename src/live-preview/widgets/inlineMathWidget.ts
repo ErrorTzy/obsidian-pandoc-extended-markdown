@@ -18,7 +18,7 @@ export class InlineMathWidget extends BaseWidget {
     }
 
     protected applyStyles(element: HTMLElement): void {
-        element.className = `math ${CSS_CLASSES.UNDERLINE_MATH}`;
+        element.className = `math ${CSS_CLASSES.STYLED_MATH}`;
     }
 
     protected setContent(element: HTMLElement): void {
@@ -33,7 +33,7 @@ export class InlineMathWidget extends BaseWidget {
             await finishRenderMath();
         } catch (error) {
             element.textContent = this.source;
-            handleError(error, 'Render underlined math');
+            handleError(error, 'Render math in styled text');
         }
         this.view?.requestMeasure();
     }

@@ -22,7 +22,7 @@ import { ListPatterns } from '../shared/patterns';
 // Internal modules
 import { pandocExtendedMarkdownExtension } from '../live-preview/extension';
 import { editTableSource } from '../live-preview/tables/tableCellController';
-import { underlineNativeTableCell } from '../live-preview/underline/nativeTableCells';
+import { styleEditorContent } from '../live-preview/textStyles/renderedContent';
 import { refreshTablePreviews } from '../reading-mode/features/tables/processor';
 import { processReadingMode } from '../reading-mode/processor';
 import { isInternalMarkdownFragment } from '../reading-mode/utils/fragmentRenderer';
@@ -133,8 +133,8 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
                 getConfig(key: 'strictLineBreaks'): boolean;
             };
             const config = createProcessorConfig({ strictLineBreaks: vault.getConfig('strictLineBreaks') }, this.settings);
-            // Live Preview renders the cells of Obsidian's own tables in the same way.
-            underlineNativeTableCell(element, this.settings);
+            // Live Preview renders callouts and the cells of Obsidian's own tables in the same way.
+            styleEditorContent(element, this.settings);
             return processReadingMode(element, context, config, this.app);
         });
 

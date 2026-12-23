@@ -80,6 +80,7 @@ export const SETTINGS = {
     SUPERSCRIPT: 'enableSuperscript',
     SUBSCRIPT: 'enableSubscript',
     UNDERLINE: 'enableUnderline',
+    SMALL_CAPS: 'enableSmallCaps',
     SMART_DASHES: 'enableSmartDashes',
     PIPE_TABLES: 'enablePipeTables',
     SIMPLE_TABLES: 'enableSimpleTables',
@@ -160,6 +161,10 @@ export const SETTINGS_UI = {
     UNDERLINE: {
         NAME: 'Underline',
         DESCRIPTION: 'Render text with the `underline` or `ul` class, like `[text]{.underline}`, as underlined in Live Preview.'
+    },
+    SMALL_CAPS: {
+        NAME: 'Small caps',
+        DESCRIPTION: 'Render text with the `smallcaps` class, like `[text]{.smallcaps}`, in small caps in Live Preview.'
     },
     SMART_DASHES: {
         NAME: 'Smart dashes',

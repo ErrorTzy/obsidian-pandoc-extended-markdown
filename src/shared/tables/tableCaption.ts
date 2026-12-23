@@ -4,7 +4,7 @@ import type {
     PandocTableParseContext
 } from './types';
 
-import { getAttributedInlineEnd } from '../underline/inlineSpans';
+import { getAttributedInlineEnd } from '../textStyles/inlineSpans';
 import { getFenceOpening, isHtmlBlockBoundary } from '../utils/pandocBlockBoundaries';
 import { readInlineChunk } from './inlineChunks';
 import { isBlankLine, isFencedDivEnd, isListStart } from './sourceLines';

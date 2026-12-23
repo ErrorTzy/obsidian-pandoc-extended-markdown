@@ -12,11 +12,12 @@ describe('Syntax feature settings', () => {
         expect(settings.enableFencedDivExtras).toBe(true);
         expect(settings.enableSmartDashes).toBe(true);
         expect(settings.enableUnderline).toBe(true);
+        expect(settings.enableSmallCaps).toBe(true);
         expect(settings.autoRenumberLists).toBe(true);
     });
 
-    it('keeps underlines disabled', () => {
-        expect(normalizeSettings({ enableUnderline: false }).enableUnderline).toBe(false);
+    it.each(['enableUnderline', 'enableSmallCaps'] as const)('keeps %s disabled', setting => {
+        expect(normalizeSettings({ [setting]: false })[setting]).toBe(false);
     });
 
     it.each([

@@ -1,18 +1,19 @@
 /**
- * Decorates underlined text. The text itself is only marked, so that Obsidian and
- * the processing pipeline keep rendering what is nested in it.
+ * Decorates underlined text and small caps. The text itself is only marked, so that
+ * Obsidian and the processing pipeline keep rendering what is nested in it.
  */
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import { Range } from '@codemirror/state';
 import { Decoration, DecorationSet, EditorView } from '@codemirror/view';
 
 import type { PandocExtendedMarkdownSettings } from '../../core/settings';
-import type { DocumentRange, DocumentSpan } from '../../shared/underline/documentSpans';
+import type { DocumentRange, DocumentSpan } from '../../shared/textStyles/documentSpans';
 
 import { CSS_CLASSES } from '../../core/constants';
 
+import { TEXT_STYLE_DEFINITIONS } from '../../shared/textStyles/textStyles';
 import { getProcessingRange } from '../pipeline/context/processingRange';
-import { scanUnderlines } from '../scanners/underlineScanner';
+import { scanStyledText } from '../scanners/textStyleScanner';
 import { InlineMathWidget } from '../widgets';
 
 /** Holds the destination of a link which this plugin opens. */
@@ -25,11 +26,11 @@ const BRACKETED_TOKEN = /hmd-barelink/;
 const FORMATTING_TOKEN =
     /^(?=.*hmd-barelink).*formatting-(?:strong|em|strikethrough|highlight|code|escape)(?![a-z])/;
 
-export function createUnderlineDecorations(
+export function createTextStyleDecorations(
     view: EditorView,
     settings: PandocExtendedMarkdownSettings
 ): DecorationSet {
-    const spans = scanUnderlines(view.state.doc, settings);
+    const spans = scanStyledText(view.state.doc, settings);
     if (spans.length === 0) {
         return Decoration.none;
     }
@@ -39,11 +40,11 @@ export function createUnderlineDecorations(
     if (visible.length === 0) {
         return Decoration.none;
     }
-    const builder = new UnderlineDecorationBuilder(view, Math.max(...visible.map(({ to }) => to)));
+    const builder = new TextStyleDecorationBuilder(view, Math.max(...visible.map(({ to }) => to)));
     return Decoration.set(visible.flatMap(span => builder.decorate(span)), true);
 }
 
-class UnderlineDecorationBuilder {
+class TextStyleDecorationBuilder {
     private readonly tree: ReturnType<typeof syntaxTree>;
 
     constructor(private readonly view: EditorView, end: number) {
@@ -58,36 +59,41 @@ class UnderlineDecorationBuilder {
         const isTouched = this.view.state.selection.ranges.some(({ from, to }) =>
             from <= span.to && to >= span.from);
         switch (span.kind) {
-            case 'underline':
-                return this.decorateUnderline(span, isTouched);
+            case 'styled':
+                return this.decorateStyledText(span, isTouched);
             case 'math':
-                return isTouched ? [] : this.decorateMath(span);
+                return isTouched ? exempt(span) : this.decorateMath(span);
             case 'link':
                 return this.decorateLink(span, isTouched);
             case 'wikilink':
-                return isTouched ? [] : hideDelimiters(span);
+                return isTouched ? exemptDelimiters(span) : hideDelimiters(span);
+            case 'note':
+                return exempt(span);
         }
     }
 
-    private decorateUnderline(span: DocumentSpan, isTouched: boolean): Range<Decoration>[] {
-        const classes = span.inLink
-            ? `${CSS_CLASSES.UNDERLINE} ${CSS_CLASSES.UNDERLINE_IN_LINK}`
-            : CSS_CLASSES.UNDERLINE;
-        const text = mark(span.content, { class: classes });
+    private decorateStyledText(span: DocumentSpan, isTouched: boolean): Range<Decoration>[] {
+        const classes = [
+            CSS_CLASSES.STYLED_TEXT,
+            ...span.styles.map(style => TEXT_STYLE_DEFINITIONS[style].cssClass),
+            ...(span.inLink ? [CSS_CLASSES.STYLED_IN_LINK] : [])
+        ];
+        const text = mark(span.content, { class: classes.join(' ') });
         return isTouched
             ? [
                 ...text,
                 ...mark([...span.opening, ...span.closing], {
-                    class: CSS_CLASSES.UNDERLINE_DELIMITER
+                    class: CSS_CLASSES.STYLED_DELIMITER
                 })
             ]
             : [...text, ...hideDelimiters(span), ...this.hideFormatting(span)];
     }
 
     /** Obsidian does not recognize math within brackets. */
-    private decorateMath({ from, to, opening, content }: DocumentSpan): Range<Decoration>[] {
+    private decorateMath(span: DocumentSpan): Range<Decoration>[] {
+        const { from, to, opening, content } = span;
         if (content.length !== 1 || this.hasToken(from, /math/)) {
-            return [];
+            return exempt(span);
         }
         const { doc } = this.view.state;
         const source = doc.sliceString(content[0].from, content[0].to);
@@ -102,14 +108,19 @@ class UnderlineDecorationBuilder {
         const isNative = !this.hasToken(span.from, BRACKETED_TOKEN) &&
             this.hasToken(span.closing[0].from + 1, /url/);
         if (isNative) {
-            return mark(span.content, { class: CSS_CLASSES.UNDERLINE_LINK });
+            return [
+                ...mark(span.content, { class: CSS_CLASSES.STYLED_LINK }),
+                ...exemptDelimiters(span)
+            ];
         }
         return [
             ...mark(span.content, {
-                class: CSS_CLASSES.UNDERLINE_LINK,
+                class: CSS_CLASSES.STYLED_LINK,
                 attributes: { [LINK_TARGET_ATTRIBUTE]: span.target ?? '' }
             }),
-            ...(isTouched ? [] : [...hideDelimiters(span), ...this.hideFormatting(span)])
+            ...(isTouched
+                ? exemptDelimiters(span)
+                : [...hideDelimiters(span), ...this.hideFormatting(span)])
         ];
     }
 
@@ -146,6 +157,15 @@ class UnderlineDecorationBuilder {
 function hideDelimiters({ opening, closing }: DocumentSpan): Range<Decoration>[] {
     return [...opening, ...closing].map(({ from, to }) =>
         Decoration.replace({}).range(from, to));
+}
+
+/** Styles do not apply to the source of other syntax, nor to notes. */
+function exempt({ opening, content, closing }: DocumentSpan): Range<Decoration>[] {
+    return mark([...opening, ...content, ...closing], { class: CSS_CLASSES.STYLED_EXEMPT });
+}
+
+function exemptDelimiters({ opening, closing }: DocumentSpan): Range<Decoration>[] {
+    return mark([...opening, ...closing], { class: CSS_CLASSES.STYLED_EXEMPT });
 }
 
 function mark(

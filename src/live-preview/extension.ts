@@ -3,8 +3,7 @@ import { Extension, Prec, RangeSetBuilder } from '@codemirror/state';
 import { EditorView, ViewPlugin, ViewUpdate, Decoration, DecorationSet } from '@codemirror/view';
 import { editorLivePreviewField, App, Component } from 'obsidian';
 import { PandocExtendedMarkdownSettings } from '../core/settings';
-import { CSS_CLASSES } from '../core/constants';
-import { isSyntaxFeatureEnabled } from '../shared/types/settingsTypes';
+import { getEnabledTextStyles, TEXT_STYLE_DEFINITIONS } from '../shared/textStyles/textStyles';
 import { pluginStateManager } from '../core/state/pluginStateManager';
 
 // Pipeline imports
@@ -13,8 +12,8 @@ import { HashListProcessor, FancyListProcessor, ExampleListProcessor, CustomLabe
 import { ExampleReferenceProcessor, SuperscriptProcessor, SubscriptProcessor, SmartDashProcessor, CustomLabelReferenceProcessor, FencedDivReferenceProcessor } from './pipeline/inline';
 import { fencedDivDragExtension } from './fencedDivDragExtension';
 import { pandocTableExtension, renderedTableLines } from './tables/tableExtension';
-import { createUnderlineDecorations } from './underline/underlineDecorations';
-import { createUnderlineLinkHandlers } from './underline/underlineLinks';
+import { createTextStyleDecorations } from './textStyles/textStyleDecorations';
+import { createTextStyleLinkHandlers } from './textStyles/textStyleLinks';
 
 // Main view plugin for rendering Pandoc extended markdown
 const pandocExtendedMarkdownPlugin = (
@@ -25,8 +24,8 @@ const pandocExtendedMarkdownPlugin = (
 ) => ViewPlugin.fromClass(
     class PandocExtendedMarkdownView {
         decorations: DecorationSet;
-        /** Separate, as underlined text encloses the other decorations. */
-        underlines: DecorationSet;
+        /** Separate, as styled text encloses the other decorations. */
+        textStyles: DecorationSet;
         private pipeline: ProcessingPipeline;
         private rebuildTimer: number | null = null;
         private viewportRebuildTimer: number | null = null;
@@ -83,7 +82,7 @@ const pandocExtendedMarkdownPlugin = (
 
             if (update.docChanged) {
                 this.decorations = this.decorations.map(update.changes);
-                this.underlines = this.underlines.map(update.changes);
+                this.textStyles = this.textStyles.map(update.changes);
                 this.clearScheduledViewportRebuild();
                 this.scheduleRebuild(update.view);
                 return;
@@ -102,8 +101,8 @@ const pandocExtendedMarkdownPlugin = (
             if (update.viewportChanged) {
                 this.scheduleViewportRebuild(update.view);
             } else if (syntaxTree(update.startState) !== syntaxTree(update.state)) {
-                // Obsidian parsed more of a long document, whose tokens underlines depend on.
-                this.rebuildUnderlines(update.view);
+                // Obsidian parsed more of a long document, whose tokens text styles depend on.
+                this.rebuildTextStyles(update.view);
             }
         }
 
@@ -158,12 +157,12 @@ const pandocExtendedMarkdownPlugin = (
 
         private rebuildDecorations(view: EditorView): void {
             this.decorations = this.buildDecorations(view);
-            this.rebuildUnderlines(view);
+            this.rebuildTextStyles(view);
         }
 
-        private rebuildUnderlines(view: EditorView): void {
-            this.underlines = view.state.field(editorLivePreviewField)
-                ? createUnderlineDecorations(view, getSettings())
+        private rebuildTextStyles(view: EditorView): void {
+            this.textStyles = view.state.field(editorLivePreviewField)
+                ? createTextStyleDecorations(view, getSettings())
                 : Decoration.none;
         }
 
@@ -181,14 +180,15 @@ const pandocExtendedMarkdownPlugin = (
     {
         decorations: v => v.decorations,
         provide: plugin => [
-            // Low precedence puts underlines around the widgets of other decorations.
+            // Low precedence puts styled text around the widgets of other decorations.
             Prec.lowest(EditorView.decorations.of(view =>
-                view.plugin(plugin)?.underlines ?? Decoration.none)),
+                view.plugin(plugin)?.textStyles ?? Decoration.none)),
             // Lets styles apply to the elements which Obsidian creates for HTML spans.
-            EditorView.editorAttributes.of(() =>
-                isSyntaxFeatureEnabled(getSettings(), 'enableUnderline')
-                    ? { class: CSS_CLASSES.UNDERLINE_ENABLED }
-                    : null)
+            EditorView.editorAttributes.of(() => ({
+                class: getEnabledTextStyles(getSettings())
+                    .map(style => TEXT_STYLE_DEFINITIONS[style].enabledClass)
+                    .join(' ')
+            }))
         ]
     }
 );
@@ -202,7 +202,7 @@ export function pandocExtendedMarkdownExtension(
     return [
         pandocTableExtension(getSettings, getApp),
         pandocExtendedMarkdownPlugin(getSettings, getDocPath, getApp, getComponent),
-        createUnderlineLinkHandlers(getApp),
+        createTextStyleLinkHandlers(getApp),
         fencedDivDragExtension(getSettings)
     ];
 }

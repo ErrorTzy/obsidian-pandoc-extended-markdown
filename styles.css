@@ -2084,49 +2084,63 @@ sub.pem-subscript {
     font-variant-ligatures: none;
 }
 
-/* Underline Styles */
+/*
+ * Text Styles. The elements with the classes of Pandoc come from HTML spans, in the
+ * text or in tables.
+ */
 .pem-underline,
-.pem-underline-enabled .cm-html-embed span.underline,
-.pem-underline-enabled .cm-html-embed span.ul {
+.pem-underline-enabled :is(.cm-html-embed, .cm-callout, .cm-table-widget, .pem-table-widget) span:is(.underline, .ul) {
     text-decoration-line: underline;
 }
 
-.cm-s-obsidian .pem-underline-delimiter,
-.cm-s-obsidian .pem-underline-delimiter span {
+.pem-smallcaps,
+.pem-smallcaps-enabled :is(.cm-html-embed, .cm-callout, .cm-table-widget, .pem-table-widget) span.smallcaps {
+    font-variant-caps: small-caps;
+}
+
+/* The case of source and math matters, and Pandoc moves notes out of the text. */
+.pem-styled-exempt,
+.pem-styled-delimiter,
+:is(.pem-smallcaps, .pem-smallcaps-enabled span.smallcaps) :is(.math, mjx-container) {
+    font-variant-caps: normal;
+}
+
+.cm-s-obsidian .pem-styled-delimiter,
+.cm-s-obsidian .pem-styled-delimiter span {
     color: var(--text-faint);
     text-decoration-line: none;
 }
 
 /*
  * The editor styles all text in brackets as a link. Its elements are outside those
- * of underlined text, or inside them for text with several styles.
+ * of styled text, or inside them for text with several formats.
  */
-.markdown-source-view.mod-cm6 span.cm-link:not(.cm-hmd-internal-link, .cm-footref):has(> .pem-underline:not(.pem-underline-in-link)),
-.markdown-source-view.mod-cm6 .pem-underline:not(.pem-underline-in-link) span.cm-link:not(.cm-hmd-internal-link, .cm-footref) {
+.markdown-source-view.mod-cm6 span.cm-link:not(.cm-hmd-internal-link, .cm-footref):has(> .pem-styled-text:not(.pem-styled-in-link)),
+.markdown-source-view.mod-cm6 .pem-styled-text:not(.pem-styled-in-link) span.cm-link:not(.cm-hmd-internal-link, .cm-footref) {
     color: inherit;
     cursor: text;
 }
 
-.markdown-source-view.mod-cm6 span.cm-link.cm-strong:has(> .pem-underline:not(.pem-underline-in-link)) {
+.markdown-source-view.mod-cm6 span.cm-link.cm-strong:has(> .pem-styled-text:not(.pem-styled-in-link)) {
     color: var(--bold-color, inherit);
 }
 
-.markdown-source-view.mod-cm6 span.cm-link.cm-em:has(> .pem-underline:not(.pem-underline-in-link)) {
+.markdown-source-view.mod-cm6 span.cm-link.cm-em:has(> .pem-styled-text:not(.pem-styled-in-link)) {
     color: var(--italic-color, inherit);
 }
 
-.markdown-source-view.mod-cm6 span.cm-link.cm-inline-code:has(> .pem-underline:not(.pem-underline-in-link)) {
+.markdown-source-view.mod-cm6 span.cm-link.cm-inline-code:has(> .pem-styled-text:not(.pem-styled-in-link)) {
     color: var(--code-normal);
 }
 
-.markdown-source-view.mod-cm6 span.cm-link:not(.cm-hmd-internal-link, .cm-footref) > .pem-underline:not(.pem-underline-in-link) .cm-underline,
-.markdown-source-view.mod-cm6 .pem-underline:not(.pem-underline-in-link) span.cm-link:not(.cm-hmd-internal-link, .cm-footref) .cm-underline {
+.markdown-source-view.mod-cm6 span.cm-link:not(.cm-hmd-internal-link, .cm-footref) > .pem-styled-text:not(.pem-styled-in-link) .cm-underline,
+.markdown-source-view.mod-cm6 .pem-styled-text:not(.pem-styled-in-link) span.cm-link:not(.cm-hmd-internal-link, .cm-footref) .cm-underline {
     color: inherit;
     text-decoration-line: none;
 }
 
-.markdown-source-view.mod-cm6 .pem-underline-link,
-.markdown-source-view.mod-cm6 .pem-underline-link .pem-underline {
+.markdown-source-view.mod-cm6 .pem-styled-link,
+.markdown-source-view.mod-cm6 .pem-styled-link .pem-styled-text {
     color: var(--link-external-color);
     cursor: var(--cursor-link);
 }

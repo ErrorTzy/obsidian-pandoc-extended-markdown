@@ -1,6 +1,7 @@
 import { Decoration } from '@codemirror/view';
 import { InlineProcessor, InlineMatch, ProcessingContext, ContentRegion } from '../types';
 import { isSyntaxFeatureEnabled } from '../../../shared/types/settingsTypes';
+import { getEnabledTextStyles } from '../../../shared/textStyles/textStyles';
 import { ListPatterns } from '../../../shared/patterns';
 import { SubscriptWidget } from '../../widgets';
 import { getRegionCursorPosition } from '../../../shared/utils/cursorUtils';
@@ -27,8 +28,8 @@ export class SubscriptProcessor implements InlineProcessor {
         // Get cursor position relative to region
         const regionCursorPos = getRegionCursorPosition(context, region);
         
-        const allowUnderline = isSyntaxFeatureEnabled(context.settings, 'enableUnderline');
-        for (const match of findScriptMatches(text, pattern, allowUnderline)) {
+        const styles = getEnabledTextStyles(context.settings);
+        for (const match of findScriptMatches(text, pattern, styles)) {
             const { from: subStart, to: subEnd } = match;
             const cursorInSub = regionCursorPos >= subStart && regionCursorPos <= subEnd;
             const isPartOfDoubleTilde = this.isTouchingTilde(text, region, context, subStart, subEnd);
@@ -82,7 +83,8 @@ export class SubscriptProcessor implements InlineProcessor {
         const { content, absoluteFrom } = match.data;
         
         return Decoration.replace({
-            widget: new SubscriptWidget(content, context.view, absoluteFrom),
+            widget: new SubscriptWidget(
+                content, context.view, absoluteFrom, getEnabledTextStyles(context.settings)),
             inclusive: false
         });
     }

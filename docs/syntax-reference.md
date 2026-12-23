@@ -29,23 +29,28 @@ P~a\ cat~
 - Escape spaces inside the expression with `\ `.
 - Inline code, footnotes, and LaTeX math are avoided where possible so the plugin does not rewrite unrelated syntax.
 
-## Underline
+## Underline and Small Caps
 
 ```markdown
 [Underlined text]{.underline}
 [Short class, with other attributes]{.ul #id key="value"}
-<span class="underline">HTML span</span>
+[Small Caps]{.smallcaps}
+[Small Caps]{style="font-variant: small-caps"}
+[Both]{.underline .smallcaps}
+<span class="underline">HTML span</span> and <span class="smallcaps">HTML span</span>
 ```
 
-In Live Preview, bracketed spans with the class `underline` or `ul` render as underlined text, as in Pandoc's own output. The source appears while the cursor touches the span. Reading mode does not render this syntax yet.
+In Live Preview, bracketed spans with these classes render as in Pandoc's own output. The source appears while the cursor touches the span. Reading mode does not render this syntax yet.
 
 - Class names are case-sensitive, and there is no space between `]` and `{`.
+- The `style` attribute only works for small caps, and only without other declarations.
 - A span may contain other formatting, links, wikilinks, math, and other spans, and may continue over several lines of a paragraph.
-- It works in headings, lists, block quotes, definition lists, footnotes, fenced divs, line blocks, and in table cells and captions.
-- Code, math, link destinations, and raw TeX keep the brackets as they are.
+- It works in headings, lists, block quotes, callouts, definition lists, footnotes, fenced divs, line blocks, and in table cells and captions. The class of a fenced div, as in `::: smallcaps`, does not change its text.
+- Code blocks, inline code, math, link destinations, and raw TeX keep the brackets as they are.
+- Within small caps, inline code is in small caps too. Math and inline notes are not.
 - `![text]{.underline}` and `[one][two]{.underline}` are not underlined, because Pandoc reads them as an image and a reference link.
 
-Where Obsidian and Pandoc disagree about the document, Live Preview follows Obsidian. Markdown inside HTML elements stays as source, and an unclosed code fence hides the rest of the note. In the cells of Obsidian's own pipe tables, a backslash before `[` does not prevent an underline.
+Where Obsidian and Pandoc disagree about the document, Live Preview follows Obsidian. Markdown inside HTML elements stays as source, and an unclosed code fence hides the rest of the note. In callouts and in the cells of Obsidian's own pipe tables, a backslash before `[` does not prevent a style.
 
 ## Fancy Lists
 
@@ -305,6 +310,7 @@ The plugin adds these commands:
 | Superscript | On | Enables `^text^`. |
 | Subscript | On | Enables `~text~`. |
 | Underline | On | Enables `[text]{.underline}` and `[text]{.ul}` in Live Preview. |
+| Small caps | On | Enables `[text]{.smallcaps}` in Live Preview. |
 | Custom label lists | On | Enables plugin-specific `{::LABEL}` lists and references. |
 | Auto-renumber lists | On | Renumbers affected ordered/fancy list items after insertion. |
 | Cycle unordered list markers | On | Chooses `-`, `+`, or `*` by depth on indent/outdent. |

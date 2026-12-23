@@ -8,8 +8,8 @@ import type { PandocBlockOptions } from '../../shared/tables/blockWalker';
 import type { DocumentTable, TableDocument } from '../../shared/tables/documentTables';
 
 import { processContent } from '../../shared/rendering/ContentProcessorRegistry';
-import { isSyntaxFeatureEnabled } from '../../shared/types/settingsTypes';
 import { createNoteCounter, getUsedLinkDefinitions } from '../../shared/tables/documentTables';
+import { getEnabledTextStyles } from '../../shared/textStyles/textStyles';
 import { PlaceholderContext } from '../../shared/utils/placeholderProcessor';
 import { scanExampleLabelsFromDoc } from '../pipeline/context/exampleLabelScan';
 import { detectMarkdownCodeBlockRegions } from '../pipeline/utils/codeDetection';
@@ -47,7 +47,7 @@ export class TableRenderContextFactory {
             noteLabels,
             precedingNotes: hasNotes ? this.countPrecedingNotes(table.startLine) : 0,
             transformText,
-            underline: isSyntaxFeatureEnabled(this.settings, 'enableUnderline')
+            textStyles: getEnabledTextStyles(this.settings)
         };
     }
 

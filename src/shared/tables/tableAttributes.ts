@@ -101,6 +101,10 @@ function readQuotedValue(
     offset: number,
     quote: string
 ): { value: string; end: number } | null {
+    // Pandoc's quotes never open before a space.
+    if (/\s/.test(text[offset + 1] ?? '')) {
+        return null;
+    }
     let value = '';
     for (let cursor = offset + 1; cursor < text.length; cursor++) {
         const character = text[cursor];

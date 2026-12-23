@@ -106,7 +106,7 @@ export class PandocTableView {
 
     private renderContents(): void {
         const { located, context } = this.content;
-        const { noteLabels, transformText, underline } = context;
+        const { noteLabels, transformText, textStyles } = context;
         const views = this.caption ? [this.caption, ...this.cells] : this.cells;
         let precedingNotes = context.precedingNotes;
         getPandocTableContents(located.table).forEach((content, index) => {
@@ -115,7 +115,7 @@ export class PandocTableView {
             views[index].update({
                 key: JSON.stringify([
                     transformText(source),
-                    underline,
+                    textStyles,
                     notes > 0 ? precedingNotes : 0,
                     notes,
                     content.blocks ? context.options : null,

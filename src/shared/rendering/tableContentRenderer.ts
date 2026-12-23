@@ -2,13 +2,14 @@ import { App, Component, MarkdownRenderer } from 'obsidian';
 
 import type { PandocBlockOptions } from '../tables/blockWalker';
 import type { PreparedTableContent } from '../tables/cellSource';
+import type { TextStyle } from '../textStyles/textStyles';
 import type { PandocTableContentRenderer } from './tableRenderer';
 
 import { CSS_CLASSES } from '../../core/constants';
 
 import { joinInlineLines, prepareBlockContent } from '../tables/cellSource';
 import { replaceNoteReferences } from '../tables/noteReferences';
-import { renderBlockUnderlines, renderInlineUnderlines } from '../underline/underlineMarkup';
+import { renderBlockTextStyles, renderInlineTextStyles } from '../textStyles/textStyleMarkup';
 import { handleError } from '../utils/errorHandler';
 import { renderPandocTable } from './tableRenderer';
 
@@ -27,8 +28,8 @@ export interface TableRenderContext {
     /** Number of footnote references before the table. */
     precedingNotes: number;
     transformText: (text: string) => string;
-    /** Whether to show `[text]{.underline}` as underlined text. */
-    underline?: boolean;
+    /** The styles to show for spans like `[text]{.underline}`. */
+    textStyles?: readonly TextStyle[];
 }
 
 /** Adapts rendered content to the view which shows the table. */
@@ -61,7 +62,7 @@ export class TableContentRenderer {
         const renderNote = this.hooks.renderNote ?? renderNoteNumber;
         const numbered = replaceNoteReferences(source, this.context.noteLabels, label =>
             renderNote(label, ++this.noteNumber));
-        const markdown = this.renderUnderlines(numbered, blocks);
+        const markdown = this.renderTextStyles(numbered, blocks);
         const content = blocks
             ? prepareBlockContent(
                 markdown,
@@ -82,13 +83,11 @@ export class TableContentRenderer {
         this.pending.push(this.renderMarkdown(element, content));
     };
 
-    private renderUnderlines(source: string, blocks: boolean): string {
-        if (!this.context.underline) {
-            return source;
-        }
+    private renderTextStyles(source: string, blocks: boolean): string {
+        const { options, textStyles = [] } = this.context;
         return blocks
-            ? renderBlockUnderlines(source, this.context.options)
-            : renderInlineUnderlines(source);
+            ? renderBlockTextStyles(source, options, textStyles)
+            : renderInlineTextStyles(source, textStyles);
     }
 
     /** Resolves when all content which was passed to `render` is in place. */

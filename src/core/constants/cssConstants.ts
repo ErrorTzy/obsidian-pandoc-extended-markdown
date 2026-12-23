@@ -44,13 +44,17 @@ export const CSS_CLASSES = {
     SUBSCRIPT: 'pem-subscript',
     SMART_DASH: 'pem-smart-dash',
 
-    // Underline Classes
+    // Text Style Classes
     UNDERLINE: 'pem-underline',
-    UNDERLINE_IN_LINK: 'pem-underline-in-link',
-    UNDERLINE_DELIMITER: 'pem-underline-delimiter',
-    UNDERLINE_LINK: 'pem-underline-link',
-    UNDERLINE_MATH: 'pem-underline-math',
     UNDERLINE_ENABLED: 'pem-underline-enabled',
+    SMALL_CAPS: 'pem-smallcaps',
+    SMALL_CAPS_ENABLED: 'pem-smallcaps-enabled',
+    STYLED_TEXT: 'pem-styled-text',
+    STYLED_IN_LINK: 'pem-styled-in-link',
+    STYLED_DELIMITER: 'pem-styled-delimiter',
+    STYLED_EXEMPT: 'pem-styled-exempt',
+    STYLED_LINK: 'pem-styled-link',
+    STYLED_MATH: 'pem-styled-math',
 
     // Table Classes
     TABLE_WIDGET: 'pem-table-widget',

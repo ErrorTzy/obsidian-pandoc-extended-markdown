@@ -1,10 +1,12 @@
-/** Locates underlined text in a document, or in other text with several blocks. */
+/** Locates styled text in a document, or in other text with several blocks. */
 import type { PandocBlockContainer, PandocBlockOptions } from '../tables/blockWalker';
 import type { InlineSpan, InlineSpanKind } from './inlineSpans';
+import type { TextStyle } from './textStyles';
 
 import { walkPandocBlocks } from '../tables/blockWalker';
 import { createDocumentLines, getRawColumn } from '../tables/documentTables';
-import { findInlineSpans, mayContainUnderline } from './inlineSpans';
+import { findInlineSpans } from './inlineSpans';
+import { mayContainStyledText } from './textStyles';
 
 export interface DocumentRange {
     from: number;
@@ -17,6 +19,7 @@ export interface DocumentRange {
  */
 export interface DocumentSpan extends DocumentRange {
     kind: InlineSpanKind;
+    styles: readonly TextStyle[];
     opening: DocumentRange[];
     content: DocumentRange[];
     closing: DocumentRange[];
@@ -27,17 +30,18 @@ export interface DocumentSpan extends DocumentRange {
 /** Find the spans of a document in the order of their start. */
 export function findDocumentSpans(
     documentLines: readonly string[],
-    options: PandocBlockOptions
+    options: PandocBlockOptions,
+    styles: readonly TextStyle[]
 ): DocumentSpan[] {
     const spans: DocumentSpan[] = [];
     const lineStarts = getLineStarts(documentLines);
     walkPandocBlocks(createDocumentLines(documentLines), options, {
         onInlines: (container, start, end) => {
             const text = container.texts.slice(start, end + 1).join('\n');
-            if (mayContainUnderline(text)) {
+            if (mayContainStyledText(text)) {
                 const locator = new TextLocator(
                     container, start, end, documentLines, lineStarts);
-                spans.push(...findInlineSpans(text).map(span => locator.locate(span)));
+                spans.push(...findInlineSpans(text, styles).map(span => locator.locate(span)));
             }
         }
     });
@@ -77,18 +81,16 @@ class TextLocator {
         }
     }
 
-    locate({ kind, from, contentFrom, contentTo, to, inLink, target }: InlineSpan): DocumentSpan {
+    locate({ from, contentFrom, contentTo, to, ...span }: InlineSpan): DocumentSpan {
         const opening = this.getRanges(from, contentFrom);
         const closing = this.getRanges(contentTo, to);
         return {
-            kind,
+            ...span,
             from: opening[0].from,
             to: closing[closing.length - 1].to,
             opening,
             content: this.getRanges(contentFrom, contentTo),
-            closing,
-            inLink,
-            target
+            closing
         };
     }
 

@@ -1,7 +1,7 @@
 import { browser, expect } from '@wdio/globals';
 
 const PLUGIN_ID = 'pandoc-extended-markdown';
-const NOTE = 'underline-test.md';
+const NOTE = 'text-styles-test.md';
 /** Follows every document, so that the cursor is away from what is tested. */
 const END = ['', 'end'];
 
@@ -42,8 +42,8 @@ async function setCursor(line: number, column = 0): Promise<void> {
 }
 
 /**
- * The shown text of every line or block, where ‹› surrounds underlined text, and
- * ∑ stands for rendered math.
+ * The shown text of every line or block, where ‹› surrounds underlined text, «»
+ * surrounds small caps, and ∑ stands for rendered math.
  */
 async function getShownLines(): Promise<string[]> {
     const lines = await browser.execute(() => {
@@ -57,16 +57,24 @@ async function getShownLines(): Promise<string[]> {
             }
             return false;
         };
+        const isSmallCaps = (element: Element): boolean =>
+            getComputedStyle(element).fontVariantCaps === 'small-caps';
+        const addStyles = (text: string, node: Node, element: Element): string => {
+            const capitals = isSmallCaps(element) ? `«${text}»` : text;
+            return isUnderlined(node) ? `‹${capitals}›` : capitals;
+        };
         const show = (node: Node): string => {
             if (node instanceof Text) {
                 const text = node.data.replace(/\u200b/g, '');
-                return text && isUnderlined(node) ? `‹${text}›` : text;
+                return text && addStyles(text, node, node.parentElement!);
             }
             const element = node as HTMLElement;
             if (element.matches('.math, .cm-math, mjx-container')) {
-                const isRendered = element.matches('mjx-container') || element.querySelector('mjx-container');
-                if (isRendered) {
-                    return isUnderlined(element) ? '‹∑›' : '∑';
+                const math = element.matches('mjx-container')
+                    ? element
+                    : element.querySelector('mjx-container');
+                if (math) {
+                    return addStyles('∑', element, math);
                 }
             }
             if (element.matches('.cm-transparent, .cm-formatting-quote, .cm-widgetBuffer, .edit-block-button, svg, .code-block-flair')) {
@@ -77,7 +85,7 @@ async function getShownLines(): Promise<string[]> {
         };
         return (Array.from(cm.contentDOM.children) as HTMLElement[]).map(show);
     }) as string[];
-    return lines.map(line => line.replace(/›‹/g, '').replace(/\s+/g, ' ').trim()).slice(0, -END.length);
+    return lines.map(line => line.replace(/»›‹«|›‹|»«/g, '').replace(/\s+/g, ' ').trim()).slice(0, -END.length);
 }
 
 /** Expected lines may omit the blank ones. */
@@ -86,15 +94,23 @@ async function expectShown(source: string[], expected: string[]): Promise<void> 
     expect((await getShownLines()).filter(line => line !== '')).toEqual(expected);
 }
 
-async function setUnderline(enabled: boolean): Promise<void> {
-    await browser.executeAsync(async (id: string, value: boolean, done: () => void) => {
+async function setStyle(
+    setting: 'enableUnderline' | 'enableSmallCaps',
+    enabled: boolean
+): Promise<void> {
+    await browser.executeAsync(async (
+        id: string,
+        key: string,
+        value: boolean,
+        done: () => void
+    ) => {
         const { app } = window as any;
         const plugin = app.plugins.plugins[id];
-        plugin.settings.enableUnderline = value;
+        plugin.settings[key] = value;
         await plugin.saveSettings();
         app.workspace.updateOptions();
         setTimeout(done, 300);
-    }, PLUGIN_ID, enabled);
+    }, PLUGIN_ID, setting, enabled);
 }
 
 describe('Pandoc underline in Live Preview', () => {
@@ -304,7 +320,7 @@ describe('Pandoc underline in Live Preview', () => {
                 done(target);
                 return Promise.resolve();
             };
-            const link = cm.contentDOM.querySelector('.pem-underline-link');
+            const link = cm.contentDOM.querySelector('.pem-styled-link');
             for (const type of ['mousedown', 'mouseup', 'click']) {
                 link.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }));
             }
@@ -334,14 +350,262 @@ describe('Pandoc underline in Live Preview', () => {
     });
 
     it('can be turned off', async () => {
-        await setUnderline(false);
+        await setStyle('enableUnderline', false);
         try {
             await expectShown(
                 ['One [a]{.underline} and <span class="underline">b</span>'],
                 ['One [a]{.underline} and b']
             );
         } finally {
-            await setUnderline(true);
+            await setStyle('enableUnderline', true);
+        }
+    });
+});
+
+describe('Pandoc small caps in Live Preview', () => {
+    it('shows spans with the smallcaps class or style in small caps', async () => {
+        await expectShown([
+            'One [Small caps]{.smallcaps} two [Mixed]{#id .big .smallcaps key="a b"}',
+            '',
+            '[Style]{style="font-variant: small-caps;"} and [class]{class="x smallcaps"}',
+            '',
+            '[none]{.other} and [Upper]{.Smallcaps} and [apart] {.smallcaps}',
+            '',
+            '[more]{style="font-variant:small-caps;color:red"} and [space]{.smallcaps k=" x"}',
+            '',
+            '\\[escaped]{.smallcaps} and ![image]{.smallcaps}'
+        ], [
+            'One «Small caps» two «Mixed»',
+            '«Style» and «class»',
+            '[none]{.other} and [Upper]{.Smallcaps} and [apart] {.smallcaps}',
+            '[more]{style="font-variant:small-caps;color:red"} and [space]{.smallcaps k=" x"}',
+            '[escaped]{.smallcaps} and ![image]{.smallcaps}'
+        ]);
+    });
+
+    it('shows the source, whose case matters, while the cursor touches the span', async () => {
+        await openDocument([
+            'One [Small]{.smallcaps} two',
+            '',
+            '[a [Link](https://x.y/Z) $X$ [u]{.ul} c]{.smallcaps}'
+        ]);
+        await setCursor(0, 6);
+        expect((await getShownLines())[0]).toBe('One [«Small»]{.smallcaps} two');
+        await setCursor(0, 1);
+        expect((await getShownLines())[0]).toBe('One «Small» two');
+        await setCursor(2, 6);
+        // Obsidian hides the outer brackets if the window is not focused.
+        expect((await getShownLines())[2])
+            .toContain('«a »[«Link»](https://x.y/Z)« »∑« »‹«u»›« c»');
+        await setCursor(2, 27);
+        expect((await getShownLines())[2]).toContain('«a Link »$X$« »‹«u»›« c»');
+    });
+
+    it('combines with underlines and other formatting', async () => {
+        await expectShown([
+            '[Both]{.underline .smallcaps} and [a [b]{.ul} c]{.smallcaps} and [a [b]{.smallcaps} c]{.ul}',
+            '',
+            '[a **bold** *em* ~~del~~ ==mark== `Code` b]{.smallcaps}',
+            '',
+            '**bold [Small]{.smallcaps} bold** and *em [x]{.smallcaps}*',
+            '',
+            '[E = mc^2^ and H~2~O]{.smallcaps} and H~[a]{.smallcaps}~O and x^[b]{.ul .smallcaps}^'
+        ], [
+            '‹«Both»› and «a »‹«b»›« c» and ‹a «b» c›',
+            '«a bold em del mark Code b»',
+            'bold «Small» bold and em «x»',
+            '«E = mc2 and H2O» and H«a»O and x‹«b»›'
+        ]);
+    });
+
+    it('leaves code alone', async () => {
+        await expectShown([
+            'Inline `[a]{.smallcaps}` code and [`]{.smallcaps}` b]{.smallcaps}',
+            '',
+            '~~~',
+            '[a]{.smallcaps}',
+            '~~~',
+            '',
+            '    [a]{.smallcaps}',
+            '',
+            '- [item]{.smallcaps}',
+            '',
+            '  ```md',
+            '  [a]{.smallcaps}',
+            '  ```',
+            '',
+            '> ```',
+            '> [a]{.smallcaps}',
+            '> ```'
+        ], [
+            'Inline [a]{.smallcaps} code and «]{.smallcaps} b»',
+            '[a]{.smallcaps}',
+            '[a]{.smallcaps}',
+            '- «item»',
+            '[a]{.smallcaps}',
+            '```',
+            '[a]{.smallcaps}',
+            '```'
+        ]);
+    });
+
+    it('leaves math alone, inside and outside a span', async () => {
+        await expectShown([
+            'Inline $[a]{.smallcaps}$ and [x $y^2$ z]{.smallcaps}',
+            '',
+            '$$',
+            '[a]{.smallcaps}',
+            '$$',
+            '',
+            '> $$',
+            '> [a]{.smallcaps}',
+            '> $$'
+        ], ['Inline ∑ and «x »∑« z»', '∑', '∑']);
+    });
+
+    it('works in block quotes, lists, headings, and definition lists', async () => {
+        await expectShown([
+            '# Heading [h]{.smallcaps}',
+            '',
+            '> quote [q]{.smallcaps}',
+            '> > nested [n]{.smallcaps}',
+            '',
+            '1. item [i]{.smallcaps}',
+            '    - [sub]{.smallcaps}',
+            '',
+            '- [ ] task [t]{.smallcaps}',
+            '',
+            'A. fancy [y]{.smallcaps}',
+            '',
+            '(@x) example [z]{.smallcaps}',
+            '',
+            'Term [d]{.smallcaps}',
+            ':   Definition [e]{.smallcaps}',
+            '',
+            '    Continued [f]{.smallcaps}'
+        ], [
+            'Heading «h»',
+            'quote «q»',
+            'nested «n»',
+            '1. item «i»',
+            '- «sub»',
+            'task «t»',
+            'A. fancy «y»',
+            '(1) example «z»',
+            'Term «d»',
+            '• Definition «e»',
+            'Continued «f»'
+        ]);
+    });
+
+    it('works in fenced divs and footnotes, but not for notes in a span', async () => {
+        await expectShown([
+            '::: {.theorem}',
+            'In a div [d]{.smallcaps}.',
+            '',
+            '> - deep [e]{.smallcaps}',
+            ':::',
+            '',
+            '::: smallcaps',
+            'Plain, as for Pandoc.',
+            ':::',
+            '',
+            'Note[^1] and inline^[with [i]{.smallcaps}] and [a ^[Note [b]{.smallcaps}] c]{.smallcaps}.',
+            '',
+            '[^1]: The [note]{.smallcaps}.',
+            '',
+            '    More [text]{.smallcaps}.'
+        ], [
+            'Theorem',
+            'In a div «d».',
+            '- deep «e»',
+            'Smallcaps',
+            'Plain, as for Pandoc.',
+            'Note[^1] and inline^[with «i»] and «a »^[Note «b»]« c».',
+            '1 The «note».',
+            'More «text».'
+        ]);
+    });
+
+    it('continues over several lines', async () => {
+        await expectShown([
+            'Start [one',
+            'two $x$ [link](https://example.com)',
+            'three]{.smallcaps} end',
+            '',
+            '> a [b',
+            '> c]{.smallcaps} d'
+        ], [
+            'Start «one»',
+            '«two »∑« link»',
+            '«three» end',
+            'a «b»',
+            '«c» d'
+        ]);
+    });
+
+    it('works in table cells and captions', async () => {
+        await expectShown([
+            '| A   | B [b]{.smallcaps} |',
+            '|-----|-----|',
+            '| [one **two** $x$]{.ul .smallcaps} | `[a]{.smallcaps}` <span class="smallcaps">h</span> |',
+            '',
+            '  A             B',
+            '--------------- ------',
+            '[x]{.smallcaps} `y`',
+            '',
+            ': Caption [c]{.smallcaps}',
+            '',
+            '+----------------------+------------------------------------+',
+            '| - [g]{.smallcaps}    | <span class="smallcaps">h</span>   |',
+            '+----------------------+------------------------------------+'
+        ], [
+            'A|B «b»|‹«one two »∑›|[a]{.smallcaps} «h»|',
+            'Caption «c»|A|B|«x»|y|',
+            '«g» |«h»|'
+        ]);
+    });
+
+    it('works in callouts', async () => {
+        await expectShown([
+            '> [!note] Title [t]{.smallcaps}',
+            '> Body [a **b** $x$ `C`',
+            '> d]{.smallcaps} and [u]{.underline} <span class="smallcaps">h</span>',
+            '> - item [i]{.ul .smallcaps}',
+            '>',
+            '> ```',
+            '> [c]{.smallcaps}',
+            '> ```'
+        ], [
+            'Title «t» Body «a b »∑« C d» and ‹u› «h» item ‹«i»› [c]{.smallcaps}'
+        ]);
+    });
+
+    it('shows HTML spans with the class or style in small caps', async () => {
+        await expectShown([
+            'An <span class="smallcaps">Html</span> and <span class="x smallcaps">b</span> span',
+            '',
+            'A <span style="font-variant: small-caps">style</span>'
+        ], ['An «Html» and «b» span', 'A «style»']);
+    });
+
+    it('can be turned off apart from underlines', async () => {
+        await setStyle('enableSmallCaps', false);
+        try {
+            await expectShown([
+                '[a]{.smallcaps} [b]{.ul} [c]{.ul .smallcaps} <span class="smallcaps">d</span>'
+            ], ['[a]{.smallcaps} ‹b› ‹c› d']);
+        } finally {
+            await setStyle('enableSmallCaps', true);
+        }
+        await setStyle('enableUnderline', false);
+        try {
+            await expectShown(
+                ['[a]{.smallcaps} [b]{.ul} [c]{.ul .smallcaps}'],
+                ['«a» [b]{.ul} «c»']
+            );
+        } finally {
+            await setStyle('enableUnderline', true);
         }
     });
 });

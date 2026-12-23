@@ -50,11 +50,11 @@ describe('TableContentRenderer', () => {
     it.each([
         [false, '[a **b**]{.underline} `[c]{.ul}`'],
         [true, '- [a **b**]{.underline} `[c]{.ul}`']
-    ])('writes underlined text as HTML where it is enabled (blocks: %s)', async (blocks, source) => {
+    ])('writes styled text as HTML where it is enabled (blocks: %s)', async (blocks, source) => {
         await renderCell(source, { blocks });
         expect(render.mock.calls[0][1]).toContain('[a **b**]{.underline} `[c]{.ul}`');
 
-        await renderCell(source, { blocks, underline: true });
+        await renderCell(source, { blocks, textStyles: ['underline'] });
         expect(render.mock.calls[1][1])
             .toContain('<u class="pem-underline">a **b**</u> `[c]{.ul}`');
     });

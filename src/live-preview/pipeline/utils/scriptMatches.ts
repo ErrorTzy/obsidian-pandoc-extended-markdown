@@ -1,6 +1,7 @@
-import type { InlineSpan } from '../../../shared/underline/inlineSpans';
+import type { InlineSpan } from '../../../shared/textStyles/inlineSpans';
+import type { TextStyle } from '../../../shared/textStyles/textStyles';
 
-import { findInlineSpans } from '../../../shared/underline/inlineSpans';
+import { findStyledSpans } from '../../../shared/textStyles/inlineSpans';
 
 export interface ScriptMatch {
     from: number;
@@ -15,24 +16,22 @@ const UNESCAPED_SPACE = /(?<!\\)\s/;
 
 /**
  * Find superscripts or subscripts, whose patterns exclude brackets. A script may
- * still contain underlined text, as in `H~[2]{.underline}~O`, but not a part of it.
+ * still contain styled text, as in `H~[2]{.underline}~O`, but not a part of it.
  */
 export function findScriptMatches(
     text: string,
     pattern: RegExp,
-    allowUnderline: boolean
+    styles: readonly TextStyle[]
 ): ScriptMatch[] {
-    const underlines = allowUnderline
-        ? findInlineSpans(text).filter(({ kind }) => kind === 'underline')
-        : [];
-    const masked = maskDelimiters(text, underlines);
+    const spans = findStyledSpans(text, styles);
+    const masked = maskDelimiters(text, spans);
     const matches: ScriptMatch[] = [];
     const matcher = new RegExp(pattern.source, pattern.flags);
     for (let match = matcher.exec(masked); match; match = matcher.exec(masked)) {
         const from = match.index;
         const to = from + match[0].length;
         const rawText = text.slice(from, to);
-        if (masked.slice(from, to) !== rawText && !isScriptAround(underlines, from, to, rawText)) {
+        if (masked.slice(from, to) !== rawText && !isScriptAround(spans, from, to, rawText)) {
             matcher.lastIndex = from + 1;
             continue;
         }
@@ -41,25 +40,25 @@ export function findScriptMatches(
     return matches;
 }
 
-function maskDelimiters(text: string, underlines: InlineSpan[]): string {
-    return underlines.reduce((masked, { from, contentFrom, contentTo, to }) =>
+function maskDelimiters(text: string, spans: InlineSpan[]): string {
+    return spans.reduce((masked, { from, contentFrom, contentTo, to }) =>
         masked.slice(0, from) + DELIMITER_MASK.repeat(contentFrom - from) +
         masked.slice(contentFrom, contentTo) + DELIMITER_MASK.repeat(to - contentTo) +
         masked.slice(to), text);
 }
 
-/** Whether a script has whole underlined spans, in text without spaces. */
+/** Whether a script has whole styled spans, in text without spaces. */
 function isScriptAround(
-    underlines: InlineSpan[],
+    spans: InlineSpan[],
     from: number,
     to: number,
     rawText: string
 ): boolean {
-    const shownText = underlines
+    const shownText = spans
         .filter(span => span.from >= from && span.to <= to)
         .reduceRight((shown, span) =>
             shown.slice(0, span.contentTo - from) + shown.slice(span.to - from), rawText);
-    return !UNESCAPED_SPACE.test(shownText) && underlines.every(span =>
+    return !UNESCAPED_SPACE.test(shownText) && spans.every(span =>
         span.to <= from || span.from >= to ||
         (span.from > from && span.to < to) ||
         (span.contentFrom <= from && span.contentTo >= to));

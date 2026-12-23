@@ -143,6 +143,12 @@ export class PandocExtendedMarkdownSettingTab extends PluginSettingTab {
         );
         this.createFeatureToggle(
             containerEl,
+            SETTINGS_UI.SMALL_CAPS.NAME,
+            SETTINGS_UI.SMALL_CAPS.DESCRIPTION,
+            'enableSmallCaps'
+        );
+        this.createFeatureToggle(
+            containerEl,
             SETTINGS_UI.SMART_DASHES.NAME,
             SETTINGS_UI.SMART_DASHES.DESCRIPTION,
             'enableSmartDashes'

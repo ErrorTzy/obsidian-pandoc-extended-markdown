@@ -1,6 +1,7 @@
 import { Decoration } from '@codemirror/view';
 import { InlineProcessor, InlineMatch, ProcessingContext, ContentRegion } from '../types';
 import { isSyntaxFeatureEnabled } from '../../../shared/types/settingsTypes';
+import { getEnabledTextStyles } from '../../../shared/textStyles/textStyles';
 import { ListPatterns } from '../../../shared/patterns';
 import { SuperscriptWidget } from '../../widgets';
 import { getRegionCursorPosition } from '../../../shared/utils/cursorUtils';
@@ -28,8 +29,8 @@ export class SuperscriptProcessor implements InlineProcessor {
         // Get cursor position relative to region
         const regionCursorPos = getRegionCursorPosition(context, region);
         
-        const allowUnderline = isSyntaxFeatureEnabled(context.settings, 'enableUnderline');
-        for (const match of findScriptMatches(text, pattern, allowUnderline)) {
+        const styles = getEnabledTextStyles(context.settings);
+        for (const match of findScriptMatches(text, pattern, styles)) {
             const { from: supStart, to: supEnd } = match;
             const cursorInSup = regionCursorPos >= supStart && regionCursorPos <= supEnd;
             
@@ -55,7 +56,8 @@ export class SuperscriptProcessor implements InlineProcessor {
         const { content, absoluteFrom } = match.data;
         
         return Decoration.replace({
-            widget: new SuperscriptWidget(content, context.view, absoluteFrom),
+            widget: new SuperscriptWidget(
+                content, context.view, absoluteFrom, getEnabledTextStyles(context.settings)),
             inclusive: false
         });
     }

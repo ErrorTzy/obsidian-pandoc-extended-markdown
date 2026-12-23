@@ -3,12 +3,12 @@ import { EditorView } from '@codemirror/view';
 import { App, Keymap, editorInfoField } from 'obsidian';
 
 import { handleError } from '../../shared/utils/errorHandler';
-import { LINK_TARGET_ATTRIBUTE } from './underlineDecorations';
+import { LINK_TARGET_ATTRIBUTE } from './textStyleDecorations';
 
 const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
-/** Open the links in underlined text which Obsidian's own click handling misses. */
-export function createUnderlineLinkHandlers(
+/** Open the links in styled text which Obsidian's own click handling misses. */
+export function createTextStyleLinkHandlers(
     getApp?: () => App | undefined
 ): ReturnType<typeof EditorView.domEventHandlers> {
     return EditorView.domEventHandlers({
@@ -48,7 +48,7 @@ function openLink(
     const sourcePath = state.field(editorInfoField, false)?.file?.path ?? '';
     void app?.workspace
         .openLinkText(decodePath(target), sourcePath, Keymap.isModEvent(event))
-        .catch(error => handleError(error, 'Open link in underlined text'));
+        .catch(error => handleError(error, 'Open link in styled text'));
 }
 
 function decodePath(target: string): string {

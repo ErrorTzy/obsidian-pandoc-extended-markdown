@@ -1,6 +1,6 @@
 import { execFileSync } from 'child_process';
 
-import { describeHtmlUnderlines, describeUnderlines } from '../../fixtures/underlines';
+import { describeHtmlStyledText, describeStyledText } from '../../fixtures/textStyles';
 
 function hasPandoc(): boolean {
     try {
@@ -82,15 +82,62 @@ const BLOCKS = [
     'a [b  \nc]{.underline}'
 ];
 
+const UNDERLINES = [...ATTRIBUTES, ...BRACKETS, ...OPAQUE_INLINES, ...REFERENCES, ...BLOCKS];
+
+/** Small caps have one class, so nested spans which had two classes both get it. */
+const SMALL_CAPS = UNDERLINES.map(markdown => markdown
+    .replace(/\bunderline\b|\bul\b/g, 'smallcaps')
+    .replace(/\bUnderline\b/g, 'Smallcaps'));
+
+const SMALL_CAPS_STYLES = [
+    '[a]{style="font-variant:small-caps"}', '[a]{style="font-variant: small-caps;"}',
+    '[a]{style="Font-Variant : Small-Caps ; "}', '[a]{style=font-variant:small-caps}',
+    '[a]{style=\'font-variant:small-caps\' .x #i}', '[a]{style="font-variant:\nsmall-caps"}',
+    '[a]{style="font-variant:small\\-caps"}', '[a]{style="font-variant:\tsmall-caps"}',
+    '[a]{style="font-variant:small-caps;color:red"}', '[a]{style="font-variant:all-small-caps"}',
+    '[a]{style="font-variant-caps:small-caps"}', '[a]{style="font-variant:\u00a0small-caps"}',
+    '[a]{style=" font-variant:small-caps"}', '[a]{STYLE="font-variant:small-caps"}',
+    '[a]{style="x" style="font-variant:small-caps"}', '[a]{style="font-variant:small-caps" style="x"}',
+    '[a]{.small-caps}', '[a]{.sc}', '[a]{.constructor}'
+];
+
+const COMBINED_STYLES = [
+    '[a]{.underline .smallcaps}', '[a]{.smallcaps .ul}', '[a]{class="ul smallcaps underline"}',
+    '[a]{.smallcaps .smallcaps}', '[a]{.underline style="font-variant:small-caps"}',
+    '[a]{.smallcaps style="font-variant:small-caps"}', '[a [b]{.ul} c]{.smallcaps}',
+    '[a [b]{.smallcaps} c]{.underline}', '[[a]{.smallcaps}]{.ul}', '[a]{.ul}[b]{.smallcaps}',
+    '> - [a [b\n>   c]{.ul} d]{.smallcaps}', '[a `[b]{.ul}` $[c]{.ul}$ d]{.smallcaps}',
+    '[a^[note [b]{.ul}] c]{.smallcaps}'
+];
+
+const NOTES_IN_STYLES = [
+    '[a ^[note $x$ [l](u)] c]{.smallcaps}', '[a [^1] c]{.smallcaps}\n\n[^1]: note [b]{.smallcaps}',
+    '[a ^[b]{.ul}^ c]{.smallcaps}', '[a^[b]{.ul} c]{.smallcaps}', '[a^[b](u) c]{.smallcaps}',
+    '[a^[b][d] c]{.smallcaps}', '[a^[b]{ c]{.smallcaps}', '[a^[b] {.ul} c]{.smallcaps}',
+    '[a `^[b]` c]{.smallcaps}', '[a \\^[b] c]{.smallcaps}', '[a^[b [d]{.smallcaps}] c]{.smallcaps}'
+];
+
+const ATTRIBUTE_VALUES = [
+    '[a]{.smallcaps k=""}', '[a]{.smallcaps k=" x"}', '[a]{.smallcaps k=\' x\'}',
+    '[a]{.smallcaps k=" "}', '[a]{.smallcaps k="x "}', '[a]{.smallcaps k="\nx"}',
+    '[a]{.smallcaps k="\\ x"}', '[a]{.smallcaps k=" }"}'
+];
+
 // Pandoc is an optional development oracle, never a runtime dependency.
 const oracleDescribe = hasPandoc() ? describe : describe.skip;
 
-oracleDescribe('underlined text against installed Pandoc', () => {
-    it.each([...ATTRIBUTES, ...BRACKETS, ...OPAQUE_INLINES, ...REFERENCES, ...BLOCKS])(
-        'reads %j',
-        markdown => {
-            expect(describeUnderlines(markdown).sort())
-                .toEqual(describeHtmlUnderlines(convertWithPandoc(markdown)).sort());
-        }
-    );
+oracleDescribe('styled text against installed Pandoc', () => {
+    it.each([
+        ...UNDERLINES, ...SMALL_CAPS, ...SMALL_CAPS_STYLES, ...COMBINED_STYLES,
+        ...NOTES_IN_STYLES, ...ATTRIBUTE_VALUES
+    ])('reads %j', markdown => {
+        expect(describeStyledText(markdown).sort())
+            .toEqual(describeHtmlStyledText(convertWithPandoc(markdown)).sort());
+    });
+
+    it('nests the styles of a span in the order of Pandoc', () => {
+        const markdown = '[a]{.ul style="font-variant:small-caps"} [b]{.smallcaps .underline}';
+        expect(describeStyledText(markdown))
+            .toEqual(describeHtmlStyledText(convertWithPandoc(markdown)));
+    });
 });
