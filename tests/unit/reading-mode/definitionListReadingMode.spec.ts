@@ -487,6 +487,33 @@ describe('definition list reading mode rendering', () => {
         expect(list?.querySelector('dd br')).toBeNull();
     });
 
+    it('keeps the spaces between formatted words, but not those around blocks', async () => {
+        const source = 'Term\n: [a]{.ul} [b]{.ul} *c*\n  - d';
+        const block = findPandocDefinitionListBlocks(source)[0];
+        const context = createReadingModeContext(
+            document.createElement('div'), createContext(source), config, createApp(source) as any);
+        context.fullSource = source;
+        const renderMock = MarkdownRenderer.render as jest.Mock;
+        const originalRender = renderMock.getMockImplementation();
+        renderMock.mockImplementation(async (_app: unknown, markdown: string, target: HTMLElement) => {
+            target.innerHTML = markdown.startsWith('- ')
+                ? `<ul>\n<li>${markdown.slice(2).split('\n')[0].replace('*c*', '<em>c</em>')}\n` +
+                    '<ul>\n<li>d</li>\n</ul>\n</li>\n</ul>'
+                : `<p>${markdown}</p>`;
+        });
+
+        let list: HTMLElement | null = null;
+        try {
+            list = await renderDefinitionBlockWithHost(block, context);
+        } finally {
+            renderMock.mockImplementation(originalRender);
+        }
+
+        const u = (text: string): string => `<u class="pem-underline">${text}</u>`;
+        expect(list?.querySelector('dd')?.innerHTML)
+            .toBe(`${u('a')} ${u('b')} <em>c</em><ul>\n<li>d</li>\n</ul>`);
+    });
+
     it('keeps explicit Markdown line breaks while removing host-only soft breaks', async () => {
         const source = [
             'Term',

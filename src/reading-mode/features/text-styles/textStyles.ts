@@ -1,13 +1,12 @@
 import type { ReadingModeContext } from '../../pipeline/types';
 import type { SourceSpan } from './sourceSpans';
 
-import { CSS_CLASSES } from '../../../core/constants';
-
 import { ProcessorConfig } from '../../../shared/types/processorConfig';
 import { styleRenderedContent } from '../../../shared/textStyles/renderedTextStyles';
 import { getEnabledTextStyles } from '../../../shared/textStyles/textStyles';
 import { createTableOptions } from '../../../shared/utils/tableOptions';
 import { findSourceSpans, getSourceSpans, matchSourceSpans } from './sourceSpans';
+import { joinUnderlinedText, styleHtmlSpans } from './styledElements';
 
 const FOOTNOTES = ':scope > section.footnotes';
 
@@ -40,8 +39,9 @@ function styleContent(
     config: ProcessorConfig,
     getSpans?: () => SourceSpan[]
 ): void {
-    markSmallCapsElements(element, config);
-    styleRenderedContent(element, getEnabledTextStyles(config), {
+    const styles = getEnabledTextStyles(config);
+    styleHtmlSpans(element, styles);
+    styleRenderedContent(element, styles, {
         resolve: getSpans && (rendered => {
             const spans = getSpans();
             // Obsidian shows footnotes at the end, wherever they are in the source.
@@ -53,12 +53,11 @@ function styleContent(
         // The title of a fenced div is an attribute, which Pandoc keeps as it is.
         isMarkupLine: createTableOptions(config).isFencedDivOpening
     });
+    joinUnderlinedText(element);
 }
 
-/** Style HTML such as `<span class="smallcaps">`, which is the same to Pandoc. */
-export function markSmallCapsElements(element: HTMLElement, config: ProcessorConfig): void {
-    if (config.enableSmallCaps) {
-        element.querySelectorAll('span.smallcaps')
-            .forEach(span => span.classList.add(CSS_CLASSES.SMALL_CAPS));
-    }
+/** Complete text whose source already contained the elements of its bracketed spans. */
+export function finishStyledFragment(element: HTMLElement, config: ProcessorConfig): void {
+    styleHtmlSpans(element, getEnabledTextStyles(config));
+    joinUnderlinedText(element);
 }

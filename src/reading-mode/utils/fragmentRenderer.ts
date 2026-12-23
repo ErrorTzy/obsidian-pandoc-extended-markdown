@@ -5,7 +5,7 @@ import { ListBlockValidator } from '../../shared/utils/listBlockValidator';
 import { createTableOptions } from '../../shared/utils/tableOptions';
 import { renderBlockTextStyles } from '../../shared/textStyles/textStyleMarkup';
 import { getEnabledTextStyles } from '../../shared/textStyles/textStyles';
-import { markSmallCapsElements } from '../features/text-styles/textStyles';
+import { finishStyledFragment } from '../features/text-styles/textStyles';
 import { readFullSourceText } from '../pipeline/sourceText';
 import { ReadingModeContext } from '../pipeline/types';
 import { markInternalMarkdownFragment } from './internalFragment';
@@ -34,7 +34,7 @@ export async function renderMarkdownFragment(
     // behavior even when the fragment contains a later duplicate definition.
     const sourceWithContext = definitions ? `${definitions}\n\n${styled}` : styled;
     await MarkdownRenderer.render(context.app as App, sourceWithContext, target, context.sourcePath, child);
-    markSmallCapsElements(target, context.config);
+    finishStyledFragment(target, context.config);
 }
 
 async function prepareDocumentReferences(context: ReadingModeContext): Promise<string> {

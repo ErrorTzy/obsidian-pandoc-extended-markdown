@@ -347,7 +347,8 @@ Obsidian renders `[*a* b]{.smallcaps}` as text with brackets around other elemen
 
 | Module | Purpose |
 |--------|---------|
-| **textStyles** | Styles a section, a whole note, or a cell, and marks HTML such as `<span class="smallcaps">` |
+| **textStyles** | Styles a section, a whole note, a cell, or a fragment which was rendered again |
+| **styledElements** | Replaces HTML such as `<span class="underline">`, and joins adjacent underlined text |
 | **sourceSpans** | Finds the spans of a document, and matches them with brackets in rendered text |
 
 - Rendered text does not tell `[a]{.smallcaps}` from `\[a]{.smallcaps}`, and formatting
@@ -358,9 +359,15 @@ Obsidian renders `[*a* b]{.smallcaps}` as text with brackets around other elemen
 - Without a source, as in some views of other plugins, text is styled by its look.
 - Footnotes are in a section of their own, whose text is anywhere in the source.
 - `renderMarkdownFragment()` renders source again for definition lists, native lists, and
-  fenced divs. It writes the elements into the source, so there is nothing to match.
+  fenced divs. It writes the elements into the source, so there is nothing to match, and
+  `finishStyledFragment()` only has to complete the rendered elements.
 - These features compare rendered text with source or with other rendered text, which may
   be styled already. `removeStyleDelimiters()` makes both the same.
+- To Pandoc, an HTML span with one of the classes is the same as a bracketed span.
+  `styleHtmlSpans()` therefore creates the same elements for it, except in `<pre>`.
+- Pandoc joins underlined text without anything in between, whichever syntax it has, but
+  neither small caps nor `<u>` tags. `joinUnderlinedText()` runs last and from the end of
+  the text, as Pandoc joins inner spans before outer ones, and never does so again.
 - Fenced div openings keep brackets in their attributes, as Pandoc does.
 
 #### Block/DOM Processors (`/reading-mode/pipeline/processors/`)

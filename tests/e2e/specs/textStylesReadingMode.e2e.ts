@@ -54,6 +54,7 @@ const BLOCKS: Record<string, string> = {
     'lazy quotes': `> a [b\nc]{.smallcaps} d\n\nz`,
     'fenced divs': `::: note\n${SC}\n\n- ${SC}\n:::\n\n:::: {.note title="${SC}"}\n\n::: {.note}\n${SC}\n:::\n\na ${SC} \\${SC} \`${SC}\`\n::::\n\nz`,
     'definition lists': `[Term]{.smallcaps} x\n:   ${SPANS}\n:   [b\n    c]{.smallcaps}\n\nOther ${SPANS}\n:   y`,
+    'only spans in definitions': `${SC} ${SC}\n:   ${SC} ${SC} *a* **b**\n:   ${SC}\n    ${SC}\n\n    - ${SC} ${SC}`,
     'pipe tables': '| A [x]{.smallcaps} | B |\n|---|---|\n| [a]{.smallcaps} `[b]{.smallcaps}` | \\[c]{.smallcaps} |\n\n: Caption [d]{.smallcaps}\n\nz',
     'grid tables': '+---------------------+---+\n| - [a]{.smallcaps}   | b |\n|                     |   |\n|     [c]{.smallcaps} | d |\n+---------------------+---+\n\nz',
     'notes with other blocks': `a[^1]\n\n[^1]: b ${SC}\n\n    \`\`\`\n    ${SC}\n    \`\`\`\n\n    > ${SPANS}\n\nz ${SC}`,
@@ -71,14 +72,50 @@ const MISPLACED_BLOCKS: Record<string, string> = {
     'quotes in fenced divs': `::: note\na\n\n> ${SPANS}\n\n:::\n\nz`
 };
 
+const HTML = '<span class="ul">Under</span>';
+/** An HTML span in other text, next to forms which Pandoc keeps as they are. */
+const HTML_SPANS = `a ${HTML} b <span class="underline">c *d* \`e\` $f$</span> \`${HTML}\` <u>g</u>`;
+
+const HTML_DOCUMENTS: Record<string, string> = {
+    'attributes': '<span class="underline" id="i">a</span> <span class="x ul y" title="t" data-k="v">b</span> ' +
+        '<span class="underline smallcaps">c</span> <span class="mark ul">d</span> <span class="ul" style="color:red">e</span> ' +
+        '<span class="smallcaps x">f</span> <span style="font-variant: small-caps">g</span>',
+    'other elements': '<span class="Underline">a</span> <span style="color:red">b</span> <u>c *d*</u> <u class="x">e</u>',
+    'nested spans': `<span class="ul">a ${HTML} c</span> <span class="ul">a [b]{.ul}</span> [c ${HTML}]{.underline}`,
+    'inline syntax': `**${HTML}** *a ${HTML}* ~~${HTML}~~ [l ${HTML}](u) <b>${HTML}</b> <span class="ul">x^2^ a -- b</span>`,
+    'line breaks': '<span class="underline">a\nb</span> c <span class="ul"></span> d',
+    'adjacent spans': `${HTML}${HTML} ${HTML}[a]{.ul} [b]{.ul}${HTML} [[c]{.ul}]{.ul}<span class="ul">[d]{.ul}</span> <u>e</u><u>f</u>`,
+    'headings': `# ${HTML_SPANS}\n\n## ${HTML}`,
+    'code blocks': `\`\`\`\n${HTML}\n\`\`\`\n\n    ${HTML}\n\n${HTML}`,
+    'math blocks': `$$\nx\n$$\n\n${HTML_SPANS}`,
+    'lists': `- ${HTML_SPANS}\n- ${HTML}\n    1. ${HTML_SPANS}\n\n1. ${HTML}\n\n   Then ${HTML}\n\n- [ ] ${HTML}`,
+    'extended lists': `#. a ${HTML}\n#. ${HTML_SPANS}\n\nA.  ${HTML}\nB.  ${HTML_SPANS}`,
+    'quotes': `${quote(`${HTML_SPANS}\n\n- ${HTML}\n\n> ${HTML_SPANS}`)}\n\nz`,
+    'fenced divs': `::: note\n${HTML_SPANS}\n\n[a]{.ul}${HTML}\n:::\n\nz`,
+    'lists in fenced divs': `::: note\n${HTML}\n\n- a ${HTML}\n- [a]{.ul}${HTML}\n:::\n\nz`,
+    'definition lists': `${HTML}\n:   ${HTML_SPANS}\n:   [b]{.ul}${HTML}\n\n    - ${HTML}\n\n        code ${HTML}\n\nOther ${HTML}\n:   y`,
+    'pipe tables': `| A ${HTML} | B |\n|---|---|\n| ${HTML} | [a]{.ul}${HTML} \`${HTML}\` |\n\n: Caption ${HTML}\n\nz`,
+    'grid tables': '+-----------------------------+---+\n| - <span class="ul">a</span> | b |\n' +
+        '+-----------------------------+---+\n\nz',
+    'notes': `a[^1] b^[n ${HTML}]\n\n[^1]: First ${HTML_SPANS}\n\n    \`\`\`\n    ${HTML}\n    \`\`\`\n\n    > Second ${HTML}`,
+    'HTML blocks': `<div>${HTML} b</div>\n\n<div>\n\n${HTML}\n\n</div>\n\n<pre>${HTML}</pre>\n\n<table><tr><td>${HTML}</td></tr></table>\n\nz`
+};
+
 const EDITS: Record<string, string[]> = {
     'a span': ['a\n\n[b]{.smallcaps}\n\nc', 'a\n\n[b2]{.smallcaps}\n\nc', 'a\n\nb\n\nc', 'a\n\n[b]{.smallcaps}\n\nc'],
     'attributes': ['a\n\n[b]{.smallcaps}', 'a\n\n[b]{.smallcaps #i}', 'a\n\n[b]{.ul}'],
+    'underlined text': ['[a]{.ul}[b]{.ul}', '[a]{.ul} [b]{.ul}', '<span class="ul">a</span>[b]{.ul}', 'a[b]{.ul}'],
     'text before a span': ['[b]{.smallcaps}\n\n`[c]{.smallcaps}`', 'a\n\n[b]{.smallcaps}\n\n[c]{.smallcaps}']
 };
 
 function createCases(documents: Record<string, string | string[]>): ReadingModeCase[] {
     return Object.entries(documents).map(([name, steps]) => ({ name, steps: [steps].flat() }));
+}
+
+/** The same documents with underlined text, which Pandoc joins and writes as `<u>`. */
+function underline(documents: Record<string, string>): Record<string, string> {
+    return Object.fromEntries(Object.entries(documents).map(([name, markdown]) =>
+        [name, markdown.replace(/\bsmallcaps\b/g, 'underline')]));
 }
 
 function getInlineContent(blocks: string[]): string[] {
@@ -103,7 +140,7 @@ async function expectPandocStructure(
 
 const styled = (content: string): string => `<span class="smallcaps">${content}</span>`;
 
-describe('Small caps in Reading mode', () => {
+describe('Text styles in Reading mode', () => {
     before(async () => {
         await browser.reloadObsidian({ vault: './tests/e2e/vaults/test-vault' });
     });
@@ -115,6 +152,17 @@ describe('Small caps in Reading mode', () => {
         await expectPandocStructure(createCases(BLOCKS));
         await expectPandocStructure(createCases(MISPLACED_BLOCKS), getInlineContent);
     });
+
+    it('match the DOM of the installed Pandoc for underlined text', () =>
+        expectPandocStructure(createCases(underline(INLINE))));
+
+    it('match the DOM of the installed Pandoc for underlined text in other blocks', async () => {
+        await expectPandocStructure(createCases(underline(BLOCKS)));
+        await expectPandocStructure(createCases(underline(MISPLACED_BLOCKS)), getInlineContent);
+    });
+
+    it('match the DOM of the installed Pandoc for HTML spans', () =>
+        expectPandocStructure(createCases(HTML_DOCUMENTS)));
 
     it('match the DOM of the installed Pandoc after edits', () =>
         expectPandocStructure(createCases(EDITS)));

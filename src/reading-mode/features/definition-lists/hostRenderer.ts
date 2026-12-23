@@ -395,9 +395,12 @@ function getRenderedFragmentNodes(
     return unwrapSingleParagraph ? unwrapOnlyParagraph(meaningful) : meaningful;
 }
 
+/** Leave out whitespace around blocks, but not that between words with formatting. */
 function getMeaningfulNodes(target: ParentNode): Node[] {
     return Array.from(target.childNodes).filter(node =>
-        node.nodeType !== Node.TEXT_NODE || Boolean(node.textContent?.trim())
+        node.nodeType !== Node.TEXT_NODE || Boolean(node.textContent?.trim()) ||
+        [node.previousSibling, node.nextSibling].every(sibling =>
+            sibling !== null && !isBlockElement(sibling))
     );
 }
 

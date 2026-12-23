@@ -67,6 +67,40 @@ describe('text styles in reading mode', () => {
         expect(render(source, html)).toBe(html);
     });
 
+    it.each([
+        ['underline', '<span class="underline">a <em>b</em></span>', `${U}a <em>b</em></u>`],
+        ['the short class', '<span class="ul">a</span>', `${U}a</u>`],
+        ['repeated classes', '<span class="ul ul">a</span>', `${U}${U}a</u></u>`],
+        ['both styles', '<span class="underline smallcaps">a</span>', `${U}${S}a</span></u>`],
+        ['a small caps declaration', '<span style="font-variant: small-caps">a</span>', `${S}a</span>`],
+        ['other attributes', '<span class="x ul y" id="i" title="t" data-k="v" foo="w">a</span>',
+            `<span id="i" class="x y" title="t" data-k="v" data-foo="w">${U}a</u></span>`],
+        ['another declaration', '<span class="ul" style="color:red">a</span>', `<span style="color:red">${U}a</u></span>`],
+        ['classes of elements', '<span class="mark ul">a</span>', `<mark>${U}a</u></mark>`],
+        ['nested spans', '<span class="ul">a <span class="ul">b</span> [c]{.ul}</span> [d <span class="ul">e</span>]{.ul}',
+            `${U}a ${U}b</u> ${U}c</u></u> ${U}d ${U}e</u></u>`],
+        ['spans in a code element', '<code><span class="ul">a</span></code>', `<code>${U}a</u></code>`],
+        ['preformatted text', '<pre><b><span class="ul">a</span></b></pre>', '<pre><b><span class="ul">a</span></b></pre>'],
+        ['other classes', '<span class="Underline">a</span><u>b</u>', '<span class="Underline">a</span><u>b</u>']
+    ])('replaces HTML with the elements of Pandoc for %s', (_name, html, expected) => {
+        expect(render(html, `<div>${html}</div>`)).toBe(`<div>${expected}</div>`);
+    });
+
+    it.each([
+        ['spans', '[a]{.ul}[b]{.underline}[c]{.ul}', `${U}abc</u>`],
+        ['HTML', '[a]{.ul}<span class="ul">b</span><span class="underline">c</span>', `${U}abc</u>`],
+        ['spans in other spans', '[[a]{.ul}[b]{.ul}]{.ul}', `${U}${U}ab</u></u>`],
+        ['the outer spans only', '[[a]{.ul}]{.ul}<span class="ul">[b]{.ul}</span>', `${U}${U}a</u>${U}b</u></u>`],
+        ['spans with small caps', '[a]{.ul .smallcaps}[b]{.ul}', `${U}${S}a</span>b</u>`],
+        ['no separate spans', '[a]{.ul} [b]{.ul}, [c]{.ul}<br>[d]{.ul}', `${U}a</u> ${U}b</u>, ${U}c</u><br>${U}d</u>`],
+        ['no spans with attributes', '[a]{.ul .x}[b]{.ul}', `<span class="x">${U}a</u></span>${U}b</u>`],
+        ['no small caps', '[a]{.smallcaps}[b]{.smallcaps}', `${S}a</span>${S}b</span>`],
+        ['no other elements', '<u>a</u>[b]{.ul}<strong>[c]{.ul}</strong>[d]{.ul}',
+            `<u>a</u>${U}b</u><strong>${U}c</u></strong>${U}d</u>`]
+    ])('joins underlined text without anything in between: %s', (_name, source, expected) => {
+        expect(render(source, `<p>${source}</p>`)).toBe(`<p>${expected}</p>`);
+    });
+
     it('tells equal text in one section apart', () => {
         const source = '- `[a]{.smallcaps}`\n- \\[a]{.smallcaps}\n- [a]{.smallcaps}\n- [a]{.smallcaps}';
         const text = '[a]{.smallcaps}';
@@ -155,6 +189,8 @@ describe('text styles in reading mode', () => {
             .toBe(`<p>${S}a</span> [b]{.ul}</p>`);
         expect(render('x', '<p><span class="smallcaps">x</span></p>', { settings: { enableSmallCaps: false } }))
             .toBe('<p><span class="smallcaps">x</span></p>');
+        expect(render('x', '<p><span class="underline">x</span></p>', { settings: { enableUnderline: false } }))
+            .toBe('<p><span class="underline">x</span></p>');
     });
 
     it('reads the file of an embedded note, which has no section', async () => {

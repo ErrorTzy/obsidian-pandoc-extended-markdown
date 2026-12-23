@@ -40,13 +40,14 @@ P~a\ cat~
 <span class="underline">HTML span</span> and <span class="smallcaps">HTML span</span>
 ```
 
-In Live Preview and Reading mode, bracketed spans with these classes render as in Pandoc's own output. In Live Preview, the source appears while the cursor touches the span. In Reading mode, the elements have the same structure and attributes as in Pandoc's HTML, except that `on…` attributes such as `onclick` are left out.
+In Live Preview and Reading mode, bracketed and HTML spans with these classes render as in Pandoc's own output. In Live Preview, the source appears while the cursor touches the span. In Reading mode, the elements have the same structure and attributes as in Pandoc's HTML, except that `on…` attributes such as `onclick` are left out.
 
 - Class names are case-sensitive, and there is no space between `]` and `{`.
 - The `style` attribute only works for small caps, and only without other declarations.
 - A span may contain other formatting, links, wikilinks, math, and other spans, and may continue over several lines of a paragraph.
 - It works in headings, lists, block quotes, callouts, definition lists, footnotes, fenced divs, line blocks, and in table cells and captions. The class of a fenced div, as in `::: smallcaps`, does not change its text.
 - Code blocks, inline code, math, link destinations, and raw TeX keep the brackets as they are.
+- Pandoc joins underlined text without anything in between, so `[a]{.underline}[b]{.underline}` is one `<u>` element in Reading mode.
 - Within small caps, inline code is in small caps too. Math and inline notes are not.
 - `![text]{.underline}` and `[one][two]{.underline}` are not underlined, because Pandoc reads them as an image and a reference link.
 
@@ -56,6 +57,8 @@ Reading mode starts from what Obsidian rendered, which leads to other difference
 
 - A span with a single escaped bracket, such as `[a\] b]{.smallcaps}`, stays as text.
 - In `*a [b*]{.smallcaps}`, Obsidian reads the asterisks as emphasis, although one of them is in the span. Its text is then in small caps and in italics.
+- In `x^[a]{.underline}^`, Obsidian reads `^[a]` as an inline note, and not as a superscript.
+- An HTML span is styled up to the end of its paragraph if it has no closing tag there, where Pandoc keeps the tag as it is.
 - `[[Page]]{.smallcaps}` puts the wikilink in small caps.
 - Classes on links and code, such as `[a](url){.smallcaps}`, are not applied, and their attributes stay visible.
 
