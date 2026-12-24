@@ -1,12 +1,11 @@
 import type { PandocBlockOptions } from '../blockWalker';
 
 import { walkPandocBlocks } from '../blockWalker';
-import { readInlineChunk } from '../inlineChunks';
+import { getWikilinkEnd, readInlineChunk } from '../inlineChunks';
 import { isListStart } from '../sourceLines';
 import { getTextWidth } from '../textWidth';
 import { readBlockText } from './cellText';
 
-const WIKILINK = /^!?\[\[[^\]\n]+\]\]/;
 /** Text which could begin another block, or a table border, at the start of a line. */
 const BLOCK_START = /^(?:[-+=#>|:~<]|`{3})/;
 
@@ -103,12 +102,7 @@ function splitWords(text: string): string[] {
             offset++;
             continue;
         }
-        const wikilink = text[offset] === '[' || text[offset] === '!'
-            ? text.slice(offset).match(WIKILINK)?.[0]
-            : undefined;
-        const end = wikilink
-            ? offset + wikilink.length
-            : readInlineChunk(text, offset)?.end ?? offset + 1;
+        const end = getWikilinkEnd(text, offset) ?? readInlineChunk(text, offset)?.end ?? offset + 1;
         word += text.slice(offset, end);
         offset = end;
     }

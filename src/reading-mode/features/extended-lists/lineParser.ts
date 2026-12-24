@@ -8,7 +8,9 @@
 import { ListPatterns } from '../../../shared/patterns';
 import { ProcessorConfig } from '../../../shared/types/processorConfig';
 import {
+    ResolvedOrderedListItem,
     isPluginOwnedOrderedListItem,
+    resolveOrderedListItems,
     resolveOrderedListLine
 } from '../../../shared/utils/orderedListMarkers';
 import {
@@ -78,8 +80,8 @@ export class ReadingModeParser {
             nextLine?: string,
             isInParagraph?: boolean,
             isAtParagraphStart?: boolean,
-            lines?: string[],
-            lineIndex?: number,
+            /** The item of the line among its lists, which is null for other lines. */
+            orderedItem?: ResolvedOrderedListItem | null,
             dataLine?: number
         },
         config?: ProcessorConfig
@@ -107,7 +109,9 @@ export class ReadingModeParser {
 
         // Check for fancy list markers
         const orderedItem = config?.enableFancyLists !== false
-            ? resolveOrderedListLine(line, context?.lines, context?.lineIndex, config)
+            ? context?.orderedItem === undefined
+                ? resolveOrderedListLine(line, undefined, undefined, config)
+                : context.orderedItem
             : null;
         const fancyMarker = orderedItem && isPluginOwnedOrderedListItem(orderedItem)
             ? {
@@ -226,8 +230,12 @@ export class ReadingModeParser {
         config?: ProcessorConfig,
         dataLines?: Array<number | undefined>
     ): ParsedLine[] {
+        const orderedItems = new Map(config?.enableFancyLists !== false
+            ? resolveOrderedListItems(lines, config).map(item => [item.lineIndex, item])
+            : []);
+        const nextLines = this.findNextNonBlankLines(lines);
         return lines.map((line, index) => {
-            const nextLine = this.findNextNonBlankLine(lines, index + 1);
+            const nextLine = nextLines[index];
             // Only the first line is at paragraph start, unless there are explicit line breaks
             const isLineAtStart = index === 0 ? isAtParagraphStart : true;
             return this.parseLine(
@@ -236,8 +244,7 @@ export class ReadingModeParser {
                     nextLine,
                     isInParagraph,
                     isAtParagraphStart: isLineAtStart,
-                    lines,
-                    lineIndex: index,
+                    orderedItem: orderedItems.get(index) ?? null,
                     dataLine: dataLines?.[index]
                 },
                 config
@@ -245,14 +252,16 @@ export class ReadingModeParser {
         });
     }
 
-    private findNextNonBlankLine(lines: string[], startIndex: number): string | undefined {
-        for (let index = startIndex; index < lines.length; index++) {
+    private findNextNonBlankLines(lines: string[]): Array<string | undefined> {
+        const nextLines: Array<string | undefined> = [];
+        let nextLine: string | undefined;
+        for (let index = lines.length - 1; index >= 0; index--) {
+            nextLines[index] = nextLine;
             if (lines[index].trim().length > 0) {
-                return lines[index];
+                nextLine = lines[index];
             }
         }
-
-        return undefined;
+        return nextLines;
     }
 
     /**

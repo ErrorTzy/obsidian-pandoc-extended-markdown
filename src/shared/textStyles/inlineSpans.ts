@@ -7,7 +7,7 @@
 import type { SpanStyle, TextStyle } from './textStyles';
 
 import { BracketReader, MAX_BRACKET_DEPTH } from '../tables/bracketReader';
-import { readInlineChunk } from '../tables/inlineChunks';
+import { getVerbatimHtmlEnd, readInlineChunk } from '../tables/inlineChunks';
 import { parseTableAttributes } from '../tables/tableAttributes';
 import { getSpanStyle, mayContainStyledText, TEXT_STYLES } from './textStyles';
 
@@ -40,8 +40,6 @@ interface InlineContext {
 }
 
 const AUTOLINK = /^<(?:https?|ftps?|file|mailto|obsidian|doi|tel|data):[^\s<>]*>/i;
-/** Elements whose content Pandoc keeps as it is, and processing instructions. */
-const VERBATIM_HTML = /^(?:<(pre|script|textarea)\b[^>]*>[\s\S]*?<\/\1\s*>|<\?[\s\S]*?\?>)/i;
 export const WIKILINK = /^\[\[[^[\]|\n]+(\|)?[^[\]\n]*\]\]/;
 const CITATION_KEY = /(?:^|[^\p{L}\p{N}\\])@(?:[\p{L}\p{N}_*]|\{[^\s{}]+\})/u;
 
@@ -222,14 +220,10 @@ class InlineSpanScanner {
         if (!this.isSource) {
             return null;
         }
-        if (text[offset] === '<') {
-            const remaining = text.slice(offset);
-            const verbatim = remaining.match(AUTOLINK) ?? remaining.match(VERBATIM_HTML);
-            if (verbatim) {
-                return offset + verbatim[0].length;
-            }
-        }
-        return readInlineChunk(text, offset)?.end ?? null;
+        const autolink = text[offset] === '<' ? text.slice(offset).match(AUTOLINK) : null;
+        return autolink
+            ? offset + autolink[0].length
+            : getVerbatimHtmlEnd(text, offset) ?? readInlineChunk(text, offset)?.end ?? null;
     }
 
     private skipAttributes(offset: number, to: number): number {
@@ -270,9 +264,10 @@ function trimContent(
         return { contentFrom: to, contentTo: to };
     }
     const leading = content.length - content.trimStart().length;
+    const trimmedLength = content.trimEnd().length;
     // An escaped space is a character, so it is not trimmed.
-    const trailing = content.match(/(?:^|[^\\\s])(\s+)$/)?.[1].length ?? 0;
-    return { contentFrom: from + leading, contentTo: to - trailing };
+    const isEscaped = content[trimmedLength - 1] === '\\';
+    return { contentFrom: from + leading, contentTo: isEscaped ? to : from + trimmedLength };
 }
 
 /** Every part of a citation has a key, as in `[see @one; @two, p. 3]`. */

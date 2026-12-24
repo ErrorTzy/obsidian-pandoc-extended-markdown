@@ -274,13 +274,25 @@ export class ListPatterns {
      * Find all custom label references in a text.
      */
     static findCustomLabelReferences(text: string): RegExpMatchArray[] {
-        const matches: RegExpMatchArray[] = [];
-        const regex = new RegExp(this.CUSTOM_LABEL_REFERENCE.source, 'g');
-        let match;
-        while ((match = regex.exec(text)) !== null) {
-            matches.push(match);
-        }
-        return matches;
+        return [...getClosedText(text, '}').matchAll(this.CUSTOM_LABEL_REFERENCE)];
+    }
+
+    /**
+     * Replace all custom label references in a text.
+     */
+    static replaceCustomLabelReferences(
+        text: string,
+        replace: (match: string, label: string) => string
+    ): string {
+        const closed = getClosedText(text, '}');
+        return closed.replace(this.CUSTOM_LABEL_REFERENCE, replace) + text.slice(closed.length);
+    }
+
+    /**
+     * Find all footnote references in a text.
+     */
+    static findFootnoteReferences(text: string): RegExpMatchArray[] {
+        return [...getClosedText(text, ']').matchAll(this.FOOTNOTE_REFERENCE)];
     }
     
     /**
@@ -384,4 +396,12 @@ export class ListPatterns {
     static splitByInlineFormatting(text: string): string[] {
         return text.split(this.INLINE_FORMATTING_SPLIT);
     }
+}
+
+/**
+ * Get the text up to its last closing character. No opening after it has an end, and to
+ * search for one from each of them takes long in a corrupted text with thousands.
+ */
+function getClosedText(text: string, closing: string): string {
+    return text.slice(0, text.lastIndexOf(closing) + 1);
 }

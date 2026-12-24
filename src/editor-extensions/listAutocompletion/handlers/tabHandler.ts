@@ -1,15 +1,12 @@
 import { EditorSelection } from '@codemirror/state';
 import { EditorView, KeyBinding } from '@codemirror/view';
 import type { PandocExtendedMarkdownSettings } from '../../../core/settings';
-import {
-    formatOrderedListMarker,
-    parseOrderedListMarker
-} from '../../../shared/utils/orderedListMarkers';
+import { formatOrderedListMarker } from '../../../shared/utils/orderedListMarkers';
 import {
     LineRange,
     setPendingListBlockReconciliation
 } from '../utils/listBlockReconciliation';
-import { renumberOrderedGroup } from '../utils/orderedSiblingRenumbering';
+import { renumberOrderedGroups } from '../utils/orderedSiblingRenumbering';
 import {
     buildChangedLineChanges,
     getLineStartOffset
@@ -23,6 +20,7 @@ import {
     addIndentLevel,
     findExplicitChildBlock,
     findNearestNodeAtDepth,
+    findNodeAtLine,
     findTargetParentLineIndex,
     formatMarkerPrefix,
     formatNonOrderedMarker,
@@ -141,13 +139,8 @@ function shouldReportMissingOwner(
     const fromLine = view.state.doc.lineAt(selectionFrom);
     const toLine = view.state.doc.lineAt(Math.max(selectionFrom, selectionTo - 1));
 
-    for (let lineNumber = fromLine.number; lineNumber <= toLine.number; lineNumber++) {
-        if (hasEnabledStandardListOwnerCandidate(lines, lineNumber - 1, settings)) {
-            return true;
-        }
-    }
-
-    return false;
+    return hasEnabledStandardListOwnerCandidate(
+        lines, fromLine.number - 1, settings, toLine.number - 1);
 }
 
 function collectSingleOwner(
@@ -169,10 +162,12 @@ function collectSelectedOwners(
     const fromLine = view.state.doc.lineAt(selectionFrom);
     const toLine = view.state.doc.lineAt(Math.max(selectionFrom, selectionTo - 1));
     const owners = new Map<number, NonNullable<ReturnType<typeof resolveListOwnerAtLine>>>();
+    let chunk: StandardListChunk | undefined;
 
     for (let lineNumber = fromLine.number; lineNumber <= toLine.number; lineNumber++) {
-        const context = resolveListOwnerAtLine(lines, lineNumber - 1, settings);
+        const context = resolveListOwnerAtLine(lines, lineNumber - 1, settings, chunk);
         if (context) {
+            chunk = context.chunk;
             owners.set(context.owner.lineIndex, context);
         }
     }
@@ -186,7 +181,7 @@ function buildOwnerMoves(
     direction: MoveDirection,
     settings: PandocExtendedMarkdownSettings
 ): OwnerMove[] {
-    const plannedMoves: OwnerMove[] = [];
+    const plannedMoves = new Map<number, OwnerMove>();
 
     for (const ownerContext of ownerContexts) {
         const { owner, chunk } = ownerContext;
@@ -196,10 +191,10 @@ function buildOwnerMoves(
         }
 
         const explicitChild = direction === 'indent'
-            ? findExplicitChildBlock(lines, owner, settings)
+            ? findExplicitChildBlock(lines, owner, settings, chunk.markers)
             : null;
         const explicitParent = direction === 'outdent'
-            ? chunk.nodes.find(node => node.lineIndex === owner.parentLineIndex) ?? null
+            ? findNodeAtLine(chunk, owner.parentLineIndex)
             : null;
         const movedParent = findMovedParentMove(plannedMoves, owner, targetDepth);
         const targetIndent = direction === 'indent'
@@ -214,7 +209,7 @@ function buildOwnerMoves(
         const targetParentLineIndex = movedParent?.owner.lineIndex ??
             findTargetParentLineIndex(chunk, owner.lineIndex, targetDepth);
 
-        plannedMoves.push({
+        plannedMoves.set(owner.lineIndex, {
             owner,
             chunk,
             targetDepth,
@@ -228,7 +223,7 @@ function buildOwnerMoves(
         });
     }
 
-    return plannedMoves;
+    return [...plannedMoves.values()];
 }
 
 function resolveTargetMarkerType(
@@ -266,7 +261,7 @@ function applyOwnerMove(
     movedOrderedOwners: MovedOrderedOwner[]
 ): void {
     const owner = move.owner;
-    const marker = formatMovedMarker(originalLines, move, settings, movedOrderedOwners);
+    const marker = formatMovedMarker(move, settings, movedOrderedOwners);
     const ownerLine = originalLines[owner.lineIndex];
     const markerEnd = owner.indent.length + owner.marker.length + owner.spaces.length;
     nextLines[owner.lineIndex] = `${move.targetIndent}${marker}${ownerLine.slice(markerEnd)}`;
@@ -281,7 +276,6 @@ function applyOwnerMove(
 }
 
 function formatMovedMarker(
-    originalLines: string[],
     move: OwnerMove,
     settings: PandocExtendedMarkdownSettings,
     movedOrderedOwners: MovedOrderedOwner[]
@@ -294,11 +288,6 @@ function formatMovedMarker(
         );
     }
 
-    const currentOrdered = parseOrderedListMarker(
-        originalLines[move.owner.lineIndex],
-        originalLines,
-        move.owner.lineIndex
-    );
     const previousMovedSibling = findPreviousMovedOrderedSibling(movedOrderedOwners, move);
     const previousExistingOrdinal = getPreviousSiblingOrdinal(
         move.chunk,
@@ -309,7 +298,7 @@ function formatMovedMarker(
     );
     const ordinal = settings.autoRenumberLists
         ? previousMovedSibling?.ordinal ?? ((previousExistingOrdinal ?? 0) + 1)
-        : currentOrdered?.ordinal ?? ((previousExistingOrdinal ?? 0) + 1);
+        : move.owner.ordinal ?? ((previousExistingOrdinal ?? 0) + 1);
     const normalizedOrdinal = previousMovedSibling && settings.autoRenumberLists
         ? previousMovedSibling.ordinal + 1
         : ordinal;
@@ -350,18 +339,14 @@ function findPreviousMovedOrderedSibling(
 }
 
 function findMovedParentMove(
-    plannedMoves: OwnerMove[],
+    plannedMoves: ReadonlyMap<number, OwnerMove>,
     owner: StandardListNode,
     targetDepth: number
 ): OwnerMove | null {
-    for (let index = plannedMoves.length - 1; index >= 0; index--) {
-        const move = plannedMoves[index];
-        if (move.owner.lineIndex === owner.parentLineIndex && move.targetDepth === targetDepth - 1) {
-            return move;
-        }
-    }
-
-    return null;
+    const move = owner.parentLineIndex === null
+        ? undefined
+        : plannedMoves.get(owner.parentLineIndex);
+    return move?.targetDepth === targetDepth - 1 ? move : null;
 }
 
 function resolveMovedParentChildMarkerType(
@@ -462,21 +447,18 @@ function applyExpectedRenumbering(
         return;
     }
 
-    for (const move of moves) {
-        if (move.targetMarkerType.kind === 'ordered') {
-            renumberOrderedGroup(lines, move.owner.lineIndex, {
-                depth: move.targetDepth,
-                parentLineIndex: move.targetParentLineIndex,
-                markerType: move.targetMarkerType
-            }, settings);
+    renumberOrderedGroups(lines, moves.flatMap(({ owner, ...target }) => [
+        {
+            aroundLineIndex: owner.lineIndex,
+            depth: target.targetDepth,
+            parentLineIndex: target.targetParentLineIndex,
+            markerType: target.targetMarkerType
+        },
+        {
+            aroundLineIndex: owner.lineIndex,
+            depth: owner.depth,
+            parentLineIndex: owner.parentLineIndex,
+            markerType: owner.markerType
         }
-
-        if (move.owner.markerType.kind === 'ordered') {
-            renumberOrderedGroup(lines, move.owner.lineIndex, {
-                depth: move.owner.depth,
-                parentLineIndex: move.owner.parentLineIndex,
-                markerType: move.owner.markerType
-            }, settings);
-        }
-    }
+    ]), settings);
 }

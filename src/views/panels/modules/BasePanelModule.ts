@@ -1,9 +1,9 @@
-import { EditorPosition, MarkdownView, Notice } from 'obsidian';
+import { Component, EditorPosition, MarkdownView, Notice } from 'obsidian';
 
-import { PanelCollectionOptions, PanelModule } from './PanelTypes';
+import { PanelCollectionOptions, PanelItemSpec, PanelModule } from './PanelTypes';
 import { PandocExtendedMarkdownPlugin } from '../../../core/main';
 import { MESSAGES } from '../../../core/constants';
-import { ProcessingContext } from '../../../shared/rendering/ContentProcessorRegistry';
+import { ProcessingContext, processContent } from '../../../shared/rendering/ContentProcessorRegistry';
 import { FencedDivReference } from '../../../shared/types/fencedDivTypes';
 import { extractExampleLists } from '../../../shared/extractors/exampleListExtractor';
 import { extractCustomLabels } from '../../../shared/extractors/customLabelExtractor';
@@ -17,6 +17,15 @@ import { FencedDivTypeCounters, createFencedDivReference } from '../../../shared
 import { handleError } from '../../../shared/utils/errorHandler';
 import { highlightLine } from '../../editor/highlightUtils';
 import { StructuredPanelCollection } from '../StructuredPanelCollection';
+import { renderContentWithMath } from '../utils/viewInteractions';
+
+/** What the shown items were made of. */
+interface PanelSource {
+    view: MarkdownView;
+    path: string;
+    content: string;
+    settings: string;
+}
 
 /**
  * Base class for all panel modules.
@@ -36,6 +45,8 @@ export abstract class BasePanelModule implements PanelModule {
     protected currentContext: ProcessingContext = {};
     protected readonly expandedItemKeys = new Set<string>();
     private activeNotePath: string | null = null;
+    private shownSource: PanelSource | null = null;
+    private collection: StructuredPanelCollection | null = null;
 
     constructor(plugin: PandocExtendedMarkdownPlugin) {
         this.plugin = plugin;
@@ -50,11 +61,7 @@ export abstract class BasePanelModule implements PanelModule {
 
     onDeactivate(): void {
         this.isActive = false;
-        // Clean up all event listeners
-        if (this.abortController) {
-            this.abortController.abort();
-            this.abortController = null;
-        }
+        this.abortRendering();
         if (this.containerEl) {
             this.containerEl.empty();
             this.containerEl = null;
@@ -86,23 +93,34 @@ export abstract class BasePanelModule implements PanelModule {
     }
 
     /**
-     * Main update method that orchestrates content extraction and rendering.
+     * Main update method that orchestrates content extraction and rendering. It is called on
+     * each edit, but also when only the active tab or the layout has changed.
      */
     protected updateContent(activeView: MarkdownView | null): void {
         if (!this.containerEl) return;
 
-        this.abortRenderCycle();
-        this.abortController = new AbortController();
-        this.containerEl.empty();
-
         if (!activeView || !activeView.file) {
+            this.abortRendering();
+            this.containerEl.empty();
             this.showNoFileMessage();
             return;
         }
 
-        this.resetStateForNoteChange(activeView.file.path);
-
+        const { path } = activeView.file;
         const content = activeView.editor.getValue();
+        const settings = JSON.stringify(this.plugin.settings);
+        const shown = this.shownSource;
+        if (shown?.view === activeView && shown.path === path &&
+            shown.content === content && shown.settings === settings) {
+            return;
+        }
+        if (!this.abortController || shown?.path !== path || shown.settings !== settings) {
+            this.abortRendering();
+            this.abortController = new AbortController();
+            this.containerEl.empty();
+        }
+        this.shownSource = { view: activeView, path, content, settings };
+        this.resetStateForNoteChange(path);
 
         // Extract module-specific data
         this.extractData(content);
@@ -214,10 +232,33 @@ export abstract class BasePanelModule implements PanelModule {
         if (!this.containerEl || !this.abortController) {
             return;
         }
-        new StructuredPanelCollection(this.containerEl, {
-            ...options,
-            expandedKeys: this.expandedItemKeys
-        }, this.abortController.signal).render();
+        const collectionOptions = { ...options, expandedKeys: this.expandedItemKeys };
+        if (this.collection) {
+            this.collection.update(collectionOptions);
+            return;
+        }
+        this.collection = new StructuredPanelCollection(
+            this.containerEl, collectionOptions, this.abortController.signal);
+        this.collection.render();
+    }
+
+    /** Render Markdown whose references are replaced, again only if the result changes. */
+    protected renderMarkdown(...contents: string[]): Required<Pick<PanelItemSpec, 'renderedText' | 'renderContent'>> {
+        const context = this.currentContext;
+        const render = (element: HTMLElement, content: string, component: Component) =>
+            renderContentWithMath(element, content, this.plugin.app, component, context);
+        return {
+            renderedText: contents.map(content => processContent(content, context)).join('\0'),
+            renderContent: async (element, component) => {
+                if (contents.length === 1) {
+                    await render(element, contents[0], component);
+                    return;
+                }
+                const list = element.appendChild(document.createElement('ul'));
+                await Promise.all(contents.map(content =>
+                    render(list.appendChild(document.createElement('li')), content, component)));
+            }
+        };
     }
 
     protected navigateToSource(
@@ -254,12 +295,11 @@ export abstract class BasePanelModule implements PanelModule {
         this.activeNotePath = notePath;
     }
 
-    private abortRenderCycle(): void {
-        if (!this.abortController) {
-            return;
-        }
-
-        this.abortController.abort();
+    /** Remove all items, with their observers and event listeners. */
+    private abortRendering(): void {
+        this.abortController?.abort();
         this.abortController = null;
+        this.collection = null;
+        this.shownSource = null;
     }
 }

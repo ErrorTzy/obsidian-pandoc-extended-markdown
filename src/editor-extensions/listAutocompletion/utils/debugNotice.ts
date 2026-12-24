@@ -2,6 +2,7 @@ import { Notice } from 'obsidian';
 import type { PandocExtendedMarkdownSettings } from '../../../core/settings';
 import {
     isOrderedMarkerStyleAvailable,
+    ParsedMarkerCache,
     parseOrderedListMarker
 } from '../../../shared/utils/orderedListMarkers';
 import { parseStructuralListItem } from './standardListStructure';
@@ -22,7 +23,8 @@ export function isEnabledStandardListLine(
     lineText: string,
     lines: string[],
     lineIndex: number,
-    settings: PandocExtendedMarkdownSettings
+    settings: PandocExtendedMarkdownSettings,
+    markers?: ParsedMarkerCache
 ): boolean {
     const item = parseStructuralListItem(lineText, settings);
     if (!item) {
@@ -33,33 +35,36 @@ export function isEnabledStandardListLine(
         return true;
     }
 
-    const ordered = parseOrderedListMarker(lineText, lines, lineIndex);
+    const ordered = parseOrderedListMarker(lineText, lines, lineIndex, markers);
     return !!ordered && isOrderedMarkerStyleAvailable(ordered.style, settings);
 }
 
+/** Whether one of some lines is a list item, or is indented below one without a blank line. */
 export function hasEnabledStandardListOwnerCandidate(
     lines: string[],
-    lineIndex: number,
-    settings: PandocExtendedMarkdownSettings
+    startIndex: number,
+    settings: PandocExtendedMarkdownSettings,
+    endIndex = startIndex
 ): boolean {
-    if (isEnabledStandardListLine(lines[lineIndex] ?? '', lines, lineIndex, settings)) {
-        return true;
+    const markers: ParsedMarkerCache = new Map();
+    let firstIndex = startIndex;
+    while (firstIndex > 0 && lines[firstIndex - 1].trim()) {
+        firstIndex--;
     }
 
-    const line = lines[lineIndex] ?? '';
-    const indent = line.match(/^(\s*)/)?.[1] ?? '';
-    if (!line.trim() || indent.length === 0) {
-        return false;
-    }
-
-    for (let index = lineIndex - 1; index >= 0; index--) {
-        if (!lines[index].trim()) {
-            break;
+    let hasPrecedingItem = false;
+    for (let index = firstIndex; index <= endIndex; index++) {
+        const line = lines[index] ?? '';
+        if (!line.trim()) {
+            hasPrecedingItem = false;
+            continue;
         }
 
-        if (isEnabledStandardListLine(lines[index], lines, index, settings)) {
+        const isItem = isEnabledStandardListLine(line, lines, index, settings, markers);
+        if (index >= startIndex && (isItem || (hasPrecedingItem && /^\s/.test(line)))) {
             return true;
         }
+        hasPrecedingItem ||= isItem;
     }
 
     return false;

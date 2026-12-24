@@ -1,46 +1,20 @@
 // Types
 import { ProcessingRange } from '../types';
-import { PandocExtendedMarkdownSettings } from '../../../core/settings';
 import type { ResolvedOrderedListItem } from '../../../shared/utils/orderedListMarkers';
+import type { DocumentScan } from './documentScan';
 
-// Utils
-import { resolveOrderedListItems } from '../../../shared/utils/orderedListMarkers';
-
+/** Resolve the ordered items of all blocks with processed lines, by their one-based line. */
 export function resolveOrderedListItemsByLine(
-    documentLines: string[],
-    settings: Partial<PandocExtendedMarkdownSettings>,
-    processingRange: ProcessingRange
+    scan: DocumentScan,
+    { lineRanges }: ProcessingRange
 ): Map<number, ResolvedOrderedListItem> {
-    const itemsByLine = new Map<number, ResolvedOrderedListItem>();
-    const indexRanges = mergeIndexRanges(processingRange.lineRanges.map(range => ({
-        startIndex: findContainingBlockStart(documentLines, range.startLine - 1),
-        endIndex: findContainingBlockEnd(documentLines, range.endLine - 1)
+    const indexRanges = mergeIndexRanges(lineRanges.map(range => ({
+        startIndex: findContainingBlockStart(scan.lines, range.startLine - 1),
+        endIndex: findContainingBlockEnd(scan.lines, range.endLine - 1)
     })));
-
-    for (const { startIndex, endIndex } of indexRanges) {
-        addResolvedItems(itemsByLine, documentLines, settings, startIndex, endIndex);
-    }
-
-    return itemsByLine;
-}
-
-function addResolvedItems(
-    itemsByLine: Map<number, ResolvedOrderedListItem>,
-    documentLines: string[],
-    settings: Partial<PandocExtendedMarkdownSettings>,
-    startIndex: number,
-    endIndex: number
-): void {
-    const items = resolveOrderedListItems(documentLines.slice(startIndex, endIndex + 1), settings);
-    for (const item of items) {
-        itemsByLine.set(startIndex + item.lineIndex + 1, {
-            ...item,
-            lineIndex: startIndex + item.lineIndex,
-            parentLineIndex: item.parentLineIndex === undefined
-                ? undefined
-                : startIndex + item.parentLineIndex
-        });
-    }
+    return new Map(indexRanges
+        .flatMap(({ startIndex, endIndex }) => scan.getOrderedItems(startIndex, endIndex))
+        .map(item => [item.lineIndex + 1, item]));
 }
 
 function mergeIndexRanges(

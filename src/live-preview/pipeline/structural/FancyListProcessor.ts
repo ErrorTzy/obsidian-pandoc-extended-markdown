@@ -86,9 +86,8 @@ function getListLevel(indent: string): number {
 }
 
 function getResolvedOrderedListItem(line: Line, context: ProcessingContext) {
-    const cachedItem = context.orderedListItemsByLine?.get(line.number);
-    if (cachedItem) {
-        return cachedItem;
+    if (context.orderedListItemsByLine) {
+        return context.orderedListItemsByLine.get(line.number) ?? null;
     }
 
     return resolveOrderedListItem(

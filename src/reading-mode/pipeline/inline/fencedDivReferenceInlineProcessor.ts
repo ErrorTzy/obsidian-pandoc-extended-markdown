@@ -1,10 +1,10 @@
 import { setTooltip } from 'obsidian';
 
 import { CSS_CLASSES, DECORATION_STYLES } from '../../../core/constants';
+import { resolveFencedDivLabel } from '../../../shared/utils/fencedDivReferenceMetadata';
 import { InlineTextMatch, InlineTextProcessor, ReadingModeContext } from '../types';
 
 const PANDOC_CITATION_REFERENCE = /@([^\s,;)\]}]+)/g;
-const TRAILING_REFERENCE_PUNCTUATION = /[.!?]+$/;
 
 export class FencedDivReferenceInlineProcessor implements InlineTextProcessor {
     name = 'fenced-div-reference';
@@ -23,7 +23,7 @@ export class FencedDivReferenceInlineProcessor implements InlineTextProcessor {
 
         PANDOC_CITATION_REFERENCE.lastIndex = 0;
         while ((match = PANDOC_CITATION_REFERENCE.exec(text)) !== null) {
-            const label = resolveLabel(match[1], labels);
+            const label = resolveFencedDivLabel(match[1], labels);
             if (!label) {
                 continue;
             }
@@ -57,26 +57,6 @@ export class FencedDivReferenceInlineProcessor implements InlineTextProcessor {
     process(): void {
         return;
     }
-}
-
-function resolveLabel(
-    rawLabel: string | undefined,
-    labels: ReadingModeContext['counters']['fencedDivLabels']
-): string | undefined {
-    if (!rawLabel) {
-        return undefined;
-    }
-
-    if (labels.has(rawLabel)) {
-        return rawLabel;
-    }
-
-    const trimmedLabel = rawLabel.replace(TRAILING_REFERENCE_PUNCTUATION, '');
-    if (trimmedLabel !== rawLabel && labels.has(trimmedLabel)) {
-        return trimmedLabel;
-    }
-
-    return undefined;
 }
 
 function getStringData(match: InlineTextMatch, key: string): string {

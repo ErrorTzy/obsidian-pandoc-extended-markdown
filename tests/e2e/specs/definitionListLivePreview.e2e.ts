@@ -600,8 +600,8 @@ async function getEmbeddedDefinitionListState(expectedText: string): Promise<{
     terms: string[];
     definitions: string[];
     rootText: string;
-    trailingBlankBlockCount: number;
-    previewSectionMinHeight: string;
+    /** Height below the list, which is the end of the embedded note. */
+    spaceAfterList: number;
     diagnostics: string;
 }> {
     return browser.execute((text: string) => {
@@ -609,10 +609,11 @@ async function getEmbeddedDefinitionListState(expectedText: string): Promise<{
         const embed = embeds.find(candidate => candidate.textContent?.includes(text));
         const root = embed ?? null;
         const lists = Array.from(root?.querySelectorAll('dl.pem-definition-list') ?? []) as HTMLElement[];
-        const firstListWrapper = lists[0]?.closest('.el-p') as HTMLElement | null;
-        const trailingBlankBlockCount = countTrailingBlankBlocks(firstListWrapper);
-        const previewSection = lists[0]?.closest('.markdown-preview-section') as HTMLElement | null;
-        const previewSectionMinHeight = previewSection?.style.minHeight ?? '';
+        const previewSection = lists[0]?.closest('.markdown-preview-section');
+        const spaceAfterList = previewSection
+            ? previewSection.getBoundingClientRect().bottom -
+                lists[lists.length - 1].getBoundingClientRect().bottom
+            : 0;
         const terms = lists.flatMap(list =>
             Array.from(list.querySelectorAll(':scope > dt'))
                 .map(term => term.textContent?.trim() ?? '')
@@ -629,24 +630,9 @@ async function getEmbeddedDefinitionListState(expectedText: string): Promise<{
             terms,
             definitions,
             rootText: root?.textContent ?? '',
-            trailingBlankBlockCount,
-            previewSectionMinHeight,
+            spaceAfterList,
             diagnostics: root?.innerHTML ?? document.body.innerHTML
         };
-
-        function countTrailingBlankBlocks(start: HTMLElement | null): number {
-            if (!start) {
-                return 0;
-            }
-
-            let count = 0;
-            let sibling = start.nextElementSibling;
-            while (sibling?.classList.contains('el-p') && !sibling.textContent?.trim()) {
-                count++;
-                sibling = sibling.nextElementSibling;
-            }
-            return count;
-        }
     }, expectedText);
 }
 
@@ -666,8 +652,7 @@ function assertEmbeddedTildeDefinitionListState(state: {
     terms: string[];
     definitions: string[];
     rootText?: string;
-    trailingBlankBlockCount?: number;
-    previewSectionMinHeight?: string;
+    spaceAfterList: number;
 }): void {
     expect(state.embedFound).toBe(true);
     expect(state.listCount).toBe(1);
@@ -682,8 +667,7 @@ function assertEmbeddedTildeDefinitionListState(state: {
     expect(countOccurrences(state.rootText ?? '', 'Sub-category 1')).toBe(2);
     expect(countOccurrences(state.rootText ?? '', 'Sub-category 2')).toBe(1);
     expect(state.rootText ?? '').not.toContain('~ Sub-category 2');
-    expect(state.trailingBlankBlockCount).toBe(0);
-    expect(state.previewSectionMinHeight).toBe('0px');
+    expect(state.spaceAfterList).toBeLessThan(3);
 }
 
 function countOccurrences(text: string, search: string): number {

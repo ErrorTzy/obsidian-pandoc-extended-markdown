@@ -5,7 +5,6 @@ import { FootnotePanelItem } from '../../../shared/types/footnoteTypes';
 import { CSS_CLASSES, ICONS, MESSAGES } from '../../../core/constants';
 
 import { extractFootnotes } from '../../../shared/extractors/footnoteExtractor';
-import { renderContentWithMath } from '../utils/viewInteractions';
 
 import { BasePanelModule } from './BasePanelModule';
 import { PanelItemSpec } from './PanelTypes';
@@ -51,13 +50,7 @@ export class FootnotePanelModule extends BasePanelModule {
                     actionLabel: `Go to footnote ${footnote.label} reference`,
                     onActivate: () => this.navigateToReference(activeView, footnote)
                 }],
-                renderContent: element => renderContentWithMath(
-                    element,
-                    footnote.content,
-                    this.plugin.app,
-                    this.plugin,
-                    this.currentContext
-                ),
+                ...this.renderMarkdown(footnote.content),
                 navigationLabel: `Go to footnote ${footnote.label} definition`,
                 onContentActivate: () => this.navigateToSource(
                     activeView,

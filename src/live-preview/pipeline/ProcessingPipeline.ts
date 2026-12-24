@@ -24,6 +24,7 @@ import { ListPatterns } from '../../shared/patterns';
 import { handleError } from '../../shared/utils/errorHandler';
 import {
     getMarkdownCodeFenceMarker,
+    isCodeRegionEndLine,
     isLineInCodeRegion,
     isMarkdownCodeFenceClosing,
     isRangeInCodeRegion
@@ -35,16 +36,7 @@ import { PluginStateManager } from '../../core/state/pluginStateManager';
 import { ProcessingContextFactory } from './context/ProcessingContextFactory';
 import { primeContextBetweenLines } from './context/contextPriming';
 
-function isCodeRegionEndLine(
-    line: { from: number; to: number },
-    codeRegions: CodeRegion[]
-): boolean {
-    return codeRegions.some(region =>
-        region.type === 'codeblock' &&
-        line.from >= region.from &&
-        line.to === region.to
-    );
-}
+const MAX_INLINE_MATCHES_PER_LINE = 1000;
 
 function isNativeListLine(line: string): boolean {
     return ListPatterns.UNORDERED_LIST.test(line) ||
@@ -352,10 +344,21 @@ export class ProcessingPipeline {
         docLength: number
     ): void {
         let lastEnd = 0;
+        let renderedCount = 0;
+        const isCrowded = allMatches.length > MAX_INLINE_MATCHES_PER_LINE;
         
         for (const { match, processor } of allMatches) {
             // Skip overlapping matches
             if (match.from < lastEnd) continue;
+
+            // The browser needs long for lines with thousands of elements, so their rest is source.
+            if (isCrowded) {
+                if (!this.isVisible(region.from + match.from, region.from + match.to, context)) {
+                    lastEnd = match.to;
+                    continue;
+                }
+                if (++renderedCount > MAX_INLINE_MATCHES_PER_LINE) break;
+            }
             
             const decoration = processor.createDecoration(match, context);
             const absoluteFrom = region.from + match.from;
@@ -372,6 +375,11 @@ export class ProcessingPipeline {
             
             lastEnd = match.to;
         }
+    }
+    
+    private isVisible(from: number, to: number, { view }: ProcessingContext): boolean {
+        return !view.visibleRanges ||
+            view.visibleRanges.some(range => to > range.from && from < range.to);
     }
     
     /**

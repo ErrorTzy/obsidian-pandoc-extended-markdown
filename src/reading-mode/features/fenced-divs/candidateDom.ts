@@ -1,31 +1,36 @@
 import { CSS_CLASSES } from '../../../core/constants';
 
+import { addFencedDivContent } from './divContent';
 import { ActiveFencedDiv, CandidateLine } from './types';
 
-const RENDERED_TABLE_SELECTOR = `table.${CSS_CLASSES.TABLE}`;
+/** Tables and definition lists, whose content only moves together with them. */
+const RENDERED_BLOCK_SELECTOR = `table.${CSS_CLASSES.TABLE}, dl.${CSS_CLASSES.DEFINITION_LIST}`;
 /** Elements which hold a delimiter, or content to move into the open fenced div. */
-export const CANDIDATE_SELECTOR = `p, li, ${RENDERED_TABLE_SELECTOR}`;
+export const CANDIDATE_SELECTOR = `p, li, ${RENDERED_BLOCK_SELECTOR}`;
 
-export function isRenderedTable(element: Element): element is HTMLTableElement {
-    return element.matches(RENDERED_TABLE_SELECTOR);
+export function isRenderedBlock(element: Element): boolean {
+    return element.matches(RENDERED_BLOCK_SELECTOR);
 }
 
-/** Move a table, which cannot hold a delimiter of a fenced div, into the open one. */
-export function appendTableToFencedDiv(table: HTMLTableElement, stack: ActiveFencedDiv[]): void {
+/** Move a block, which cannot hold a delimiter of a fenced div, into the open one. */
+export function appendBlockToFencedDiv(block: Element, stack: ActiveFencedDiv[]): void {
     const active = stack[stack.length - 1];
     if (!active) {
         return;
     }
-    const text = [
+    const lines = block.instanceOf(HTMLTableElement)
+        ? getTableLines(block)
+        : Array.from(block.children, child => child.textContent ?? '');
+    addFencedDivContent(stack, lines.filter(line => line.trim()).join('\n'));
+    active.contentElement.appendChild(getCandidateBlock(block));
+}
+
+function getTableLines(table: HTMLTableElement): string[] {
+    return [
         table.caption?.textContent ?? '',
         ...Array.from(table.rows).map(row =>
             Array.from(row.cells).map(cell => cell.textContent?.trim() ?? '').join(' '))
-    ].filter(line => line.trim()).join('\n');
-    for (const { contentLines, reference } of stack) {
-        contentLines.push(text);
-        reference.content = contentLines.join('\n').trim();
-    }
-    active.contentElement.appendChild(getCandidateBlock(table));
+    ];
 }
 
 export function getTextWithLineBreaks(elem: Element): string {
@@ -55,13 +60,7 @@ export function appendContentLine(
         paragraph.append(...line.nodes);
     }
 
-    if (stack.length > 0) {
-        for (const active of stack) {
-            active.contentLines.push(text);
-            active.reference.content = active.contentLines.join('\n').trim();
-        }
-    }
-
+    addFencedDivContent(stack, text);
     appendRenderedLineNode(paragraph, fragments, stack);
 }
 
@@ -117,17 +116,18 @@ export function insertFencedDiv(
 
 export function shouldSkipElement(element: Element): boolean {
     return Boolean(
+        // The closest one comes first, as divs can be nested deeply.
+        element.closest('.pem-fenced-div') ||
         element.closest('h1, h2, h3, h4, h5, h6') ||
         element.closest('pre, code') ||
-        element.closest('.pem-fenced-div') ||
-        // The content of a cell moves with its table, and a table with its list.
-        element.parentElement?.closest(RENDERED_TABLE_SELECTOR) ||
-        (isRenderedTable(element) && element.closest('li'))
+        // The content of a block moves with it, and a block with the list which it is in.
+        element.parentElement?.closest(RENDERED_BLOCK_SELECTOR) ||
+        (isRenderedBlock(element) && element.closest('li'))
     );
 }
 
 export function getCandidateBlock(element: Element): Element {
-    if (isRenderedTable(element)) {
+    if (isRenderedBlock(element)) {
         return getOutermostQuote(element) ?? element;
     }
     if (!element.matches('li')) {

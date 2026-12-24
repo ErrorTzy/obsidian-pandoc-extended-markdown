@@ -1,7 +1,9 @@
-import { ListBlockValidator } from '../../../shared/utils/listBlockValidator';
 import { parsePandocListMarker } from '../../../shared/utils/pandocListMarkers';
 
+import { findFirstIndex } from '../../../shared/utils/textSearch';
+
 import { ReadingModeContext } from '../../pipeline/types';
+import { getDocumentListAnalysis } from '../../utils/documentAnalysis';
 import {
     findSourceItemSubtreeEnd,
     parseNativeListLine
@@ -21,10 +23,8 @@ export function resolveSourceDataLines(
 
     const sourceLines = context.validationLines;
     const candidateListLines = knownCandidateListLines ??
-        ListBlockValidator.getListMarkerCandidateLines(sourceLines, {
-            enableListsWithoutPrecedingBlankline:
-                context.config.enableListsWithoutPrecedingBlankline
-        });
+        getDocumentListAnalysis(sourceLines.join('\n'), context.config).candidateListLines ??
+        new Set<number>();
     const bounds = getElementSourceBounds(element, context, sourceLines.length);
     const startLine = Math.max(bounds.startLine, minimumSourceLine);
     const endLine = getCandidateSourceEndLine(
@@ -33,24 +33,14 @@ export function resolveSourceDataLines(
         startLine,
         bounds.endLine
     );
+    const sourceLinesByKey = getSourceLinesByKey(sourceLines, candidateListLines);
     const dataLines: Array<number | undefined> = [];
     let sourceIndex = startLine;
 
     for (const line of lines) {
-        let matchIndex = sourceIndex;
-        while (
-            matchIndex <= endLine &&
-            !sourceLinesCorrespond(
-                line,
-                sourceLines[matchIndex],
-                matchIndex,
-                candidateListLines
-            )
-        ) {
-            matchIndex++;
-        }
-
-        if (matchIndex > endLine) {
+        const matches = sourceLinesByKey.get(getLineKey(line)) ?? [];
+        const matchIndex = matches[findFirstIndex(matches, sourceIndex)];
+        if (matchIndex === undefined || matchIndex > endLine) {
             dataLines.push(undefined);
             continue;
         }
@@ -126,29 +116,43 @@ function areValidSourceBounds(
         bounds.endLine < sourceLineCount;
 }
 
-function sourceLinesCorrespond(
-    renderedLine: string,
-    sourceLine: string,
-    sourceIndex: number,
-    candidateListLines: Set<number>
-): boolean {
-    const renderedMarker = parsePandocListMarker(renderedLine, true);
-    const sourceMarker = parsePandocListMarker(sourceLine, true);
-    if (!renderedMarker && !sourceMarker) {
-        return renderedLine.trim() === sourceLine.trim();
-    }
-    if (!renderedMarker || !sourceMarker || renderedMarker.kind !== sourceMarker.kind) {
-        return false;
-    }
-    if (!candidateListLines.has(sourceIndex)) {
-        return false;
-    }
+interface SourceLineIndex {
+    candidateListLines: Set<number>;
+    linesByKey: Map<string, number[]>;
+}
 
-    const renderedMarkerText = renderedLine.slice(
-        renderedMarker.markerStart,
-        renderedMarker.markerEnd
-    );
-    const sourceMarkerText = sourceLine.slice(sourceMarker.markerStart, sourceMarker.markerEnd);
-    return renderedMarkerText === sourceMarkerText &&
-        renderedMarker.orderedGroup === sourceMarker.orderedGroup;
+const sourceLineIndexes = new WeakMap<string[], SourceLineIndex>();
+
+/** Get the source lines for each key, which all elements of a document look up. */
+function getSourceLinesByKey(
+    sourceLines: string[],
+    candidateListLines: Set<number>
+): Map<string, number[]> {
+    const known = sourceLineIndexes.get(sourceLines);
+    if (known?.candidateListLines === candidateListLines) {
+        return known.linesByKey;
+    }
+    const linesByKey = new Map<string, number[]>();
+    sourceLines.forEach((line, index) => {
+        if (parsePandocListMarker(line, true) && !candidateListLines.has(index)) {
+            return;
+        }
+        const key = getLineKey(line);
+        const lines = linesByKey.get(key);
+        if (lines) {
+            lines.push(index);
+        } else {
+            linesByKey.set(key, [index]);
+        }
+    });
+    sourceLineIndexes.set(sourceLines, { candidateListLines, linesByKey });
+    return linesByKey;
+}
+
+/** Rendered and source lines correspond if they have the same list marker, or no marker and the same text. */
+function getLineKey(line: string): string {
+    const marker = parsePandocListMarker(line, true);
+    return marker
+        ? `${marker.kind} ${marker.orderedGroup} ${line.slice(marker.markerStart, marker.markerEnd)}`
+        : `text ${line.trim()}`;
 }

@@ -6,7 +6,7 @@ export class TaskCheckboxWidget extends BaseWidget {
     constructor(
         private sourceCharacter: ' ' | 'x' | 'X',
         view: EditorView,
-        private checkboxStart: number
+        checkboxStart: number
     ) {
         super(view, checkboxStart);
     }
@@ -39,11 +39,12 @@ export class TaskCheckboxWidget extends BaseWidget {
         }, { signal: this.controller.signal });
         checkbox?.addEventListener('input', () => {
             const view = this.view;
-            if (!view) {
+            const checkboxStart = this.getPosition(element);
+            if (!view || checkboxStart === undefined) {
                 return;
             }
 
-            const characterPosition = this.checkboxStart + 1;
+            const characterPosition = checkboxStart + 1;
             const currentCharacter = view.state.doc.sliceString(characterPosition, characterPosition + 1);
             if (!/^[ xX]$/.test(currentCharacter)) {
                 return;
@@ -60,7 +61,6 @@ export class TaskCheckboxWidget extends BaseWidget {
     }
 
     eq(other: TaskCheckboxWidget): boolean {
-        return other.sourceCharacter === this.sourceCharacter &&
-            other.checkboxStart === this.checkboxStart;
+        return other.sourceCharacter === this.sourceCharacter;
     }
 }

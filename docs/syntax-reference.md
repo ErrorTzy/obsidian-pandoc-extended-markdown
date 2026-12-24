@@ -288,6 +288,15 @@ This has a note.[^a]
 
 The plugin does not replace Obsidian's footnote renderer. It extracts footnote definitions for the list panel so they can be browsed alongside examples, definitions, and fenced divs.
 
+## Very Long And Corrupted Notes
+
+Two limits keep notes responsive which are far beyond normal writing, such as corrupted files:
+
+- Text in more than 100 nested brackets, quotes, lists, or divs is not searched for the syntax on
+  this page.
+- In Live Preview, a line shows at most 1,000 rendered references, superscripts, subscripts, and
+  dashes at once. The others stay as source.
+
 ## Commands
 
 The plugin adds these commands:

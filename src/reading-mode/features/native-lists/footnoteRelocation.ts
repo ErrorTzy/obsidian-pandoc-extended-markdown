@@ -4,6 +4,7 @@ import {
 } from '../../../shared/utils/pandocFootnoteBodies';
 import { getIndentColumns } from '../../../shared/utils/orderedListMarkers';
 
+import { createLinesCache } from '../../utils/documentCache';
 import { NativeListItemMatch, NativeListSourceLine } from './sourceDomMatcher';
 import {
     getDirectListItems,
@@ -27,10 +28,9 @@ export interface MatchedFootnoteListRelocation extends FootnoteListRelocation {
 }
 
 /** Finds native list markers which Pandoc captures lazily into a footnote body. */
-export function findFootnoteListRelocations(lines: string[]): FootnoteListRelocation[] {
-    return projectPandocFootnoteBodies(lines).footnoteBodies.flatMap(body =>
-        findBodyRelocations(lines, body));
-}
+export const findFootnoteListRelocations = createLinesCache((lines): FootnoteListRelocation[] =>
+    projectPandocFootnoteBodies(lines).footnoteBodies.flatMap(body =>
+        findBodyRelocations(lines, body)));
 
 /**
  * Moves source-matched list items into their generated footnote item.

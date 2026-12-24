@@ -165,6 +165,26 @@ describe('Definition list semantic HTML in reading mode', () => {
         await deleteFileIfExists(path);
     });
 
+    it('keeps definitions which are only math, code, or an image', async () => {
+        const list = 'Term\n: $x$\n: `code`\n: ![alt](data:image/gif;base64,R0lGODlhAQABAAAAACw=)';
+
+        for (const [name, markdown] of [['alone', list], ['after-text', `text\n\n${list}`]]) {
+            const path = `definition-list-without-text-${name}-e2e.md`;
+            await createOrReplaceFile(path, markdown);
+            await openFileInActiveLeaf(path);
+            await ensureReadingMode();
+            const getContent = (): Promise<string[]> => browser.execute(() => Array
+                .from(document.querySelectorAll('.workspace-leaf.mod-active .markdown-preview-view dd'))
+                .map(definition => ['mjx-container', 'code', 'img']
+                    .filter(selector => definition.querySelector(selector)).join()));
+            await browser.waitUntil(async () => (await getContent()).join(';') === 'mjx-container;code;img', {
+                timeout: 5000,
+                timeoutMsg: `Expected the content of each definition ${name}`
+            });
+            await deleteFileIfExists(path);
+        }
+    });
+
     it('keeps reading mode stable for same-line double-dollar math followed by text', async () => {
         const path = 'definition-list-user-math-repro-e2e.md';
         const markdown = `Defi

@@ -13,9 +13,11 @@ import {
 } from '../../live-preview/pipeline/structural/fencedDiv/parser';
 import {
     getMarkdownCodeFenceMarker,
+    isCodeRegionEndLine,
     isLineInCodeRegion,
     isMarkdownCodeFenceClosing
 } from '../../live-preview/pipeline/utils/codeDetection';
+import { BlockContent } from '../utils/blockContent';
 import {
     FencedDivTypeCounters,
     createFencedDivReferenceMetadata,
@@ -40,8 +42,9 @@ export interface FencedDivPanelItem {
     contentPosition: { line: number; ch: number };
 }
 
-interface ActiveFencedDiv extends FencedDivPanelItem {
-    contentLines: string[];
+interface ActiveFencedDiv {
+    item: FencedDivPanelItem;
+    content: BlockContent;
     firstContentLineNumber?: number;
 }
 
@@ -104,10 +107,13 @@ export function extractFencedDivsFromDoc(
                 includeExtras ? opening.classes : [],
                 typeCounters
             );
-            const activeDiv: ActiveFencedDiv = {
+            const content = BlockContent.start(stack[stack.length - 1]?.content);
+            const item: FencedDivPanelItem = {
                 title: metadata.title,
                 label: opening.id || '',
-                content: '',
+                get content() {
+                    return content.text;
+                },
                 classes: opening.classes,
                 typeLabel: metadata.typeLabel,
                 typeKey: metadata.typeKey,
@@ -119,12 +125,11 @@ export function extractFencedDivsFromDoc(
                 lineNumber: lineNum - 1,
                 contentLineNumber: lineNum - 1,
                 position: { line: lineNum - 1, ch: 0 },
-                contentPosition: { line: lineNum - 1, ch: 0 },
-                contentLines: []
+                contentPosition: { line: lineNum - 1, ch: 0 }
             };
 
-            items.push(activeDiv);
-            stack.push(activeDiv);
+            items.push(item);
+            stack.push({ item, content });
             canOpenAtCurrentLine = true;
             continue;
         }
@@ -135,11 +140,11 @@ export function extractFencedDivsFromDoc(
             continue;
         }
 
-        for (const activeDiv of stack) {
-            if (activeDiv.firstContentLineNumber === undefined) {
-                activeDiv.firstContentLineNumber = lineNum - 1;
-            }
-            activeDiv.contentLines.push(line.text);
+        stack[stack.length - 1]?.content.addLine(line.text);
+        // If a div has a line already, then so do the divs around it.
+        for (let index = stack.length - 1;
+            index >= 0 && stack[index].firstContentLineNumber === undefined; index--) {
+            stack[index].firstContentLineNumber = lineNum - 1;
         }
         canOpenAtCurrentLine = allowsFencedDivOpeningAfterLine(line.text);
     }
@@ -156,20 +161,10 @@ function closeActiveDiv(activeDiv?: ActiveFencedDiv): void {
         return;
     }
 
-    activeDiv.content = activeDiv.contentLines.join('\n').trim();
-    if (activeDiv.firstContentLineNumber !== undefined && activeDiv.content) {
-        activeDiv.contentLineNumber = activeDiv.firstContentLineNumber;
-        activeDiv.contentPosition = { line: activeDiv.firstContentLineNumber, ch: 0 };
+    const { item, content, firstContentLineNumber } = activeDiv;
+    if (firstContentLineNumber !== undefined && content.hasText) {
+        item.contentLineNumber = firstContentLineNumber;
+        item.contentPosition = { line: firstContentLineNumber, ch: 0 };
     }
-}
-
-function isCodeRegionEndLine(
-    line: { from: number; to: number },
-    codeRegions: CodeRegion[]
-): boolean {
-    return codeRegions.some(region =>
-        region.type === 'codeblock' &&
-        line.from >= region.from &&
-        line.to === region.to
-    );
+    content.end();
 }

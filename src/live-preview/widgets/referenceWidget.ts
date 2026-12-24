@@ -52,7 +52,6 @@ export class ExampleReferenceWidget extends BaseWidget {
     eq(other: ExampleReferenceWidget): boolean {
         return other.number === this.number &&
                other.tooltipText === this.tooltipText &&
-               other.pos === this.pos &&
                other.app === this.app &&
                other.component === this.component &&
                other.context === this.context;

@@ -100,16 +100,26 @@ function updateTableState(
         (!transaction.selection && transaction.effects.length === 0))) {
         return value;
     }
-    const tables = isParsed ? value.tables : livePreview ? parse(state) : [];
-    return createTableState(state, tables.map(table => {
-        const isEditing = getEditorView(state)?.plugin(tableCellController)
-            ?.isEditing(table.from, transaction) ?? false;
-        return {
-            ...table,
-            showsSource: !isEditing && showsSource(value.tables, table, transaction),
-            isNative: table.matchesNative && !isEditing
-        };
-    }), livePreview);
+    const parsedTables = isParsed ? value.tables : livePreview ? parse(state) : [];
+    const controller = getEditorView(state)?.plugin(tableCellController);
+    const tables = parsedTables.map((table): ParsedTable => {
+        const isEditing = controller?.isEditing(table.from, transaction) ?? false;
+        const isSource = !isEditing && showsSource(value.tables, table, transaction);
+        const isNative = table.matchesNative && !isEditing;
+        return isSource === table.showsSource && isNative === table.isNative
+            ? table
+            : { ...table, showsSource: isSource, isNative };
+    });
+    const isUnchanged = isParsed && tables.every((table, index) => table === value.tables[index]);
+    return isUnchanged && !hasActiveSourceLines(value, transaction)
+        ? value
+        : createTableState(state, tables, livePreview);
+}
+
+/** Whether a table shows its source, whose decorations depend on the line of the cursor. */
+function hasActiveSourceLines(value: TableState, { state, startState }: Transaction): boolean {
+    return value.sourceRanges.some(({ from, to }) => [startState, state].some(({ selection }) =>
+        selection.ranges.some(range => range.from <= to && range.to >= from)));
 }
 
 function createTableState(

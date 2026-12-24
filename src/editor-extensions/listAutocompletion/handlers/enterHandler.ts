@@ -119,7 +119,8 @@ function handleEnterBeforeExplicitChildBlock(
         return false;
     }
 
-    const explicitChild = findExplicitChildBlock(lines, ownerContext.owner, settings);
+    const explicitChild = findExplicitChildBlock(
+        lines, ownerContext.owner, settings, ownerContext.chunk.markers);
     if (!explicitChild) {
         return false;
     }

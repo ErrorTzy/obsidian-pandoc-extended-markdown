@@ -3,13 +3,13 @@ import { MarkdownRenderChild, MarkdownRenderer } from 'obsidian';
 import { normalizeNativeListText } from './sourceLine';
 
 import { ReadingModeContext } from '../../pipeline/types';
-import { renderMarkdownFragment } from '../../utils/fragmentRenderer';
+import { readRenderedText, renderMarkdownFragment } from '../../utils/fragmentRenderer';
 
-export async function renderNativeListLeadText(
+export function renderNativeListLeadText(
     sourceLine: string,
     context: ReadingModeContext
 ): Promise<string | null> {
-    return inspectRenderedMarkdown(sourceLine, context, target => {
+    return inspectRenderedMarkdown('list', sourceLine, context, target => {
         const list = target.querySelector<HTMLElement>('ul, ol');
         const item = list
             ? Array.from(list.children).find(
@@ -20,22 +20,22 @@ export async function renderNativeListLeadText(
     });
 }
 
-export async function renderParagraphText(
+export function renderParagraphText(
     source: string,
     context: ReadingModeContext
 ): Promise<string | null> {
-    return inspectRenderedMarkdown(source, context, target => {
+    return inspectRenderedMarkdown('paragraph', source, context, target => {
         const paragraphs = target.querySelectorAll('p');
         const paragraph = paragraphs.item(paragraphs.length - 1);
         return paragraph ? normalizeNativeListText(paragraph.textContent ?? '') : null;
     });
 }
 
-export async function renderBlockQuoteLeadText(
+export function renderBlockQuoteLeadText(
     source: string,
     context: ReadingModeContext
 ): Promise<string | null> {
-    return inspectRenderedMarkdown(source, context, target => {
+    return inspectRenderedMarkdown('quote', source, context, target => {
         const paragraph = target.querySelector('blockquote > p');
         return paragraph ? normalizeNativeListText(paragraph.textContent ?? '') : null;
     });
@@ -69,29 +69,27 @@ export function getNativeListItemLeadText(item: HTMLLIElement): string {
     return parts.join('');
 }
 
-async function inspectRenderedMarkdown<T>(
+function inspectRenderedMarkdown(
+    kind: string,
     source: string,
     context: ReadingModeContext,
-    inspect: (target: HTMLElement) => T
-): Promise<T> {
-    const target = document.createElement('div');
+    inspect: (target: HTMLElement) => string | null
+): Promise<string | null> {
     if (!context.app || typeof MarkdownRenderer?.render !== 'function') {
-        return inspect(target);
+        return Promise.resolve(inspect(document.createElement('div')));
     }
 
-    const renderChild = new MarkdownRenderChild(target);
-    renderChild.load();
-    try {
-        await renderMarkdownFragment(
-            source,
-            target,
-            context,
-            renderChild
-        );
-        return inspect(target);
-    } finally {
-        renderChild.unload();
-    }
+    return readRenderedText(`${kind} ${source}`, context, async () => {
+        const target = document.createElement('div');
+        const renderChild = new MarkdownRenderChild(target);
+        renderChild.load();
+        try {
+            await renderMarkdownFragment(source, target, context, renderChild);
+            return inspect(target);
+        } finally {
+            renderChild.unload();
+        }
+    });
 }
 
 function getTextBeforeBreak(element: HTMLElement): string {

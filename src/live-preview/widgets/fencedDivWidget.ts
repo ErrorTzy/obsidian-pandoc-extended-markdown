@@ -1,4 +1,4 @@
-import { EditorView } from '@codemirror/view';
+import { EditorView, WidgetType } from '@codemirror/view';
 import { App, Component } from 'obsidian';
 import { CSS_CLASSES } from '../../core/constants';
 import { BaseWidget } from './BaseWidget';
@@ -35,8 +35,7 @@ export class FencedDivHeaderWidget extends BaseWidget {
 
     eq(other: FencedDivHeaderWidget): boolean {
         return other.label === this.label &&
-               other.titleText === this.titleText &&
-               other.pos === this.pos;
+               other.titleText === this.titleText;
     }
 }
 
@@ -53,8 +52,8 @@ export class FencedDivClosingWidget extends BaseWidget {
         this.addSimpleTooltip(element, 'End fenced div');
     }
 
-    eq(other: FencedDivClosingWidget): boolean {
-        return other.pos === this.pos;
+    eq(other: WidgetType): boolean {
+        return other instanceof FencedDivClosingWidget;
     }
 }
 
@@ -102,7 +101,6 @@ export class FencedDivReferenceWidget extends BaseWidget {
     eq(other: FencedDivReferenceWidget): boolean {
         return other.displayName === this.displayName &&
                other.label === this.label &&
-               other.content === this.content &&
-               other.pos === this.pos;
+               other.content === this.content;
     }
 }

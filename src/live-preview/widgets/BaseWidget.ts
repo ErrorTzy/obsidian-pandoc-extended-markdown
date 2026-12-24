@@ -7,10 +7,15 @@ import type { ReferenceContext } from '../../shared/utils/contextUtils';
 /**
  * Base class for all plugin widgets.
  * Provides common functionality for DOM creation, event handling, and lifecycle management.
+ *
+ * An editor keeps the element of a widget as long as a new one is equal to it, so `eq()` must
+ * not compare positions: an edit moves all widgets behind it, and creating them again for each
+ * keystroke takes long. Handlers get the position from the element with `getPosition()`.
  */
 export abstract class BaseWidget extends WidgetType {
     protected controller: AbortController;
 
+    /** @param pos Where the widget was created, which is outdated after edits before it */
     constructor(
         protected view?: EditorView,
         protected pos?: number
@@ -70,14 +75,26 @@ export abstract class BaseWidget extends WidgetType {
             element.addEventListener('mousedown', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                if (this.view && this.pos !== undefined) {
-                    this.view.dispatch({
-                        selection: { anchor: this.pos }
-                    });
-                    this.view.focus();
-                }
+                this.moveCursorTo(element);
             }, { signal: this.controller.signal });
         }
+    }
+
+    protected moveCursorTo(element: HTMLElement): void {
+        const position = this.getPosition(element);
+        if (this.view && position !== undefined) {
+            this.view.dispatch({
+                selection: { anchor: position }
+            });
+            this.view.focus();
+        }
+    }
+
+    /** Get where the element of this widget is in the document now. */
+    protected getPosition(element: HTMLElement): number | undefined {
+        return this.pos !== undefined && this.view?.contentDOM?.contains(element)
+            ? this.view.posAtDOM(element)
+            : this.pos;
     }
 
     /**

@@ -1,4 +1,4 @@
-import { EditorView } from '@codemirror/view';
+import { EditorView, WidgetType } from '@codemirror/view';
 import { BaseWidget } from './BaseWidget';
 
 // Widget for definition list bullets
@@ -15,7 +15,7 @@ export class DefinitionBulletWidget extends BaseWidget {
         element.textContent = '• ';
     }
 
-    eq(other: DefinitionBulletWidget): boolean {
-        return other.pos === this.pos;
+    eq(other: WidgetType): boolean {
+        return other instanceof DefinitionBulletWidget;
     }
 }

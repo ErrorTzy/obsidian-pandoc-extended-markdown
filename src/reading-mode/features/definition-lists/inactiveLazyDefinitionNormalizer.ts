@@ -1,21 +1,18 @@
-import { CSS_CLASSES } from '../../../core/constants';
-
 import {
     getBlockQuoteContainer,
     getBlockQuoteDepthInRoot,
     getDefinitionListBlockCandidate,
     getDefinitionListCandidates,
-    getDefinitionLists,
     getDirectLayoutChild,
     getRequiredDefinitionBlockTexts,
     getSingleDefinitionList,
+    isCombinedLazyDefinition,
     sortCandidatesByDocumentOrder
 } from './definitionCandidateMatcher';
 import {
     type DefinitionDomSignature,
     getDefinitionBlockSequence,
     getDefinitionDomSignature,
-    getDefinitionListItemSignatures,
     getDefinitionListSequence,
     normalizeCandidateText
 } from './definitionSignature';
@@ -33,6 +30,8 @@ import {
     hasNestedListContainer,
     preflightInactiveDefinitionSplit
 } from './inactiveLazyDefinitionDom';
+import type { DefinitionBlockLists } from './definitionBlockLists';
+import type { ElementTexts } from './elementTexts';
 import {
     type PandocDefinitionListBlock
 } from './sourceParser';
@@ -51,35 +50,28 @@ interface LazyDefinitionRestoration {
     }>;
 }
 
-export type DefinitionBlockRenderer = (block: PandocDefinitionListBlock) => HTMLElement;
-
 const lazyDefinitionRestorations = new WeakMap<HTMLElement, LazyDefinitionRestoration>();
 const inactiveLazySplits = new WeakMap<HTMLElement, {
     blockKey: string;
     markerBlocks: HTMLElement[];
 }>();
 
-export function replaceLazyContainerDefinition(
-    candidates: HTMLElement[],
-    replacementNodes: Node[],
-    block: PandocDefinitionListBlock,
-    signature: DefinitionDomSignature,
-    usedCandidates: Set<HTMLElement>
+/** Whether candidates have the text of a definition in a lazy container, and not its list yet. */
+export function canReplaceLazyContainerDefinition(
+    [term, ...trailing]: HTMLElement[],
+    signature: DefinitionDomSignature
 ): boolean {
-    const [term, ...trailing] = candidates;
-    const list = replacementNodes.length === 1 &&
-        isHtmlElement(replacementNodes[0]) &&
-        replacementNodes[0].matches(`dl.${CSS_CLASSES.DEFINITION_LIST}`)
-        ? replacementNodes[0]
-        : null;
-    const isCombinedCandidate = term
-        ? matchesRawDefinitionParagraphText(getTextWithLineBreaks(term), signature)
-        : false;
-    if (!term?.parentNode || !list || (!isCombinedCandidate && trailing.length === 0) ||
-        trailing.some(candidate => !candidate.parentNode)) {
-        return false;
-    }
+    return Boolean(term?.parentNode) &&
+        (trailing.length > 0 ||
+            matchesRawDefinitionParagraphText(getTextWithLineBreaks(term), signature)) &&
+        trailing.every(candidate => candidate.parentNode);
+}
 
+export function replaceLazyContainerDefinition(
+    [term, ...trailing]: HTMLElement[],
+    list: HTMLElement,
+    block: PandocDefinitionListBlock
+): void {
     const restoration: LazyDefinitionRestoration = {
         blockKey: getDefinitionBlockKey(block),
         requiredTexts: getRequiredDefinitionBlockTexts(block),
@@ -90,12 +82,10 @@ export function replaceLazyContainerDefinition(
             nextSibling: node.nextSibling
         }))
     };
-    candidates.forEach(candidate => usedCandidates.add(candidate));
     list.classList.add(LAZY_CONTAINER_DEFINITION_CLASS);
     term.replaceWith(list);
     trailing.forEach(candidate => candidate.remove());
     lazyDefinitionRestorations.set(list, restoration);
-    return true;
 }
 
 // Reversible handling for markers Pandoc keeps inside lazy container paragraphs.
@@ -142,15 +132,18 @@ function getDefinitionBlockKey(block: PandocDefinitionListBlock): string {
 export function normalizeInactiveLazyDefinitions(
     root: HTMLElement,
     blocks: readonly PandocDefinitionListBlock[],
-    renderBlock: (block: PandocDefinitionListBlock) => HTMLElement,
-    usedCandidates: Set<HTMLElement>
+    lists: DefinitionBlockLists,
+    usedCandidates: Set<HTMLElement>,
+    texts: ElementTexts
 ): void {
     restoreInactiveLazySplitMarkers(root, blocks);
     const usedParagraphs = new Set<HTMLElement>();
     blocks.forEach(block => {
-        let signature = getDefinitionDomSignature([renderBlock(block)], block);
-        const paragraph = getCombinedLazyDefinitionParagraphs(root, block, signature)
-            .find(candidate => !usedParagraphs.has(candidate));
+        let signature = lists.getSignature(block);
+        const terms = signature.termTexts.map(normalizeCandidateText);
+        const paragraph = texts.findByFirstLine(terms).find(candidate =>
+            !usedParagraphs.has(candidate) && candidate.matches('p') &&
+            isCombinedLazyDefinition(root, candidate, block, signature));
         if (!paragraph || !splitCombinedLazyDefinitionParagraph(
             root,
             paragraph,
@@ -158,14 +151,15 @@ export function normalizeInactiveLazyDefinitions(
             signature
         )) {
             let existingList = sortCandidatesByDocumentOrder(
-                getDefinitionListCandidates(root, block, signature)
+                getDefinitionListCandidates(root, block, signature, texts)
                     .filter(candidate => !usedCandidates.has(candidate))
             )[0];
             if (!existingList) {
                 existingList = getSourceOwnedColdDefinitionCandidate(
                     root,
                     block,
-                    usedCandidates
+                    usedCandidates,
+                    texts
                 );
             }
             const sourceOwnedList = existingList
@@ -193,9 +187,10 @@ export function normalizeInactiveLazyDefinitions(
 function getSourceOwnedColdDefinitionCandidate(
     root: HTMLElement,
     block: PandocDefinitionListBlock,
-    usedCandidates: Set<HTMLElement>
+    usedCandidates: Set<HTMLElement>,
+    texts: ElementTexts
 ): HTMLElement | undefined {
-    return sortCandidatesByDocumentOrder(getDefinitionLists(root)
+    return sortCandidatesByDocumentOrder(texts.getLists()
         .filter(list =>
             list.classList.contains(LAZY_CONTAINER_DEFINITION_CLASS) &&
             getBlockQuoteDepthInRoot(root, list) === block.termContainerDepth &&
@@ -209,22 +204,16 @@ function matchesDefinitionListCardinality(
     list: HTMLElement,
     block: PandocDefinitionListBlock
 ): boolean {
-    const renderedItems = getDefinitionListItemSignatures(list);
-    return renderedItems.length === block.items.length && renderedItems.every((item, index) =>
-        item.definitionTexts.length === block.items[index]?.definitions.length
-    );
-}
-
-function getCombinedLazyDefinitionParagraphs(
-    root: HTMLElement,
-    block: PandocDefinitionListBlock,
-    signature: DefinitionDomSignature
-): HTMLElement[] {
-    return Array.from(root.querySelectorAll<HTMLElement>('blockquote p'))
-        .filter(paragraph =>
-            getBlockQuoteDepthInRoot(root, paragraph) === block.termContainerDepth &&
-            matchesRawDefinitionParagraphText(getTextWithLineBreaks(paragraph), signature)
-        );
+    const definitionCounts: number[] = [];
+    Array.from(list.children).forEach(({ tagName }) => {
+        if (tagName === 'DT') {
+            definitionCounts.push(0);
+        } else if (tagName === 'DD' && definitionCounts.length > 0) {
+            definitionCounts[definitionCounts.length - 1]++;
+        }
+    });
+    return definitionCounts.length === block.items.length && definitionCounts.every(
+        (count, index) => count === block.items[index].definitions.length);
 }
 
 function splitCombinedLazyDefinitionParagraph(
@@ -391,8 +380,4 @@ function restoreInactiveLazySplitMarkers(
                 anchor = marker;
             });
         });
-}
-
-function isHtmlElement(node: Node): node is HTMLElement {
-    return node.nodeType === Node.ELEMENT_NODE;
 }

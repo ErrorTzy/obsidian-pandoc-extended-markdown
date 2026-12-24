@@ -1480,6 +1480,11 @@
     padding: var(--pem-definition-list-padding);
 }
 
+/* Obsidian does the same for the last element of a note, such as an embedded one. */
+.markdown-preview-view .pem-definition-list-last {
+    margin-bottom: 0;
+}
+
 .markdown-preview-view .pem-definition-term {
     color: var(--pem-definition-term-color);
     font-size: var(--pem-definition-term-font-size);

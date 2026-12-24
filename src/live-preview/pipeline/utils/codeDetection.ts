@@ -1,6 +1,7 @@
 import { EditorState, Text } from '@codemirror/state';
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import { CodeRegion } from '../../../shared/types/codeTypes';
+import { CodeRegionIndex } from './codeRegionIndex';
 
 export { detectInlineCodeAndMathRegionsInRange } from './inlineCodeMathDetection';
 
@@ -241,19 +242,21 @@ function expandRegionsToFullLines(regions: CodeRegion[], doc: Text): CodeRegion[
  * Check if a line is entirely inside a code block (not inline code)
  */
 export function isLineInCodeBlock(lineNumber: number, doc: Text, codeRegions: CodeRegion[]): boolean {
-    const line = doc.line(lineNumber);
-    
-    // Only check code blocks, not inline code
-    for (const region of codeRegions) {
-        if (region.type === 'codeblock') {
-            // Check if the entire line is within the code block
-            if (line.from >= region.from && line.to <= region.to) {
-                return true;
-            }
-        }
+    if (codeRegions.length === 0) {
+        return false;
     }
-    
-    return false;
+    const line = doc.line(lineNumber);
+    return CodeRegionIndex.of(codeRegions).isInCodeBlock(line.from, line.to);
+}
+
+/**
+ * Check if a line is the last one of a code block
+ */
+export function isCodeRegionEndLine(
+    line: { from: number; to: number },
+    codeRegions: CodeRegion[]
+): boolean {
+    return CodeRegionIndex.of(codeRegions).isCodeBlockEnd(line);
 }
 
 /**
@@ -291,11 +294,5 @@ export function isRangeCompletelyInCodeRegion(from: number, to: number, codeRegi
  * Check if a position range overlaps with any code region
  */
 export function isRangeInCodeRegion(from: number, to: number, codeRegions: CodeRegion[]): boolean {
-    if (from === to) return false;
-    for (const region of codeRegions) {
-        if (from < region.to && to > region.from) {
-            return true;
-        }
-    }
-    return false;
+    return from !== to && CodeRegionIndex.of(codeRegions).overlaps(from, to);
 }

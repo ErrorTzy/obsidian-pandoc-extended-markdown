@@ -5,7 +5,6 @@ import { CustomLabel, extractCustomLabels } from '../../../shared/extractors/cus
 import { CSS_CLASSES, ICONS, MESSAGES } from '../../../core/constants';
 
 import { isCustomLabelListsEnabled } from '../../../shared/types/settingsTypes';
-import { renderContentWithMath } from '../utils/viewInteractions';
 
 import { BasePanelModule } from './BasePanelModule';
 import { PanelItemSpec } from './PanelTypes';
@@ -76,13 +75,7 @@ export class CustomLabelPanelModule extends BasePanelModule {
                     actionLabel: `Copy custom label ${label.rawLabel}`,
                     onActivate: () => this.copyText(label.rawLabel)
                 }],
-                renderContent: element => renderContentWithMath(
-                    element,
-                    label.renderedContent || label.content,
-                    this.plugin.app,
-                    this.plugin,
-                    this.currentContext
-                ),
+                ...this.renderMarkdown(label.renderedContent || label.content),
                 navigationLabel: `Go to custom label ${label.label} in source`,
                 onContentActivate: () => this.navigateToSource(activeView, label.position, label.lineNumber)
             };

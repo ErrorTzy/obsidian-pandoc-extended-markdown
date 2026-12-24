@@ -9,6 +9,7 @@ import type {
     PandocTableParseContext
 } from './types';
 
+import { LineSearch } from '../utils/lineSearch';
 import {
     getRawHtmlBlockEndIndex,
     getRawTexEnvironmentEndIndex,
@@ -53,6 +54,8 @@ export interface PandocNote {
 export interface PandocBlockContainer {
     lines: PandocContainerLine[];
     texts: string[];
+    /** The number of containers around the blocks, except fenced divs. */
+    depth: number;
     fencedDivDepth: number;
     inList: boolean;
     quoteDepth: number;
@@ -76,6 +79,8 @@ const LINE_BLOCK = /^\|(?: |$)/;
 const INDENTED_CODE = /^ {4}/;
 const EXAMPLE_MARKER = /^ {0,3}\(?@/;
 const CONTINUATION_COLUMNS = 4;
+/** Corrupted files can have containers whose nesting would exceed the call stack. */
+export const MAX_CONTAINER_DEPTH = 100;
 
 /** Receives blocks as container-relative, inclusive line index ranges. */
 export interface PandocBlockVisitor {
@@ -134,6 +139,9 @@ class PandocBlockWalker {
     }
 
     walk(container: PandocBlockContainer): void {
+        if (container.depth > MAX_CONTAINER_DEPTH) {
+            return;
+        }
         let index = 0;
         while (index < container.lines.length) {
             index = isBlankLine(container.texts[index])
@@ -241,12 +249,10 @@ class PandocBlockWalker {
         if (!isHtmlBlockBoundary(line)) {
             return null;
         }
-        let end = index;
-        while (end < texts.length && !isBlankLine(texts[end]) && !texts[end].includes('>')) {
-            end++;
-        }
+        const end = LineSearch.of(texts).find('tag end', index, (_, tagLine) =>
+            isBlankLine(texts[tagLine]) || texts[tagLine].includes('>'));
         // A tag followed by text on its own line continues as a paragraph.
-        if (end >= texts.length || !/>\s*$/.test(texts[end])) {
+        if (end < 0 || !/>\s*$/.test(texts[end])) {
             return null;
         }
         this.visitor.onHtml?.(container, index, end);
@@ -437,6 +443,7 @@ function createContainer(lines: PandocContainerLine[], parent?: PandocBlockConta
     return {
         lines,
         texts: lines.map(line => line.text),
+        depth: parent ? parent.depth + 1 : 0,
         fencedDivDepth: parent?.fencedDivDepth ?? 0,
         inList: parent?.inList ?? false,
         quoteDepth: parent?.quoteDepth ?? 0,
@@ -464,12 +471,9 @@ function getFencedCodeEnd(texts: string[], index: number): number | null {
         length: opening[2].length,
         indentColumns: opening[1].length
     };
-    for (let line = index + 1; line < texts.length; line++) {
-        if (isFenceClosing(texts[line], fence)) {
-            return line;
-        }
-    }
-    return null;
+    const closing = LineSearch.of(texts).find(`text fence ${opening[2]}`, index + 1, (_, line) =>
+        isFenceClosing(texts[line], fence));
+    return closing < 0 ? null : closing;
 }
 
 /** Follow `rawListItem` and `listContinuation` to the end of one list item. */

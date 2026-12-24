@@ -11,10 +11,8 @@ import { processContent } from '../../shared/rendering/ContentProcessorRegistry'
 import { createNoteCounter, getUsedLinkDefinitions } from '../../shared/tables/documentTables';
 import { getEnabledTextStyles } from '../../shared/textStyles/textStyles';
 import { PlaceholderContext } from '../../shared/utils/placeholderProcessor';
-import { scanExampleLabelsFromDoc } from '../pipeline/context/exampleLabelScan';
-import { detectMarkdownCodeBlockRegions } from '../pipeline/utils/codeDetection';
+import { DocumentScan } from '../pipeline/context/documentScan';
 import { scanCustomLabels } from '../scanners/customLabelScanner';
-import { scanFencedDivs } from '../scanners/fencedDivScanner';
 
 /** Creates per-table contexts, scanning the document only when a table needs it. */
 export class TableRenderContextFactory {
@@ -58,17 +56,15 @@ export class TableRenderContextFactory {
     }
 
     private scanReferences(): ProcessingContext {
-        const codeRegions = detectMarkdownCodeBlockRegions(this.doc);
-        const { exampleLabels, exampleContent } =
-            scanExampleLabelsFromDoc(this.doc, this.settings, codeRegions);
+        const { codeBlocks, examples, fencedDivLabels } = DocumentScan.of(this.doc, this.settings);
         const { customLabels, rawToProcessed } =
-            scanCustomLabels(this.doc, this.settings, new PlaceholderContext(), codeRegions);
+            scanCustomLabels(this.doc, this.settings, new PlaceholderContext(), codeBlocks);
         return {
-            exampleLabels,
-            exampleContent,
+            exampleLabels: examples.exampleLabels,
+            exampleContent: examples.exampleContent,
             customLabels,
             rawToProcessed,
-            fencedDivLabels: scanFencedDivs(this.doc, this.settings, codeRegions)
+            fencedDivLabels
         };
     }
 }

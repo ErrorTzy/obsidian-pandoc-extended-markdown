@@ -73,14 +73,16 @@ export function parseTableDocument(
     return result;
 }
 
+/** The key of definitions with escapes or bracket pairs in their label, which are always used. */
+const UNUSUAL_LABEL = '';
 /** Positions of link definitions by label, as all tables of a document share them. */
 const definitionIndexes = new WeakMap<readonly string[], Map<string, number[]>>();
 
 /** Select the link definitions whose label occurs in a source text. */
 export function getUsedLinkDefinitions(definitions: readonly string[], source: string): string[] {
     const indexes = getDefinitionIndexes(definitions);
-    const used = new Set<number>();
-    for (const [bracketed] of source.toLowerCase().matchAll(/\[[^\]]+\]/g)) {
+    const used = new Set(indexes.get(UNUSUAL_LABEL));
+    for (const [bracketed] of normalizeLabels(source).matchAll(/\[[^\]]+\]/g)) {
         // A label may contain opening brackets, but may also start at any of them.
         for (let start = 0; start >= 0; start = bracketed.indexOf('[', start + 1)) {
             indexes.get(bracketed.slice(start))?.forEach(index => used.add(index));
@@ -89,14 +91,26 @@ export function getUsedLinkDefinitions(definitions: readonly string[], source: s
     return Array.from(used).sort((left, right) => left - right).map(index => definitions[index]);
 }
 
+/** Labels match in any case, and across the lines of a quote. */
+function normalizeLabels(source: string): string {
+    return source.replace(/\s*\n[\s>]*|\s+/g, ' ').toLowerCase();
+}
+
 function getDefinitionIndexes(definitions: readonly string[]): Map<string, number[]> {
     let indexes = definitionIndexes.get(definitions);
     if (!indexes) {
         indexes = new Map();
         for (const [index, definition] of definitions.entries()) {
-            const label = definition.match(/^\s*(\[[^\]]+\]):/)?.[1].toLowerCase();
-            if (label !== undefined) {
-                indexes.set(label, [...indexes.get(label) ?? [], index]);
+            if (!/^\s*\[/.test(definition)) {
+                continue;
+            }
+            const label = definition.match(/^\s*(\[[^\]\\]+\]):/)?.[1];
+            const key = label === undefined ? UNUSUAL_LABEL : normalizeLabels(label);
+            const sameLabel = indexes.get(key);
+            if (sameLabel) {
+                sameLabel.push(index);
+            } else {
+                indexes.set(key, [index]);
             }
         }
         definitionIndexes.set(definitions, indexes);

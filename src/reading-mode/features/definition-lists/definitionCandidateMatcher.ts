@@ -10,11 +10,10 @@ import {
     getTextWithLineBreaks,
     getRawDefinitionDescriptions,
     matchesCompleteRawDefinitionText,
-    matchesDefinitionBlockText,
     matchesDefinitionMarkerText,
-    matchesLiteralMarkerTermText,
     matchesRawDefinitionParagraphText
 } from './definitionTextMatcher';
+import type { ElementTexts } from './elementTexts';
 import type { PandocDefinitionListBlock } from './sourceParser';
 
 export function getDefinitionLists(element: HTMLElement): HTMLElement[] {
@@ -27,59 +26,49 @@ export function getDefinitionLists(element: HTMLElement): HTMLElement[] {
     return Array.from(new Set(lists));
 }
 
-// Candidate discovery is kept separate from the replacement operations above.
-export function getDefinitionListBlockCandidates(
+// Candidate discovery is kept separate from the replacement operations.
+/** Find the elements which show a block that continues a list or quote of its term. */
+export function findLazyDefinitionCandidates(
     root: HTMLElement,
     block: PandocDefinitionListBlock,
     usedCandidates: Set<HTMLElement>,
-    signature: DefinitionDomSignature
+    signature: DefinitionDomSignature,
+    texts: ElementTexts
 ): HTMLElement[] {
-    if (block.joinsLazyContainer) {
-        const structuralCandidates = getLazyDefinitionListBlockCandidates(
-            root,
-            block,
-            usedCandidates,
-            signature
-        );
-        if (structuralCandidates.length > 0) {
-            return structuralCandidates;
-        }
-        const existingLists = sortCandidatesByDocumentOrder(
-            getDefinitionListCandidates(root, block, signature)
-                .filter(candidate => !usedCandidates.has(candidate))
-        );
-        return existingLists.length > 0 ? [existingLists[0]] : [];
+    const structuralCandidates = getLazyDefinitionListBlockCandidates(
+        root,
+        block,
+        usedCandidates,
+        signature,
+        texts
+    );
+    if (structuralCandidates.length > 0) {
+        return structuralCandidates;
     }
-
-    const candidates = getDefinitionCandidateElements(root, block, signature)
-        .filter(candidate => !usedCandidates.has(candidate));
-    if (candidates.length === 0) {
-        return [];
-    }
-    const group: HTMLElement[] = [candidates[0]];
-    for (let index = 1; index < candidates.length; index++) {
-        if (!hasOnlyIgnorableContentBetween(group[group.length - 1], candidates[index])) {
-            break;
-        }
-        group.push(candidates[index]);
-    }
-    return group;
+    const existingLists = sortCandidatesByDocumentOrder(
+        getDefinitionListCandidates(root, block, signature, texts)
+            .filter(candidate => !usedCandidates.has(candidate))
+    );
+    return existingLists.length > 0 ? [existingLists[0]] : [];
 }
 
 function getLazyDefinitionListBlockCandidates(
     root: HTMLElement,
     block: PandocDefinitionListBlock,
     usedCandidates: Set<HTMLElement>,
-    signature: DefinitionDomSignature
+    signature: DefinitionDomSignature,
+    texts: ElementTexts
 ): HTMLElement[] {
-    const combinedCandidates = getCombinedLazyDefinitionCandidates(root, block, signature)
-        .filter(candidate => !usedCandidates.has(candidate));
-    if (combinedCandidates.length > 0) {
-        return [sortCandidatesByDocumentOrder(combinedCandidates)[0]];
+    const combined = texts.findByFirstLine(getNormalizedTexts(signature.termTexts))
+        .find(element => !usedCandidates.has(element) &&
+            isCombinedLazyDefinition(root, element, block, signature) &&
+            !usedCandidates.has(getDefinitionListBlockCandidate(element, root)));
+    if (combined) {
+        return [getDefinitionListBlockCandidate(combined, root)];
     }
 
     const markerCandidates = sortCandidatesByDocumentOrder(
-        getLazyDefinitionMarkerCandidates(root, block, signature)
+        getLazyDefinitionMarkerCandidates(root, block, usedCandidates, signature, texts)
             .filter(candidate => !usedCandidates.has(candidate))
     );
     for (const marker of markerCandidates) {
@@ -128,30 +117,32 @@ function getLazyDefinitionListBlockCandidates(
     return [];
 }
 
-function getCombinedLazyDefinitionCandidates(
+/** Whether an element has the term in a quote, and the definitions which continue the quote. */
+export function isCombinedLazyDefinition(
     root: HTMLElement,
+    element: HTMLElement,
     block: PandocDefinitionListBlock,
     signature: DefinitionDomSignature
-): HTMLElement[] {
-    const candidates: HTMLElement[] = [];
-    root.querySelectorAll<HTMLElement>('blockquote p, blockquote li').forEach(element => {
-        if (getBlockQuoteDepthInRoot(root, element) !== block.termContainerDepth ||
-            !matchesRawDefinitionParagraphText(getTextWithLineBreaks(element), signature)) {
-            return;
-        }
-        addUniqueCandidate(candidates, getDefinitionListBlockCandidate(element, root));
-    });
-    return candidates;
+): boolean {
+    return element.matches('blockquote p, blockquote li') &&
+        getBlockQuoteDepthInRoot(root, element) === block.termContainerDepth &&
+        matchesRawDefinitionParagraphText(getTextWithLineBreaks(element), signature);
 }
 
 function getLazyDefinitionMarkerCandidates(
     root: HTMLElement,
     block: PandocDefinitionListBlock,
-    signature: DefinitionDomSignature
+    usedCandidates: ReadonlySet<HTMLElement>,
+    signature: DefinitionDomSignature,
+    texts: ElementTexts
 ): HTMLElement[] {
+    const elements = new Set([
+        ...texts.findByMarkedText(getNormalizedTexts(signature.definitionTexts)),
+        ...texts.findByFirstLine(getNormalizedTexts(signature.termTexts))
+    ]);
     const candidates: HTMLElement[] = [];
-    root.querySelectorAll<HTMLElement>('.el-p, p, li').forEach(element => {
-        if (element.querySelector(`dl.${CSS_CLASSES.DEFINITION_LIST}`) ||
+    elements.forEach(element => {
+        if (usedCandidates.has(element) || element.querySelector(`dl.${CSS_CLASSES.DEFINITION_LIST}`) ||
             getBlockQuoteDepthInRoot(root, element) !== block.definitionContainerDepth) {
             return;
         }
@@ -162,6 +153,10 @@ function getLazyDefinitionMarkerCandidates(
         }
     });
     return candidates;
+}
+
+function getNormalizedTexts(texts: readonly string[]): Set<string> {
+    return new Set(texts.map(normalizeCandidateText));
 }
 
 function matchesLazyDefinitionCandidates(
@@ -195,7 +190,7 @@ function getUniqueLazyTermCandidate(
     block: PandocDefinitionListBlock,
     signature: DefinitionDomSignature
 ): HTMLElement | null {
-    const terms = new Set(signature.termTexts.map(normalizeCandidateText));
+    const terms = getNormalizedTexts(signature.termTexts);
     const matches = Array.from(quoteLayout.querySelectorAll<HTMLElement>('p, li'))
         .filter(element =>
             !element.querySelector(`dl.${CSS_CLASSES.DEFINITION_LIST}`) &&
@@ -325,51 +320,20 @@ function hasRawDefinitionMarkerText(candidate: HTMLElement): boolean {
         .some(element => /^[:~]\s+\S/.test(normalizeCandidateText(getTextWithLineBreaks(element))));
 }
 
-function getDefinitionCandidateElements(
-    root: HTMLElement,
-    block: PandocDefinitionListBlock,
-    signature: DefinitionDomSignature
-): HTMLElement[] {
-    const candidates = getDefinitionListCandidates(root, block, signature);
-    getDefinitionMarkerCandidates(root, block, signature).forEach(candidate => {
-        addUniqueCandidate(candidates, candidate);
-    });
-    return sortCandidatesByDocumentOrder(candidates);
-}
-
 export function getDefinitionListCandidates(
     root: HTMLElement,
     block: PandocDefinitionListBlock,
-    signature: DefinitionDomSignature
+    signature: DefinitionDomSignature,
+    texts: ElementTexts
 ): HTMLElement[] {
+    const blockTexts = [...signature.termTexts, ...signature.definitionTexts]
+        .map(normalizeCandidateText);
     const candidates: HTMLElement[] = [];
-    getDefinitionLists(root).forEach(list => {
-        if (getBlockQuoteDepthInRoot(root, list) === block.termContainerDepth &&
-            matchesDefinitionBlockText(list, signature)) {
+    texts.getLists().forEach(list => {
+        const listText = texts.getText(list);
+        if (blockTexts.some(text => listText.includes(text)) &&
+            getBlockQuoteDepthInRoot(root, list) === block.termContainerDepth) {
             addUniqueCandidate(candidates, getDefinitionListBlockCandidate(list, root));
-        }
-    });
-    return candidates;
-}
-
-function getDefinitionMarkerCandidates(
-    root: HTMLElement,
-    block: PandocDefinitionListBlock,
-    signature: DefinitionDomSignature
-): HTMLElement[] {
-    const candidates: HTMLElement[] = [];
-    root.querySelectorAll<HTMLElement>('.el-p, p, li').forEach(element => {
-        if (element.querySelector(`dl.${CSS_CLASSES.DEFINITION_LIST}`) ||
-            getBlockQuoteDepthInRoot(root, element) !== block.termContainerDepth) {
-            return;
-        }
-        const text = getTextWithLineBreaks(element);
-        if (
-            matchesDefinitionMarkerText(text, signature.definitionTexts) ||
-            matchesLiteralMarkerTermText(text, signature.termTexts) ||
-            matchesRawDefinitionParagraphText(text, signature)
-        ) {
-            addUniqueCandidate(candidates, getDefinitionListBlockCandidate(element, root));
         }
     });
     return candidates;
@@ -380,8 +344,9 @@ export function getDefinitionListBlockCandidate(list: HTMLElement, root: HTMLEle
         return root;
     }
 
-    const block = list.closest('.el-p');
-    if (block instanceof HTMLElement && root.contains(block)) {
+    // The section of a fenced div has all of its content, and not only the list.
+    const block = list.closest('.el-p, .pem-fenced-div');
+    if (block instanceof HTMLElement && block.matches('.el-p') && root.contains(block)) {
         return block;
     }
 
@@ -408,8 +373,7 @@ export function sortCandidatesByDocumentOrder(candidates: HTMLElement[]): HTMLEl
     });
 }
 
-
-function hasOnlyIgnorableContentBetween(previous: HTMLElement, next: HTMLElement): boolean {
+export function hasOnlyIgnorableContentBetween(previous: HTMLElement, next: HTMLElement): boolean {
     if (previous.parentElement !== next.parentElement) {
         return false;
     }

@@ -47,10 +47,10 @@ export function extractCustomLabels(content: string, enableCustomLabelLists: boo
                 // Process content to replace references with rendered forms
                 let renderedContent = restOfLine.trim();
                 // Replace custom label references in content
-                renderedContent = renderedContent.replace(ListPatterns.CUSTOM_LABEL_REFERENCE, (_match: string, ref: string) => {
-                    const processedRef = rawToProcessed.get(ref) || ref;
-                    return processedRef;
-                });
+                renderedContent = ListPatterns.replaceCustomLabelReferences(
+                    renderedContent,
+                    (_match, ref) => rawToProcessed.get(ref) || ref
+                );
                 
                 labels.push({
                     label: renderedLabel,

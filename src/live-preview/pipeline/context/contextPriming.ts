@@ -9,6 +9,7 @@ import { ListPatterns } from '../../../shared/patterns';
 import { isFencedDivExtrasEnabled, isSyntaxFeatureEnabled } from '../../../shared/types/settingsTypes';
 import {
     getMarkdownCodeFenceMarker,
+    isCodeRegionEndLine,
     isLineInCodeRegion,
     isMarkdownCodeFenceClosing
 } from '../utils/codeDetection';
@@ -146,15 +147,4 @@ function primeFencedDivState(
         context.fencedDivStack?.pop();
         context.fencedDivBoundaryLine = lineNumber;
     }
-}
-
-function isCodeRegionEndLine(
-    line: { from: number; to: number },
-    codeRegions: CodeRegion[]
-): boolean {
-    return codeRegions.some(region =>
-        region.type === 'codeblock' &&
-        line.from >= region.from &&
-        line.to === region.to
-    );
 }

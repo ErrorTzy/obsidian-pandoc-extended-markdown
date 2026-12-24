@@ -30,20 +30,13 @@ export class CustomLabelMarkerWidget extends BaseWidget {
     protected setupClickHandler(element: HTMLElement): void {
         // Override with click instead of mousedown for this widget
         if (this.view && this.pos !== undefined) {
-            element.addEventListener('click', () => {
-                if (this.view && this.pos !== undefined) {
-                    this.view.dispatch({
-                        selection: { anchor: this.pos }
-                    });
-                    this.view.focus();
-                }
-            }, { signal: this.controller.signal });
+            element.addEventListener('click', () => this.moveCursorTo(element),
+                { signal: this.controller.signal });
         }
     }
 
     eq(other: CustomLabelMarkerWidget): boolean {
-        return other.label === this.label &&
-               other.pos === this.pos;
+        return other.label === this.label;
     }
 }
 
@@ -65,7 +58,7 @@ export class CustomLabelPartialWidget extends BaseWidget {
     }
 
     eq(other: CustomLabelPartialWidget): boolean {
-        return other.text === this.text && other.pos === this.pos;
+        return other.text === this.text;
     }
 }
 
@@ -112,7 +105,7 @@ export class CustomLabelProcessedWidget extends BaseWidget {
     }
 
     eq(other: CustomLabelProcessedWidget): boolean {
-        return other.text === this.text && other.pos === this.pos;
+        return other.text === this.text;
     }
 }
 
@@ -191,7 +184,6 @@ export class CustomLabelReferenceWidget extends BaseWidget {
     eq(other: CustomLabelReferenceWidget): boolean {
         return other.label === this.label &&
                other.content === this.content &&
-               other.pos === this.pos &&
                other.app === this.app &&
                other.component === this.component &&
                other.context === this.context;
@@ -241,6 +233,7 @@ export class DuplicateCustomLabelWidget extends BaseWidget {
         return other.rawLabel === this.rawLabel &&
                other.originalLine === this.originalLine &&
                other.originalLineContent === this.originalLineContent &&
-               other.pos === this.pos;
+               // Only a reference moves the cursor on a click.
+               (other.pos === undefined) === (this.pos === undefined);
     }
 }

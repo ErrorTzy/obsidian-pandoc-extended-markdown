@@ -5,6 +5,8 @@ import { getRawTexCommandBlockEndIndex } from './pandocRawTexBlocks';
 /** Reader cursor indentation consumed between blocks, never inside a list. */
 export class PandocBlockEntryWhitespace {
     private readonly htmlContainers: RawHtmlContainerOpening[] = [];
+    /** Number of open containers of each tag, as a corrupted text can have thousands. */
+    private readonly openTags = new Map<string, number>();
     private immediateEntry: { lineIndex: number; columns: number } | null = null;
 
     normalize(line: string, index: number, isBlockEntry: boolean): string {
@@ -30,6 +32,7 @@ export class PandocBlockEntryWhitespace {
         }
         if (opening.hasBody) {
             this.htmlContainers.push(opening);
+            this.openTags.set(opening.tagName, this.countOpen(opening.tagName) + 1);
         } else {
             this.immediateEntry = {
                 lineIndex: opening.openingEndIndex + 1,
@@ -41,12 +44,21 @@ export class PandocBlockEntryWhitespace {
 
     closeHtml(content: string): boolean {
         const closingName = content.match(/^\s*<\/([\w:-]+)\s*>\s*$/)?.[1]?.toLowerCase();
-        const matchingIndex = this.htmlContainers.findLastIndex(frame => frame.tagName === closingName);
-        if (matchingIndex < 0) {
+        if (!closingName || this.countOpen(closingName) === 0) {
             return false;
         }
-        this.htmlContainers.splice(matchingIndex);
+        let tagName: string | undefined;
+        do {
+            tagName = this.htmlContainers.pop()?.tagName;
+            if (tagName) {
+                this.openTags.set(tagName, this.countOpen(tagName) - 1);
+            }
+        } while (tagName && tagName !== closingName);
         return true;
+    }
+
+    private countOpen(tagName: string): number {
+        return this.openTags.get(tagName) ?? 0;
     }
 
     afterOpaqueBlock(lines: string[], index: number, endIndex: number): void {

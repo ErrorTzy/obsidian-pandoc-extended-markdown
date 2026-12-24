@@ -1,4 +1,10 @@
+import { BracketSyntax, LinePosition, LineSearch } from './lineSearch';
 import { getPandocContainerContent } from './pandocListMarkers';
+
+const LABEL: BracketSyntax = { opening: '[', closing: ']' };
+const DESTINATION: BracketSyntax = { opening: '<', closing: '>' };
+const TITLE: BracketSyntax = { opening: '(', closing: ')' };
+const ATTRIBUTES: BracketSyntax = { opening: '{', closing: '}' };
 
 /**
  * Recognize the complete referenceKey production, not just `[label]:`.
@@ -14,114 +20,135 @@ export function getReferenceDefinitionEndIndex(
     if (labelStart === undefined || firstLine[labelStart + 1] === '^') {
         return null;
     }
-    const labelEnd = balancedEnd(firstLine, labelStart, '[', ']');
-    if (labelEnd === null || firstLine[labelEnd] !== ':') {
+    const reader = new ReferenceReader(lines, startIndex, firstLine);
+    const label = reader.readBrackets({ line: startIndex, offset: labelStart }, LABEL);
+    if (label?.line !== startIndex || reader.read(label) !== ':') {
         return null;
     }
-    const source = collectReferenceSource(lines, startIndex);
-    let cursor = skipOptionalNewline(source, labelEnd + 1);
-    if (source[cursor] === '[') {
+    const start = reader.skipOptionalNewline({ line: startIndex, offset: label.offset + 1 });
+    if (reader.read(start) === '[') {
         return null;
     }
-    cursor = destinationEnd(source, cursor);
-    if (cursor < 0) {
+    let end = reader.readDestination(start);
+    if (!end) {
         return null;
     }
-    const titleStart = skipOptionalNewline(source, cursor);
-    const titleEnd = referenceTitleEnd(source, titleStart);
-    if (titleEnd !== null) {
-        cursor = titleEnd;
+    end = reader.readTitle(reader.skipOptionalNewline(end)) ?? end;
+    const attributes = reader.skipOptionalNewline(end);
+    if (reader.read(attributes) === '{') {
+        end = reader.readBrackets(attributes, ATTRIBUTES) ?? end;
     }
-    const attributeStart = skipOptionalNewline(source, cursor);
-    if (source[attributeStart] === '{') {
-        const attributeEnd = balancedEnd(source, attributeStart, '{', '}');
-        if (attributeEnd !== null) {
-            cursor = attributeEnd;
-        }
-    }
-    cursor = skipHorizontalSpace(source, cursor);
-    if (cursor < source.length && source[cursor] !== '\n') {
-        return null;
-    }
-    return startIndex + source.slice(0, cursor).split('\n').length - 1;
+    end = reader.skipHorizontalSpace(end);
+    return reader.isLineEnd(end) ? end.line : null;
 }
 
-function collectReferenceSource(lines: string[], startIndex: number): string {
-    const candidates: string[] = [];
-    for (let index = startIndex; index < lines.length; index++) {
-        const content = getPandocContainerContent(lines[index]);
-        if (index > startIndex && /^[ \t]*$/.test(content)) {
-            break;
-        }
-        candidates.push(content);
+/** Reads the paragraph of a definition, but only as many of its lines as needed. */
+class ReferenceReader {
+    private readonly search: LineSearch;
+    /** The blank line, or end of the text, after the paragraph. */
+    private readonly end: number;
+
+    constructor(
+        lines: string[],
+        private readonly startIndex: number,
+        private readonly firstLine: string
+    ) {
+        this.search = LineSearch.of(lines);
+        this.end = this.search.findBlank(startIndex + 1);
     }
-    return candidates.join('\n');
+
+    read({ line, offset }: LinePosition): string | undefined {
+        return this.getContent(line)[offset];
+    }
+
+    isLineEnd({ line, offset }: LinePosition): boolean {
+        return offset >= this.getContent(line).length;
+    }
+
+    readBrackets(start: LinePosition, syntax: BracketSyntax): LinePosition | null {
+        return this.search.findBracketEnd(start, this.getContent(start.line), syntax, this.end);
+    }
+
+    readDestination(start: LinePosition): LinePosition | null {
+        if (this.read(start) === '<') {
+            return this.readBrackets(start, DESTINATION);
+        }
+        let position = start;
+        while (!this.isLineEnd(position)) {
+            const token = this.skipHorizontalSpace(position);
+            if (this.isLineEnd(token) || this.readTitle(token) || this.read(token) === '[' ||
+                (this.read(token) === '{' && this.readBrackets(token, ATTRIBUTES))) {
+                return position;
+            }
+            position = this.skipToken(token);
+        }
+        return position;
+    }
+
+    readTitle(start: LinePosition): LinePosition | null {
+        const opening = this.read(start);
+        if (opening === '(') {
+            return this.readBrackets(start, TITLE);
+        }
+        if (opening !== '"' && opening !== "'") {
+            return null;
+        }
+        const end = findClosingQuote(this.getContent(start.line), start.offset + 1, opening);
+        if (end >= 0) {
+            return { line: start.line, offset: end };
+        }
+        const line = this.search.find(`title ${opening}`, start.line + 1, content =>
+            findClosingQuote(content, 0, opening) >= 0);
+        return line < 0 || line >= this.end
+            ? null
+            : { line, offset: findClosingQuote(this.getContent(line), 0, opening) };
+    }
+
+    skipHorizontalSpace({ line, offset }: LinePosition): LinePosition {
+        const content = this.getContent(line);
+        while (content[offset] === ' ' || content[offset] === '\t') {
+            offset++;
+        }
+        return { line, offset };
+    }
+
+    skipOptionalNewline(start: LinePosition): LinePosition {
+        const position = this.skipHorizontalSpace(start);
+        return this.isLineEnd(position) && position.line + 1 < this.end
+            ? this.skipHorizontalSpace({ line: position.line + 1, offset: 0 })
+            : position;
+    }
+
+    private skipToken({ line, offset }: LinePosition): LinePosition {
+        let content = this.getContent(line);
+        while (offset < content.length && content[offset] !== ' ' && content[offset] !== '\t') {
+            offset += content[offset] === '\\' ? 2 : 1;
+            if (offset > content.length) {
+                // The backslash escaped the end of its line, if the paragraph has another.
+                if (line + 1 >= this.end) {
+                    return { line, offset: content.length };
+                }
+                line++;
+                offset = 0;
+                content = this.getContent(line);
+            }
+        }
+        return { line, offset };
+    }
+
+    private getContent(line: number): string {
+        return line === this.startIndex ? this.firstLine : this.search.content(line);
+    }
 }
 
-function destinationEnd(source: string, start: number): number {
-    if (source[start] === '<') {
-        return balancedEnd(source, start, '<', '>') ?? -1;
-    }
-    let cursor = start;
-    while (cursor < source.length && source[cursor] !== '\n') {
-        const tokenStart = skipHorizontalSpace(source, cursor);
-        if (source[tokenStart] === '\n' || tokenStart === source.length) {
-            return cursor;
-        }
-        if (referenceTitleEnd(source, tokenStart) !== null ||
-            (source[tokenStart] === '{' && balancedEnd(source, tokenStart, '{', '}') !== null) ||
-            source[tokenStart] === '[') {
-            return cursor;
-        }
-        cursor = tokenStart;
-        while (cursor < source.length && !/[ \t\n]/.test(source[cursor])) {
-            cursor += source[cursor] === '\\' && cursor + 1 < source.length ? 2 : 1;
+/** Get the offset after the quote which ends a title, or -1. */
+function findClosingQuote(content: string, start: number, quote: string): number {
+    for (let offset = start; offset < content.length; offset++) {
+        if (content[offset] === '\\') {
+            offset++;
+        } else if (content[offset] === quote && !/[\p{L}\p{N}]/u.test(content[offset + 1] ?? '')) {
+            return offset + 1;
         }
     }
-    return cursor;
-}
-
-function referenceTitleEnd(source: string, start: number): number | null {
-    const opening = source[start];
-    if (opening === '(') {
-        return balancedEnd(source, start, '(', ')');
-    }
-    if (opening !== '"' && opening !== "'") {
-        return null;
-    }
-    for (let cursor = start + 1; cursor < source.length; cursor++) {
-        if (source[cursor] === '\\') {
-            cursor++;
-        } else if (source[cursor] === opening && !/[\p{L}\p{N}]/u.test(source[cursor + 1] ?? '')) {
-            return cursor + 1;
-        }
-    }
-    return null;
-}
-
-function balancedEnd(source: string, start: number, opening: string, closing: string): number | null {
-    let depth = 0;
-    for (let cursor = start; cursor < source.length; cursor++) {
-        if (source[cursor] === '\\') {
-            cursor++;
-        } else if (source[cursor] === opening) {
-            depth++;
-        } else if (source[cursor] === closing && --depth === 0) {
-            return cursor + 1;
-        }
-    }
-    return null;
-}
-
-function skipHorizontalSpace(source: string, start: number): number {
-    let cursor = start;
-    while (source[cursor] === ' ' || source[cursor] === '\t') {
-        cursor++;
-    }
-    return cursor;
-}
-
-function skipOptionalNewline(source: string, start: number): number {
-    const cursor = skipHorizontalSpace(source, start);
-    return source[cursor] === '\n' ? skipHorizontalSpace(source, cursor + 1) : cursor;
+    return -1;
 }

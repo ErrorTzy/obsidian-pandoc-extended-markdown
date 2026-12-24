@@ -131,6 +131,9 @@ function getListLevelClass(level: number): string {
     }
 }
 
+/** Results by context, and in there by a previous line and the indent of the nested one. */
+const nestedLines = new WeakMap<ProcessingContext, Map<string, boolean>>();
+
 function isNestedUnderPluginOwnedOrderedList(
     line: Line,
     context: ProcessingContext,
@@ -142,11 +145,24 @@ function isNestedUnderPluginOwnedOrderedList(
     }
 
     const lines = context.documentLines || context.document.toString().split('\n');
+    const known = nestedLines.get(context) ?? new Map<string, boolean>();
+    nestedLines.set(context, known);
+    // All items of a list have the same parent, so that only the first one has to find it.
+    const visited: string[] = [];
+    let isNested = false;
 
     for (let index = line.number - 2; index >= 0; index--) {
+        const key = `${index} ${childIndentColumns}`;
+        const knownResult = known.get(key);
+        if (knownResult !== undefined) {
+            isNested = knownResult;
+            break;
+        }
+        visited.push(key);
+
         const previousLine = lines[index];
         if (!previousLine.trim()) {
-            return false;
+            break;
         }
 
         const previousIndent = previousLine.match(ListPatterns.INDENT_ONLY)?.[1] ?? '';
@@ -155,18 +171,21 @@ function isNestedUnderPluginOwnedOrderedList(
             continue;
         }
 
-        const item = context.orderedListItemsByLine?.get(index + 1) ??
-            resolveOrderedListItem(lines, index, context.settings);
+        const item = context.orderedListItemsByLine
+            ? context.orderedListItemsByLine.get(index + 1)
+            : resolveOrderedListItem(lines, index, context.settings);
         if (item && isPluginOwnedOrderedListItem(item)) {
-            return true;
+            isNested = true;
+            break;
         }
 
         if (!parseStandardListItem(previousLine)) {
-            return false;
+            break;
         }
 
         childIndentColumns = previousIndentColumns;
     }
 
-    return false;
+    visited.forEach(key => known.set(key, isNested));
+    return isNested;
 }

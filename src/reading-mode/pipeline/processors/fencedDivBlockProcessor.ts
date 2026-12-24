@@ -58,7 +58,7 @@ async function scheduleFencedDivProcessingWithFullSource(
         context.sourcePath,
         context.config,
         sourceText,
-        { capturedListClosingSignatures, isCurrent }
+        { app: context.app, capturedListClosingSignatures, isCurrent }
     );
 }
 

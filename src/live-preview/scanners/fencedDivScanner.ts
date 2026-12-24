@@ -37,7 +37,10 @@ export function scanFencedDivs(
             blockTitleText: item.blockTitleText,
             lineNumber: item.lineNumber + 1,
             classes: item.classes,
-            content: item.content
+            // Joining the lines of nested divs takes long, and few contents are shown.
+            get content() {
+                return item.content;
+            }
         });
     }
 

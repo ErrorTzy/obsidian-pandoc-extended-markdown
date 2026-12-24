@@ -7,19 +7,33 @@ export interface ReferenceContext {
     rawToProcessed: Map<string, string>;
 }
 
+const contextsByView = new WeakMap<object, ReferenceContext>();
+
 /**
  * Build a reference context object from the processing context
- * This is commonly used by inline processors that need reference information
+ * This is commonly used by inline processors that need reference information.
+ * An editor keeps one object with its latest labels, so that widgets with the same content
+ * stay equal, and existing ones still show the current labels.
  * @param context The processing context containing reference maps
  * @returns An object containing all reference context data
  */
 export function buildReferenceContext(context: ProcessingContext): ReferenceContext {
-    return {
+    const latest = {
         exampleLabels: context.exampleLabels,
         exampleContent: context.exampleContent,
         customLabels: context.customLabels,
         rawToProcessed: context.rawToProcessed
     };
+    if (!context.view) {
+        return latest;
+    }
+
+    const known = contextsByView.get(context.view);
+    if (known) {
+        return Object.assign(known, latest);
+    }
+    contextsByView.set(context.view, latest);
+    return latest;
 }
 
 /**

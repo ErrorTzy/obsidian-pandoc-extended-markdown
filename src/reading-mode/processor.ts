@@ -1,6 +1,6 @@
 import { MarkdownPostProcessorContext } from 'obsidian';
 
-import { SectionInfo } from '../shared/types/obsidian-extended';
+import { ExtendedPostProcessorContext, SectionInfo } from '../shared/types/obsidian-extended';
 import { ProcessorConfig } from '../shared/types/processorConfig';
 import { getEnabledTextStyles, mayContainStyledAttributes } from '../shared/textStyles/textStyles';
 
@@ -45,16 +45,14 @@ function runPipeline(context: ReadingModeContext, sectionInfo?: SectionInfo): vo
 
 function withSectionInfo(context: ReadingModeContext, sectionInfo: SectionInfo): ReadingModeContext {
     const { element, postProcessorContext, config, app } = context;
-    return createReadingModeContext(
-        element,
-        {
-            docId: postProcessorContext.docId,
-            sourcePath: postProcessorContext.sourcePath,
-            frontmatter: postProcessorContext.frontmatter as unknown,
-            addChild: child => postProcessorContext.addChild(child),
-            getSectionInfo: () => sectionInfo
-        },
-        config,
-        app
-    );
+    const { containerEl } = postProcessorContext as ExtendedPostProcessorContext;
+    const sectionContext: MarkdownPostProcessorContext & ExtendedPostProcessorContext = {
+        docId: postProcessorContext.docId,
+        sourcePath: postProcessorContext.sourcePath,
+        frontmatter: postProcessorContext.frontmatter as unknown,
+        addChild: child => postProcessorContext.addChild(child),
+        getSectionInfo: () => sectionInfo,
+        containerEl
+    };
+    return createReadingModeContext(element, sectionContext, config, app);
 }

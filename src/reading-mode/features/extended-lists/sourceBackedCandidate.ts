@@ -2,10 +2,9 @@ import { ListPatterns } from '../../../shared/patterns';
 import { ProcessorConfig } from '../../../shared/types/processorConfig';
 
 import { ReadingModeContext } from '../../pipeline/types';
-import {
-    findPandocDefinitionListBlocks,
-    isStandalonePandocDefinitionList
-} from '../definition-lists/sourceParser';
+import { getDocumentDefinitionLists, getDocumentLines } from '../../utils/documentAnalysis';
+import { createDocumentCache } from '../../utils/documentCache';
+import type { PandocDefinitionListBlock } from '../definition-lists/sourceParser';
 import { ReadingModeParser } from './lineParser';
 import { resolveSourceDataLines } from './sourceDataLineResolver';
 
@@ -43,50 +42,37 @@ export function resolveCandidateSourceDataLines(
     return result;
 }
 
-export function getTextNodeSourceDataLines(
-    node: Text,
+/** Get all text nodes of an element, with the source line of each line in them. */
+export function getTextNodesWithSourceDataLines(
     container: Element,
     elementDataLines: Array<number | undefined> | undefined
-): Array<number | undefined> {
-    const lineCount = (node.textContent?.match(/\n/g)?.length ?? 0) + 1;
-    if (!elementDataLines) {
-        return Array.from({ length: lineCount }, () => undefined);
-    }
-
-    const startLine = getTextNodeLineIndex(node, container);
-    return Array.from(
-        { length: lineCount },
-        (_, index) => elementDataLines[startLine + index]
-    );
-}
-
-function getTextNodeLineIndex(target: Text, container: Element): number {
-    let lineIndex = 0;
-    let targetLineIndex = 0;
-    let found = false;
+): Array<{ node: Text; dataLines: Array<number | undefined> }> {
+    const nodes: ReturnType<typeof getTextNodesWithSourceDataLines> = [];
+    let startLine = 0;
 
     const visit = (node: Node): void => {
-        if (found) {
-            return;
-        }
-        if (node === target) {
-            targetLineIndex = lineIndex;
-            found = true;
-            return;
-        }
         if (node.nodeName === 'BR') {
-            lineIndex++;
+            startLine++;
             return;
         }
         if (node.nodeType === Node.TEXT_NODE) {
-            lineIndex += node.textContent?.match(/\n/g)?.length ?? 0;
+            const firstLine = startLine;
+            const lineBreaks = node.textContent?.match(/\n/g)?.length ?? 0;
+            nodes.push({
+                node: node as Text,
+                dataLines: Array.from(
+                    { length: lineBreaks + 1 },
+                    (_, index) => elementDataLines?.[firstLine + index]
+                )
+            });
+            startLine += lineBreaks;
             return;
         }
         node.childNodes.forEach(visit);
     };
 
     container.childNodes.forEach(visit);
-    return targetLineIndex;
+    return nodes;
 }
 
 export function getStandaloneDefinitionListSource(
@@ -98,8 +84,8 @@ export function getStandaloneDefinitionListSource(
         return text;
     }
 
-    const blocks = findPandocDefinitionListBlocks(sectionText, context.config);
-    if (!isStandalonePandocDefinitionList(sectionText, blocks)) {
+    const { blocks, isStandalone } = getDocumentDefinitionLists(sectionText, context.config);
+    if (!isStandalone) {
         return text;
     }
 
@@ -108,7 +94,7 @@ export function getStandaloneDefinitionListSource(
 
 function matchesCompleteDefinitionListSection(
     text: string,
-    blocks: ReturnType<typeof findPandocDefinitionListBlocks>
+    blocks: readonly PandocDefinitionListBlock[]
 ): boolean {
     const normalizedText = normalizeCandidateText(text);
     return blocks.every(block => {
@@ -135,7 +121,9 @@ export function shouldKeepSourceBackedDefinitionMarkerPlain(
     const markerTexts = getTextWithLineBreaks(element)
         .split('\n')
         .map(normalizeCandidateText)
-        .filter(line => Boolean(ListPatterns.isDefinitionMarker(line)));
+        // Math, code, and images have no text, so that nothing is left after their marker.
+        .filter(line => ListPatterns.isDefinitionMarker(line) ||
+            ListPatterns.DEFINITION_MARKER_ONLY.test(line));
     if (markerTexts.length === 0) {
         return false;
     }
@@ -146,7 +134,7 @@ export function shouldKeepSourceBackedDefinitionMarkerPlain(
         return true;
     }
 
-    const sourceLines = context.sectionInfo.text.split('\n');
+    const sourceLines = getDocumentLines(context.sectionInfo.text);
     const matchingSourceLineIndexes = sourceLines
         .map((line, index) => ({ line: normalizeCandidateText(line), index }))
         .filter(item => markerTexts.includes(item.line))
@@ -156,7 +144,7 @@ export function shouldKeepSourceBackedDefinitionMarkerPlain(
         return false;
     }
 
-    const blocks = findPandocDefinitionListBlocks(context.sectionInfo.text, context.config);
+    const { blocks } = getDocumentDefinitionLists(context.sectionInfo.text, context.config);
     const isInBlock = (index: number): boolean => blocks.some(block =>
         index >= block.startLine && index <= block.endLine
     );
@@ -200,22 +188,21 @@ function isSourceLineInDefinitionBlock(
     sourceText: string,
     config: ProcessorConfig
 ): boolean {
-    const normalizedLine = normalizeCandidateText(line);
-    const sourceLines = sourceText.split('\n');
-    const matchingSourceLineIndexes = sourceLines
-        .map((sourceLine, index) => ({ line: normalizeCandidateText(sourceLine), index }))
-        .filter(item => item.line === normalizedLine)
-        .map(item => item.index);
-
-    if (matchingSourceLineIndexes.length === 0) {
-        return true;
-    }
-
-    const blocks = findPandocDefinitionListBlocks(sourceText, config);
-    return matchingSourceLineIndexes.some(index =>
-        blocks.some(block => index >= block.startLine && index <= block.endLine)
-    );
+    return getDefinitionLineTexts(sourceText, config).get(normalizeCandidateText(line)) ?? true;
 }
+
+/** Whether any source line with a text is in a definition list, for the text of each line. */
+const getDefinitionLineTexts = createDocumentCache((sourceText, config) => {
+    const inDefinitionList = new Set(getDocumentDefinitionLists(sourceText, config).blocks
+        .flatMap(({ startLine, endLine }) =>
+            Array.from({ length: endLine - startLine + 1 }, (_, index) => startLine + index)));
+    const texts = new Map<string, boolean>();
+    getDocumentLines(sourceText).forEach((sourceLine, index) => {
+        const text = normalizeCandidateText(sourceLine);
+        texts.set(text, inDefinitionList.has(index) || texts.get(text) === true);
+    });
+    return texts;
+});
 
 function normalizeCandidateText(text: string): string {
     return text.replace(/\s+/g, ' ').trim();

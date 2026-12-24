@@ -1,4 +1,5 @@
 import { CSS_CLASSES } from '../../../core/constants';
+import { changeManyNodes } from '../../../shared/utils/documentChanges';
 
 import { InlineTextMatch, InlineTextProcessor, ReadingModeContext } from '../types';
 
@@ -44,20 +45,24 @@ export function processInlineTextNodes(
         return;
     }
 
-    const nodes = collectTextNodes(element);
-    for (const node of nodes) {
-        replaceTextNodeMatches(node, context, activeProcessors);
-    }
+    const replacements = collectTextNodes(element).flatMap(node => {
+        const content = createReplacement(node, context, activeProcessors);
+        return content ? [{ node, content }] : [];
+    });
+    changeManyNodes(element, replacements.length, () => {
+        replacements.forEach(({ node, content }) => node.replaceWith(content));
+    });
 }
 
 function collectTextNodes(element: HTMLElement): Text[] {
+    const skipped = new Map<Element, boolean>();
     const walker = document.createTreeWalker(
         element,
         NodeFilter.SHOW_TEXT,
         {
             acceptNode(node) {
                 const parent = node.parentElement;
-                if (!parent || parent.closest(SKIP_SELECTOR)) {
+                if (!parent || isInSkippedElement(parent, skipped)) {
                     return NodeFilter.FILTER_REJECT;
                 }
 
@@ -76,43 +81,53 @@ function collectTextNodes(element: HTMLElement): Text[] {
     return nodes;
 }
 
-function replaceTextNodeMatches(
+/** Like `closest()`, but each element is only checked once for all text in it. */
+function isInSkippedElement(element: Element, skipped: Map<Element, boolean>): boolean {
+    const unchecked: Element[] = [];
+    let current: Element | null = element;
+    while (current && !skipped.has(current)) {
+        unchecked.push(current);
+        if (current.matches(SKIP_SELECTOR)) {
+            skipped.set(current, true);
+            break;
+        }
+        current = current.parentElement;
+    }
+    const isSkipped = current !== null && skipped.get(current) === true;
+    unchecked.forEach(checked => skipped.set(checked, isSkipped));
+    return isSkipped;
+}
+
+/** Create the content which replaces a text node, or null if it has no matches. */
+function createReplacement(
     node: Text,
     context: ReadingModeContext,
     processors: InlineTextProcessor[]
-): void {
-    const parent = node.parentNode;
-    const text = node.textContent || '';
-    if (!parent || text.length === 0) {
-        return;
-    }
-
+): DocumentFragment | null {
+    const text = node.data;
     const matches = collectMatches(text, node, context, processors);
     if (matches.length === 0) {
-        return;
+        return null;
     }
 
-    const replacements: Node[] = [];
+    const content = document.createDocumentFragment();
     let lastIndex = 0;
 
     for (const match of matches) {
         if (match.start > lastIndex) {
-            replacements.push(document.createTextNode(text.substring(lastIndex, match.start)));
+            content.append(text.substring(lastIndex, match.start));
         }
 
         const replacement = match.processor.createReplacement(match, context);
-        replacements.push(...(Array.isArray(replacement) ? replacement : [replacement]));
+        content.append(...(Array.isArray(replacement) ? replacement : [replacement]));
         lastIndex = match.end;
     }
 
     if (lastIndex < text.length) {
-        replacements.push(document.createTextNode(text.substring(lastIndex)));
+        content.append(text.substring(lastIndex));
     }
 
-    for (const replacement of replacements) {
-        parent.insertBefore(replacement, node);
-    }
-    parent.removeChild(node);
+    return content;
 }
 
 function collectMatches(

@@ -34,6 +34,14 @@ export class PlaceholderContext {
     private nextNumber = 1;
     private processedLabels = new Map<string, string>();
     private definedLabels = new Set<string>();  // Track which labels are actually defined
+    /** Defined labels without trailing primes, whose variations are all valid references. */
+    private definedBaseLabels = new Set<string>();
+    private changeCount = 0;
+
+    /** Changes with the labels, so that results which depend on them can be kept until then. */
+    get revision(): number {
+        return this.changeCount;
+    }
     
     /**
      * Process a label with placeholders, maintaining consistent numbering.
@@ -56,6 +64,8 @@ export class PlaceholderContext {
         
         this.processedLabels.set(rawLabel, processedLabel);
         this.definedLabels.add(processedLabel);  // Mark this label as defined
+        this.definedBaseLabels.add(this.getBaseLabel(processedLabel));
+        this.changeCount++;
         return processedLabel;
     }
     
@@ -125,12 +135,9 @@ export class PlaceholderContext {
         
         // Prime variations share an exact base (e.g. Theorem1' and Theorem1''').
         // Prefixes such as Theorem1 must never match a definition of Theorem10.
-        const baseProcessedLabel = this.getBaseLabel(processedLabel);
-        for (const definedLabel of this.definedLabels) {
-            if (this.getBaseLabel(definedLabel) === baseProcessedLabel) {
-                // This is a valid reference to a variation of a defined label
-                return processedLabel;
-            }
+        if (this.definedBaseLabels.has(this.getBaseLabel(processedLabel))) {
+            // This is a valid reference to a variation of a defined label
+            return processedLabel;
         }
         
         // Check if this exact processed label is defined
@@ -185,7 +192,9 @@ export class PlaceholderContext {
         this.placeholderMap.clear();
         this.processedLabels.clear();
         this.definedLabels.clear();
+        this.definedBaseLabels.clear();
         this.nextNumber = 1;
+        this.changeCount++;
     }
     
     /**

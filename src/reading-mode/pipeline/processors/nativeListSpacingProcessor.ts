@@ -1,11 +1,13 @@
 import {
     escapePandocListMarker,
-    InterruptedListParagraph,
-    ListBlockValidator
+    InterruptedListParagraph
 } from '../../../shared/utils/listBlockValidator';
 import { getBlockQuoteDepth } from '../../../shared/utils/pandocBlockBoundaries';
 import { waitForFencedDivRun } from '../../features/fenced-divs/processingCoordinator';
-import { reconcileLazyBlockQuoteContent } from '../../features/native-lists/lazyBlockQuoteContent';
+import {
+    reconcileLazyBlockQuoteContent,
+    ShownLinesCheck
+} from '../../features/native-lists/lazyBlockQuoteContent';
 import { reconcileLiteralListContinuations } from '../../features/native-lists/literalContinuationReconciler';
 import {
     replaceInterruptedListParagraph
@@ -53,6 +55,12 @@ import {
     rewriteIndentedBacktickCodeSpans,
     stripBlockQuotePrefix
 } from '../../features/native-lists/sourceLine';
+import {
+    getDocumentLines,
+    getDocumentListAnalysis,
+    getFootnoteLines
+} from '../../utils/documentAnalysis';
+import { PreviewSections } from '../../utils/previewSections';
 import { readFullSourceText } from '../sourceText';
 import { BlockDomProcessor, ReadingModeContext } from '../types';
 
@@ -174,8 +182,8 @@ function processSourceText(
     context: ReadingModeContext,
     root: HTMLElement
 ): void {
-    const sourceLines = sourceText.split('\n');
-    const analysis = ListBlockValidator.analyzeListBlocks(sourceLines, context.config);
+    const sourceLines = getDocumentLines(sourceText);
+    const analysis = getDocumentListAnalysis(sourceText, context.config);
     relocateLazyBlockQuoteLists(sourceLines, analysis.invalidLines, context, root);
     const relocatedFootnoteLists = relocateFootnoteLists(sourceLines, root);
     const analysisLines = analysis.sourceLines;
@@ -230,10 +238,11 @@ async function processSourceTextWithRenderedSignatures(
     root: HTMLElement,
     isCurrent: CurrentRunCheck
 ): Promise<void> {
-    const sourceLines = sourceText.split('\n');
-    const analysis = ListBlockValidator.analyzeListBlocks(sourceLines, context.config);
-    const renderedLeadTextCache = new Map<string, Promise<string | null>>();
-    await reconcileLazyBlockQuoteContent(sourceLines, context, root, isCurrent, analysis.invalidLines);
+    const sourceLines = getDocumentLines(sourceText);
+    const analysis = getDocumentListAnalysis(sourceText, context.config);
+    const isShown = createShownLinesCheck(sourceText, sourceLines, context, root);
+    await reconcileLazyBlockQuoteContent(
+        sourceLines, context, root, isCurrent, analysis.invalidLines, isShown);
     if (!isCurrent()) {
         return;
     }
@@ -242,14 +251,12 @@ async function processSourceTextWithRenderedSignatures(
         analysis.invalidLines,
         context,
         root,
-        renderedLeadTextCache,
         isCurrent
     );
     const relocatedFootnoteLists = await relocateFootnoteListsWithRenderedSignatures(
         sourceLines,
         context,
         root,
-        renderedLeadTextCache,
         isCurrent
     );
     if (!isCurrent()) {
@@ -273,6 +280,9 @@ async function processSourceTextWithRenderedSignatures(
         if (!isCurrent()) {
             return;
         }
+        if (!isShown(paragraph.paragraphStartIndex, paragraph.endIndex)) {
+            continue;
+        }
         const rootLines = getRootNativeLines(analysisLines, analysis.invalidLines, paragraph);
         const renderedLeadTexts: Array<string | null> = [];
         for (const line of rootLines) {
@@ -284,19 +294,12 @@ async function processSourceTextWithRenderedSignatures(
             const subtreeSource = analysisLines
                 .slice(line.index, itemEndIndex + 1)
                 .join('\n');
-            const subtreeLeadText = await getRenderedLeadText(
-                subtreeSource,
-                context,
-                renderedLeadTextCache
-            );
+            const subtreeLeadText = await renderNativeListLeadText(subtreeSource, context);
             if (!isCurrent()) {
                 return;
             }
-            renderedLeadTexts.push(subtreeLeadText ?? await getRenderedLeadText(
-                line.source,
-                context,
-                renderedLeadTextCache
-            ));
+            renderedLeadTexts.push(subtreeLeadText ??
+                await renderNativeListLeadText(line.source, context));
             if (!isCurrent()) {
                 return;
             }
@@ -329,11 +332,7 @@ async function processSourceTextWithRenderedSignatures(
         let suffixMatch: SourceOwnedSuffixMatch | null = null;
         if (suffixCandidate) {
             const suffixLeadText = suffixCandidate.kind === 'list'
-                ? await getRenderedLeadText(
-                    suffixCandidate.source,
-                    context,
-                    renderedLeadTextCache
-                )
+                ? await renderNativeListLeadText(suffixCandidate.source, context)
                 : await renderBlockQuoteLeadText(suffixCandidate.source, context);
             if (!isCurrent()) {
                 return;
@@ -389,7 +388,6 @@ async function relocateLazyBlockQuoteListsWithRenderedSignatures(
     invalidLines: Set<number>,
     context: ReadingModeContext,
     root: HTMLElement,
-    cache: Map<string, Promise<string | null>>,
     isCurrent: CurrentRunCheck
 ): Promise<void> {
     const relocations = findLazyBlockQuoteListRelocations(
@@ -399,10 +397,9 @@ async function relocateLazyBlockQuoteListsWithRenderedSignatures(
     );
     const matched: MatchedLazyBlockQuoteRelocation[] = [];
     for (const relocation of relocations) {
-        const expectedLeadText = await getRenderedLeadText(
+        const expectedLeadText = await renderNativeListLeadText(
             relocation.sourceLine.source,
-            context,
-            cache
+            context
         );
         if (!isCurrent() || expectedLeadText === null) {
             return;
@@ -444,15 +441,13 @@ async function relocateFootnoteListsWithRenderedSignatures(
     sourceLines: string[],
     context: ReadingModeContext,
     root: HTMLElement,
-    cache: Map<string, Promise<string | null>>,
     isCurrent: CurrentRunCheck
 ): Promise<Map<number, HTMLElement>> {
     const matched: MatchedFootnoteListRelocation[] = [];
     for (const relocation of findFootnoteListRelocations(sourceLines)) {
-        const expectedLeadText = await getRenderedLeadText(
+        const expectedLeadText = await renderNativeListLeadText(
             relocation.sourceLine.source,
-            context,
-            cache
+            context
         );
         if (!isCurrent()) {
             return new Map();
@@ -468,19 +463,23 @@ async function relocateFootnoteListsWithRenderedSignatures(
     return relocateFootnoteListItems(root, matched);
 }
 
-function getRenderedLeadText(
-    source: string,
+/**
+ * Obsidian only keeps the visible sections of a note in the document. Others need no change
+ * until they are shown, which starts another run.
+ */
+function createShownLinesCheck(
+    sourceText: string,
+    sourceLines: string[],
     context: ReadingModeContext,
-    cache: Map<string, Promise<string | null>>
-): Promise<string | null> {
-    const cached = cache.get(source);
-    if (cached) {
-        return cached;
+    root: HTMLElement
+): ShownLinesCheck {
+    const preview = PreviewSections.read(context.app, root);
+    if (preview?.text !== sourceText) {
+        return () => preview?.text !== '';
     }
-
-    const rendered = renderNativeListLeadText(source, context);
-    cache.set(source, rendered);
-    return rendered;
+    const footnoteLines = getFootnoteLines(sourceLines);
+    return (startIndex, endIndex) => footnoteLines.has(startIndex) ||
+        preview.find(startIndex, endIndex).elements.length > 0;
 }
 
 function scheduleInterruptedParagraph(
@@ -569,22 +568,25 @@ function getRootNativeLines(
     paragraph: InterruptedListParagraph
 ): NativeListSourceLine[] {
     const candidates = sourceLines
-        .map((source, index) => ({ source, index, parsed: parseNativeListLine(source) }))
+        .slice(paragraph.listStartIndex, paragraph.endIndex + 1)
+        .map((source, offset) => ({
+            source,
+            index: paragraph.listStartIndex + offset,
+            parsed: parseNativeListLine(source)
+        }))
         .filter((line): line is {
             source: string;
             index: number;
             parsed: ParsedNativeListLine;
-        } => invalidLines.has(line.index) &&
-            line.index >= paragraph.listStartIndex &&
-            line.index <= paragraph.endIndex &&
-            line.parsed !== null)
+        } => invalidLines.has(line.index) && line.parsed !== null)
         .map(line => ({ ...line.parsed, source: line.source, index: line.index }));
 
     if (candidates.length === 0) {
         return [];
     }
 
-    const rootIndent = Math.min(...candidates.map(line => line.indentColumns));
+    const rootIndent = candidates.reduce(
+        (indent, line) => Math.min(indent, line.indentColumns), Infinity);
     return candidates.filter(line => line.indentColumns === rootIndent);
 }
 

@@ -98,6 +98,30 @@ The optional Pandoc export backend is a separate desktop-only module. It is not 
 | **Registry** | Extensible content processing | ContentProcessorRegistry |
 | **Chain of Responsibility** | Process lines or DOM features sequentially | ProcessingPipeline, ReadingModePipeline |
 
+### Long and Corrupted Notes
+
+A note can be very long, or a corrupted file which opens thousands of brackets, comments, or
+blocks and closes none of them. The time for each step may therefore only grow with the size
+of what it handles. These rules keep it that way:
+
+- **Read a document once per version.** Obsidian processes each section of a note on its own,
+  and Live Preview decorates again whenever the cursor moves. What depends on the whole text
+  comes from `DocumentScan` in Live Preview, and from `createDocumentCache()` or
+  `createLinesCache()` in Reading mode. The results are shared, so nobody may change them.
+- **Remember a search without a result.** Use `LineSearch`, `TextSearch`, `BracketReader`, or
+  `getEnvironmentEnds()` to find the end of something, as they do not search twice.
+- **Read elements once for all items.** Collect the elements first and look up items in the
+  result, instead of querying the document for each item.
+- **Ask Obsidian to render rarely.** Each call of its Markdown renderer takes about 0.35 ms,
+  however short the text is. Join texts, or keep the result with `readRenderedText()`.
+- **Limit nesting.** Recursive code stops at 100 levels, as in `MAX_BRACKET_DEPTH` and
+  `MAX_CONTAINER_DEPTH`. Deeper content is left to Obsidian.
+- **Limit observers.** A `MutationObserver` for the whole page gets all of its changes, so all
+  who need one share it, and it is disconnected when nobody waits anymore.
+
+`tests/unit/shared/corruptedDocuments.spec.ts` and the specs which are called
+`longDocuments`, `longLists`, and `longPanels` check these rules.
+
 ## Component Inventory
 
 ### Live Preview Components
@@ -217,6 +241,9 @@ text is not ordinary Markdown. Only processors with `decoratesTableLines`, such 
 | **SmartDashProcessor** | 35 | Pandoc smart dash runs: `--` → en dash and `---` → em dash; longer runs are consumed greedily as triples, then doubles, with a final single hyphen preserved | normal, fenced-div-content, list-content, definition-content |
 | **CustomLabelReferenceProcessor** | 40 | `{::ref}` → processed | list-content, definition-content |
 
+The browser needs long for a line with thousands of elements. If a line has more than 1,000
+matches (`MAX_INLINE_MATCHES_PER_LINE`), only the first 1,000 visible ones are replaced.
+
 #### Text Styles (`/live-preview/textStyles/`)
 
 Underlined text and small caps enclose other syntax, and can continue on the next line.
@@ -252,11 +279,17 @@ precedence, and rebuilds and maps both sets together.
 #### Widgets (`/live-preview/widgets/`)
 
 All widgets extend `BaseWidget` which provides:
+- `eq()`: Whether CodeMirror can keep the element of an earlier widget
+- `getPosition()`: Where the widget is now
 - `toDOM()`: Template method for rendering
 - `applyStyles()`: CSS class application
 - `setContent()`: Content insertion
 - `setupClickHandler()`: Cursor positioning
 - `destroy()`: Cleanup with AbortController
+
+`eq()` only compares what a widget shows. If it compared positions, each character which is
+typed would replace the elements of all widgets after it. An element can therefore outlive its
+widget, and event handlers have to use `getPosition()` instead of a stored position.
 
 | Widget | Extends | Renders |
 |--------|---------|---------|
@@ -310,7 +343,6 @@ section of its own. These sections must not reach the other processors.
 | **tableSource** | Parses and caches a text as `TableBlock`s: tables, and definition lists which contain tables |
 | **tableRegions** | Maps blocks to the sections which cover their lines, and joins blocks which share a section |
 | **tablePreview** | `TablePreview` tracks the sections of one preview, and decides which regions to show |
-| **sectionPositions** | Finds the renderer of a preview, and reads the positions of all its sections at once |
 | **previewSection** | `PreviewSection` keeps what Obsidian rendered while a table takes its place, and restores it |
 | **regionRenderer** | `RegionRenderer` shows a region in its last section, or where a fenced div put its table |
 | **readingTableRenderer** | Renders blocks, and the Markdown around them |
@@ -337,11 +369,11 @@ section of its own. These sections must not reach the other processors.
   last refresh and no section was rendered since.
 - `getSectionInfo()` goes through all sections of a note to find one. Calling it for
   every section takes about a second in a note with 10,000 of them, so
-  `readSectionPositions()` reads the same data from the renderer, which is not a public
-  API. `TablePreview` falls back to `getSectionInfo()` if the renderer lacks it, or
-  belongs to a preview outside of a tab, such as a page preview.
-- Tables have the class `pem-table`. Fenced div processing treats them as blocks
-  which it moves into the open div, and does not look for fences in their cells.
+  `readSectionPositions()` in `/reading-mode/utils/previewSections` reads the same data from
+  the renderer, which is not a public API. `TablePreview` falls back to `getSectionInfo()`
+  if there is no such renderer.
+- Tables have the class `pem-table`. Fenced div processing treats them, like definition
+  lists, as blocks which it moves into the open div, and does not look for fences in them.
 - Tables which only Obsidian recognizes are left alone.
 
 #### Text Styles (`/reading-mode/features/text-styles/`)
@@ -577,6 +609,30 @@ than maintaining a partial Markdown parser. Internal fragment targets are marked
 own postprocessor does not recursively normalize them; the marker stays on the
 temporary wrapper and is not moved into the resulting definition list.
 
+A preview has one reconciliation controller for all of its sections. It runs after every
+change of the preview, and Obsidian adds a long note in a hundred parts or more:
+
+- `TimeBudget` lets it use a quarter of the time after the first 200 ms, and otherwise
+  delays the next pass by up to 500 ms.
+- A pass that finds all lists in place must not change anything. Otherwise its own changes
+  start the next one, and it never ends.
+- `HostDefinitionLists` renders a list only to insert it, and to learn its text the first time.
+- `RenderedDefinitions` and `ElementTexts` read the preview once for all blocks, and match
+  their text. It can differ from the source, for example because of an entity or another
+  plugin. In a note with nothing but definition lists, blocks are then found by the lines of
+  their sections.
+- Obsidian only keeps the sections near the visible part in the document. `selectShownBlocks()`
+  shows a list as a whole if all of its sections are there, and otherwise item by item.
+- A list takes the place of its first section. `emptySection()` empties the others instead of
+  removing them, as Obsidian would add them again, and `restoreSection()` puts their content
+  back when it is needed. `measureChanged()` then lets Obsidian measure the changed sections,
+  without which it leaves room for the old ones or stops showing the rest of the note.
+  `markLastList()` marks a list which only has emptied sections after it, so that it leaves no
+  room at the end of an embed.
+- Math, code, and images have no text in a rendered paragraph. A line with nothing but a
+  definition marker is therefore left to the host renderer too, and not converted from its text.
+- In a fenced div, a list replaces its own paragraphs only, and not the section of the div.
+
 #### Inline Text Processors (`/reading-mode/pipeline/inline/`)
 
 Inline processors report text-node matches and create replacement nodes. They do not walk the DOM themselves; `textReplacementEngine.ts` collects text nodes once, applies shared skip rules, sorts matches, drops overlaps deterministically, and replaces each text node once.
@@ -617,7 +673,12 @@ Definition-list file names describe their data flow:
 | **hostRenderer.ts** | Builds definition-list structure while rendering arbitrary inline fragments through Obsidian |
 | **definitionSignature.ts** | Builds normalized source/DOM signatures for deterministic candidate matching without coupling matching rules to DOM mutation |
 | **definitionTextMatcher.ts** | Compares source-backed definition text with rendered DOM without owning candidate selection or mutation |
-| **definitionCandidateMatcher.ts** | Finds complete, source-proven rendered candidates and orders them for replacement |
+| **definitionCandidateMatcher.ts** | Finds candidates in lazy containers, and tells whether candidates show a complete block |
+| **renderedDefinitions.ts** | Reads the lists and definition paragraphs of a preview once, and finds those of a block |
+| **elementTexts.ts** | Index of the elements in a preview by their text, for blocks in native lists and lazy containers |
+| **shownDefinitionBlocks.ts** | Selects the blocks and items whose sections are in the document, and remembers inserted lists |
+| **emptiedSections.ts** | Empties sections whose content is part of a list in another section, and restores them |
+| **definitionBlockLists.ts** | Provides the list and the signature of a block, rendered by Obsidian or from source |
 | **inactiveLazyDefinitionDom.ts** | Plans and validates the DOM moves needed to split inactive lazy-container definitions safely |
 | **inactiveLazyDefinitionNormalizer.ts** | Reconciles and restores inactive lazy-container definition lists while preserving DOM identity |
 | **parsedLineAdapter.ts** | Adapts `ParsedLine[]` blocks into the canonical source-backed renderer |
@@ -646,8 +707,16 @@ Fenced-div file names describe their ownership:
 | **processor.ts** | Coordinates scheduling and block processing |
 | **candidateDom.ts** | Splits and replaces rendered paragraph/list-item DOM candidates |
 | **sourceOpenings.ts** | Validates which rendered openers are allowed by source block boundaries |
+| **divContent.ts** | Adds lines to all open divs, and only joins the content of those with a reference |
+| **listClosings.ts** | Finds the closing fences after lists in the source, by the words of each list |
+| **capturedListSignatures.ts**, **capturedListClosing.ts** | Match closing fences which Obsidian took for list content, and split them off |
 | **rendering.ts** | Creates fenced-div DOM, hydrates labels, and hydrates references |
 | **types.ts** | Shares fenced-div reading-mode implementation types |
+
+A div which is not closed stays open for the sections which Obsidian adds later. It only takes
+what comes after it, by the positions in `PreviewSections`, as Obsidian also adds sections
+before it, for example after a change. When a note is rendered again, its open divs are not
+among its sections anymore, and are forgotten.
 
 ### Panel Modules (`/views/panels/modules/`)
 
@@ -661,9 +730,18 @@ All panels extend `BasePanelModule` which provides:
 `StructuredPanelCollection` renders all modules as an accessible `section`
 containing an ordered list of article-style items. A `PanelItemSpec` supplies a
 stable semantic key, `PanelIdentityPart[]`, a complete-content render callback,
-and optional identity/content actions. One render-cycle `ResizeObserver`
-measures actual rendered overflow after asynchronous Markdown rendering and is
-disconnected through the base module's abort lifecycle.
+and optional identity/content actions. One `ResizeObserver` measures actual
+rendered overflow after asynchronous Markdown rendering and is disconnected
+through the base module's abort lifecycle.
+
+A panel is updated while the note is edited, so its items are kept:
+
+- `PanelItemView` shows one item. An update reuses the views of all specs with the same
+  `renderedText`, which is the text their content is rendered from, and only renders others.
+  `renderMarkdown()` of the base module returns this text together with the callback.
+- A callback gets a `Component` which ends with its view. Use it for everything that is
+  rendered, as the module itself lives until the panel is closed.
+- Long collections are rendered in steps, so that typing is not blocked.
 
 | Module | ID | Identity | Body |
 |--------|----|----------|------|
@@ -761,7 +839,9 @@ and `null` is returned if none fits. The controller then restores the previous t
 `/shared/rendering/tableRenderer` builds the same markup as Pandoc's HTML writer.
 A callback fills the cells. Both modes pass `/shared/rendering/tableContentRenderer`,
 which renders cells and captions with Obsidian's `MarkdownRenderer`; Reading mode adds
-hooks for footnote references and for the syntax of this plugin.
+hooks for footnote references and for the syntax of this plugin. `renderTable()` renders up
+to 200 cells in one call. Only cells whose text could affect others, such as those with
+footnotes, math, comments, or embeds, are rendered on their own.
 `createTableOptions()` in `/shared/utils/tableOptions` turns settings into parser options.
 
 #### Text Styles (`/shared/textStyles/`)
@@ -809,6 +889,10 @@ contains. `tests/unit/shared/textStyles/longDocuments.spec.ts` checks that this 
 | **listBlockValidator** | Tracks Pandoc paragraph/list block state for `lists_without_preceding_blankline` | Live Preview and Reading mode |
 | **pandocListItemContinuations** | Tracks nested-list item frames and reports literal paragraph/code continuation ranges in source coordinates | Shared list validation and Reading Mode reconciliation |
 | **lineStarts** | Offsets of lines, and the line at an offset | Text styles |
+| **lineSearch**, **textSearch** | Find the end of a block or of inline syntax, and remember what is never closed | Scanners of both modes, tables |
+| **texEnvironments** | Last `\end` of each TeX environment in a text | Block scanners |
+| **blockContent** | Lines of nested blocks, which are kept once and only joined to read them | Fenced divs |
+| **documentChanges** | `changeManyNodes()` changes many nodes of an element without a layout for each | Reading mode inline processors, text styles |
 | **placeholderProcessor** | Process `#a`, `#b` | Custom labels |
 | **cursorUtils** | Cursor position calculations | Inline processors |
 | **contextUtils** | Reference context building | Inline processors, widgets |
@@ -818,8 +902,11 @@ contains. `tests/unit/shared/textStyles/longDocuments.spec.ts` checks that this 
 | Utility | Purpose | Used For |
 |---------|---------|----------|
 | **domUtils** | DOM traversal helpers | Reading mode processors and feature implementations |
-| **fragmentRenderer** | Renders source fragments through Obsidian, with the link definitions of their document | Definition lists, native lists, fenced divs |
+| **fragmentRenderer** | Renders source fragments through Obsidian, with the link definitions of their document. `readRenderedText()` keeps their text | Definition lists, native lists, fenced divs |
 | **documentCache** | Keeps what was parsed from the last few documents | tables, text styles, definition lists |
+| **documentAnalysis** | Lines, list blocks, definition lists, and footnotes of a document, for all of its sections | Block processors |
+| **previewSections** | Finds the renderer of an open or embedded note, reads the positions of all its sections at once, and has changed ones measured again | tables, definition lists |
+| **timeBudget** | Limits the time for work which is repeated after each change | Definition lists |
 | **internalFragment** | Marks elements which this plugin renders into, so that its own post-processor skips them | fragmentRenderer, tables |
 
 ## Processing Pipeline Details
@@ -842,6 +929,9 @@ contains. `tests/unit/shared/textStyles/longDocuments.spec.ts` checks that this 
 3. Validation (`lists_without_preceding_blankline` parity)
    - Track Pandoc paragraph and native-list boundaries
    - Mark lines that Pandoc keeps as paragraph text
+
+   Steps 1 to 3 are only repeated when the document or the settings change (`DocumentScan`).
+   `CodeRegionIndex` then finds the code around a position without reading all regions.
 
 4. State Retrieval
    - Get hash counter
@@ -1090,13 +1180,8 @@ class NewPanelModule extends BasePanelModule {
             items: this.data.map(item => ({
                 key: item.semanticIdentity,
                 identityParts: [{ text: item.title, kind: 'title' }],
-                renderContent: element => renderContentWithMath(
-                    element,
-                    item.completeMarkdown,
-                    this.plugin.app,
-                    this.plugin,
-                    this.currentContext
-                )
+                // Sets renderContent, and renderedText so that unchanged items are kept.
+                ...this.renderMarkdown(item.completeMarkdown)
             }))
         });
     }
@@ -1227,7 +1312,8 @@ async function myAsyncFunction() {
 
 #### Task: Add New Panel Tab
 1. Extend `BasePanelModule`
-2. Implement `extractData()` and map data to `PanelItemSpec` entries
+2. Implement `extractData()` and map data to `PanelItemSpec` entries, with `renderMarkdown()`
+   for their content
 3. Register in `ListPanelView.initializePanels()`
 4. Add icon to `constants.ts`
 

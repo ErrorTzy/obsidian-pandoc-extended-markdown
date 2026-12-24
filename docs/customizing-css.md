@@ -203,6 +203,7 @@ Term
 Reading mode exposes semantic HTML with stable classes:
 
 - List: `pem-definition-list`
+- List at the end of a note, which has no space below it: `pem-definition-list-last`
 - Term: `pem-definition-term`
 - Definition: `pem-list-definition-desc`
 

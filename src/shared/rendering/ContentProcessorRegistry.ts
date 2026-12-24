@@ -1,8 +1,8 @@
 import { ListPatterns } from '../patterns';
 import { FencedDivReference } from '../types/fencedDivTypes';
+import { resolveFencedDivLabel } from '../utils/fencedDivReferenceMetadata';
 
 const PANDOC_CITATION_REFERENCE = /@([^\s,;)\]}]+)/g;
-const TRAILING_REFERENCE_PUNCTUATION = /[.!?]+$/;
 
 /**
  * Context for content processing containing all necessary data
@@ -132,12 +132,9 @@ export class ContentProcessorRegistry {
             process: (content: string, context: ProcessingContext): string => {
                 if (!context.rawToProcessed) return content;
                 
-                return content.replace(
-                    ListPatterns.CUSTOM_LABEL_REFERENCE,
-                    (match: string, label: string) => {
-                        const processed = context.rawToProcessed!.get(label);
-                        return processed !== undefined ? processed : match;
-                    }
+                return ListPatterns.replaceCustomLabelReferences(
+                    content,
+                    (match, label) => context.rawToProcessed!.get(label) ?? match
                 );
             }
         });
@@ -166,20 +163,4 @@ export class ContentProcessorRegistry {
  */
 export function processContent(content: string, context: ProcessingContext): string {
     return ContentProcessorRegistry.getInstance().processContent(content, context);
-}
-
-function resolveFencedDivLabel(
-    rawLabel: string,
-    labels: Map<string, FencedDivReference>
-): string | undefined {
-    if (labels.has(rawLabel)) {
-        return rawLabel;
-    }
-
-    const trimmedLabel = rawLabel.replace(TRAILING_REFERENCE_PUNCTUATION, '');
-    if (trimmedLabel !== rawLabel && labels.has(trimmedLabel)) {
-        return trimmedLabel;
-    }
-
-    return undefined;
 }

@@ -16,7 +16,7 @@ import { getTextWidth } from './textWidth';
 
 const DELIMITER_PART = '\\s*:?-+:?\\s*';
 const PIPE_DELIMITER_LINE = new RegExp(
-    `^ {0,3}(?=\\S)(\\|)?(${DELIMITER_PART}(?:[|+]${DELIMITER_PART})*)(\\|)?\\s*$`
+    `^ {0,3}(?=\\S)(\\|)?(${DELIMITER_PART}(?:[|+]${DELIMITER_PART})*)(?:(\\|)\\s*)?$`
 );
 
 interface PipeCell {
@@ -37,10 +37,22 @@ interface PipeDelimiter {
 
 /** Text of the table's paragraph, with the offset of each line. */
 class PipeTableSource {
+    private static readonly latest = new WeakMap<string[], PipeTableSource>();
+
     readonly text: string;
     private readonly lineOffsets: number[] = [];
 
-    constructor(private readonly lines: string[], private readonly startLine: number) {
+    /** Any line can start a table, so the lines of a paragraph share its text. */
+    static of(lines: string[], startLine: number): PipeTableSource {
+        let source = PipeTableSource.latest.get(lines);
+        if (source?.getOffset(startLine) === undefined) {
+            source = new PipeTableSource(lines, startLine);
+            PipeTableSource.latest.set(lines, source);
+        }
+        return source;
+    }
+
+    private constructor(private readonly lines: string[], private readonly startLine: number) {
         let endLine = startLine;
         while (endLine < lines.length && !isBlankLine(lines[endLine])) {
             endLine++;
@@ -76,7 +88,7 @@ export function parsePipeTable(lines: string[], startLine: number): PandocTableG
         return null;
     }
 
-    const source = new PipeTableSource(lines, startLine);
+    const source = PipeTableSource.of(lines, startLine);
     const header = readPipeRow(source, startLine);
     const delimiter = header && parseDelimiter(lines[header.nextLine]);
     if (!header || !delimiter) {

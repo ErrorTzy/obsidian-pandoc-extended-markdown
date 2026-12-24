@@ -8,7 +8,12 @@ import {
     isSyntaxFeatureEnabled
 } from '../../../shared/types/settingsTypes';
 import type { OrderedListMarkerStyle } from '../../../shared/types/orderedListTypes';
-import { getAvailableOrderedMarkerStyles, parseOrderedListMarker } from '../../../shared/utils/orderedListMarkers';
+import {
+    getAvailableOrderedMarkerStyles,
+    ParsedMarkerCache,
+    ParsedOrderedListMarker,
+    parseOrderedListMarker
+} from '../../../shared/utils/orderedListMarkers';
 import {
     parseStandardListItem,
     parseTaskCheckboxPrefix,
@@ -41,12 +46,16 @@ export interface StandardListNode extends ParsedStructuralListItem {
     depth: number;
     parentLineIndex: number | null;
     markerType: StandardListMarkerType;
+    /** The number of an ordered item. */
+    ordinal: number | null;
 }
 
 export interface StandardListChunk {
     startIndex: number;
     endIndex: number;
     nodes: StandardListNode[];
+    /** Parsed markers of the lines, which are only valid until the lines change. */
+    markers: ParsedMarkerCache;
 }
 
 export interface ListOwnerContext {
@@ -263,6 +272,8 @@ export function parseStandardListChunk(
     const endIndex = findChunkEnd(lines, lineIndex);
     const nodes: StandardListNode[] = [];
     const stack: ListStackEntry[] = [];
+    // A marker can depend on all markers before it, so each one is only parsed once.
+    const markers: ParsedMarkerCache = new Map();
 
     for (let index = startIndex; index <= endIndex; index++) {
         const item = parseStructuralListItem(lines[index], settings);
@@ -275,7 +286,8 @@ export function parseStandardListChunk(
         }
 
         const parent = stack[stack.length - 1] ?? null;
-        const markerType = resolveMarkerType(lines, index, item, settings);
+        const ordered = parseOrderedItemMarker(lines, index, item, markers);
+        const markerType = resolveMarkerType(item, ordered);
         if (!markerType) {
             continue;
         }
@@ -286,7 +298,8 @@ export function parseStandardListChunk(
             lineText: lines[index],
             depth: parent ? parent.depth + 1 : 1,
             parentLineIndex: parent?.lineIndex ?? null,
-            markerType
+            markerType,
+            ordinal: ordered?.ordinal ?? null
         };
         nodes.push(node);
         stack.push({
@@ -296,20 +309,54 @@ export function parseStandardListChunk(
         });
     }
 
-    return { startIndex, endIndex, nodes };
+    return { startIndex, endIndex, nodes, markers };
 }
 
+/** Find the item which starts on a line. */
+export function findNodeAtLine(
+    { nodes }: StandardListChunk,
+    lineIndex: number | null
+): StandardListNode | null {
+    if (lineIndex === null) {
+        return null;
+    }
+    const node = nodes[countNodesBefore(nodes, lineIndex)];
+    return node?.lineIndex === lineIndex ? node : null;
+}
+
+function countNodesBefore(nodes: readonly StandardListNode[], lineIndex: number): number {
+    let low = 0;
+    let high = nodes.length;
+    while (low < high) {
+        const middle = (low + high) >> 1;
+        if (nodes[middle].lineIndex < lineIndex) {
+            low = middle + 1;
+        } else {
+            high = middle;
+        }
+    }
+    return low;
+}
+
+/**
+ * Find the item which a line belongs to.
+ *
+ * @param knownChunk - A chunk of the same lines, which is parsed again if the line is not in it
+ */
 export function resolveListOwnerAtLine(
     lines: string[],
     lineIndex: number,
-    settings: PandocExtendedMarkdownSettings
+    settings: PandocExtendedMarkdownSettings,
+    knownChunk?: StandardListChunk
 ): ListOwnerContext | null {
     if (!lines[lineIndex]?.trim()) {
         return null;
     }
 
-    const chunk = parseStandardListChunk(lines, lineIndex, settings);
-    const directNode = chunk.nodes.find(node => node.lineIndex === lineIndex);
+    const chunk = knownChunk && knownChunk.startIndex <= lineIndex && lineIndex <= knownChunk.endIndex
+        ? knownChunk
+        : parseStandardListChunk(lines, lineIndex, settings);
+    const directNode = findNodeAtLine(chunk, lineIndex);
     if (directNode) {
         return {
             chunk,
@@ -319,18 +366,12 @@ export function resolveListOwnerAtLine(
     }
 
     const lineIndentColumns = getLineIndentColumns(lines[lineIndex]);
-    for (let index = chunk.nodes.length - 1; index >= 0; index--) {
+    let deepestIndentColumns = 0;
+    for (let index = countNodesBefore(chunk.nodes, lineIndex) - 1; index >= 0; index--) {
         const candidate = chunk.nodes[index];
-        if (candidate.lineIndex >= lineIndex || candidate.indentColumns >= lineIndentColumns) {
-            continue;
-        }
-
-        const firstNestedChild = chunk.nodes.find(node =>
-            node.lineIndex > candidate.lineIndex &&
-            node.lineIndex < lineIndex &&
-            node.indentColumns > candidate.indentColumns
-        );
-        if (firstNestedChild) {
+        const hasNestedChild = deepestIndentColumns > candidate.indentColumns;
+        deepestIndentColumns = Math.max(deepestIndentColumns, candidate.indentColumns);
+        if (candidate.indentColumns >= lineIndentColumns || hasNestedChild) {
             continue;
         }
 
@@ -374,7 +415,8 @@ export function getDirectContinuationLineIndices(
 export function findExplicitChildBlock(
     lines: string[],
     owner: StandardListNode,
-    settings: PandocExtendedMarkdownSettings
+    settings: PandocExtendedMarkdownSettings,
+    markers: ParsedMarkerCache
 ): ExplicitChildBlock | null {
     const firstLineIndex = owner.lineIndex + 1;
     if (firstLineIndex >= lines.length || !lines[firstLineIndex].trim()) {
@@ -404,7 +446,8 @@ export function findExplicitChildBlock(
         return {
             indent: item.indent,
             indentColumns: item.indentColumns,
-            markerType: resolveMarkerType(lines, index, item, settings)
+            markerType: resolveMarkerType(
+                item, parseOrderedItemMarker(lines, index, item, markers))
         };
     }
 
@@ -537,11 +580,20 @@ export function findTargetParentLineIndex(
     return null;
 }
 
-function resolveMarkerType(
+function parseOrderedItemMarker(
     lines: string[],
     lineIndex: number,
     item: ParsedStructuralListItem,
-    settings: PandocExtendedMarkdownSettings
+    markers: ParsedMarkerCache
+): ParsedOrderedListMarker | null {
+    return item.kind === 'ordered'
+        ? parseOrderedListMarker(lines[lineIndex], lines, lineIndex, markers)
+        : null;
+}
+
+function resolveMarkerType(
+    item: ParsedStructuralListItem,
+    ordered: ParsedOrderedListMarker | null
 ): StandardListMarkerType | null {
     if (item.kind === 'unordered') {
         return { kind: 'unordered', marker: item.marker, taskState: item.taskState };
@@ -563,16 +615,7 @@ function resolveMarkerType(
         return { kind: 'definition', marker: item.marker as ':' | '~', taskState: null };
     }
 
-    const ordered = parseOrderedListMarker(lines[lineIndex], lines, lineIndex);
-    if (!ordered) {
-        return null;
-    }
-
-    if (!settings.enableOrderedListMarkerCycling) {
-        return { kind: 'ordered', style: ordered.style, taskState: item.taskState };
-    }
-
-    return { kind: 'ordered', style: ordered.style, taskState: item.taskState };
+    return ordered && { kind: 'ordered', style: ordered.style, taskState: item.taskState };
 }
 
 function findPreviousNodeAtDepth(
@@ -781,9 +824,8 @@ function findDefinitionParentNode(
 ): StandardListNode | null {
     const parentLineIndex = findTargetParentLineIndex(chunk, editLineIndex, targetDepth);
 
-    return parentLineIndex === null
-        ? null
-        : chunk.nodes.find(node => node.lineIndex === parentLineIndex && node.markerType.kind === 'definition') ?? null;
+    const parent = findNodeAtLine(chunk, parentLineIndex);
+    return parent?.markerType.kind === 'definition' ? parent : null;
 }
 
 function parseDefinitionListMatch(

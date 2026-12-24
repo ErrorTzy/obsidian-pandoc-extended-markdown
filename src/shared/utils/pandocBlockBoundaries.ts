@@ -1,5 +1,7 @@
+import { LineSearch, readTag } from './lineSearch';
 import {
     getPandocContainerContent,
+    getQuoteMarkerEnd,
     isPandocThematicBreak
 } from './pandocListMarkers';
 import { getRawTexCommandBlockEndIndex } from './pandocRawTexBlocks';
@@ -27,6 +29,7 @@ const ATX_HEADING = /^ {0,3}#{1,6}(?:[ \t]+|$)/;
 const SETEXT_UNDERLINE = /^ {0,3}(?:=+|-+)[ \t]*$/;
 const PIPE_TABLE_CELL_DELIMITER = /^\s*:?-{3,}:?\s*$/;
 const GRID_TABLE_BORDER = /^ {0,3}\+(?:[-=:]+\+)+[ \t]*$/;
+const GRID_TABLE_ROW = /^ {0,3}\|/;
 const FENCED_DIV_OPENING = /^ {0,3}:{3,}[ \t]*(?:\{[^}]*\}|[^ \t:{}][^ \t{}]*)[ \t]*$/;
 const LINE_BLOCK = /^ {0,3}\|(?:[ \t]|$)/;
 const RAW_TEX_ENVIRONMENT = /^ {0,3}\\begin\{([^}]+)\}/;
@@ -86,15 +89,8 @@ export function getRawTexEnvironmentEndIndex(
     if (!environment) {
         return null;
     }
-
-    const closingText = `\\end{${environment}}`;
-    // Long documents may have many environments, so no other lines are read or copied.
-    for (let endIndex = index; endIndex < lines.length; endIndex++) {
-        if (getPandocContainerContent(lines[endIndex]).includes(closingText)) {
-            return endIndex;
-        }
-    }
-    return null;
+    const end = LineSearch.of(lines).findEnvironmentEnd(environment, index);
+    return end < 0 ? null : end;
 }
 
 export function isFencedDivOpening(content: string): boolean {
@@ -158,22 +154,20 @@ function getGridTableEndIndex(
         return null;
     }
 
-    let sawRow = false;
-    let lastBorderIndex = startIndex;
-    for (let index = startIndex + 1; index < lines.length; index++) {
-        const candidate = getPandocContainerContent(lines[index]);
-        if (/^ {0,3}\|/.test(candidate)) {
-            sawRow = true;
-            continue;
-        }
-        if (GRID_TABLE_BORDER.test(candidate)) {
-            lastBorderIndex = index;
-            continue;
-        }
-        break;
+    const search = LineSearch.of(lines);
+    const found = search.find('grid table end', startIndex + 1, candidate =>
+        !GRID_TABLE_ROW.test(candidate) && !GRID_TABLE_BORDER.test(candidate));
+    const end = found < 0 ? lines.length : found;
+    const row = search.find('grid table row', startIndex + 1, candidate =>
+        GRID_TABLE_ROW.test(candidate));
+    if (row < 0 || row >= end) {
+        return null;
     }
-
-    return sawRow && lastBorderIndex > startIndex ? lastBorderIndex : null;
+    let lastBorderIndex = end - 1;
+    while (lastBorderIndex > startIndex && !GRID_TABLE_BORDER.test(search.content(lastBorderIndex))) {
+        lastBorderIndex--;
+    }
+    return lastBorderIndex > startIndex ? lastBorderIndex : null;
 }
 
 export function getRawHtmlBlockEndIndex(
@@ -199,41 +193,29 @@ function findClosingLine(
     closingText: string,
     caseInsensitive: boolean = false
 ): number {
-    const expected = caseInsensitive ? closingText.toLowerCase() : closingText;
-    for (let index = startIndex; index < lines.length; index++) {
-        const content = getPandocContainerContent(lines[index]);
-        const candidate = caseInsensitive ? content.toLowerCase() : content;
-        if (candidate.includes(expected)) {
-            return index;
-        }
-    }
-    return lines.length - 1;
+    const found = LineSearch.of(lines).findText(closingText, startIndex, caseInsensitive);
+    return found < 0 ? lines.length - 1 : found;
 }
 
 export function getBlockQuoteDepth(line: string): number {
     let depth = 0;
-    let content = line;
-    while (true) {
-        const match = content.match(/^ {0,3}>[ \t]?/);
-        if (!match) {
-            return depth;
-        }
+    for (let end = getQuoteMarkerEnd(line, 0); end >= 0; end = getQuoteMarkerEnd(line, end)) {
         depth++;
-        content = content.slice(match[0].length);
     }
+    return depth;
 }
 
 /** Strip at most `depth` leading block-quote container markers from a source line. */
 export function stripBlockQuoteDepth(line: string, depth: number): string {
-    let content = line;
+    let offset = 0;
     for (let level = 0; level < depth; level++) {
-        const prefix = content.match(/^ {0,3}>[ \t]?/)?.[0];
-        if (!prefix) {
+        const end = getQuoteMarkerEnd(line, offset);
+        if (end < 0) {
             break;
         }
-        content = content.slice(prefix.length);
+        offset = end;
     }
-    return content;
+    return line.slice(offset);
 }
 
 export function isBlankContainerLine(content: string): boolean {
@@ -280,27 +262,16 @@ function findOpeningTagEnd(
     startIndex: number,
     firstLine: string
 ): { endIndex: number; source: string } | null {
-    const sourceLines: string[] = [];
-    let quote: string | null = null;
-    for (let index = startIndex; index < lines.length; index++) {
-        const content = index === startIndex ? firstLine : getPandocContainerContent(lines[index]);
-        sourceLines.push(content);
-        for (let offset = 0; offset < content.length; offset++) {
-            const character = content[offset];
-            if (quote) {
-                if (character === quote) {
-                    quote = null;
-                }
-            } else if (character === '"' || character === "'") {
-                quote = character;
-            } else if (character === '>') {
-                return content.slice(offset + 1).trim() === ''
-                    ? { endIndex: index, source: sourceLines.join('\n') }
-                    : null;
-            }
-        }
+    const { isWholeLine, quote } = readTag(firstLine, '');
+    if (isWholeLine !== null) {
+        return isWholeLine ? { endIndex: startIndex, source: firstLine } : null;
     }
-    return null;
+    const endIndex = LineSearch.of(lines).findTagEnd(startIndex + 1, quote);
+    return endIndex < 0 ? null : {
+        endIndex,
+        source: [firstLine, ...lines.slice(startIndex + 1, endIndex + 1).map(getPandocContainerContent)]
+            .join('\n')
+    };
 }
 
 export function getFenceOpening(
@@ -318,9 +289,21 @@ export function getFenceOpening(
         length: match[2].length,
         indentColumns: match[1].length
     };
-    return lines.slice(index + 1).some(line =>
-        isFenceClosing(getPandocContainerContent(line), fence)
-    ) ? fence : null;
+    return findFenceClosing(lines, index, fence) === null ? null : fence;
+}
+
+/** Find the line which closes the fence opened at `index`. */
+export function findFenceClosing(
+    lines: string[],
+    index: number,
+    fence: FenceState
+): number | null {
+    const closing = LineSearch.of(lines).find(
+        `fence ${fence.character.repeat(fence.length)}`,
+        index + 1,
+        content => isFenceClosing(content, fence)
+    );
+    return closing < 0 ? null : closing;
 }
 
 export function getIndentedBacktickCodeSpan(
@@ -334,25 +317,19 @@ export function getIndentedBacktickCodeSpan(
     }
 
     const delimiterLength = opening[1].length;
-    const contentLines = [opening[2]];
-    for (let lineIndex = index + 1; lineIndex < lines.length; lineIndex++) {
-        const candidate = getPandocContainerContent(lines[lineIndex]);
-        if (isBlankContainerLine(candidate)) {
-            return null;
-        }
-
-        const closingOffset = findExactBacktickRun(candidate, delimiterLength);
-        if (closingOffset !== null) {
-            contentLines.push(candidate.slice(0, closingOffset));
-            return {
-                endIndex: lineIndex,
-                text: contentLines.join('\n').replace(/\r?\n/g, ' ').trim()
-            };
-        }
-        contentLines.push(candidate);
+    const closing = findCodeClosingOnLaterLine(lines, index, delimiterLength);
+    if (!closing) {
+        return null;
     }
-
-    return null;
+    const contentLines = [
+        opening[2],
+        ...lines.slice(index + 1, closing.lineIndex).map(getPandocContainerContent),
+        getPandocContainerContent(lines[closing.lineIndex]).slice(0, closing.offset)
+    ];
+    return {
+        endIndex: closing.lineIndex,
+        text: contentLines.join('\n').replace(/\r?\n/g, ' ').trim()
+    };
 }
 
 /** Return the closing line of an inline code span that crosses a line boundary. */
@@ -368,16 +345,12 @@ export function getMultilineBacktickCodeSpanEndIndex(
             return null;
         }
 
-        const closing = findInlineCodeClosing(
-            lines,
-            index,
-            opening.end,
-            opening.length
-        );
-        if (closing?.lineIndex === index) {
-            openingOffset = closing.offset + opening.length;
+        const closingOffset = findExactBacktickRun(content.slice(opening.end), opening.length);
+        if (closingOffset !== null) {
+            openingOffset = opening.end + closingOffset + opening.length;
             continue;
         }
+        const closing = findCodeClosingOnLaterLine(lines, index, opening.length);
         if (closing) {
             return closing.lineIndex;
         }
@@ -405,27 +378,20 @@ function findNextBacktickRun(
     return null;
 }
 
-function findInlineCodeClosing(
+/** Find the end of inline code in the paragraph of a line which does not contain it. */
+function findCodeClosingOnLaterLine(
     lines: string[],
     openingLineIndex: number,
-    openingEndOffset: number,
     delimiterLength: number
 ): { lineIndex: number; offset: number } | null {
-    for (let lineIndex = openingLineIndex; lineIndex < lines.length; lineIndex++) {
-        const candidate = getPandocContainerContent(lines[lineIndex]);
-        if (lineIndex > openingLineIndex && isBlankContainerLine(candidate)) {
-            return null;
-        }
-        const startOffset = lineIndex === openingLineIndex ? openingEndOffset : 0;
-        const relativeOffset = findExactBacktickRun(
-            candidate.slice(startOffset),
-            delimiterLength
-        );
-        if (relativeOffset !== null) {
-            return { lineIndex, offset: startOffset + relativeOffset };
-        }
+    const search = LineSearch.of(lines);
+    const lineIndex = search.find(`backticks ${delimiterLength}`, openingLineIndex + 1, content =>
+        findExactBacktickRun(content, delimiterLength) !== null);
+    if (lineIndex < 0 || lineIndex >= search.findBlank(openingLineIndex + 1)) {
+        return null;
     }
-    return null;
+    const offset = findExactBacktickRun(search.content(lineIndex), delimiterLength);
+    return offset === null ? null : { lineIndex, offset };
 }
 
 function isBackslashEscaped(content: string, offset: number): boolean {
@@ -437,14 +403,15 @@ function isBackslashEscaped(content: string, offset: number): boolean {
 }
 
 function findExactBacktickRun(content: string, length: number): number | null {
-    for (let index = 0; index <= content.length - length; index++) {
-        if (content[index] !== '`' || content[index - 1] === '`') {
-            continue;
+    for (let start = content.indexOf('`'); start >= 0;) {
+        let end = start + 1;
+        while (content[end] === '`') {
+            end++;
         }
-        if (content.slice(index, index + length) === '`'.repeat(length) &&
-            content[index + length] !== '`') {
-            return index;
+        if (end - start === length) {
+            return start;
         }
+        start = content.indexOf('`', end);
     }
     return null;
 }

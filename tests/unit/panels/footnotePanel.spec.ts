@@ -1,5 +1,5 @@
 import { FootnotePanelModule } from '../../../src/views/panels/modules/FootnotePanelModule';
-import { App, MarkdownView, Plugin } from 'obsidian';
+import { App, Component, MarkdownView, Plugin } from 'obsidian';
 
 const highlightLineMock = jest.fn();
 
@@ -84,7 +84,7 @@ describe('FootnotePanelModule', () => {
             expect.any(HTMLElement),
             'Footnote *content* with math $E=mc^2$.',
             app,
-            plugin,
+            expect.any(Component),
             expect.any(Object)
         );
 

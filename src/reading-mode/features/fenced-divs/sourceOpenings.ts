@@ -6,6 +6,8 @@ import {
     parseFencedDivOpening
 } from '../../../live-preview/pipeline/structural/fencedDiv/parser';
 
+import { getDocumentLines } from '../../utils/documentAnalysis';
+import { createDocumentCache } from '../../utils/documentCache';
 import { CapturedListClosingSignatures, SourceOpeningState, SourceOpeningEligibility } from './types';
 
 export function getAllowedFencedDivOpening(
@@ -42,8 +44,22 @@ export function createSourceOpeningState(
     config: ProcessorConfig,
     capturedListClosingSignatures?: CapturedListClosingSignatures
 ): SourceOpeningState {
+    return {
+        openings: findSourceOpenings(sourceText, config),
+        index: 0,
+        sourceLines: getDocumentLines(sourceText),
+        lineIndex: 0,
+        inObsidianComment: false,
+        capturedListClosingSignatures
+    };
+}
+
+const findSourceOpenings = createDocumentCache((
+    sourceText: string,
+    config: ProcessorConfig
+): SourceOpeningEligibility[] => {
     const openings: SourceOpeningEligibility[] = [];
-    const sourceLines = sourceText.split('\n');
+    const sourceLines = getDocumentLines(sourceText);
     let canOpenAtCurrentLine = true;
     let stackDepth = 0;
 
@@ -79,15 +95,8 @@ export function createSourceOpeningState(
         canOpenAtCurrentLine = allowsFencedDivOpeningAfterLine(sourceLine);
     }
 
-    return {
-        openings,
-        index: 0,
-        sourceLines,
-        lineIndex: 0,
-        inObsidianComment: false,
-        capturedListClosingSignatures
-    };
-}
+    return openings;
+});
 
 function isOpeningAllowedBySource(
     lineText: string,

@@ -2,7 +2,6 @@ import { CSS_CLASSES } from '../../../core/constants';
 import { pluginStateManager } from '../../../core/state/pluginStateManager';
 import { ListPatterns } from '../../../shared/patterns';
 import { ProcessorConfig } from '../../../shared/types/processorConfig';
-import { ListBlockValidator } from '../../../shared/utils/listBlockValidator';
 import { findPandocDefinitionListBlocks } from '../../features/definition-lists/sourceParser';
 import { renderPandocDefinitionSource } from '../../features/definition-lists/sourceRenderer';
 import { ReadingModeParser, ExampleListData } from '../../features/extended-lists/lineParser';
@@ -10,11 +9,13 @@ import { ReadingModeRenderer } from '../../features/extended-lists/lineRenderer'
 import {
     applySourceDefinitionBoundaries,
     getStandaloneDefinitionListSource,
-    getTextNodeSourceDataLines,
+    getTextNodesWithSourceDataLines,
     getTextWithLineBreaks,
     resolveCandidateSourceDataLines,
     shouldKeepSourceBackedDefinitionMarkerPlain
 } from '../../features/extended-lists/sourceBackedCandidate';
+import { getDocumentListAnalysis } from '../../utils/documentAnalysis';
+import { findTextCandidates } from '../../utils/domUtils';
 import { BlockDomProcessor, ReadingModeContext } from '../types';
 import {
     tryRenderSemanticListParagraph
@@ -30,13 +31,9 @@ export class ExtendedListBlockProcessor implements BlockDomProcessor {
 
     process(context: ReadingModeContext): void {
         const elementsToProcess = getCandidateTextContainers(context.element);
-        const validation = ListBlockValidator.analyzeListBlocks(
-            context.validationLines,
-            {
-                enableListsWithoutPrecedingBlankline:
-                    context.config.enableListsWithoutPrecedingBlankline
-            },
-            true
+        const validation = getDocumentListAnalysis(
+            context.sectionInfo?.text ?? '',
+            context.config
         );
         const sourceDataLines = resolveCandidateSourceDataLines(
             elementsToProcess,
@@ -89,25 +86,7 @@ export class ExtendedListBlockProcessor implements BlockDomProcessor {
             return;
         }
 
-        const walker = document.createTreeWalker(
-            elem,
-            NodeFilter.SHOW_TEXT,
-            null
-        );
-
-        const nodesToProcess: Array<{
-            node: Text;
-            dataLines: Array<number | undefined>;
-        }> = [];
-        while (walker.nextNode()) {
-            const node = walker.currentNode as Text;
-            nodesToProcess.push({
-                node,
-                dataLines: getTextNodeSourceDataLines(node, elem, elementDataLines)
-            });
-        }
-
-        nodesToProcess.forEach(item => this.processTextNode(
+        getTextNodesWithSourceDataLines(elem, elementDataLines).forEach(item => this.processTextNode(
             item.node,
             context,
             item.dataLines,
@@ -260,7 +239,7 @@ export class ExtendedListBlockProcessor implements BlockDomProcessor {
 }
 
 function getCandidateTextContainers(element: HTMLElement): Element[] {
-    const descendants = Array.from(element.querySelectorAll('p, li'));
+    const descendants = findTextCandidates(element, 'p, li');
     if (element.matches('p, li')) {
         return [element, ...descendants];
     }

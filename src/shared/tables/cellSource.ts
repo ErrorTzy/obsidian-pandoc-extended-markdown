@@ -6,10 +6,9 @@ import type { PandocTable } from './types';
 
 import { walkPandocBlocks } from './blockWalker';
 import type { PandocBlockContainer, PandocBlockOptions } from './blockWalker';
-import { readInlineChunk } from './inlineChunks';
+import { getWikilinkEnd, readInlineChunk } from './inlineChunks';
 
 const HARD_BREAK = '<br>';
-const WIKILINK = /^!?\[\[[^\]\n]+\]\]/;
 
 export interface PreparedTableContent {
     /** Whether the content is one paragraph, which Pandoc writes without `<p>`. */
@@ -34,35 +33,50 @@ export function joinInlineLines(
         text = '';
     };
     for (let offset = 0; offset < source.length;) {
-        const lineBreak = source.slice(offset).match(/^(\\| *)\n */);
-        const wikilink = source[offset] === '[' || source[offset] === '!'
-            ? source.slice(offset).match(WIKILINK)?.[0]
-            : undefined;
+        const lineBreak = readLineBreak(source, offset);
+        const wikilinkEnd = getWikilinkEnd(source, offset);
         const chunk = readInlineChunk(source, offset);
         if (lineBreak) {
-            const isHardBreak = lineBreak[1] === '\\' || lineBreak[1].length >= 2;
-            text += isHardBreak ? '' : ' ';
-            if (isHardBreak) {
+            text += lineBreak.isHard ? '' : ' ';
+            if (lineBreak.isHard) {
                 flush();
                 result += HARD_BREAK;
             }
-            offset += lineBreak[0].length;
-        } else if (wikilink) {
+            offset = lineBreak.end;
+        } else if (wikilinkEnd !== null) {
             flush();
             // Table cells escape the alias separator of a wikilink.
-            result += wikilink.replace(/\\\|/g, '|');
-            offset += wikilink.length;
+            result += source.slice(offset, wikilinkEnd).replace(/\\\|/g, '|');
+            offset = wikilinkEnd;
         } else if (chunk) {
             flush();
             result += source.slice(offset, chunk.end).replace(/\s*\n\s*/g, ' ');
             offset = chunk.end;
         } else {
-            text += source[offset];
-            offset++;
+            // Spaces are not followed by a line break if the first one is not.
+            const end = Math.max(offset + 1, getSpacesEnd(source, offset));
+            text += source.slice(offset, end);
+            offset = end;
         }
     }
     flush();
     return result;
+}
+
+/** Read a line break, with the spaces around it. */
+function readLineBreak(source: string, offset: number): { isHard: boolean; end: number } | null {
+    const isEscaped = source[offset] === '\\';
+    const lineEnd = isEscaped ? offset + 1 : getSpacesEnd(source, offset);
+    return source[lineEnd] === '\n'
+        ? { isHard: isEscaped || lineEnd - offset >= 2, end: getSpacesEnd(source, lineEnd + 1) }
+        : null;
+}
+
+function getSpacesEnd(source: string, offset: number): number {
+    while (source[offset] === ' ') {
+        offset++;
+    }
+    return offset;
 }
 
 /** Prepare a grid cell, whose content is a sequence of blocks. */

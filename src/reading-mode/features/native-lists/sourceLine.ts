@@ -17,7 +17,9 @@ import {
     stripBlockQuoteDepth
 } from '../../../shared/utils/pandocBlockBoundaries';
 
+import { findFirstIndex } from '../../../shared/utils/textSearch';
 import { removeStyleDelimiters } from '../../../shared/textStyles/inlineSpans';
+import { createLinesCache } from '../../utils/documentCache';
 
 export type NativeListKind = 'ul' | 'ol';
 
@@ -111,27 +113,67 @@ export function findInterruptedSourceSubtreeEnd(
     return subtreeEndIndex;
 }
 
+interface NativeListOccurrences {
+    byText: Map<string, number[]>;
+    byIndentAndText: Map<string, number[]>;
+}
+
+/** Count the same list items with the same indentation before a source line, or return -1. */
 export function getNativeListSourceOccurrence(
     lines: string[],
     target: ParsedNativeListLine & { index: number }
 ): number {
-    return getNativeListSourceOccurrenceByComparison(lines, target, true);
+    const { byIndentAndText } = getNativeListOccurrences(lines);
+    return countOccurrences(byIndentAndText.get(getIndentAndTextKey(target)), target.index);
 }
 
+/** Count the same list items before a source line, or return -1. */
 export function getNativeListSourceTextOccurrence(
     lines: string[],
     target: ParsedNativeListLine & { index: number }
 ): number {
-    return getNativeListSourceOccurrenceByComparison(lines, target, false);
+    return countOccurrences(getNativeListOccurrences(lines).byText.get(getTextKey(target)), target.index);
 }
 
-export function getRenderableNativeListLineIndices(lines: string[]): Set<number> {
-    return new Set(Array.from(getRenderableSourceLineIndices(lines)).filter(index =>
-        parseNativeListLine(lines[index]) !== null));
+function countOccurrences(indices: number[] = [], lastIndex: number): number {
+    return findFirstIndex(indices, lastIndex + 1) - 1;
 }
+
+const getNativeListOccurrences = createLinesCache((lines): NativeListOccurrences => {
+    const occurrences: NativeListOccurrences = { byText: new Map(), byIndentAndText: new Map() };
+    getRenderableSourceLineIndices(lines).forEach(index => {
+        const parsed = parseNativeListLine(lines[index]);
+        if (parsed) {
+            addOccurrence(occurrences.byText, getTextKey(parsed), index);
+            addOccurrence(occurrences.byIndentAndText, getIndentAndTextKey(parsed), index);
+        }
+    });
+    return occurrences;
+});
+
+function addOccurrence(occurrences: Map<string, number[]>, key: string, index: number): void {
+    const indices = occurrences.get(key);
+    if (indices) {
+        indices.push(index);
+    } else {
+        occurrences.set(key, [index]);
+    }
+}
+
+function getTextKey({ kind, itemText }: ParsedNativeListLine): string {
+    return `${kind} ${normalizeNativeListText(getComparableNativeListText(itemText))}`;
+}
+
+function getIndentAndTextKey(line: ParsedNativeListLine): string {
+    return `${line.indentColumns} ${getTextKey(line)}`;
+}
+
+export const getRenderableNativeListLineIndices = createLinesCache((lines): Set<number> =>
+    new Set(Array.from(getRenderableSourceLineIndices(lines)).filter(index =>
+        parseNativeListLine(lines[index]) !== null)));
 
 /** Shared source visibility for source-to-DOM matching, excluding opaque blocks. */
-export function getRenderableSourceLineIndices(lines: string[]): Set<number> {
+export const getRenderableSourceLineIndices = createLinesCache((lines): Set<number> => {
     const indices = new Set<number>();
     let fence: FenceState | null = null;
     let inYaml = false;
@@ -176,67 +218,7 @@ export function getRenderableSourceLineIndices(lines: string[]): Set<number> {
     }
 
     return indices;
-}
-
-function getNativeListSourceOccurrenceByComparison(
-    lines: string[],
-    target: ParsedNativeListLine & { index: number },
-    matchIndent: boolean
-): number {
-    let occurrence = -1;
-    let fence: FenceState | null = null;
-    let inYaml = false;
-    let fencedDivDepth = 0;
-    let opaqueBlockEndIndex: number | null = null;
-    let inLineBlock = false;
-    let rawTexEnvironment: string | null = null;
-    let inlineCodeSpanEndIndex: number | null = null;
-
-    for (let index = 0; index <= target.index; index++) {
-        if (inlineCodeSpanEndIndex !== null && index <= inlineCodeSpanEndIndex) {
-            if (index === inlineCodeSpanEndIndex) {
-                inlineCodeSpanEndIndex = null;
-            }
-            continue;
-        }
-        const content = stripBlockQuotePrefix(lines[index]);
-        const state = updateOpaqueBlockState(
-            lines,
-            index,
-            content,
-            {
-                fence,
-                inYaml,
-                fencedDivDepth,
-                opaqueBlockEndIndex,
-                inLineBlock,
-                rawTexEnvironment
-            }
-        );
-        fence = state.fence;
-        inYaml = state.inYaml;
-        fencedDivDepth = state.fencedDivDepth;
-        opaqueBlockEndIndex = state.opaqueBlockEndIndex;
-        inLineBlock = state.inLineBlock;
-        rawTexEnvironment = state.rawTexEnvironment;
-        if (state.isOpaque) {
-            continue;
-        }
-
-        inlineCodeSpanEndIndex = getMultilineBacktickCodeSpanEndIndex(
-            lines,
-            index,
-            content
-        );
-
-        const parsed = parseNativeListLine(lines[index]);
-        if (isSameNativeListItem(parsed, target, matchIndent)) {
-            occurrence++;
-        }
-    }
-
-    return occurrence;
-}
+});
 
 export function getComparableNativeListText(sourceItemText: string): string {
     const protectedCode: string[] = [];
@@ -448,21 +430,13 @@ function updateOpaqueBlockState(
     return { ...baseState, isOpaque: false };
 }
 
-function isSameNativeListItem(
-    parsed: ParsedNativeListLine | null,
-    target: ParsedNativeListLine,
-    matchIndent: boolean = true
-): boolean {
-    return Boolean(parsed &&
-        parsed.kind === target.kind &&
-        (!matchIndent || parsed.indentColumns === target.indentColumns) &&
-        normalizeNativeListText(getComparableNativeListText(parsed.itemText)) ===
-            normalizeNativeListText(getComparableNativeListText(target.itemText)));
-}
-
 function decodeHtmlEntities(text: string): string {
     if (typeof DOMParser === 'undefined') {
         return text;
+    }
+    // Parsing is slow, and only removes leading spaces from text without markup.
+    if (!/[&<\0\r]/.test(text)) {
+        return text.replace(/^[ \t\n\f]+/, '');
     }
 
     const parsed = new DOMParser().parseFromString(text, 'text/html');

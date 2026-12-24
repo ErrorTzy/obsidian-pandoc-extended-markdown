@@ -3,6 +3,7 @@ import { removeStyleDelimiters } from '../../../shared/textStyles/inlineSpans';
 import { parsePandocListMarker } from '../../../shared/utils/pandocListMarkers';
 
 import { getCandidateBlock, getTextWithLineBreaks, removeTrailingFencedDivClosing } from './candidateDom';
+import { addFencedDivContent, closeFencedDiv } from './divContent';
 import { ActiveFencedDiv, SourceOpeningState } from './types';
 
 export interface CapturedListClosing {
@@ -37,18 +38,18 @@ export function processListWithCapturedClosing(
 
     const contentBlock = splitListPrefix(block, list, capture.rootItem);
     const contentText = getTextWithLineBreaks(contentBlock);
-    for (const active of stack) {
-        active.contentLines.push(contentText);
-        active.reference.content = active.contentLines.join('\n').trim();
-    }
+    addFencedDivContent(stack, contentText);
     stack[stack.length - 1].contentElement.appendChild(contentBlock);
-    stack.pop();
+    closeFencedDiv(stack);
     sourceState.lineIndex = closingIndex + 1;
     sourceState.currentOpeningDepth = stack.length;
     return true;
 }
 
 function hasDirectClosing(item: Element): boolean {
+    if (!item.textContent?.includes(':::')) {
+        return false;
+    }
     const clone = item.cloneNode(true) as Element;
     clone.querySelectorAll('ul, ol').forEach(list => list.remove());
     return /(?:^|\n):{3,}[ \t]*(?:\n[ \t]*)*$/.test(getTextWithLineBreaks(clone));
@@ -83,17 +84,17 @@ function endsSubtree(owner: Element, rootItem: Element): boolean {
 }
 
 export function inspectCapturedListClosing(list: Element): CapturedListClosing | null {
+    if (!list.textContent?.includes(':::')) {
+        return null;
+    }
     const owner = Array.from(list.querySelectorAll('li')).find(hasDirectClosing);
     const rootItem = owner ? getRootItem(owner, list) : null;
     // The source closing ends the whole list, not part of an item subtree.
     if (!owner || !rootItem || !endsSubtree(owner, rootItem)) {
         return null;
     }
-    const range = document.createRange();
-    range.setStart(list, 0);
-    range.setEndAfter(owner);
     const prefix = document.createElement('div');
-    prefix.appendChild(range.cloneContents());
+    prefix.appendChild(cloneUntil(list, owner));
     separateBlockText(prefix);
     const text = getTextWithLineBreaks(prefix);
     const closing = text.match(/(?:^|\n)(:{3,})[ \t]*(?:\n[ \t]*)*$/);
@@ -101,6 +102,18 @@ export function inspectCapturedListClosing(list: Element): CapturedListClosing |
         return null;
     }
     return { owner, rootItem, marker: closing[1], signature: comparableWords(text.slice(0, closing.index)) };
+}
+
+/** Shared, because each range has to follow the changes of the document as long as it exists. */
+let listRange: Range | null = null;
+
+function cloneUntil(list: Element, lastItem: Element): DocumentFragment {
+    listRange ??= document.createRange();
+    listRange.setStart(list, 0);
+    listRange.setEndAfter(lastItem);
+    const content = listRange.cloneContents();
+    listRange.selectNodeContents(document.createElement('div'));
+    return content;
 }
 
 export function getRenderedListSignature(element: Element): string {
@@ -141,7 +154,8 @@ function findSourceClosing(capture: CapturedListClosing, state: SourceOpeningSta
     return null;
 }
 
-function comparableWords(text: string): string {
+/** The words of a text without markup, to compare what is rendered with its source. */
+export function comparableWords(text: string): string {
     return (removeStyleDelimiters(text).normalize('NFC').match(/[\p{L}\p{N}_]+/gu) ?? []).join('\n');
 }
 

@@ -4,6 +4,7 @@ import { escapePandocListMarker, parsePandocListMarker } from '../../../shared/u
 import { ListBlockValidator } from '../../../shared/utils/listBlockValidator';
 import { getBlockQuoteDepth, getFenceOpening, isFenceClosing } from '../../../shared/utils/pandocBlockBoundaries';
 import { ReadingModeContext } from '../../pipeline/types';
+import { createLinesCache } from '../../utils/documentCache';
 import { renderMarkdownFragment } from '../../utils/fragmentRenderer';
 import { findNativeListItem } from './sourceDomMatcher';
 import { renderBlockQuoteLeadText, renderNativeListLeadText, renderParagraphText } from './sourceSignature';
@@ -19,6 +20,12 @@ import {
     parseNativeListLine,
     stripBlockQuotePrefix
 } from './sourceLine';
+
+/** Whether the document can have some lines of the source. */
+export type ShownLinesCheck = (startIndex: number, endIndex: number) => boolean;
+
+const INDENTED_CODE = /^[ \t]{4,}/;
+const THEMATIC_BREAK = /^\s*(?:\*\s*){3,}$|^\s*(?:_\s*){3,}$/;
 
 export interface LazyBlockQuoteSourceRegion {
     startIndex: number;
@@ -85,19 +92,17 @@ export async function reconcileLazyBlockQuoteContent(
     context: ReadingModeContext,
     root: HTMLElement,
     isCurrent: () => boolean,
-    invalidLines = ListBlockValidator.validateListBlocks(lines, context.config)
+    invalidLines = ListBlockValidator.validateListBlocks(lines, context.config),
+    isShown: ShownLinesCheck = () => true
 ): Promise<void> {
     await reconcileListQuoteContinuations(lines, context, root, isCurrent);
-    const regions = findLazyBlockQuoteSourceRegions(
-        lines,
-        context.config.enableListsWithoutPrecedingBlankline
-    );
+    const regions = getReconciledRegions(lines, context, isShown);
     // Resolve occurrences against the same DOM snapshot. Earlier replacements
     // must not change the occurrence number for a later repeated paragraph.
     const matches: Array<HTMLElement | null> = [];
-    const paragraphOccurrences = new Map<string, number>();
+    const paragraphs = new QuoteParagraphs(root);
     for (const region of regions) {
-        matches.push(await findSourceQuote(lines, region, context, root, paragraphOccurrences));
+        matches.push(await findSourceQuote(lines, region, context, root, paragraphs));
         if (!isCurrent()) {
             return;
         }
@@ -107,6 +112,9 @@ export async function reconcileLazyBlockQuoteContent(
             return;
         }
         const quote = matches[index];
+        if (!hasReconciledContent(lines, region)) {
+            continue;
+        }
         if (!quote || !isCurrent() || !root.contains(quote)) {
             continue;
         }
@@ -114,12 +122,56 @@ export async function reconcileLazyBlockQuoteContent(
     }
 }
 
+/** Cached, because every change of the rendered content asks for the same quotes again. */
+const getRegionsWithInterruptingLists = createLinesCache(lines =>
+    findLazyBlockQuoteSourceRegions(lines, true));
+const getStrictRegions = createLinesCache(lines =>
+    findLazyBlockQuoteSourceRegions(lines, false));
+
+/**
+ * Get the quotes whose elements are needed: those with content to reconcile, and those before
+ * them, which can have the same text. Rendering all other quotes to find them takes long.
+ */
+function getReconciledRegions(
+    lines: string[],
+    context: ReadingModeContext,
+    isShown: ShownLinesCheck
+): LazyBlockQuoteSourceRegion[] {
+    const getSourceRegions = context.config.enableListsWithoutPrecedingBlankline
+        ? getRegionsWithInterruptingLists
+        : getStrictRegions;
+    const regions = getSourceRegions(lines).filter(({ startIndex, endIndex }) => isShown(startIndex, endIndex));
+    let count = regions.length;
+    while (count > 0 && !hasReconciledContent(lines, regions[count - 1])) {
+        count--;
+    }
+    return regions.slice(0, count);
+}
+
+/** Whether a quote has a lazy line which Obsidian does not show as part of it. */
+function hasReconciledContent(
+    lines: string[],
+    { startIndex, endIndex, depth }: LazyBlockQuoteSourceRegion
+): boolean {
+    for (let index = startIndex + 1; index <= endIndex; index++) {
+        if (getBlockQuoteDepth(lines[index]) >= depth) {
+            continue;
+        }
+        const source = stripBlockQuotePrefix(lines[index]);
+        if (INDENTED_CODE.test(source) || THEMATIC_BREAK.test(source) ||
+            getFenceOpening(lines, index, source)?.character === '~') {
+            return true;
+        }
+    }
+    return false;
+}
+
 async function findSourceQuote(
     lines: string[],
     region: LazyBlockQuoteSourceRegion,
     context: ReadingModeContext,
     root: HTMLElement,
-    paragraphOccurrences: Map<string, number>
+    paragraphs: QuoteParagraphs
 ): Promise<HTMLElement | null> {
     const source = lines[region.startIndex];
     const parsed = parseNativeListLine(source);
@@ -138,16 +190,36 @@ async function findSourceQuote(
     const expectedText = context.app
         ? await renderBlockQuoteLeadText(lines.slice(region.startIndex, region.endIndex + 1).join('\n'), context)
         : getUnrenderedQuoteLeadText(lines, region);
-    if (expectedText === null) {
-        return null;
+    return expectedText === null
+        ? null
+        : paragraphs.takeNext(region.depth, expectedText)?.parentElement ?? null;
+}
+
+/** The paragraphs of all quotes, each of which is taken once for the same text and depth. */
+class QuoteParagraphs {
+    private paragraphs: Map<string, Element[]> | null = null;
+
+    constructor(private readonly root: HTMLElement) {}
+
+    takeNext(depth: number, text: string): Element | undefined {
+        this.paragraphs ??= this.readParagraphs();
+        return this.paragraphs.get(`${depth}:${text}`)?.shift();
     }
-    const occurrenceKey = `${region.depth}:${expectedText}`;
-    const sourceOccurrence = paragraphOccurrences.get(occurrenceKey) ?? 0;
-    paragraphOccurrences.set(occurrenceKey, sourceOccurrence + 1);
-    const matchingParagraphs = Array.from(root.querySelectorAll('blockquote > p'))
-        .filter(paragraph => normalizeNativeListText(paragraph.textContent ?? '') === expectedText &&
-            getQuoteDomDepth(paragraph, root) === region.depth);
-    return matchingParagraphs[sourceOccurrence]?.parentElement ?? null;
+
+    private readParagraphs(): Map<string, Element[]> {
+        const paragraphs = new Map<string, Element[]>();
+        this.root.querySelectorAll('blockquote > p').forEach(paragraph => {
+            const key = `${getQuoteDomDepth(paragraph, this.root)}:` +
+                normalizeNativeListText(paragraph.textContent ?? '');
+            const sameText = paragraphs.get(key);
+            if (sameText) {
+                sameText.push(paragraph);
+            } else {
+                paragraphs.set(key, [paragraph]);
+            }
+        });
+        return paragraphs;
+    }
 }
 
 function getUnrenderedQuoteLeadText(lines: string[], region: LazyBlockQuoteSourceRegion): string {
@@ -212,12 +284,12 @@ async function reconcileQuoteRegion(
             }
             quote.appendChild(getOwnedBlock(pre, next));
             index = endIndex;
-        } else if (pre && /^[ \t]{4,}/.test(source)) {
+        } else if (pre && INDENTED_CODE.test(source)) {
             index = await reconcileIndentedCode(
                 lines, index, region.endIndex, pre, next, quote, context, root,
                 isCurrent, invalidLines
             );
-        } else if (/^\s*(?:\*\s*){3,}$|^\s*(?:_\s*){3,}$/.test(source) &&
+        } else if (THEMATIC_BREAK.test(source) &&
             (next.matches('hr') || next.querySelector(':scope > hr'))) {
             const finalItem = quote.querySelector('ul:last-child > li:last-child, ol:last-child > li:last-child');
             if (!finalItem || !isCurrent() || !root.contains(next)) {

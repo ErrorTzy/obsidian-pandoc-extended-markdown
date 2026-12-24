@@ -6,7 +6,6 @@ import { CSS_CLASSES, ICONS, MESSAGES } from '../../../core/constants';
 
 import { extractCustomLabels } from '../../../shared/extractors/customLabelExtractor';
 import { isCustomLabelListsEnabled } from '../../../shared/types/settingsTypes';
-import { renderContentWithMath } from '../utils/viewInteractions';
 
 import { BasePanelModule } from './BasePanelModule';
 import { PanelItemSpec } from './PanelTypes';
@@ -88,13 +87,7 @@ export class ExampleListPanelModule extends BasePanelModule {
                         onActivate: () => this.copyText(syntax)
                     }
                 ],
-                renderContent: element => renderContentWithMath(
-                    element,
-                    item.content,
-                    this.plugin.app,
-                    this.plugin,
-                    this.currentContext
-                ),
+                ...this.renderMarkdown(item.content),
                 navigationLabel: `Go to example ${item.renderedNumber} in source`,
                 onContentActivate: () => this.navigateToSource(activeView, item.position, item.lineNumber)
             };

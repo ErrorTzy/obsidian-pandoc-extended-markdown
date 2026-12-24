@@ -1,9 +1,12 @@
 import { FencedDivReference } from '../../../shared/types/fencedDivTypes';
+import { BlockContent } from '../../../shared/utils/blockContent';
 
 export interface ActiveFencedDiv {
     contentElement: HTMLElement;
-    contentLines: string[];
+    content: BlockContent;
     reference: FencedDivReference;
+    /** Whether the reference has the content of this div. */
+    isReferenced: boolean;
 }
 
 export interface PreparedFencedDiv {

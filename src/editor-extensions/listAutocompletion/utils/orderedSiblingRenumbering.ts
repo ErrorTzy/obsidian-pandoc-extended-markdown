@@ -1,12 +1,10 @@
 import type { PandocExtendedMarkdownSettings } from '../../../core/settings';
-import {
-    formatOrderedListMarker,
-    parseOrderedListMarker
-} from '../../../shared/utils/orderedListMarkers';
+import { formatOrderedListMarker } from '../../../shared/utils/orderedListMarkers';
 import {
     baseMarkerTypesEqual,
     formatMarkerPrefix,
     parseStandardListChunk,
+    StandardListChunk,
     StandardListMarkerType
 } from './standardListStructure';
 
@@ -16,47 +14,70 @@ export interface OrderedGroupSignature {
     markerType: StandardListMarkerType;
 }
 
+/** A group of siblings, by a line in the list which has them. */
+export interface OrderedGroup extends OrderedGroupSignature {
+    aroundLineIndex: number;
+}
+
 export function renumberOrderedGroup(
     lines: string[],
     aroundLineIndex: number,
     signature: OrderedGroupSignature,
     settings: PandocExtendedMarkdownSettings
 ): void {
-    if (signature.markerType.kind !== 'ordered') {
-        return;
-    }
-
-    const chunk = parseStandardListChunk(lines, aroundLineIndex, settings);
-    const siblings = chunk.nodes.filter(node =>
-        node.depth === signature.depth &&
-        node.parentLineIndex === signature.parentLineIndex &&
-        baseMarkerTypesEqual(node.markerType, signature.markerType)
-    );
-
-    const firstOrdinal = getFirstSiblingOrdinal(lines, siblings);
-
-    siblings.forEach((node, index) => {
-        const parsed = parseOrderedListMarker(lines[node.lineIndex], lines, node.lineIndex);
-        if (!parsed || signature.markerType.kind !== 'ordered') {
-            return;
-        }
-
-        const marker = formatOrderedListMarker(signature.markerType.style, firstOrdinal + index);
-        lines[node.lineIndex] = `${parsed.indent}${formatMarkerPrefix(
-            marker,
-            node.markerType
-        )}${parsed.content}`;
-    });
+    renumberOrderedGroups(lines, [{ ...signature, aroundLineIndex }], settings);
 }
 
-function getFirstSiblingOrdinal(
+/** Renumber groups one after the other, and parse their lists again only if a marker changed. */
+export function renumberOrderedGroups(
     lines: string[],
-    siblings: ReturnType<typeof parseStandardListChunk>['nodes']
-): number {
-    const first = siblings[0];
-    if (!first) {
-        return 1;
+    groups: readonly OrderedGroup[],
+    settings: PandocExtendedMarkdownSettings
+): void {
+    let chunk: StandardListChunk | undefined;
+    const finishedGroups = new Set<string>();
+
+    for (const { aroundLineIndex, ...signature } of groups) {
+        if (signature.markerType.kind !== 'ordered') {
+            continue;
+        }
+        if (!chunk || aroundLineIndex < chunk.startIndex || aroundLineIndex > chunk.endIndex) {
+            chunk = parseStandardListChunk(lines, aroundLineIndex, settings);
+            finishedGroups.clear();
+        }
+
+        const key = `${signature.depth} ${signature.parentLineIndex} ${signature.markerType.style}`;
+        if (!finishedGroups.has(key) && renumberSiblings(lines, chunk, signature)) {
+            chunk = undefined;
+        } else {
+            finishedGroups.add(key);
+        }
+    }
+}
+
+/** Renumber the siblings of one group, and return whether a line changed. */
+function renumberSiblings(
+    lines: string[],
+    chunk: StandardListChunk,
+    { depth, parentLineIndex, markerType }: OrderedGroupSignature
+): boolean {
+    if (markerType.kind !== 'ordered') {
+        return false;
     }
 
-    return parseOrderedListMarker(lines[first.lineIndex], lines, first.lineIndex)?.ordinal ?? 1;
+    const siblings = chunk.nodes.filter(node =>
+        node.depth === depth &&
+        node.parentLineIndex === parentLineIndex &&
+        baseMarkerTypesEqual(node.markerType, markerType)
+    );
+    const firstOrdinal = siblings[0]?.ordinal ?? 1;
+    let hasChanged = false;
+
+    siblings.forEach((node, index) => {
+        const marker = formatOrderedListMarker(markerType.style, firstOrdinal + index);
+        const line = `${node.indent}${formatMarkerPrefix(marker, node.markerType)}${node.content}`;
+        hasChanged ||= line !== lines[node.lineIndex];
+        lines[node.lineIndex] = line;
+    });
+    return hasChanged;
 }

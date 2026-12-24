@@ -775,4 +775,34 @@ describe('fenced div reading mode rendering', () => {
         expect(element.textContent).toContain('::: {.note #note}');
         expect(element.textContent).toContain('@note');
     });
+
+    it('moves a definition list as a whole into the open fenced div', () => {
+        const element = document.createElement('div');
+        element.innerHTML = '<div class="el-p"><p>::: note</p></div>' +
+            '<div class="el-p"><dl class="pem-definition-list"><dt>Term</dt>' +
+            '<dd><p>One</p></dd><dd><ul><li>item</li></ul></dd></dl></div>' +
+            '<div class="el-p"></div><div class="el-p"><p>:::</p></div><p>after</p>';
+        const list = element.querySelector('dl') as HTMLElement;
+        const html = list.outerHTML;
+
+        processFencedDivs(element, docPath, createConfig(), false,
+            '::: note\n\nTerm\n\n:   One\n\n:   - item\n\n:::\n\nafter');
+
+        const content = element.querySelector('.pem-fenced-div-content') as HTMLElement;
+        expect(Array.from(content.children)).toEqual([list]);
+        expect(list.outerHTML).toBe(html);
+        expect(element.lastElementChild?.textContent).toBe('after');
+    });
+
+    it('does not read the content of a note without fences', () => {
+        const element = document.createElement('div');
+        element.innerHTML = '<p>first</p><p>second</p>';
+        const read = jest.spyOn(Node.prototype, 'textContent', 'get');
+
+        processFencedDivs(element, 'no-fences.md', createConfig(), true, 'first\n\nsecond');
+        expect(read).not.toHaveBeenCalled();
+        processFencedDivs(element, 'no-fences.md', createConfig(), true, 'first\n\n::: note');
+        expect(read).toHaveBeenCalled();
+        read.mockRestore();
+    });
 });

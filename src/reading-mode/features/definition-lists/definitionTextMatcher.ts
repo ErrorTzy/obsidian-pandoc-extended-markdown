@@ -5,24 +5,20 @@ import {
     normalizeCandidateText
 } from './definitionSignature';
 
+/** How much longer a text can be than what is shown of it, because of the attributes of spans. */
+export const MAX_ATTRIBUTES_LENGTH = 1000;
+
 // Source/DOM comparison normalizes markup-specific noise but preserves ordering.
-export function matchesDefinitionBlockText(
-    element: HTMLElement,
-    signature: DefinitionDomSignature
-): boolean {
-    const text = normalizeCandidateText(element.textContent ?? '');
-    return signature.termTexts.some(term => text.includes(normalizeCandidateText(term))) ||
-        signature.definitionTexts.some(definition => text.includes(normalizeCandidateText(definition)));
+export function matchesDefinitionMarkerText(text: string, definitionTexts: string[]): boolean {
+    const content = getMarkedText(text);
+    return content !== null &&
+        definitionTexts.some(definition => content === normalizeCandidateText(definition));
 }
 
-export function matchesDefinitionMarkerText(text: string, definitionTexts: string[]): boolean {
+/** Get the text after the marker of a definition, or null if there is none. */
+export function getMarkedText(text: string): string | null {
     const markerMatch = normalizeCandidateText(text).match(/^[:~•]\s*(.*)$/);
-    if (!markerMatch) {
-        return false;
-    }
-
-    const content = normalizeCandidateText(markerMatch[1]);
-    return definitionTexts.some(definition => content === normalizeCandidateText(definition));
+    return markerMatch && normalizeCandidateText(markerMatch[1]);
 }
 
 export function matchesLiteralMarkerTermText(text: string, termTexts: string[]): boolean {
@@ -39,67 +35,51 @@ export function matchesCompleteRawDefinitionText(
     const lines = text.split('\n')
         .map(normalizeCandidateText)
         .filter(line => line.length > 0);
-    return matchRawDefinitionItem(lines, 0, signature.items, 0) === lines.length;
-}
-
-function matchRawDefinitionItem(
-    lines: string[],
-    lineIndex: number,
-    items: DefinitionDomSignature['items'],
-    itemIndex: number
-): number {
-    const item = items[itemIndex];
-    if (!item || lines[lineIndex] !== normalizeCandidateText(item.termText)) {
-        return -1;
+    // Lines after which the definitions so far can end, most likely first. There is hardly ever
+    // more than one, but a list can have thousands of definitions.
+    let ends = [0];
+    for (const { termText, definitionTexts } of signature.items) {
+        const term = normalizeCandidateText(termText);
+        ends = ends.filter(end => lines[end] === term).map(end => end + 1);
+        for (const definitionText of definitionTexts) {
+            const expected = normalizeCandidateText(definitionText);
+            ends = Array.from(new Set(ends.flatMap(end => findDefinitionEnds(lines, end, expected))));
+        }
+        if (ends.length === 0) {
+            return false;
+        }
     }
-    return matchRawDefinitionDescription(
-        lines,
-        lineIndex + 1,
-        items,
-        itemIndex,
-        0
-    );
+    return ends[0] === lines.length;
 }
 
-function matchRawDefinitionDescription(
-    lines: string[],
-    markerLine: number,
-    items: DefinitionDomSignature['items'],
-    itemIndex: number,
-    definitionIndex: number
-): number {
-    const item = items[itemIndex];
-    const expected = item?.definitionTexts[definitionIndex];
+/** Find the lines after which a definition can end which starts with a marker. */
+function findDefinitionEnds(lines: string[], markerLine: number, expected: string): number[] {
     const marker = lines[markerLine]?.match(/^[:~•]\s*(.*)$/);
-    if (expected === undefined || !marker) {
-        return -1;
+    if (!marker) {
+        return [];
     }
-
-    for (let end = markerLine + 1; end <= lines.length; end++) {
-        const content = normalizeCandidateText([
-            marker[1],
-            ...lines.slice(markerLine + 1, end).map(getRenderedBlockContent)
-        ].join(' '));
-        if (content !== normalizeCandidateText(expected)) {
-            continue;
+    const ends: number[] = [];
+    const expectedLength = getComparableLength(expected);
+    let content = marker[1];
+    let length = getComparableLength(content);
+    let end = markerLine + 1;
+    while (length <= expectedLength + (content.includes('{') ? MAX_ATTRIBUTES_LENGTH : 0)) {
+        if (normalizeCandidateText(content) === expected) {
+            ends.push(end);
         }
-
-        const next = definitionIndex + 1 < item.definitionTexts.length
-            ? matchRawDefinitionDescription(
-                lines,
-                end,
-                items,
-                itemIndex,
-                definitionIndex + 1
-            )
-            : itemIndex + 1 < items.length
-                ? matchRawDefinitionItem(lines, end, items, itemIndex + 1)
-                : end;
-        if (next >= 0) {
-            return next;
+        if (end >= lines.length) {
+            break;
         }
+        const next = getRenderedBlockContent(lines[end++]);
+        content += ` ${next}`;
+        length += getComparableLength(next);
     }
-    return -1;
+    return ends;
+}
+
+/** Count what is always shown of a text, unless it is in the attributes of a span. */
+export function getComparableLength(text: string): number {
+    return text.replace(/[\s[\]]+/g, '').length;
 }
 
 export function matchesRawDefinitionParagraphText(

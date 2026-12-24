@@ -4,46 +4,55 @@ import { CSS_CLASSES } from '../../../core/constants';
 import { getSectionInfo } from '../../../shared/types/obsidian-extended';
 import { ProcessorConfig } from '../../../shared/types/processorConfig';
 
-import { ReadingModeRenderer, RenderContext } from '../extended-lists/lineRenderer';
+import { RenderContext } from '../extended-lists/lineRenderer';
 import { ReadingModeContext } from '../../pipeline/types';
+import { getDocumentLines, getFootnoteLines } from '../../utils/documentAnalysis';
 import { createDocumentCache } from '../../utils/documentCache';
+import { PreviewSections } from '../../utils/previewSections';
 import {
-    containsCompleteDefinitionBlockCandidateText,
+    type DefinitionBlockLists,
+    HostDefinitionLists,
+    SourceDefinitionLists
+} from './definitionBlockLists';
+import {
     extractDroppedDefinitionTerm,
+    findLazyDefinitionCandidates,
     getDefinitionListBlockCandidate,
-    getDefinitionListBlockCandidates,
     getDefinitionLists,
+    getSingleDefinitionList,
     isCanonicalDefinitionBlockCandidate
 } from './definitionCandidateMatcher';
 import {
     type DefinitionDomSignature,
-    getDefinitionDomSignature,
-    getDefinitionListSequence
+    normalizeCandidateText
 } from './definitionSignature';
+import { ElementTexts } from './elementTexts';
+import { markLastList } from './emptiedSections';
 import {
-    getTextFromNodes,
-    matchesCompleteRawDefinitionText
-} from './definitionTextMatcher';
-import { renderDefinitionBlockWithHost } from './hostRenderer';
-import {
-    type DefinitionBlockRenderer,
+    canReplaceLazyContainerDefinition,
     normalizeInactiveLazyDefinitions,
     replaceLazyContainerDefinition,
     restoreInactiveLazyDefinitions
 } from './inactiveLazyDefinitionNormalizer';
 import { reconcileNativeListDefinition } from './nativeListReconciler';
+import { RenderedDefinitions } from './renderedDefinitions';
+import { rememberInsertedList, selectShownBlocks } from './shownDefinitionBlocks';
 import {
     findPandocDefinitionListBlocks,
     isStandalonePandocDefinitionList,
     PandocDefinitionListBlock
 } from './sourceParser';
-import {
-    renderPandocDefinitionListBlock
-} from './sourceRenderer';
+
+/** Text which is shown as it is, unlike formatting, math, and dashes. */
+const PLAIN_TEXT = /^[\p{L}\p{N} ]+$/u;
 
 interface DefinitionBlockSets {
     readonly active: readonly Readonly<PandocDefinitionListBlock>[];
     readonly inactiveLazy: readonly Readonly<PandocDefinitionListBlock>[];
+    /** Blocks in footnotes, which are shown elsewhere than their source. */
+    readonly inFootnotes: ReadonlySet<PandocDefinitionListBlock>;
+    /** Whether the element shows nothing else than the active blocks. */
+    readonly isStandalone: boolean;
 }
 
 // Public orchestration: prefer source-backed reconstruction when source is available.
@@ -67,19 +76,76 @@ export async function normalizeExistingDefinitionListsWithHost(
     fullSourceText: string,
     isCurrent: () => boolean = () => true
 ): Promise<void> {
-    const blocks = getDefinitionBlockSets(fullSourceText, context.config);
-    const rendered = await renderDefinitionBlocksWithHost(blocks, context, isCurrent);
-    if (!rendered || !isCurrent()) {
-        return;
-    }
+    const root = getReplacementRoot(element);
+    const preview = PreviewSections.read(context.app, root);
+    // The file can be older than an open note, and then has other lines than its sections.
+    const sourceText = preview?.text ?? fullSourceText;
+    context.fullSource = sourceText;
+    const blocks = getDefinitionBlockSets(sourceText, context.config);
+    const usedCandidates = new Set<HTMLElement>();
+    const shownBlocks = preview
+        ? {
+            ...blocks,
+            inactiveLazy: blocks.inactiveLazy.filter(block => blocks.inFootnotes.has(block) ||
+                preview.find(block.startLine, block.endLine).elements.length > 0),
+            active: selectShownBlocks(blocks.active, blocks.inFootnotes, preview, usedCandidates)
+        }
+        : selectMentionedBlocks(blocks, root);
+    const lists = new HostDefinitionLists(context);
+    let required = [...shownBlocks.inactiveLazy, ...shownBlocks.active]
+        .filter(block => !HostDefinitionLists.hasSignature(block));
 
-    normalizePreparedDefinitionLists(
-        getReplacementRoot(element),
-        fullSourceText,
-        true,
-        blocks,
-        block => rendered.get(block) as HTMLElement
-    );
+    do {
+        if (!isCurrent() || !await lists.render(required) || !isCurrent()) {
+            return;
+        }
+        normalizePreparedDefinitionLists(
+            root,
+            sourceText,
+            preview,
+            shownBlocks,
+            lists,
+            new Set(usedCandidates)
+        );
+        if (preview) {
+            markLastList(preview);
+            preview.measureChanged();
+        }
+        required = lists.takeMissing();
+    } while (required.length > 0);
+}
+
+/** Show the source of all lists again, for a note which does not have any anymore. */
+export function removeDefinitionLists(root: HTMLElement, app: unknown): void {
+    const preview = PreviewSections.read(app, root);
+    if (preview) {
+        selectShownBlocks([], new Set(), preview, new Set());
+        preview.measureChanged();
+    }
+}
+
+/**
+ * Leave out blocks whose terms an element does not have. It can be an embed with the whole note,
+ * but also a table cell, for which rendering all lists of the note would take far too long.
+ */
+function selectMentionedBlocks(blocks: DefinitionBlockSets, root: HTMLElement): DefinitionBlockSets {
+    const text = normalizeCandidateText(root.textContent ?? '');
+    const isMentioned = ({ termTexts }: PandocDefinitionListBlock): boolean =>
+        termTexts.every(term => !PLAIN_TEXT.test(term) ||
+            text.includes(normalizeCandidateText(term)));
+    const active = blocks.active.filter(isMentioned);
+    return {
+        ...blocks,
+        active,
+        inactiveLazy: blocks.inactiveLazy.filter(isMentioned),
+        isStandalone: blocks.isStandalone && active.length === blocks.active.length
+    };
+}
+
+/** Whether a note has a definition list, or one which other settings would make. */
+export function hasDefinitionLists(sourceText: string, config: ProcessorConfig): boolean {
+    const { active, inactiveLazy } = getDefinitionBlockSets(sourceText, config);
+    return active.length > 0 || inactiveLazy.length > 0;
 }
 
 function normalizeDefinitionListsFromSource(
@@ -95,92 +161,88 @@ function normalizeDefinitionListsFromSource(
         return false;
     }
 
-    const replacement = getReplacementRoot(element);
     const blocks = getDefinitionBlockSets(sourceText, config);
-    const renderer = new ReadingModeRenderer();
-    const effectiveRenderContext = renderContext ?? {
-        strictLineBreaks: config.strictLineBreaks
-    };
-    const renderBlock: DefinitionBlockRenderer = block =>
-        renderPandocDefinitionListBlock(
-            block,
-            effectiveRenderContext,
-            (target, content, context) => renderer.appendContent(target, content, context)
-        );
     normalizePreparedDefinitionLists(
-        replacement,
+        getReplacementRoot(element),
         sourceText,
-        Boolean(fullSourceText),
-        blocks,
-        renderBlock
+        null,
+        { ...blocks, isStandalone: blocks.isStandalone && Boolean(fullSourceText) },
+        new SourceDefinitionLists(renderContext ?? { strictLineBreaks: config.strictLineBreaks }),
+        new Set()
     );
     return true;
 }
 
 function normalizePreparedDefinitionLists(
-    replacement: HTMLElement,
+    root: HTMLElement,
     sourceText: string,
-    hasFullSource: boolean,
+    preview: PreviewSections | null,
     blocks: DefinitionBlockSets,
-    renderBlock: DefinitionBlockRenderer
+    lists: DefinitionBlockLists,
+    usedCandidates: Set<HTMLElement>
 ): void {
-    const usedCandidates = new Set<HTMLElement>();
-    restoreInactiveLazyDefinitions(replacement, sourceText, blocks.inactiveLazy);
-    normalizeInactiveLazyDefinitions(
-        replacement,
-        blocks.inactiveLazy,
-        renderBlock,
-        usedCandidates
-    );
-    if (blocks.active.length === 0) {
+    restoreInactiveLazyDefinitions(root, sourceText, blocks.inactiveLazy);
+    const texts = new ElementTexts(root);
+    normalizeInactiveLazyDefinitions(root, blocks.inactiveLazy, lists, usedCandidates, texts);
+
+    if (blocks.isStandalone && !preview) {
+        replaceWithDefinitionLists(root, blocks.active, lists);
         return;
     }
-
-    if (
-        hasFullSource &&
-        isStandalonePandocDefinitionList(sourceText, blocks.active) &&
-        blocks.active.every(block => !block.joinsLazyContainer)
-    ) {
-        const rendered = blocks.active.map(renderBlock);
-        replacement.replaceChildren(...rendered);
-        return;
-    }
-
+    const rendered = new RenderedDefinitions(root, preview, blocks.isStandalone);
     blocks.active.forEach(block => {
-        const rendered = [renderBlock(block)];
-        replaceDefinitionListContent(replacement, rendered, block, usedCandidates);
+        const list = replaceDefinitionListContent(
+            root, block, lists, usedCandidates, rendered, texts);
+        if (list) {
+            rendered.handleInsertion(list);
+        }
     });
 }
 
+/** Show nothing but the lists of some blocks, unless that is so already. */
+function replaceWithDefinitionLists(
+    root: HTMLElement,
+    blocks: DefinitionBlockSets['active'],
+    lists: DefinitionBlockLists
+): void {
+    const children = Array.from(root.children) as HTMLElement[];
+    if (children.length === blocks.length && children.every((child, index) =>
+        child.matches(`dl.${CSS_CLASSES.DEFINITION_LIST}`) &&
+        isCanonicalDefinitionBlockCandidate([child], lists.getSignature(blocks[index])))) {
+        return;
+    }
+    const replacements = blocks.map(block => lists.takeList(block));
+    if (replacements.every((list): list is HTMLElement => list !== null)) {
+        root.replaceChildren(...replacements);
+    }
+}
+
 /** Cached, because every change of the rendered content asks for the same blocks again. */
-const getDefinitionBlockSets = createDocumentCache((sourceText, config): DefinitionBlockSets => ({
-    active: findPandocDefinitionListBlocks(sourceText, config),
-    inactiveLazy: config.enableListsWithoutPrecedingBlankline
+const getDefinitionBlockSets = createDocumentCache((sourceText, config): DefinitionBlockSets => {
+    const active = findPandocDefinitionListBlocks(sourceText, config);
+    const inactiveLazy = config.enableListsWithoutPrecedingBlankline
         ? findPandocDefinitionListBlocks(sourceText, {
             enableListsWithoutPrecedingBlankline: false
         }).filter(block => block.joinsLazyContainer)
-        : []
-}));
+        : [];
+    return {
+        active,
+        inactiveLazy,
+        inFootnotes: findBlocksInFootnotes(sourceText, [...active, ...inactiveLazy]),
+        isStandalone: isStandalonePandocDefinitionList(sourceText, active) &&
+            active.every(block => !block.joinsLazyContainer)
+    };
+});
 
-async function renderDefinitionBlocksWithHost(
-    blocks: DefinitionBlockSets,
-    context: ReadingModeContext,
-    isCurrent: () => boolean
-): Promise<Map<PandocDefinitionListBlock, HTMLElement> | null> {
-    const sourceBlocks = [...blocks.inactiveLazy, ...blocks.active];
-    if (!isCurrent()) {
-        return null;
+function findBlocksInFootnotes(
+    sourceText: string,
+    blocks: readonly PandocDefinitionListBlock[]
+): Set<PandocDefinitionListBlock> {
+    if (blocks.length === 0) {
+        return new Set();
     }
-    const lists = await Promise.all(sourceBlocks.map(block =>
-        renderDefinitionBlockWithHost(block, context)
-    ));
-    if (!isCurrent() || lists.some(list => list === null)) {
-        return null;
-    }
-    return new Map(sourceBlocks.map((block, index) => [
-        block,
-        lists[index] as HTMLElement
-    ]));
+    const footnoteLines = getFootnoteLines(getDocumentLines(sourceText));
+    return new Set(blocks.filter(({ startLine }) => footnoteLines.has(startLine)));
 }
 
 // DOM-only compatibility path used when the host cannot provide source text.
@@ -246,135 +308,102 @@ function getMarkdownSection(element: HTMLElement): HTMLElement | null {
     return element.closest('.markdown-preview-section');
 }
 
-// Source-backed active definition-list replacement.
+// Source-backed active definition-list replacement. Returns the list if it was inserted.
 function replaceDefinitionListContent(
     root: HTMLElement,
-    replacementNodes: Node[],
     block: PandocDefinitionListBlock,
-    usedCandidates: Set<HTMLElement>
-): void {
-    const signature = getDefinitionDomSignature(replacementNodes, block);
+    lists: DefinitionBlockLists,
+    usedCandidates: Set<HTMLElement>,
+    rendered: RenderedDefinitions,
+    texts: ElementTexts
+): HTMLElement | null {
+    const signature = lists.getSignature(block);
     if (block.nativeListParentIndex !== undefined) {
-        replaceNativeListDefinition(
-            root,
-            replacementNodes,
-            block.nativeListParentIndex,
-            signature,
-            usedCandidates
-        );
-        markInsertedDefinitionCandidates(root, replacementNodes, usedCandidates);
-        return;
+        return replaceNativeListDefinition(root, block, lists, signature, usedCandidates, texts);
     }
 
-    const candidates = getDefinitionListBlockCandidates(
-        root,
-        block,
-        usedCandidates,
-        signature
-    );
+    const candidates = block.joinsLazyContainer
+        ? findLazyDefinitionCandidates(root, block, usedCandidates, signature, texts)
+        : rendered.find(block, usedCandidates, signature);
     if (candidates.length === 0) {
-        return;
+        return null;
     }
 
-    if (!block.joinsLazyContainer &&
-        !containsCompleteDefinitionBlockCandidateText(candidates, signature)) {
-        return;
-    }
-
-    if (block.joinsLazyContainer && replaceLazyContainerDefinition(
-        candidates,
-        replacementNodes,
-        block,
-        signature,
-        usedCandidates
-    )) {
-        markInsertedDefinitionCandidates(root, replacementNodes, usedCandidates);
-        return;
-    }
-
-    if (isCanonicalDefinitionBlockCandidate(candidates, signature)) {
-        candidates.forEach(candidate => usedCandidates.add(candidate));
-        return;
-    }
-
-    if (candidates[0] === root) {
-        candidates.forEach(candidate => usedCandidates.add(candidate));
-        root.replaceChildren(...replacementNodes);
-        markInsertedDefinitionCandidates(root, replacementNodes, usedCandidates);
-        return;
-    }
-
-    const [firstCandidate, ...extraCandidates] = candidates;
     candidates.forEach(candidate => usedCandidates.add(candidate));
-    replaceDefinitionListCandidate(firstCandidate, replacementNodes);
-    extraCandidates.forEach(candidate => candidate.remove());
-    markInsertedDefinitionCandidates(root, replacementNodes, usedCandidates);
+    const replacesLazyContainer = block.joinsLazyContainer &&
+        canReplaceLazyContainerDefinition(candidates, signature);
+    const [firstCandidate, ...extraCandidates] = candidates;
+    if (!replacesLazyContainer && isCanonicalDefinitionBlockCandidate([firstCandidate], signature)) {
+        const shownList = getSingleDefinitionList(firstCandidate);
+        if (shownList && extraCandidates.length > 0) {
+            rendered.remove(extraCandidates, shownList);
+            rememberInsertedList(shownList, block);
+        }
+        return null;
+    }
+
+    const list = lists.takeList(block);
+    if (!list) {
+        return null;
+    }
+    let original: Node[] = [];
+    if (replacesLazyContainer) {
+        replaceLazyContainerDefinition(candidates, list, block);
+    } else if (firstCandidate === root) {
+        root.replaceChildren(list);
+    } else {
+        original = Array.from(getLayoutWrapper(firstCandidate)?.childNodes ?? candidates);
+        replaceDefinitionListCandidate(firstCandidate, [list]);
+        rendered.remove(extraCandidates, list);
+    }
+    markInsertedList(root, list, block, usedCandidates, original);
+    return list;
 }
 
-function markInsertedDefinitionCandidates(
+function markInsertedList(
     root: HTMLElement,
-    replacementNodes: Node[],
-    usedCandidates: Set<HTMLElement>
+    list: HTMLElement,
+    block: PandocDefinitionListBlock,
+    usedCandidates: Set<HTMLElement>,
+    original?: Node[]
 ): void {
-    replacementNodes.forEach(node => {
-        if (isHtmlElement(node) && root.contains(node)) {
-            usedCandidates.add(getDefinitionListBlockCandidate(node, root));
-        }
-    });
+    if (root.contains(list)) {
+        rememberInsertedList(list, block, original);
+        usedCandidates.add(getDefinitionListBlockCandidate(list, root));
+    }
 }
 
 function replaceNativeListDefinition(
     root: HTMLElement,
-    replacementNodes: Node[],
-    sourceLine: number,
+    block: PandocDefinitionListBlock,
+    lists: DefinitionBlockLists,
     signature: DefinitionDomSignature,
-    usedCandidates: Set<HTMLElement>
-): void {
-    const list = replacementNodes.length === 1 &&
-        isHtmlElement(replacementNodes[0]) &&
-        replacementNodes[0].matches(`dl.${CSS_CLASSES.DEFINITION_LIST}`)
-        ? replacementNodes[0]
-        : null;
-    if (!list) {
-        return;
-    }
-    reconcileNativeListDefinition({
-        root,
-        replacement: list,
-        sourceLine,
+    usedCandidates: Set<HTMLElement>,
+    texts: ElementTexts
+): HTMLElement | null {
+    const insertedList = reconcileNativeListDefinition({
+        takeReplacement: () => lists.takeList(block),
+        sourceLine: block.nativeListParentIndex as number,
         usedCandidates,
-        getTextWithLineBreaks: getTextFromNodes,
-        matchesCanonicalList: candidate =>
-            getDefinitionListSequence(candidate).join('\n') === signature.sequence.join('\n'),
-        matchesRawDefinition: text =>
-            matchesCompleteRawDefinitionText(text, signature)
+        signature,
+        texts
     });
+    if (insertedList) {
+        markInsertedList(root, insertedList, block, usedCandidates);
+    }
+    return insertedList;
 }
-
 
 function replaceDefinitionListCandidate(candidate: HTMLElement, replacementNodes: Node[]): void {
-    if (candidate.classList.contains('el-p')) {
-        candidate.replaceChildren(...replacementNodes);
-        return;
+    const wrapper = getLayoutWrapper(candidate);
+    if (wrapper) {
+        wrapper.replaceChildren(...replacementNodes);
+    } else if (candidate.parentNode) {
+        candidate.replaceWith(...replacementNodes);
     }
-
-    firstLayoutWrapper(candidate)?.replaceChildren(...replacementNodes);
-    if (!candidate.parentNode) {
-        return;
-    }
-
-    candidate.replaceWith(...replacementNodes);
 }
 
-function firstLayoutWrapper(candidate: HTMLElement): HTMLElement | null {
-    const parent = candidate.parentElement;
-    if (!parent?.classList.contains('el-p')) {
-        return null;
-    }
-
-    return parent;
-}
-
-function isHtmlElement(node: Node): node is HTMLElement {
-    return node.instanceOf(HTMLElement);
+function getLayoutWrapper(candidate: HTMLElement): HTMLElement | null {
+    return [candidate, candidate.parentElement]
+        .find(element => element?.classList.contains('el-p')) ?? null;
 }

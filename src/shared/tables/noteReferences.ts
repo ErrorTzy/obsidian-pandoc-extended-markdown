@@ -1,3 +1,4 @@
+import { BracketReader } from './bracketReader';
 import { readInlineChunk } from './inlineChunks';
 
 const NOTE_REFERENCE = /^\[\^([^\s^[\]]+)\](?!:)/;
@@ -38,8 +39,9 @@ function findNoteReferences(source: string, noteLabels: ReadonlySet<string>): No
     if (!source.includes('[^') && !source.includes('^[')) {
         return references;
     }
+    const brackets = new BracketReader(source);
     for (let start = findPossibleStart(source, 0); start !== -1;) {
-        const reference = readNoteReference(source, start, noteLabels);
+        const reference = readNoteReference(source, start, noteLabels, brackets);
         if (reference) {
             references.push(reference);
         }
@@ -57,7 +59,8 @@ function findPossibleStart(source: string, offset: number): number {
 function readNoteReference(
     source: string,
     start: number,
-    noteLabels: ReadonlySet<string>
+    noteLabels: ReadonlySet<string>,
+    brackets: BracketReader
 ): NoteReference | null {
     const label = source[start] === '['
         ? source.slice(start).match(NOTE_REFERENCE)?.[1]
@@ -65,19 +68,6 @@ function readNoteReference(
     if (label !== undefined && noteLabels.has(label)) {
         return { label, start, end: start + `[^${label}]`.length };
     }
-    const end = source.startsWith('^[', start) ? getInlineNoteEnd(source, start + 1) : null;
+    const end = source.startsWith('^[', start) ? brackets.getBracketEnd(start + 1) : null;
     return end === null ? null : { label: null, start, end };
-}
-
-function getInlineNoteEnd(source: string, openingBracket: number): number | null {
-    let depth = 0;
-    for (let offset = openingBracket; offset < source.length;) {
-        if (source[offset] === '[') {
-            depth++;
-        } else if (source[offset] === ']' && --depth === 0) {
-            return offset + 1;
-        }
-        offset = readInlineChunk(source, offset)?.end ?? offset + 1;
-    }
-    return null;
 }

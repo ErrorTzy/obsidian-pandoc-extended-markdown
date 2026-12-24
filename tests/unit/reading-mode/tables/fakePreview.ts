@@ -31,6 +31,9 @@ export class FakePreview extends Component {
     readonly app: App;
     /** How often Obsidian had to go through its sections to find one. */
     searches = 0;
+    /** Sections which Obsidian was asked to measure again. */
+    readonly outdatedSections = new Set<HTMLElement>();
+    renderRequests = 0;
     settings: Partial<PandocExtendedMarkdownSettings> = {};
     private sections: FakeSection[] = [];
     private renderChildren: MarkdownRenderChild[] = [];
@@ -38,13 +41,21 @@ export class FakePreview extends Component {
 
     constructor(
         /** Whether the renderer has the properties which are not part of the public API. */
-        private readonly exposesSections = true
+        private readonly exposesSections = true,
+        /** Whether another note shows this one, so that it has no view of its own. */
+        isEmbedded = false
     ) {
         super();
         this.container.className = 'markdown-preview-sizer markdown-preview-section';
         const containerEl = document.createElement('div');
         containerEl.append(this.container);
-        const view = { file: this.file, previewMode: { containerEl, renderer: this.createRenderer() } };
+        const renderer = this.createRenderer();
+        const view = isEmbedded
+            ? { file: { path: 'host.md' }, _children: [{ _children: [{ renderer }] }] }
+            : { file: this.file, previewMode: { containerEl, renderer } };
+        if (isEmbedded) {
+            containerEl.className = 'markdown-embed';
+        }
         this.app = createApp([{ view }]);
         this.load();
     }
@@ -89,9 +100,15 @@ export class FakePreview extends Component {
         }
         const getText = (): string => this.text;
         const getSections = (): object[] => this.sections.map(({ element, lineStart, lineEnd }) =>
-            ({ el: element, start: { line: lineStart }, end: { line: lineEnd } }));
+            ({
+                el: element,
+                start: { line: lineStart },
+                end: { line: lineEnd },
+                resetCompute: () => this.outdatedSections.add(element)
+            }));
         return {
             onRendered,
+            queueRender: () => this.renderRequests++,
             sizerEl: this.container,
             get lastText() {
                 return getText();
@@ -104,6 +121,7 @@ export class FakePreview extends Component {
 
     private unloadRemovedChildren(): void {
         const isRemoved = ({ containerEl }: MarkdownRenderChild) =>
+            containerEl !== this.container &&
             !this.sections.some(({ element }) => element.contains(containerEl));
         const removed = this.renderChildren.filter(isRemoved);
         this.renderChildren = this.renderChildren.filter(child => !isRemoved(child));

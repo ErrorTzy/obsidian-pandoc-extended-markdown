@@ -150,14 +150,13 @@ function processTextNode(node: Node, container: HTMLElement, placeholderContext?
 }
 
 function processReferencesInText(text: string, container: HTMLElement, placeholderContext?: PlaceholderContext): void {
-    const refPattern = ListPatterns.CUSTOM_LABEL_REFERENCE;
     let lastIndex = 0;
-    let match;
-    
-    while ((match = refPattern.exec(text)) !== null) {
+
+    for (const match of ListPatterns.findCustomLabelReferences(text)) {
+        const matchIndex = match.index ?? 0;
         // Add text before the match using safe methods
-        if (match.index > lastIndex) {
-            container.appendChild(document.createTextNode(text.substring(lastIndex, match.index)));
+        if (matchIndex > lastIndex) {
+            container.appendChild(document.createTextNode(text.substring(lastIndex, matchIndex)));
         }
         
         // Create reference span
@@ -175,7 +174,7 @@ function processReferencesInText(text: string, container: HTMLElement, placehold
             container.appendChild(refSpan);
         }
         
-        lastIndex = refPattern.lastIndex;
+        lastIndex = matchIndex + match[0].length;
     }
     
     // Add remaining text using safe methods

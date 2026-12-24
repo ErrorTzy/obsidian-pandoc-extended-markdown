@@ -22,6 +22,7 @@ interface ParsedOrderedMarker {
 
 const UNORDERED_LIST_MARKER = /^([ \t]*)([-+*])(?:([ \t]+)|$)/;
 const ORDERED_LIST_MARKER = /^([ \t]*)(\((?:@[A-Za-z0-9_-]*|#|[A-Za-z0-9]+)\)|(?:@[A-Za-z0-9_-]*|#|[A-Za-z0-9]+)[.)])([ \t]+|$)/;
+const THEMATIC_BREAK = /^[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const DEFINITION_LIST_MARKER = /^([ \t]*)[:~]([ \t]+|$)/;
 const PANDOC_ROMAN_NUMERAL = /^(M*)(CM)?(D)?(CD)?(C*)(XC)?(L)?(XL)?(X*)(IX)?(V)?(IV)?(I*)$/;
 const AMBIGUOUS_UPPER_ROMAN_VALUES = new Set([1, 5, 10, 50, 100, 500, 1000]);
@@ -63,9 +64,7 @@ export function getPandocContainerContent(line: string): string {
 }
 
 export function isPandocThematicBreak(content: string): boolean {
-    const compact = content.replace(/^[ \t]+|[ \t]+$/g, '').replace(/[ \t]/g, '');
-    return compact.length >= 3 &&
-        (/^\*+$/.test(compact) || /^-+$/.test(compact) || /^_+$/.test(compact));
+    return THEMATIC_BREAK.test(content);
 }
 
 function parseUnorderedMarker(
@@ -167,15 +166,23 @@ function createMarker(
 
 function splitContainerPrefix(line: string): { content: string; offset: number } {
     let offset = 0;
-    let remaining = line;
-    while (true) {
-        const match = remaining.match(/^ {0,3}>[ \t]?/);
-        if (!match) {
-            return { content: remaining, offset };
-        }
-        offset += match[0].length;
-        remaining = remaining.slice(match[0].length);
+    for (let end = getQuoteMarkerEnd(line, 0); end >= 0; end = getQuoteMarkerEnd(line, end)) {
+        offset = end;
     }
+    return { content: offset === 0 ? line : line.slice(offset), offset };
+}
+
+/** Get the offset after a quote marker, with the space on both sides of it, or -1. */
+export function getQuoteMarkerEnd(line: string, start: number): number {
+    let offset = start;
+    while (offset < start + 3 && line[offset] === ' ') {
+        offset++;
+    }
+    if (line[offset] !== '>') {
+        return -1;
+    }
+    offset++;
+    return line[offset] === ' ' || line[offset] === '\t' ? offset + 1 : offset;
 }
 
 function hasValidOrderedMarkerSpacing(marker: string, spacing: string): boolean {

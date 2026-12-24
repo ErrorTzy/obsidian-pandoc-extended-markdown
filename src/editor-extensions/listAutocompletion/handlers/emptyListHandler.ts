@@ -6,13 +6,11 @@ import { EmptyListHandlingConfig } from '../types';
 
 // Utils
 import { isEmptyListItem } from '../../../shared/utils/listHelpers';
-import {
-    formatOrderedListMarker,
-    parseOrderedListMarker
-} from '../../../shared/utils/orderedListMarkers';
+import { formatOrderedListMarker } from '../../../shared/utils/orderedListMarkers';
 import { renumberOrderedGroup } from '../utils/orderedSiblingRenumbering';
 import {
     findNearestNodeAtDepth,
+    findNodeAtLine,
     findTargetParentLineIndex,
     formatMarkerPrefix,
     formatNonOrderedMarker,
@@ -23,7 +21,9 @@ import {
     removeIndentLevel,
     resolveListOwnerAtLine,
     resolveMarkerTypeForDepth,
-    StandardListMarkerType
+    StandardListChunk,
+    StandardListMarkerType,
+    StandardListNode
 } from '../utils/standardListStructure';
 import {
     isEnabledStandardListLine,
@@ -120,7 +120,7 @@ function handleStandardEmptyListItem(config: EmptyListHandlingConfig): boolean {
     }
 
     const targetDepth = owner.depth - 1;
-    const explicitParent = chunk.nodes.find(node => node.lineIndex === owner.parentLineIndex) ?? null;
+    const explicitParent = findNodeAtLine(chunk, owner.parentLineIndex);
     const targetIndent = explicitParent?.indent ??
         findNearestNodeAtDepth(chunk, owner.lineIndex, targetDepth)?.indent ??
         removeIndentLevel(owner.indent);
@@ -139,8 +139,7 @@ function handleStandardEmptyListItem(config: EmptyListHandlingConfig): boolean {
     const marker = targetMarkerType.kind !== 'ordered'
         ? formatNonOrderedMarker(targetMarkerType)
         : formatEmptyReturnOrderedMarker(
-            lines,
-            owner.lineIndex,
+            owner,
             chunk,
             targetDepth,
             targetParentLineIndex,
@@ -180,25 +179,23 @@ function handleStandardEmptyListItem(config: EmptyListHandlingConfig): boolean {
 }
 
 function formatEmptyReturnOrderedMarker(
-    lines: string[],
-    ownerLineIndex: number,
-    chunk: NonNullable<ReturnType<typeof resolveListOwnerAtLine>>['chunk'],
+    owner: StandardListNode,
+    chunk: StandardListChunk,
     targetDepth: number,
     targetParentLineIndex: number | null,
     markerType: Extract<StandardListMarkerType, { kind: 'ordered' }>,
     settings: EmptyListHandlingConfig['settings']
 ): string {
-    const currentOrdered = parseOrderedListMarker(lines[ownerLineIndex], lines, ownerLineIndex);
     const previousOrdinal = getPreviousSiblingOrdinal(
         chunk,
-        ownerLineIndex,
+        owner.lineIndex,
         targetDepth,
         markerType,
         targetParentLineIndex
     );
-    const ordinal = settings.autoRenumberLists || !currentOrdered
+    const ordinal = settings.autoRenumberLists || owner.ordinal === null
         ? (previousOrdinal ?? 0) + 1
-        : currentOrdered.ordinal;
+        : owner.ordinal;
 
     return formatOrderedListMarker(markerType.style, ordinal);
 }

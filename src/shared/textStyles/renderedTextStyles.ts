@@ -5,6 +5,7 @@ import type { SpanStyle, TextStyle } from './textStyles';
 
 import { CSS_CLASSES } from '../../core/constants';
 
+import { changeManyNodes } from '../utils/documentChanges';
 import { findRenderedStyledSpans } from './inlineSpans';
 import { createStyleElements } from './styleElements';
 import { mayContainStyledAttributes, mayContainStyledText } from './textStyles';
@@ -81,12 +82,14 @@ export function styleRenderedContent(
     if (styled.length === 0) {
         return;
     }
-    splitAtDelimiters(styled);
     // The browser updates every range whenever the document changes, so there is only one.
     let range: Range | undefined;
     const getRange = (): Range => range ??= document.createRange();
-    // Spans are in the order of their start, so that inner ones are now styled first.
-    styled.reverse().forEach(span => styleSpan(span, getRange));
+    changeManyNodes(element, styled.length, () => {
+        splitAtDelimiters(styled);
+        // Spans are in the order of their start, so that inner ones are now styled first.
+        styled.reverse().forEach(span => styleSpan(span, getRange));
+    });
 }
 
 /** A link with attributes has no brackets, as in the text `Page{.smallcaps}`. */

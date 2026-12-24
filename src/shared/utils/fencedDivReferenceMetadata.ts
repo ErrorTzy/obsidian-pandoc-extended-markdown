@@ -311,3 +311,20 @@ function findFirstPlaceholderGroup(value: string): PlaceholderGroup | undefined 
 function unescapeEscapedAmpersands(value: string): string {
     return value.replace(/\\&/g, '&');
 }
+
+/** Find the label of a reference, whose last characters may be the punctuation of a sentence. */
+export function resolveFencedDivLabel(
+    rawLabel: string,
+    labels: ReadonlyMap<string, unknown>
+): string | undefined {
+    if (labels.has(rawLabel)) {
+        return rawLabel;
+    }
+
+    let end = rawLabel.length;
+    while (end > 0 && '.!?'.includes(rawLabel[end - 1])) {
+        end--;
+    }
+    const trimmedLabel = rawLabel.slice(0, end);
+    return labels.has(trimmedLabel) ? trimmedLabel : undefined;
+}

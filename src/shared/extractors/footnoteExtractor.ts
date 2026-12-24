@@ -59,10 +59,7 @@ function collectReferencePositions(lines: string[]): Map<string, FootnoteReferen
             continue;
         }
 
-        const referencePattern = new RegExp(ListPatterns.FOOTNOTE_REFERENCE.source, 'g');
-        let match: RegExpExecArray | null;
-
-        while ((match = referencePattern.exec(line)) !== null) {
+        for (const match of ListPatterns.findFootnoteReferences(line)) {
             const label = match[1]?.trim();
             if (!label || positions.has(label)) {
                 continue;
@@ -71,7 +68,7 @@ function collectReferencePositions(lines: string[]): Map<string, FootnoteReferen
             positions.set(label, {
                 position: {
                     line: lineIndex,
-                    ch: match.index
+                    ch: match.index ?? 0
                 },
                 length: match[0]?.length ?? 0
             });

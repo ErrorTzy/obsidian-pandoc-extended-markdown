@@ -1,4 +1,3 @@
-import { INDENTATION } from '../../core/constants';
 import {
     OrderedListMarkerStyle,
     normalizeOrderedListMarkerOrder
@@ -7,7 +6,7 @@ import {
     PandocExtendedMarkdownSettings,
     isSyntaxFeatureEnabled
 } from '../types/settingsTypes';
-import { parseStandardListItem } from './listContext';
+import { getListIndentColumns, parseStandardListItem } from './listContext';
 import { intToRoman, letterToNumber, romanToInt } from './listHelpers';
 
 export type OrderedListMarkerDelimiter = '.' | ')';
@@ -31,7 +30,8 @@ export interface ResolvedOrderedListItem extends ParsedOrderedListMarker {
     parentLineIndex?: number;
 }
 
-type ParsedMarkerCache = Map<number, ParsedOrderedListMarker | null>;
+/** Markers by their line, for several calls with the same lines, which must not change. */
+export type ParsedMarkerCache = Map<number, ParsedOrderedListMarker | null>;
 
 interface ListAncestor {
     indentColumns: number;
@@ -48,20 +48,16 @@ const ROMAN_NUMERAL = /^M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/
 const ROMAN_CHARS = /^[ivxlcdm]+$/i;
 
 export function getIndentColumns(indent: string): number {
-    return Array.from(indent).reduce((columns, character) => {
-        return columns + (character === INDENTATION.TAB
-            ? INDENTATION.TAB_SIZE - columns % INDENTATION.TAB_SIZE
-            : 1);
-    }, 0);
+    return getListIndentColumns(indent);
 }
 
 export function parseOrderedListMarker(
     line: string,
     lines?: string[],
     lineIndex?: number,
-    cache?: ParsedMarkerCache
+    cache: ParsedMarkerCache = new Map()
 ): ParsedOrderedListMarker | null {
-    if (lineIndex !== undefined && cache?.has(lineIndex)) {
+    if (lineIndex !== undefined && cache.has(lineIndex)) {
         return cache.get(lineIndex) ?? null;
     }
 
@@ -250,9 +246,9 @@ function getStyleForToken(
     token: string,
     delimiter: OrderedListMarkerDelimiter,
     indent: string,
-    lines?: string[],
-    lineIndex?: number,
-    cache?: ParsedMarkerCache
+    lines: string[] | undefined,
+    lineIndex: number | undefined,
+    cache: ParsedMarkerCache
 ): OrderedListMarkerStyle {
     if (/^\d+$/.test(token)) {
         return delimiter === ')' ? 'decimal-one-paren' : 'decimal-period';
@@ -268,11 +264,11 @@ function getStyleForToken(
 }
 
 function cacheParsedMarker(
-    cache: ParsedMarkerCache | undefined,
+    cache: ParsedMarkerCache,
     lineIndex: number | undefined,
     marker: ParsedOrderedListMarker | null
 ): void {
-    if (cache && lineIndex !== undefined) {
+    if (lineIndex !== undefined) {
         cache.set(lineIndex, marker);
     }
 }
@@ -308,9 +304,9 @@ function isRomanToken(
     token: string,
     indent: string,
     delimiter: OrderedListMarkerDelimiter,
-    lines?: string[],
-    lineIndex?: number,
-    cache?: ParsedMarkerCache
+    lines: string[] | undefined,
+    lineIndex: number | undefined,
+    cache: ParsedMarkerCache
 ): boolean {
     const previousStyle = findPreviousOrderedStyleAtIndent(indent, delimiter, lines, lineIndex, cache);
     if (previousStyle) {
@@ -335,15 +331,16 @@ function isRomanToken(
 function findPreviousOrderedStyleAtIndent(
     indent: string,
     delimiter: OrderedListMarkerDelimiter,
-    lines?: string[],
-    lineIndex?: number,
-    cache?: ParsedMarkerCache
+    lines: string[] | undefined,
+    lineIndex: number | undefined,
+    cache: ParsedMarkerCache
 ): OrderedListMarkerStyle | null {
     if (!lines || lineIndex === undefined) {
         return null;
     }
 
     const targetIndentColumns = getIndentColumns(indent);
+    parsePrecedingMarkers(lines, lineIndex, cache);
 
     for (let index = lineIndex - 1; index >= 0; index--) {
         const parsed = parseOrderedListMarker(lines[index], lines, index, cache);
@@ -361,6 +358,21 @@ function findPreviousOrderedStyleAtIndent(
     }
 
     return null;
+}
+
+/** Parse a list from its start, as each marker can depend on the one before it. */
+function parsePrecedingMarkers(
+    lines: string[],
+    lineIndex: number,
+    cache: ParsedMarkerCache
+): void {
+    let start = lineIndex;
+    while (start > 0 && !cache.has(start - 1) && ORDERED_LINE.test(lines[start - 1])) {
+        start--;
+    }
+    for (let index = start; index < lineIndex; index++) {
+        parseOrderedListMarker(lines[index], lines, index, cache);
+    }
 }
 
 function hasFollowingRomanEvidenceAtIndent(

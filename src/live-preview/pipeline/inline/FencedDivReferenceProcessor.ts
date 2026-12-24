@@ -1,11 +1,11 @@
 import { Decoration } from '@codemirror/view';
 import { isFencedDivExtrasEnabled } from '../../../shared/types/settingsTypes';
 import { getRegionCursorPosition } from '../../../shared/utils/cursorUtils';
+import { resolveFencedDivLabel } from '../../../shared/utils/fencedDivReferenceMetadata';
 import { FencedDivReferenceWidget } from '../../widgets';
 import { ContentRegion, InlineMatch, InlineProcessor, ProcessingContext } from '../types';
 
 const PANDOC_CITATION_REFERENCE = /@([^\s,;)\]}]+)/g;
-const TRAILING_REFERENCE_PUNCTUATION = /[.!?]+$/;
 
 export class FencedDivReferenceProcessor implements InlineProcessor {
     name = 'fenced-div-reference';
@@ -23,7 +23,7 @@ export class FencedDivReferenceProcessor implements InlineProcessor {
         let match: RegExpExecArray | null;
 
         while ((match = PANDOC_CITATION_REFERENCE.exec(text)) !== null) {
-            const label = this.resolveLabel(match[1], labels);
+            const label = resolveFencedDivLabel(match[1], labels);
             if (!label) {
                 continue;
             }
@@ -67,18 +67,5 @@ export class FencedDivReferenceProcessor implements InlineProcessor {
             ),
             inclusive: false
         });
-    }
-
-    private resolveLabel(rawLabel: string, labels: Map<string, unknown>): string | undefined {
-        if (labels.has(rawLabel)) {
-            return rawLabel;
-        }
-
-        const trimmedLabel = rawLabel.replace(TRAILING_REFERENCE_PUNCTUATION, '');
-        if (trimmedLabel !== rawLabel && labels.has(trimmedLabel)) {
-            return trimmedLabel;
-        }
-
-        return undefined;
     }
 }

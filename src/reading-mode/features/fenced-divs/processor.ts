@@ -1,6 +1,7 @@
 import { pluginStateManager } from '../../../core/state/pluginStateManager';
 import { FencedDivAttributes, FencedDivReference } from '../../../shared/types/fencedDivTypes';
 import { ProcessorConfig } from '../../../shared/types/processorConfig';
+import { BlockContent } from '../../../shared/utils/blockContent';
 import { allowsFencedDivOpeningAfterLine, isFencedDivClosing } from '../../../live-preview/pipeline/structural/fencedDiv/parser';
 import {
     FencedDivTypeCounters,
@@ -9,20 +10,23 @@ import {
     getFencedDivTitle
 } from '../../../shared/utils/fencedDivReferenceMetadata';
 
+import { findTextCandidates } from '../../utils/domUtils';
+import { PreviewSections, isBeforeInDocument } from '../../utils/previewSections';
 import {
     CANDIDATE_SELECTOR,
+    appendBlockToFencedDiv,
     appendContentLine,
     appendRenderedLineNode,
-    appendTableToFencedDiv,
     getCandidateBlock,
     getTextWithLineBreaks,
     insertFencedDiv,
-    isRenderedTable,
+    isRenderedBlock,
     replaceCandidateWithFragments,
     shouldSkipElement,
     splitCandidateIntoLines
 } from './candidateDom';
 import { processListWithCapturedClosing } from './capturedListClosing';
+import { addFencedDivContent, closeFencedDiv, referToContent } from './divContent';
 import {
     createFencedDivElement,
     hydrateRenderedFencedDivLabels,
@@ -47,6 +51,7 @@ interface PendingSectionProcessing {
 }
 
 interface FencedDivProcessingOptions {
+    app?: unknown;
     capturedListClosingSignatures?: CapturedListClosingSignatures;
     isCurrent?: () => boolean;
 }
@@ -72,7 +77,20 @@ export function scheduleFencedDivProcessing(
         if (options.isCurrent?.() === false) {
             return;
         }
-        processFencedDivs(root, docPath, config, true, sourceText, options.capturedListClosingSignatures);
+        const preview = section && PreviewSections.read(options.app, section);
+        if (preview && isOutdated(chunkStacks.get(docPath), preview)) {
+            chunkStacks.delete(docPath);
+            chunkLastProcessedFenceWasClosing.delete(docPath);
+        }
+        processFencedDivs(
+            root,
+            docPath,
+            config,
+            true,
+            sourceText,
+            options.capturedListClosingSignatures,
+            preview
+        );
         scheduleFencedDivLabelHydration(root, docPath, config);
     };
     if (!section) {
@@ -116,13 +134,19 @@ function scheduleFencedDivLabelHydration(
     }, 0);
 }
 
+/** Whether the open divs are not part of the note anymore, as it was rendered again. */
+function isOutdated(stack: ActiveFencedDiv[] | undefined, preview: PreviewSections): boolean {
+    return stack?.some(({ contentElement }) => !preview.getSection(contentElement)) ?? false;
+}
+
 export function processFencedDivs(
     element: HTMLElement,
     docPath: string,
     config: ProcessorConfig,
     preserveStack: boolean = false,
     sourceText?: string,
-    capturedListClosingSignatures?: CapturedListClosingSignatures
+    capturedListClosingSignatures?: CapturedListClosingSignatures,
+    preview: PreviewSections | null = null
 ): void {
     if (config.enableFencedDivs === false) {
         return;
@@ -135,7 +159,15 @@ export function processFencedDivs(
         documentTypeCounters.set(docPath, new Map());
     }
     const typeCounters = getDocumentTypeCounters(docPath);
-    const candidates = Array.from(element.querySelectorAll(CANDIDATE_SELECTOR));
+    // Reading a whole note again for each part which Obsidian adds takes long.
+    const candidates = sourceText?.includes(':::') === false && stack.length === 0
+        ? []
+        : findTextCandidates(element, CANDIDATE_SELECTOR);
+    // Everything before a div which is still open from the last time was processed then.
+    const openDiv = stack[stack.length - 1]?.contentElement;
+    const isBeforeOpenDiv = (candidate: Element): boolean => openDiv !== undefined && (preview
+        ? preview.isBefore(candidate as HTMLElement, openDiv)
+        : isBeforeInDocument(candidate, openDiv));
     const sourceOpeningState = sourceText
         ? createSourceOpeningState(sourceText, config, capturedListClosingSignatures)
         : undefined;
@@ -145,11 +177,11 @@ export function processFencedDivs(
         : false;
 
     for (const candidate of candidates) {
-        if (shouldSkipElement(candidate)) {
+        if (shouldSkipElement(candidate) || isBeforeOpenDiv(candidate)) {
             continue;
         }
-        if (isRenderedTable(candidate)) {
-            appendTableToFencedDiv(candidate, stack);
+        if (isRenderedBlock(candidate)) {
+            appendBlockToFencedDiv(candidate, stack);
             canOpenAtCurrentLine = true;
             lastProcessedFenceWasClosing = false;
             continue;
@@ -207,8 +239,9 @@ export function processFencedDivs(
             insertFencedDiv(candidate, fencedDiv.block, stack);
             stack.push({
                 contentElement: fencedDiv.contentElement,
-                contentLines: [],
-                reference: fencedDiv.reference
+                content: BlockContent.start(stack[stack.length - 1]?.content),
+                reference: fencedDiv.reference,
+                isReferenced: false
             });
             canOpenAtCurrentLine = true;
             lastProcessedFenceWasClosing = false;
@@ -216,10 +249,7 @@ export function processFencedDivs(
         }
 
         if (isFencedDivClosing(lineText) && stack.length > 0) {
-            const closed = stack.pop();
-            if (closed) {
-                closed.reference.content = closed.contentLines.join('\n').trim();
-            }
+            closeFencedDiv(stack);
             candidate.remove();
             advanceSourcePastRenderedLine(sourceOpeningState, lineText);
             canOpenAtCurrentLine = true;
@@ -228,10 +258,7 @@ export function processFencedDivs(
         }
 
         if (stack.length > 0) {
-            for (const active of stack) {
-                active.contentLines.push(lineText);
-                active.reference.content = active.contentLines.join('\n').trim();
-            }
+            addFencedDivContent(stack, lineText);
             stack[stack.length - 1].contentElement.appendChild(getCandidateBlock(candidate));
         }
         if (lineText.trim()) {
@@ -363,8 +390,9 @@ function processMultilineCandidate(
             appendRenderedLineNode(fencedDiv.block, fragments, stack);
             stack.push({
                 contentElement: fencedDiv.contentElement,
-                contentLines: [],
-                reference: fencedDiv.reference
+                content: BlockContent.start(stack[stack.length - 1]?.content),
+                reference: fencedDiv.reference,
+                isReferenced: false
             });
             canOpenAtCurrentLine = true;
             processedFence = true;
@@ -373,10 +401,7 @@ function processMultilineCandidate(
         }
 
         if (isFencedDivClosing(line.text) && stack.length > 0) {
-            const closed = stack.pop();
-            if (closed) {
-                closed.reference.content = closed.contentLines.join('\n').trim();
-            }
+            closeFencedDiv(stack);
             advanceSourcePastRenderedLine(sourceOpeningState, line.text);
             canOpenAtCurrentLine = true;
             processedFence = true;
@@ -400,12 +425,7 @@ function processMultilineCandidate(
         };
     }
 
-    if (stack.length > 0) {
-        for (const active of stack) {
-            active.reference.content = active.contentLines.join('\n').trim();
-        }
-    }
-
+    stack.forEach(referToContent);
     replaceCandidateWithFragments(candidate, fragments);
     return {
         processed: true,
@@ -506,10 +526,7 @@ function closeSourceFence(
         return;
     }
 
-    const closed = stack.pop();
-    if (closed) {
-        closed.reference.content = closed.contentLines.join('\n').trim();
-    }
+    closeFencedDiv(stack);
     sourceOpeningState.currentOpeningDepth = stack.length;
 }
 
@@ -595,10 +612,7 @@ function synchronizeStackToSourceOpeningDepth(
     }
 
     while (stack.length > sourceDepth) {
-        const closed = stack.pop();
-        if (closed) {
-            closed.reference.content = closed.contentLines.join('\n').trim();
-        }
+        closeFencedDiv(stack);
     }
 }
 

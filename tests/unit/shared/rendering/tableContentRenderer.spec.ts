@@ -3,6 +3,7 @@ import { App, Component, MarkdownRenderer } from 'obsidian';
 import type { TableRenderContext } from '../../../../src/shared/rendering/tableContentRenderer';
 
 import { TableContentRenderer } from '../../../../src/shared/rendering/tableContentRenderer';
+import { parseTableDocument } from '../../../../src/shared/tables/documentTables';
 import { ALL_TABLE_OPTIONS } from '../../../fixtures/pandocTables';
 
 const render = MarkdownRenderer.render as jest.Mock;
@@ -104,5 +105,85 @@ describe('TableContentRenderer', () => {
 
         expect(cell.textContent).toBe('*x*');
         consoleError.mockRestore();
+    });
+
+    describe('renderTable', () => {
+        const createTable = (cells: string[]) => {
+            const lines = ['| A |', '|---|', ...cells.map(cell => `| ${cell} |`)];
+            return parseTableDocument(lines, ALL_TABLE_OPTIONS).tables[0].table;
+        };
+
+        const renderCells = async (cells: string[]) => {
+            const finished: string[] = [];
+            const renderer = new TableContentRenderer(
+                createContext(), new Component(), jest.fn(), () => true,
+                { finishContent: (_element, source) => finished.push(source) }
+            );
+            const table = renderer.renderTable(createTable(cells));
+            await renderer.whenRendered();
+            return {
+                finished,
+                contents: Array.from(table.querySelectorAll('td'), cell => cell.innerHTML)
+            };
+        };
+
+        beforeEach(() => {
+            render.mockImplementation(async (_app, markdown: string, element: HTMLElement) => {
+                element.innerHTML = markdown.split('\n\n').map(block =>
+                    `<p>${block.replace(/\*(.+?)\*/g, '<em>$1</em>')}</p>`).join('\n');
+            });
+        });
+
+        it('renders formatted cells together', async () => {
+            const { contents, finished } = await renderCells(
+                Array.from({ length: 1000 }, (_, index) => `*${index}*`));
+
+            expect(contents).toEqual(Array.from({ length: 1000 }, (_, index) => `<em>${index}</em>`));
+            expect(finished).toHaveLength(1000);
+            expect(render.mock.calls.length).toBeLessThanOrEqual(10);
+        });
+
+        it('only moves the nodes which it shows', async () => {
+            const removals: Node[] = [];
+            const observer = new MutationObserver(records => records.forEach(record =>
+                removals.push(...Array.from(record.removedNodes))));
+            render.mockImplementation(async (_app, _markdown: string, element: HTMLElement) => {
+                element.innerHTML = '<p><span></span> <em>a</em></p>';
+                observer.observe(element, { childList: true, subtree: true });
+            });
+            const { contents } = await renderCells(['*a*']);
+            observer.disconnect();
+
+            expect(contents).toEqual(['<em>a</em>']);
+            expect(removals.map(node => node.nodeName)).toEqual(['EM']);
+        });
+
+        it('renders content on its own which could change the next cell', async () => {
+            const cells = ['*a*', '<b>*b*', '%% *c*', '*d*<br>*e*', '$$*f*', '![[*g*]]', '*h*'];
+            const { finished } = await renderCells(cells);
+
+            // Obsidian numbers and links the content of cells in the order of the document.
+            expect(finished).toEqual(cells);
+            expect(render.mock.calls.map(call => (call[1] as string).split('\n\n').length))
+                .toEqual([1, 1, 1, 1, 1, 1, 1]);
+        });
+
+        it('renders cells one by one when they cannot be told apart', async () => {
+            render.mockImplementation(async (_app, markdown: string, element: HTMLElement) => {
+                element.innerHTML = `<p>${markdown}</p>`;
+            });
+            const { contents } = await renderCells(['*a*', '*b*', '*c*']);
+
+            expect(contents).toEqual(['*a*', '*b*', '*c*']);
+        });
+
+        it('shows the source of every cell when rendering fails', async () => {
+            const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+            render.mockRejectedValue(new Error('failed'));
+            const { contents } = await renderCells(['*a*', '*b*']);
+
+            expect(contents).toEqual(['*a*', '*b*']);
+            consoleError.mockRestore();
+        });
     });
 });

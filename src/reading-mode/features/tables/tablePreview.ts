@@ -8,11 +8,11 @@ import type { TableSource } from './tableSource';
 
 import { withErrorBoundary } from '../../../shared/utils/errorHandler';
 import { getElementNodes } from '../../utils/domUtils';
+import { findPreviewRenderer, readSectionPositions } from '../../utils/previewSections';
 import { renderNoteTables } from './noteTables';
 import { PreviewSection } from './previewSection';
 import { RegionRenderer } from './regionRenderer';
 import { getNoteReferences } from './renderedNotes';
-import { findPreviewRenderer, readSectionPositions } from './sectionPositions';
 import { findTableRegions, overlapsBlock } from './tableRegions';
 import { getTableSource } from './tableSource';
 

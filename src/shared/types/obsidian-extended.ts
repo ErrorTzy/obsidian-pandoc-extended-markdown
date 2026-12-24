@@ -74,7 +74,20 @@ export interface ExtendedPreviewRenderer {
     sizerEl?: HTMLElement;
     /** The text which the sections were made of. */
     lastText?: string | null;
-    sections?: Array<{ el: HTMLElement; start: { line: number }; end: { line: number } }>;
+    sections?: ExtendedPreviewSection[];
+    /** Renders and measures what is missing, and then shows the sections near the visible part. */
+    queueRender?: () => void;
+}
+
+/**
+ * Extended type for a part of a note in the reading view, such as a paragraph.
+ */
+export interface ExtendedPreviewSection {
+    el: HTMLElement;
+    start: { line: number };
+    end: { line: number };
+    /** Forgets the height of the section, which is measured when it is shown the next time. */
+    resetCompute?: () => void;
 }
 
 /**
@@ -82,6 +95,16 @@ export interface ExtendedPreviewRenderer {
  */
 export interface ExtendedPreviewMode {
     containerEl?: HTMLElement;
+    renderer?: ExtendedPreviewRenderer;
+}
+
+/**
+ * Extended type for a component, of which each one can have others, such as embedded notes.
+ */
+export interface ExtendedComponent {
+    _children?: ExtendedComponent[];
+    /** The popover of a link in what the component shows. */
+    hoverPopover?: ExtendedComponent | null;
     renderer?: ExtendedPreviewRenderer;
 }
 

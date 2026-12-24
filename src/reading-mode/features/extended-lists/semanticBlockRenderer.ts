@@ -16,6 +16,7 @@ import { resolveSourceDataLines } from './sourceDataLineResolver';
 import { appendExtendedListItemContent } from './taskListItem';
 
 import { ReadingModeContext } from '../../pipeline/types';
+import { changeManyNodes } from '../../../shared/utils/documentChanges';
 import { getIndentColumns } from '../../../shared/utils/orderedListMarkers';
 import { ListBlockValidator } from '../../../shared/utils/listBlockValidator';
 
@@ -54,7 +55,8 @@ export function tryRenderSemanticListParagraph(
         return 'unmapped';
     }
 
-    const contents = extractRenderedLineContent(projected);
+    const contents = changeManyNodes(elem, projected.length, () =>
+        extractRenderedLineContent(projected));
 
     const rendered = groupListLines(parsedLines.slice(firstListLine))
         .flatMap(group => renderSemanticList(group, context, contents));

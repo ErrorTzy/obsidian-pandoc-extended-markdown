@@ -1,10 +1,12 @@
 import { ListPatterns } from '../../../shared/patterns';
+import { MAX_CONTAINER_DEPTH } from '../../../shared/tables/blockWalker';
 import {
     getBlockQuoteDepth,
     stripBlockQuoteDepth
 } from '../../../shared/utils/pandocBlockBoundaries';
 import { ListBlockValidator } from '../../../shared/utils/listBlockValidator';
 import { parsePandocListMarker } from '../../../shared/utils/pandocListMarkers';
+import type { ParsedPandocListMarker } from '../../../shared/utils/pandocListMarkers';
 import {
     isFencedDivClosing,
     parseFencedDivOpening
@@ -23,6 +25,7 @@ export interface PandocDefinitionListBlock {
 }
 
 export interface PandocDefinitionListItem {
+    startLine: number;
     term: string;
     definitions: PandocDefinitionDescription[];
 }
@@ -50,6 +53,11 @@ export interface DefinitionListSpacingSettings {
     enableListsWithoutPrecedingBlankline: boolean;
 }
 
+type MarkerParser = (lineIndex: number) => ParsedPandocListMarker | null;
+
+/** A line which can be a definition marker once its containers are removed. */
+const DEFINITION_LINE = /^[\s>]*[:~]/;
+
 // Discover validator-approved definition blocks across document and container projections.
 export function findPandocDefinitionListBlocks(
     sourceText: string,
@@ -58,6 +66,13 @@ export function findPandocDefinitionListBlocks(
     }
 ): PandocDefinitionListBlock[] {
     const sourceLines = sourceText.split('\n');
+    // A term is at most two lines above its marker. Other lines, which are nearly all of them
+    // in most documents, are skipped before the document is projected into their container.
+    const isDefinitionLine = sourceLines.map(line => DEFINITION_LINE.test(line));
+    if (!isDefinitionLine.includes(true)) {
+        return [];
+    }
+    const parseMarker = createMarkerParser(sourceLines);
     const analysis = ListBlockValidator.analyzeListBlocks(sourceLines, {
         enableListsWithoutPrecedingBlankline:
             settings.enableListsWithoutPrecedingBlankline
@@ -65,31 +80,39 @@ export function findPandocDefinitionListBlocks(
     const invalidLines = analysis.invalidLines;
     const nativeListOwnedLines = getNativeListOwnedNonMarkerLines(
         sourceLines,
-        invalidLines
+        invalidLines,
+        parseMarker
     );
     const projections = new Map<number, string[]>();
     const blocks: PandocDefinitionListBlock[] = [];
     let index = 0;
 
     while (index < sourceLines.length) {
+        if (nativeListOwnedLines.has(index) ||
+            (!isDefinitionLine[index + 1] && !isDefinitionLine[index + 2])) {
+            index++;
+            continue;
+        }
         const ownerContainerDepth = getBlockQuoteDepth(sourceLines[index]);
+        if (ownerContainerDepth > MAX_CONTAINER_DEPTH) {
+            index++;
+            continue;
+        }
         const lines = getDefinitionContainerProjection(
             analysis.sourceLines,
             sourceLines,
             invalidLines,
             ownerContainerDepth,
-            projections
+            projections,
+            parseMarker
         );
         const nativeProjection = getNativeListDefinitionProjection(
             lines,
             sourceLines,
-            index
+            index,
+            parseMarker
         );
-        const sourceMarker = parsePandocListMarker(sourceLines[index], true);
-        if (nativeListOwnedLines.has(index)) {
-            index++;
-            continue;
-        }
+        const sourceMarker = parseMarker(index);
         if (sourceMarker && sourceMarker.kind !== 'definition' && !nativeProjection) {
             index++;
             continue;
@@ -124,17 +147,26 @@ export function findPandocDefinitionListBlocks(
     return blocks;
 }
 
+function createMarkerParser(lines: readonly string[]): MarkerParser {
+    const markers: Array<ParsedPandocListMarker | null | undefined> = [];
+    return index => markers[index] ??=
+        markers[index] === null || index >= lines.length
+            ? null
+            : parsePandocListMarker(lines[index], true);
+}
+
 /**
  * Lines owned by a native list item cannot also act as root definition terms.
  * Nested native markers remain eligible to establish their own item projection.
  */
 function getNativeListOwnedNonMarkerLines(
     sourceLines: string[],
-    invalidLines: Set<number>
+    invalidLines: Set<number>,
+    parseMarker: MarkerParser
 ): Set<number> {
     const ownedLines = new Set<number>();
     sourceLines.forEach((line, parentIndex) => {
-        const parent = parsePandocListMarker(line, true);
+        const parent = parseMarker(parentIndex);
         if (!parent || parent.kind === 'definition' || invalidLines.has(parentIndex)) {
             return;
         }
@@ -144,10 +176,11 @@ function getNativeListOwnedNonMarkerLines(
             parentIndex,
             parent.indentColumns,
             parent.contentIndentColumns,
-            getBlockQuoteDepth(line)
+            getBlockQuoteDepth(line),
+            parseMarker
         );
         for (let index = parentIndex + 1; index < endIndex; index++) {
-            const marker = parsePandocListMarker(sourceLines[index], true);
+            const marker = parseMarker(index);
             if (!marker || marker.kind === 'definition') {
                 ownedLines.add(index);
             }
@@ -161,7 +194,8 @@ function getDefinitionContainerProjection(
     sourceLines: string[],
     invalidLines: Set<number>,
     ownerContainerDepth: number,
-    projections: Map<number, string[]>
+    projections: Map<number, string[]>,
+    parseMarker: MarkerParser
 ): string[] {
     const existing = projections.get(ownerContainerDepth);
     if (existing) {
@@ -171,7 +205,7 @@ function getDefinitionContainerProjection(
     const projected = analyzedLines.map(line =>
         stripBlockQuoteDepth(line, ownerContainerDepth)
     );
-    normalizeIndentedLazyDefinitionMarkers(projected, sourceLines, invalidLines);
+    normalizeIndentedLazyDefinitionMarkers(projected, sourceLines, invalidLines, parseMarker);
     projections.set(ownerContainerDepth, projected);
     return projected;
 }
@@ -188,9 +222,10 @@ function isInvalidLiteralDefinitionTerm(
 function getNativeListDefinitionProjection(
     lines: string[],
     sourceLines: string[],
-    index: number
+    index: number,
+    parseMarker: MarkerParser
 ): { lines: string[] } | null {
-    const parent = parsePandocListMarker(sourceLines[index], true);
+    const parent = parseMarker(index);
     if (!parent || parent.kind === 'definition' ||
         !sourceLines[index].slice(parent.markerEnd).trim()) {
         return null;
@@ -201,7 +236,8 @@ function getNativeListDefinitionProjection(
         index,
         parent.indentColumns,
         parent.contentIndentColumns,
-        getBlockQuoteDepth(sourceLines[index])
+        getBlockQuoteDepth(sourceLines[index]),
+        parseMarker
     );
     const projected = lines.slice(0, endIndex);
     projected[index] = sourceLines[index].slice(parent.markerEnd).trimStart();
@@ -216,7 +252,7 @@ function getNativeListDefinitionProjection(
     if (markerIndex < 0) {
         return null;
     }
-    const originalMarker = parsePandocListMarker(sourceLines[markerIndex], true);
+    const originalMarker = parseMarker(markerIndex);
     if (originalMarker?.kind !== 'definition' ||
         originalMarker.indentColumns < parent.contentIndentColumns ||
         originalMarker.indentColumns > parent.contentIndentColumns + 3) {
@@ -230,7 +266,8 @@ function findNativeListItemEnd(
     startIndex: number,
     parentIndentColumns: number,
     parentContentIndentColumns: number,
-    parentContainerDepth: number
+    parentContainerDepth: number,
+    parseMarker: MarkerParser
 ): number {
     let followsBlank = false;
     for (let index = startIndex + 1; index < sourceLines.length; index++) {
@@ -243,7 +280,7 @@ function findNativeListItemEnd(
             continue;
         }
 
-        const marker = parsePandocListMarker(sourceLines[index], true);
+        const marker = parseMarker(index);
         if (marker && marker.kind !== 'definition' &&
             marker.indentColumns <= parentIndentColumns) {
             return index;
@@ -286,10 +323,11 @@ function stripIndentColumns(line: string, columnsToStrip: number): string {
 function normalizeIndentedLazyDefinitionMarkers(
     lines: string[],
     sourceLines: string[],
-    invalidLines: Set<number>
+    invalidLines: Set<number>,
+    parseMarker: MarkerParser
 ): void {
     for (let index = 1; index < lines.length; index++) {
-        const marker = parsePandocListMarker(sourceLines[index], true);
+        const marker = parseMarker(index);
         if (invalidLines.has(index) || marker?.kind !== 'definition' ||
             marker.indentColumns < 4 ||
             getBlockQuoteDepth(sourceLines[index - 1]) <=
@@ -315,12 +353,14 @@ export function isStandalonePandocDefinitionList(
         return false;
     }
 
-    const lines = sourceText.split('\n');
-    return lines.every((line, index) => {
-        if (line.trim().length === 0) {
-            return true;
+    // Blocks have the order of their lines, and do not overlap.
+    let blockIndex = 0;
+    return sourceText.split('\n').every((line, index) => {
+        while (blockIndex < blocks.length && blocks[blockIndex].endLine < index) {
+            blockIndex++;
         }
-        return blocks.some(block => index >= block.startLine && index <= block.endLine);
+        return line.trim().length === 0 ||
+            (blockIndex < blocks.length && index >= blocks[blockIndex].startLine);
     });
 }
 
@@ -433,7 +473,7 @@ function readDefinitionListBlock(
             }
         }
 
-        items.push({ term, definitions });
+        items.push({ startLine: itemStart, term, definitions });
         termTexts.push(term);
 
         let crossedContainerBoundary = false;
@@ -497,8 +537,11 @@ function readDefinitionDescription(
                 break;
             }
             sawBlank = true;
-            descriptionLines.push('');
-            index++;
+            // The rest of the blank lines have the same line after them.
+            while (index < lines.length && lines[index].trim().length === 0) {
+                descriptionLines.push('');
+                index++;
+            }
             continue;
         }
 

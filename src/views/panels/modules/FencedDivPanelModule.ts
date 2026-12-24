@@ -4,7 +4,6 @@ import { FencedDivPanelItem, extractFencedDivs } from '../../../shared/extractor
 
 import { CSS_CLASSES, ICONS, MESSAGES } from '../../../core/constants';
 
-import { renderContentWithMath } from '../utils/viewInteractions';
 
 import { BasePanelModule } from './BasePanelModule';
 import { PanelItemSpec } from './PanelTypes';
@@ -54,13 +53,7 @@ export class FencedDivPanelModule extends BasePanelModule {
                 rowClassName: CSS_CLASSES.FENCED_DIV_PANEL_ROW,
                 contentClassName: CSS_CLASSES.FENCED_DIV_PANEL_CONTENT,
                 identityParts: this.createIdentityParts(item),
-                renderContent: element => renderContentWithMath(
-                    element,
-                    item.content,
-                    this.plugin.app,
-                    this.plugin,
-                    this.currentContext
-                ),
+                ...this.renderMarkdown(item.content),
                 navigationLabel: `Go to ${item.blockTitleText || 'fenced div'} content in source`,
                 onContentActivate: () => this.navigateToSource(
                     activeView,

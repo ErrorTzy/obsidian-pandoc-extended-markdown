@@ -28,7 +28,7 @@ export class SuperscriptWidget extends BaseWidget {
     }
 
     eq(other: SuperscriptWidget): boolean {
-        return other.content === this.content && other.pos === this.pos &&
+        return other.content === this.content &&
             other.textStyles.join() === this.textStyles.join();
     }
 }
@@ -57,7 +57,7 @@ export class SubscriptWidget extends BaseWidget {
     }
 
     eq(other: SubscriptWidget): boolean {
-        return other.content === this.content && other.pos === this.pos &&
+        return other.content === this.content &&
             other.textStyles.join() === this.textStyles.join();
     }
 }
@@ -80,6 +80,6 @@ export class SmartDashWidget extends BaseWidget {
     }
 
     eq(other: SmartDashWidget): boolean {
-        return other.content === this.content && other.pos === this.pos;
+        return other.content === this.content;
     }
 }

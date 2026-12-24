@@ -33,8 +33,7 @@ export class FancyListMarkerWidget extends BaseWidget {
     eq(other: FancyListMarkerWidget): boolean {
         return other.marker === this.marker &&
                other.delimiter === this.delimiter &&
-               other.listLevel === this.listLevel &&
-               other.pos === this.pos;
+               other.listLevel === this.listLevel;
     }
 }
 
@@ -59,7 +58,7 @@ export class HashListMarkerWidget extends BaseWidget {
     }
 
     eq(other: HashListMarkerWidget): boolean {
-        return other.number === this.number && other.pos === this.pos;
+        return other.number === this.number;
     }
 }
 
@@ -91,8 +90,7 @@ export class ExampleListMarkerWidget extends BaseWidget {
 
     eq(other: ExampleListMarkerWidget): boolean {
         return other.number === this.number &&
-               other.label === this.label &&
-               other.pos === this.pos;
+               other.label === this.label;
     }
 }
 
@@ -128,8 +126,7 @@ export class DuplicateExampleLabelWidget extends BaseWidget {
     eq(other: DuplicateExampleLabelWidget): boolean {
         return other.label === this.label &&
                other.originalLine === this.originalLine &&
-               other.originalLineContent === this.originalLineContent &&
-               other.pos === this.pos;
+               other.originalLineContent === this.originalLineContent;
     }
 }
 
@@ -153,8 +150,7 @@ export class UnorderedListMarkerWidget extends BaseWidget {
     }
 
     eq(other: UnorderedListMarkerWidget): boolean {
-        return other.marker === this.marker &&
-               other.pos === this.pos;
+        return other.marker === this.marker;
     }
 }
 

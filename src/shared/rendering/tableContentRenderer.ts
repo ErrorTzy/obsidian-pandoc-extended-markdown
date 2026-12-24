@@ -2,6 +2,7 @@ import { App, Component, MarkdownRenderer } from 'obsidian';
 
 import type { PandocBlockOptions } from '../tables/blockWalker';
 import type { PreparedTableContent } from '../tables/cellSource';
+import type { PandocTable } from '../tables/types';
 import type { TextStyle } from '../textStyles/textStyles';
 import type { PandocTableContentRenderer } from './tableRenderer';
 
@@ -17,6 +18,13 @@ import { renderPandocTable } from './tableRenderer';
 const PLAIN_TEXT = /^(?:[\p{L}\p{M}\p{N} ,.;?()'"%/+]|-(?!-)|:(?!\/))*$/u;
 /** Starts a paragraph, so that list or heading markers in a cell stay literal. */
 const INLINE_START = '<span></span> ';
+/**
+ * May affect the paragraphs after it, or only loads later. Other inline content ends
+ * with its paragraph.
+ */
+const AFFECTS_OTHER_CONTENT = /<(?!br>)|%%|\$|!\[|\[\^|\^\[|\n/;
+/** Each call of Obsidian's renderer takes longer than the content of a cell. */
+const MAX_BATCH_SIZE = 200;
 
 /** Everything outside a table which affects how its content renders. */
 export interface TableRenderContext {
@@ -41,10 +49,19 @@ export interface TableContentHooks {
     finishContent?: (element: HTMLElement, source: string) => void;
 }
 
+/** An inline cell which is rendered along with others. */
+interface BatchedCell {
+    element: HTMLElement;
+    content: PreparedTableContent;
+    source: string;
+}
+
 /** Renders cell and caption Markdown through Obsidian's Markdown renderer. */
 export class TableContentRenderer {
     private noteNumber: number;
     private readonly pending: Promise<void>[] = [];
+    /** Cells of the table which is being rendered, or null for a single cell. */
+    private batch: BatchedCell[] | null = null;
 
     constructor(
         private readonly context: TableRenderContext,
@@ -55,6 +72,15 @@ export class TableContentRenderer {
         private readonly hooks: TableContentHooks = {}
     ) {
         this.noteNumber = context.precedingNotes;
+    }
+
+    /** Render a table, whose content takes less time than that of single cells. */
+    renderTable(table: PandocTable): HTMLTableElement {
+        this.batch = [];
+        const element = renderPandocTable(table, this.render);
+        this.renderBatch();
+        this.batch = null;
+        return element;
     }
 
     /** Called in reading order, which numbers footnotes as Pandoc does. */
@@ -80,8 +106,24 @@ export class TableContentRenderer {
             element.textContent = content.markdown;
             return;
         }
+        if (this.batch && content.inline && !AFFECTS_OTHER_CONTENT.test(content.markdown)) {
+            this.batch.push({ element, content, source });
+            if (this.batch.length >= MAX_BATCH_SIZE) {
+                this.renderBatch();
+            }
+            return;
+        }
+        // The content of cells is also completed in reading order.
+        this.renderBatch();
         this.pending.push(this.renderMarkdown(element, content, source));
     };
+
+    private renderBatch(): void {
+        const cells = this.batch?.splice(0) ?? [];
+        if (cells.length > 0) {
+            this.pending.push(this.renderInlineCells(cells));
+        }
+    }
 
     private renderTextStyles(source: string, blocks: boolean): string {
         const { options, textStyles = [] } = this.context;
@@ -98,41 +140,69 @@ export class TableContentRenderer {
         }
     }
 
+    private async renderInlineCells(cells: BatchedCell[]): Promise<void> {
+        const markdown = cells.map(({ content }) => `${INLINE_START}${content.markdown}`);
+        await this.renderContent(cells, markdown, target => {
+            const paragraphs = Array.from(target.children);
+            if (paragraphs.length !== cells.length || !paragraphs.every(isInlineParagraph)) {
+                cells.forEach(({ element, content, source }) =>
+                    this.pending.push(this.renderMarkdown(element, content, source)));
+                return;
+            }
+            cells.forEach(({ element, source }, index) => {
+                element.replaceChildren(...getInlineNodes(paragraphs[index]));
+                this.hooks.finishContent?.(element, source);
+            });
+        });
+    }
+
     private async renderMarkdown(
         element: HTMLElement,
         content: PreparedTableContent,
         source: string
     ): Promise<void> {
-        const { app, sourcePath, linkDefinitions } = this.context;
-        if (!app) {
-            element.textContent = content.markdown;
-            return;
-        }
-        const markdown = [
-            content.inline ? `${INLINE_START}${content.markdown}` : content.markdown,
-            ...linkDefinitions
-        ].join('\n\n');
         const nestedElements = content.nestedTables.map(table =>
             renderPandocTable(table, this.render));
+        this.renderBatch();
 
+        const markdown = content.inline ? `${INLINE_START}${content.markdown}` : content.markdown;
+        await this.renderContent([{ element, content }], [markdown], target => {
+            // Obsidian creates all elements at once, and only loads embeds and such later.
+            nestedElements.forEach((nested, index) =>
+                target.querySelector(`.${CSS_CLASSES.TABLE_NESTED}-${index}`)?.replaceWith(nested));
+            element.replaceChildren(...getContentNodes(target, content.inline));
+            this.hooks.finishContent?.(element, source);
+        });
+    }
+
+    /** Render the blocks of some cells, whose source is shown if that fails. */
+    private async renderContent(
+        cells: ReadonlyArray<Pick<BatchedCell, 'element' | 'content'>>,
+        blocks: string[],
+        show: (target: HTMLElement) => void
+    ): Promise<void> {
+        const { app, sourcePath, linkDefinitions } = this.context;
+        const showSource = (): void => cells.forEach(({ element, content }) => {
+            element.textContent = content.markdown;
+        });
+        if (!app) {
+            showSource();
+            return;
+        }
         try {
             const target = this.hooks.createTarget?.() ?? document.createElement('div');
             const loaded = MarkdownRenderer.render(
-                app, markdown, target, sourcePath, this.component);
+                app, [...blocks, ...linkDefinitions].join('\n\n'), target, sourcePath, this.component);
             if (!target.hasChildNodes()) {
                 await loaded;
             }
             if (!this.isCurrent()) {
                 return;
             }
-            // Obsidian creates all elements at once, and only loads embeds and such later.
-            nestedElements.forEach((nested, index) =>
-                target.querySelector(`.${CSS_CLASSES.TABLE_NESTED}-${index}`)?.replaceWith(nested));
-            element.replaceChildren(...getContentNodes(target, content.inline));
-            this.hooks.finishContent?.(element, source);
+            show(target);
             await loaded;
         } catch (error) {
-            element.textContent = content.markdown;
+            showSource();
             handleError(error, 'Render table cell');
         }
         this.onRendered();
@@ -146,13 +216,27 @@ export function renderNoteNumber(label: string | null, number: number): string {
 
 function getContentNodes(target: HTMLElement, inline: boolean): Node[] {
     const paragraph = target.querySelector(':scope > p');
-    if (!inline || !paragraph) {
-        return Array.from(target.childNodes);
+    return inline && paragraph ? getInlineNodes(paragraph) : Array.from(target.childNodes);
+}
+
+/**
+ * Get the content of a paragraph without the markup of `INLINE_START`. That stays in the
+ * paragraph, because to remove a node takes long while Obsidian shows a large table.
+ */
+function getInlineNodes(paragraph: Element): Node[] {
+    const nodes = Array.from(paragraph.childNodes);
+    const start = nodes.findIndex(node => node.nodeName === 'SPAN' && !node.hasChildNodes());
+    if (start >= 0) {
+        nodes.splice(start, 1);
     }
-    paragraph.querySelector(':scope > span:empty')?.remove();
-    const leading = paragraph.firstChild;
+    const [leading] = nodes;
     if (leading?.nodeType === Node.TEXT_NODE) {
         leading.textContent = leading.textContent?.trimStart() ?? '';
+        return leading.textContent ? nodes : nodes.slice(1);
     }
-    return Array.from(paragraph.childNodes);
+    return nodes;
+}
+
+function isInlineParagraph({ nodeName, firstChild }: Element): boolean {
+    return nodeName === 'P' && firstChild?.nodeName === 'SPAN' && !firstChild.hasChildNodes();
 }

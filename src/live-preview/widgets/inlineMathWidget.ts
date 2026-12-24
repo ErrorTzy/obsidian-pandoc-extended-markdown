@@ -39,7 +39,6 @@ export class InlineMathWidget extends BaseWidget {
     }
 
     eq(other: InlineMathWidget): boolean {
-        return other.source === this.source && other.display === this.display &&
-            other.pos === this.pos;
+        return other.source === this.source && other.display === this.display;
     }
 }

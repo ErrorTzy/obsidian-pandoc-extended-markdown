@@ -3,6 +3,7 @@
  * bracket is only recognized at the end of the text, so that the reader remembers the
  * ends which it has passed. The time to read all brackets then grows with the text only.
  */
+import { TextSearch } from '../utils/textSearch';
 import { readInlineChunk } from './inlineChunks';
 import { parseTableAttributes } from './tableAttributes';
 
@@ -20,7 +21,11 @@ interface TargetEnd {
     end: number;
 }
 
-const LINK_TITLE = /^\s+(?:"[\s\S]*?"|'[\s\S]*?')\s*\)/;
+/** What ends the title of a link, together with the link. */
+const TITLE_END: Record<string, RegExp> = {
+    '"': /"\s*\)/g,
+    '\'': /'\s*\)/g
+};
 const BRACKETED_TARGET = /^<([^<>\n]*)>/;
 
 export class BracketReader {
@@ -29,11 +34,15 @@ export class BracketReader {
     /** The ends of link targets by their start, for each end of the text around them. */
     private readonly targetEnds = new Map<number, Map<number, TargetEnd | null>>();
 
+    private readonly search: TextSearch;
+
     constructor(
         private readonly text: string,
         /** Whether code, math, and escapes are still written as their source. */
         private readonly isSource = true
-    ) {}
+    ) {
+        this.search = new TextSearch(text);
+    }
 
     /** Return the offset after the brackets which open at an offset. */
     getBracketEnd(from: number, to = this.text.length): number | null {
@@ -90,10 +99,7 @@ export class BracketReader {
         from: number,
         to: number
     ): { start: number; contentStart: number; bracketed?: string } {
-        let start = from + 1;
-        while (start < to && /\s/.test(this.text[start])) {
-            start++;
-        }
+        const start = this.getSpacingEnd(from + 1, to);
         const bracketed = this.text[start] === '<'
             ? this.text.slice(start, to).match(BRACKETED_TARGET)
             : null;
@@ -110,16 +116,20 @@ export class BracketReader {
         const starts = new Set([from]);
         /** The starts without an end yet, for each open parenthesis. */
         const open: number[][] = [[]];
+        let spacingEnd = from;
         for (let offset = from; offset < to; offset++) {
             if (starts.has(offset)) {
                 open[open.length - 1].push(offset);
             }
             const character = text[offset];
-            const title = /\s/.test(character) ? text.slice(offset, to).match(LINK_TITLE) : null;
-            if (title) {
-                const end = { targetEnd: offset, end: offset + title[0].length };
-                open.flat().forEach(start => ends.set(start, end));
-                return;
+            if (offset >= spacingEnd && /\s/.test(character)) {
+                spacingEnd = this.getSpacingEnd(offset, to);
+                const titleEnd = this.getTitleEnd(spacingEnd, to);
+                if (titleEnd !== null) {
+                    const end = { targetEnd: offset, end: titleEnd };
+                    open.flat().forEach(start => ends.set(start, end));
+                    return;
+                }
             }
             if (character === '\\') {
                 offset++;
@@ -135,6 +145,21 @@ export class BracketReader {
             }
         }
         open.flat().forEach(start => ends.set(start, null));
+    }
+
+    private getSpacingEnd(from: number, to: number): number {
+        let end = from;
+        while (end < to && /\s/.test(this.text[end])) {
+            end++;
+        }
+        return end;
+    }
+
+    /** Return the offset after a quoted title and the parenthesis which closes its link. */
+    private getTitleEnd(from: number, to: number): number | null {
+        const pattern = from < to ? TITLE_END[this.text[from]] : undefined;
+        const end = pattern && this.search.find(pattern, from + 1)?.end;
+        return end !== undefined && end <= to ? end : null;
     }
 
     /** Return the offset after a bracketed span, link, or image with attributes of its own. */

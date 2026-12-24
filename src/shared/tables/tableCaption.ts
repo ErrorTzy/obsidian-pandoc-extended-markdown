@@ -4,6 +4,7 @@ import type {
     PandocTableParseContext
 } from './types';
 
+import { LineSearch } from '../utils/lineSearch';
 import { getFenceOpening, isHtmlBlockBoundary } from '../utils/pandocBlockBoundaries';
 import { BracketReader } from './bracketReader';
 import { readInlineChunk } from './inlineChunks';
@@ -59,11 +60,13 @@ export function getParagraphEndLine(
     startLine: number,
     context: PandocTableParseContext
 ): number {
-    let end = startLine;
-    while (end + 1 < lines.length && !endsParagraph(lines, end + 1, context)) {
-        end++;
-    }
-    return end;
+    const { inFencedDiv, listsInterruptParagraphs } = context;
+    const next = LineSearch.of(lines).find(
+        `paragraph end ${inFencedDiv} ${listsInterruptParagraphs}`,
+        startLine + 1,
+        (_, line) => endsParagraph(lines, line, context)
+    );
+    return (next < 0 ? lines.length : next) - 1;
 }
 
 function endsParagraph(

@@ -7,7 +7,6 @@ import {
 
 import { CSS_CLASSES, ICONS, MESSAGES } from '../../../core/constants';
 
-import { renderContentWithMath } from '../utils/viewInteractions';
 
 import { BasePanelModule } from './BasePanelModule';
 import { PanelItemSpec } from './PanelTypes';
@@ -49,6 +48,7 @@ export class DefinitionListPanelModule extends BasePanelModule {
     private createItems(activeView: MarkdownView): PanelItemSpec[] {
         const occurrences = new Map<string, number>();
         return this.definitionItems.map(item => {
+            const term = this.renderMarkdown(item.term);
             const occurrence = occurrences.get(item.term) ?? 0;
             occurrences.set(item.term, occurrence + 1);
             return {
@@ -59,45 +59,13 @@ export class DefinitionListPanelModule extends BasePanelModule {
                     text: item.term,
                     kind: 'title',
                     className: CSS_CLASSES.DEFINITION_LIST_VIEW_TERM,
-                    render: element => renderContentWithMath(
-                        element,
-                        item.term,
-                        this.plugin.app,
-                        this.plugin,
-                        this.currentContext
-                    )
+                    renderedText: term.renderedText,
+                    render: term.renderContent
                 }],
-                renderContent: element => this.renderDefinitions(element, item.definitions),
+                ...this.renderMarkdown(...item.definitions),
                 navigationLabel: `Go to definition term ${item.term} in source`,
                 onContentActivate: () => this.navigateToSource(activeView, item.position, item.lineNumber)
             };
         });
-    }
-
-    private renderDefinitions(element: HTMLElement, definitions: string[]): Promise<void> {
-        if (definitions.length === 1) {
-            return renderContentWithMath(
-                element,
-                definitions[0],
-                this.plugin.app,
-                this.plugin,
-                this.currentContext
-            );
-        }
-
-        const list = document.createElement('ul');
-        element.append(list);
-        const rendering = definitions.map(definition => {
-            const item = document.createElement('li');
-            list.append(item);
-            return renderContentWithMath(
-                item,
-                definition,
-                this.plugin.app,
-                this.plugin,
-                this.currentContext
-            );
-        });
-        return Promise.all(rendering).then(() => undefined);
     }
 }

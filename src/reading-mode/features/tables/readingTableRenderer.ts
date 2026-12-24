@@ -9,7 +9,6 @@ import type { TableBlock, TableSource } from './tableSource';
 import { CSS_CLASSES } from '../../../core/constants';
 
 import { TableContentRenderer } from '../../../shared/rendering/tableContentRenderer';
-import { renderPandocTable } from '../../../shared/rendering/tableRenderer';
 import { getUsedLinkDefinitions } from '../../../shared/tables/documentTables';
 import { replaceNoteReferences } from '../../../shared/tables/noteReferences';
 import { createInternalFragmentTarget } from '../../utils/internalFragment';
@@ -131,7 +130,7 @@ export class ReadingTableRenderer {
                 }
             }
         );
-        const element = renderPandocTable(table, renderer.render);
+        const element = renderer.renderTable(table);
         element.classList.add(CSS_CLASSES.TABLE);
         this.pending.push(() => renderer.whenRendered());
         return element;
