@@ -1,4 +1,6 @@
-import { CSS_CLASSES, getFancyListClass } from '../../../core/constants';
+import type { FancyListType } from '../../../shared/types/listTypes';
+
+import { CSS_CLASSES } from '../../../core/constants';
 import { pluginStateManager } from '../../../core/state/pluginStateManager';
 import { getExampleItem } from './exampleListMarker';
 import {
@@ -8,6 +10,7 @@ import {
     ParsedLine,
     ReadingModeParser
 } from './lineParser';
+import { createExtendedList } from './listElement';
 import {
     extractRenderedLineContent,
     getLogicalLineBoundary,
@@ -130,10 +133,7 @@ function renderSemanticList(
         return renderNestedFancyLists(parsedLines, context, contents);
     }
 
-    const list = document.createElement('ol');
-    const firstLine = parsedLines[0];
-
-    configureListElement(list, firstLine);
+    const list = createListElement(parsedLines[0]);
 
     parsedLines.forEach(parsedLine => {
         const item = document.createElement('li');
@@ -174,8 +174,7 @@ function renderNestedFancyLists(
 
         let frame = stack[stack.length - 1];
         if (!frame || frame.indentColumns < indentColumns || frame.typeKey !== typeKey) {
-            const list = document.createElement('ol');
-            configureListElement(list, parsedLine);
+            const list = createListElement(parsedLine);
 
             if (frame?.lastItem && frame.indentColumns < indentColumns) {
                 frame.lastItem.appendChild(list);
@@ -223,33 +222,16 @@ function getParsedLineIndentColumns(parsedLine: ParsedLine): number {
     return 0;
 }
 
-function configureListElement(list: HTMLOListElement, firstLine: ParsedLine): void {
-    if (firstLine.type === 'example') {
-        list.classList.add('example', CSS_CLASSES.EXAMPLE_LIST);
-        list.setAttribute('type', '1');
-        return;
+function createListElement({ metadata, type }: ParsedLine): HTMLOListElement {
+    if (type !== 'fancy') {
+        return createExtendedList({ type: type === 'example' ? type : 'hash', start: 1, hasParen: false });
     }
-
-    if (firstLine.type !== 'fancy') {
-        return;
-    }
-
-    const data = firstLine.metadata as FancyListData;
-    list.classList.add(getFancyListClass(data.type));
-
-    const typeAttribute = getOrderedListTypeAttribute(data.type);
-    if (typeAttribute) {
-        list.setAttribute('type', typeAttribute);
-    }
-
-    const start = getFancyListStart(data);
-    if (start !== 1) {
-        list.setAttribute('start', String(start));
-    }
-
-    if (data.marker.endsWith(')')) {
-        list.classList.add(CSS_CLASSES.FANCY_LIST_PAREN);
-    }
+    const data = metadata as FancyListData;
+    return createExtendedList({
+        type: data.type as FancyListType,
+        start: getFancyListStart(data),
+        hasParen: data.marker.endsWith(')')
+    });
 }
 
 function updateCountersForListItem(
@@ -371,23 +353,6 @@ function getRenderedContent(
         throw new Error('A validated list line has no rendered content');
     }
     return fragment;
-}
-
-function getOrderedListTypeAttribute(type: string): string | null {
-    switch (type) {
-        case 'decimal':
-            return '1';
-        case 'upper-alpha':
-            return 'A';
-        case 'lower-alpha':
-            return 'a';
-        case 'upper-roman':
-            return 'I';
-        case 'lower-roman':
-            return 'i';
-        default:
-            return null;
-    }
 }
 
 function getFancyListStart(data: FancyListData): number {

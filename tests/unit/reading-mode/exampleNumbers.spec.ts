@@ -1,10 +1,11 @@
-import { MarkdownPostProcessorContext } from 'obsidian';
+import { App, MarkdownPostProcessorContext, MarkdownRenderer } from 'obsidian';
 
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { refreshExamplePreviews } from '../../../src/reading-mode/features/example-lists/examplePreviews';
 import { processReadingMode } from '../../../src/reading-mode/processor';
 import { createProcessorConfig } from '../../../src/shared/types/processorConfig';
 import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
+import { renderMarkdown } from './fakeMarkdown';
 import { FakePreview, SectionInput } from './tables/fakePreview';
 
 const join = (...blocks: string[]): string => blocks.join('\n\n');
@@ -86,11 +87,11 @@ describe.each([
         const div = ['::: note', '(@b) y\nmore', '(@c) z', ':::', 'see (@c)'];
         await show(join('(@a) x', ...div));
         expect(await show(join('(@) n', '(@a) x', ...div))).toEqual(
-            ['{1} n', '{2} x', expect.stringMatching(/\(3\) y more.*\{4\} z/), '', '', '', 'see (4)']);
+            ['{1} n', '{2} x', expect.stringMatching(/\{3\} y more.*\{4\} z/), '', '', '', 'see (4)']);
     });
 
     it('keeps text which Pandoc does not read as an example', async () => {
-        expect(await show('(@a) x\n    (@b) y')).toEqual(['(1) x (@b) y']);
+        expect(await show('(@a) x\n    (@b) y')).toEqual(['{1} x (@b) y']);
     });
 
     it('numbers all examples of a note which is rendered in parts', async () => {
@@ -109,7 +110,14 @@ describe('example numbers without sections', () => {
         sourcePath, docId: '', getSectionInfo: () => null, addChild: () => undefined, frontmatter: null
     });
 
-    afterEach(() => pluginStateManager.clearAllStates());
+    const renderMock = MarkdownRenderer.render as jest.Mock;
+    const originalRender = renderMock.getMockImplementation();
+
+    afterEach(() => {
+        pluginStateManager.clearAllStates();
+        renderMock.mockImplementation(originalRender);
+        document.body.replaceChildren();
+    });
 
     it('numbers printed notes by their source, apart from the notes in them', async () => {
         const texts: Record<string, string> = {
@@ -122,23 +130,31 @@ describe('example numbers without sections', () => {
                 cachedRead: ({ path }: { path: string }) => Promise.resolve(texts[path])
             }
         };
-        document.body.innerHTML = `<div class="print"><div class="markdown-preview-view">
-            <div><p>(@a) x</p></div>
-            <div><p><span class="internal-embed" src="inner"><div class="markdown-preview-view"></div></span></p></div>
-            <div><p>(@b) y (@a)</p></div></div></div>`;
+        document.body.innerHTML = '<div class="print"><div class="markdown-preview-view"></div></div>';
         const outer = document.querySelector('.print > div') as HTMLElement;
-        const embed = outer.querySelector('.internal-embed') as HTMLElement;
         const inner = document.createElement('div');
         inner.className = 'markdown-preview-view';
+        renderMock.mockImplementation((_app: App, text: string, target: HTMLElement) => {
+            const rendered = renderMarkdown(_app, text, target);
+            // Obsidian also renders embedded notes, and processes them on their own.
+            Array.from(target.querySelectorAll('p'))
+                .filter(({ textContent }) => textContent === '![[inner]]')
+                .forEach(({ firstChild }) => {
+                    const embed = document.createElement('span');
+                    embed.className = 'internal-embed';
+                    embed.append(inner);
+                    firstChild?.replaceWith(embed);
+                });
+            return rendered;
+        });
+        await renderMock(app, texts['outer.md'], outer);
         inner.innerHTML = '<p>(@a) in</p><p>(@i) in (@a)</p>';
-        embed.replaceChildren(inner);
 
         // Another view of the note may have counted examples before.
         pluginStateManager.incrementExampleCounter('outer.md');
         await processReadingMode(outer, context('outer.md'), config, app);
         await processReadingMode(inner, context('inner.md'), config, app);
 
-        expect(getText(outer)).toBe('{1} x {1} in{2} in (1) {2} y (1)');
-        document.body.replaceChildren();
+        expect(getText(outer)).toBe('{1} x{1} in{2} in (1){2} y (1)');
     });
 });

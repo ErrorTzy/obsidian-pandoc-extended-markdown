@@ -16,6 +16,7 @@ import {
     resolveCandidateSourceDataLines,
     shouldKeepSourceBackedDefinitionMarkerPlain
 } from '../../features/extended-lists/sourceBackedCandidate';
+import { getTextMarkerLines } from '../../features/extended-lists/sourceLists';
 import { getDocumentListAnalysis } from '../../utils/documentAnalysis';
 import { findTextCandidates } from '../../utils/domUtils';
 import { isInEmbed } from '../../utils/sectionContent';
@@ -33,15 +34,18 @@ export class ExtendedListBlockProcessor implements BlockDomProcessor {
     private readonly renderer = new ReadingModeRenderer();
 
     process(context: ReadingModeContext): void {
+        if (context.shownSource !== undefined) {
+            // The lists of a note without sections are rendered from its source.
+            return;
+        }
         const elementsToProcess = getCandidateTextContainers(context.element);
-        const validation = getDocumentListAnalysis(
-            context.sectionInfo?.text ?? '',
-            context.config
-        );
+        const sourceText = context.sectionInfo?.text ?? '';
+        const { candidateListLines } = getDocumentListAnalysis(sourceText, context.config);
+        const textMarkerLines = getTextMarkerLines(sourceText, context.config);
         const sourceDataLines = resolveCandidateSourceDataLines(
             elementsToProcess,
             context,
-            validation.candidateListLines ?? new Set()
+            candidateListLines ?? new Set()
         );
 
         elementsToProcess.forEach(element => {
@@ -56,7 +60,7 @@ export class ExtendedListBlockProcessor implements BlockDomProcessor {
                 element,
                 context,
                 sourceDataLines.get(element),
-                validation.invalidLines
+                textMarkerLines
             );
             if (containsProcessableSyntax) {
                 pluginStateManager.markElementProcessed(element, 'pem-processed', true);

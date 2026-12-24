@@ -19,7 +19,7 @@ export function numberExample(
 export function rememberExample(
     element: HTMLElement,
     item: ExampleItem,
-    sectionInfo: ReadingModeContext['sectionInfo']
+    sectionInfo: { lineStart: number } | null
 ): void {
     shownExamples.set(element, {
         ...item,

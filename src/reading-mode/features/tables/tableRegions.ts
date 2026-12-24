@@ -10,7 +10,10 @@ export interface SourceRange {
 
 /** Neighbouring sections which are rendered together, as they share the lines of blocks. */
 export interface TableRegion<Section extends SourceRange> extends SourceRange {
+    /** Sections which show nothing else than the region. */
     sections: Section[];
+    /** The section which has the first lines, but shows those before the region. */
+    sharedSection: Section | null;
     blocks: SourceBlock[];
 }
 
@@ -41,20 +44,29 @@ export function findTableRegions<Section extends SourceRange>(
             end++;
         }
         const covering = sorted.slice(first, end);
-        if (covering.length === 0 || covering[0].lineStart > block.startLine ||
-            covering[covering.length - 1].lineEnd < block.endLine) {
+        if (covering.length === 0 || covering[0].lineStart > block.startLine) {
+            continue;
+        }
+        const firstSection = covering[0];
+        const isShared = startsWithin(block, firstSection);
+        if (isShared) {
+            endRegion(regions, firstSection, block.startLine - 1);
+            covering.shift();
+        }
+        if (covering.length === 0 || covering[covering.length - 1].lineEnd < block.endLine) {
             continue;
         }
         const previous = regions[regions.length - 1];
-        if (previous?.sections.includes(covering[0])) {
+        if (!isShared && previous?.sections.includes(firstSection)) {
             previous.blocks.push(block);
             previous.sections.push(...covering.filter(section => !previous.sections.includes(section)));
             previous.lineEnd = covering[covering.length - 1].lineEnd;
         } else {
             regions.push({
                 sections: covering,
+                sharedSection: isShared ? firstSection : null,
                 blocks: [block],
-                lineStart: covering[0].lineStart,
+                lineStart: isShared ? block.startLine : firstSection.lineStart,
                 lineEnd: covering[covering.length - 1].lineEnd
             });
         }
@@ -62,15 +74,38 @@ export function findTableRegions<Section extends SourceRange>(
     return regions;
 }
 
+/** Whether a section has other lines before a block, and only the first ones of that. */
+function startsWithin({ startLine, endLine, offset }: SourceBlock, section: SourceRange): boolean {
+    return offset === 0 && startLine > section.lineStart && endLine > section.lineEnd;
+}
+
+/** Leave the first lines of a section to it, which can have the fence of a div. */
+function endRegion<Section extends SourceRange>(
+    regions: TableRegion<Section>[],
+    section: Section,
+    lineEnd: number
+): void {
+    const previous = regions[regions.length - 1];
+    if (previous?.sections.includes(section)) {
+        previous.lineEnd = lineEnd;
+    } else {
+        regions.push({
+            sections: [section], sharedSection: null, blocks: [], lineStart: section.lineStart, lineEnd
+        });
+    }
+}
+
 /** Whether a region is nothing but one block outside of quotes and visible list items. */
 export function isStandaloneBlock(
     { blocks, lineStart, lineEnd }: Pick<TableRegion<SourceRange>, 'blocks' | keyof SourceRange>,
     documentLines: readonly string[]
 ): boolean {
+    if (blocks.length !== 1) {
+        return false;
+    }
     const [{ startLine, endLine, offset }] = blocks;
     const firstLine = documentLines[startLine];
-    return blocks.length === 1 &&
-        firstLine.slice(0, getRawColumn(firstLine, offset)).trim() === '' &&
+    return firstLine.slice(0, getRawColumn(firstLine, offset)).trim() === '' &&
         documentLines.slice(lineStart, lineEnd + 1).every((line, index) => {
             const lineIndex = lineStart + index;
             return line.trim() === '' || (lineIndex >= startLine && lineIndex <= endLine);

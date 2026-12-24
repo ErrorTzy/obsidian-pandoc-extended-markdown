@@ -26,7 +26,7 @@ export function renderNoteTables(
             .find(note => id !== undefined && note.id === id);
         const wait = item && renderNote(
             item,
-            createFragmentSource({ text, firstLine: line }, source, context.config),
+            createFragmentSource({ text, firstLine: line, inList: false }, source, context.config),
             context,
             findReference
         );

@@ -191,8 +191,12 @@ function hasValidOrderedMarkerSpacing(marker: string, spacing: string): boolean 
         return false;
     }
 
-    return !isAmbiguousUppercasePeriodMarker(parsed) ||
-        spacing.length >= 2 || spacing.includes('\t') || spacing.length === 0;
+    return !isAmbiguousUppercasePeriodMarker(parsed) || isWideMarkerSpacing(spacing);
+}
+
+/** Whether Pandoc accepts the space after a marker which could also be an initial. */
+export function isWideMarkerSpacing(spacing: string): boolean {
+    return spacing.length >= 2 || spacing.includes('\t') || spacing.length === 0;
 }
 
 /** Return the minimum ASCII padding Pandoc needs before ordered-list item content. */

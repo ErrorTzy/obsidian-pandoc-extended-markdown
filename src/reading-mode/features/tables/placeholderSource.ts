@@ -26,9 +26,11 @@ export function createPlaceholderSource(
         // Later lines may leave out quote markers, but a placeholder must not end lazily.
         const continuation = prefix.replace(/[^>\s]/g, ' ');
         for (let line = startLine; line <= endLine; line++) {
-            lines[line - lineStart] = line === startLine
+            const start = line === startLine
                 ? `${prefix}<pre class="${getPlaceholderClass(index)}">`
-                : `${continuation}${line === endLine ? '</pre>' : FILLER}`;
+                : continuation;
+            const content = line === startLine ? '' : FILLER;
+            lines[line - lineStart] = `${start}${line === endLine ? '</pre>' : content}`;
         }
     });
     return removeCommonIndentation(lines).join('\n');

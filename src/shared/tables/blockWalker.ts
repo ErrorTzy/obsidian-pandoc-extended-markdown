@@ -19,7 +19,13 @@ import {
     isLineBlockContinuation
 } from '../utils/pandocBlockBoundaries';
 import type { FenceState } from '../utils/pandocBlockBoundaries';
+import type { FirstExample, OpenOrderedList } from '../utils/pandocOrderedLists';
 import { isPandocThematicBreak, parsePandocListMarker } from '../utils/pandocListMarkers';
+import {
+    canStartNestedList,
+    continuesOrderedList,
+    readOrderedListMarker
+} from '../utils/pandocOrderedLists';
 import { getRawTexCommandBlockEndIndex } from '../utils/pandocRawTexBlocks';
 import { getReferenceDefinitionEndIndex } from '../utils/pandocReferenceDefinitions';
 import {
@@ -102,31 +108,40 @@ export interface PandocBlockVisitor {
     onHtml?(container: PandocBlockContainer, start: number, end: number): void;
     onReference?(container: PandocBlockContainer, start: number, end: number): void;
     onNote?(label: string): void;
-    /** Receives the lines of a list item or definition before the blocks inside, which `item` has. */
+    /**
+     * Receives the lines of a list item or definition before the blocks inside, which `item` has.
+     * An item of an ordered list can continue the last one of its container.
+     */
     onListItem?(
         container: PandocBlockContainer,
         start: number,
         end: number,
-        item: PandocBlockContainer
+        item: PandocBlockContainer,
+        continuesList: boolean
     ): void;
     /** Receives a line which starts a fenced div, or ends the innermost one of its container. */
     onFencedDiv?(container: PandocBlockContainer, index: number, isOpening: boolean): void;
 }
 
 /** Container state which affects how the blocks inside are read. */
-export type PandocContainerContext = Pick<PandocBlockContainer, 'fencedDivDepth' | 'inList'>;
+export interface PandocContainerContext extends Pick<PandocBlockContainer, 'fencedDivDepth' | 'inList'> {
+    /** The first example before the blocks, or the first one in them as soon as it is known. */
+    firstExample?: FirstExample;
+}
 
 export function walkPandocBlocks(
     lines: PandocContainerLine[],
     options: PandocBlockOptions,
     visitor: PandocBlockVisitor,
-    context?: PandocContainerContext
+    { firstExample, ...context }: Partial<PandocContainerContext> = {}
 ): void {
-    new PandocBlockWalker(options, visitor).walk({ ...createContainer(lines), ...context });
+    new PandocBlockWalker(options, visitor, firstExample).walk({ ...createContainer(lines), ...context });
 }
 
 class PandocBlockWalker {
     private readonly isDivOpening: (line: string) => boolean;
+    /** The last ordered list of each container. */
+    private readonly orderedLists = new WeakMap<PandocBlockContainer, OpenOrderedList>();
     private readonly definitionReader: BlockReader =
         (container, index) => this.readDefinition(container, index);
     /** Reader precedence matters: a bullet precedes a table, a number follows it. */
@@ -154,7 +169,8 @@ class PandocBlockWalker {
 
     constructor(
         private readonly options: PandocBlockOptions,
-        private readonly visitor: PandocBlockVisitor
+        private readonly visitor: PandocBlockVisitor,
+        private readonly firstExample: FirstExample = { label: null }
     ) {
         this.isDivOpening = options.isFencedDivOpening ?? isFencedDivOpening;
     }
@@ -379,6 +395,10 @@ class PandocBlockWalker {
         if (marker?.kind !== kind) {
             return null;
         }
+        const list = kind === 'ordered' ? this.findOrderedList(container, index) : undefined;
+        if (list === null) {
+            return null;
+        }
         const continuationColumns = EXAMPLE_MARKER.test(texts[index])
             ? CONTINUATION_COLUMNS
             : marker.contentIndentColumns;
@@ -401,9 +421,29 @@ class PandocBlockWalker {
                 ? container.endsWithBlankLine
                 : isBlankLine(texts[end - 1])
         };
-        this.visitor.onListItem?.(container, index, end - 1, item);
+        const continuesList = list !== undefined && this.orderedLists.get(container) === list;
+        if (list) {
+            list.nextLine = skipBlankLines(texts, end);
+            this.orderedLists.set(container, list);
+        }
+        this.visitor.onListItem?.(container, index, end - 1, item, continuesList);
         this.walk(item);
         return end;
+    }
+
+    /** Get the list of an item, which can be a new one, or null if Pandoc has no list there. */
+    private findOrderedList(container: PandocBlockContainer, index: number): OpenOrderedList | null {
+        const marker = readOrderedListMarker(container.texts[index]);
+        if (!marker) {
+            return null;
+        }
+        const last = this.orderedLists.get(container);
+        const continuesLast = continuesOrderedList(last, marker, index);
+        if (!continuesLast && container.inList && !canStartNestedList(marker, this.firstExample)) {
+            return null;
+        }
+        this.firstExample.label ??= marker.label;
+        return last && continuesLast ? last : { first: marker, nextLine: index };
     }
 
     private readDefinition(container: PandocBlockContainer, index: number): number | null {

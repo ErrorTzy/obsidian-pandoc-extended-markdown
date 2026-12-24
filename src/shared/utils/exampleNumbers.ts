@@ -1,11 +1,11 @@
-import type { PandocBlockContainer, PandocBlockOptions } from '../tables/blockWalker';
+import type { PandocBlockOptions } from '../tables/blockWalker';
 import type { PandocTable } from '../tables/types';
+import type { FirstExample } from './pandocOrderedLists';
 
 import { getPandocTableContents } from '../rendering/tableRenderer';
 import { walkPandocBlocks } from '../tables/blockWalker';
 import { createDocumentLines } from '../tables/documentTables';
-import { skipBlankLines } from '../tables/sourceLines';
-import { parseTaskCheckboxPrefix } from './listContext';
+import { parseTaskCheckboxPrefix, stripTaskCheckboxFromContent } from './listContext';
 
 /** An item of an example list, with the number which Pandoc gives it. */
 export interface NumberedExample {
@@ -61,6 +61,15 @@ export class DocumentExamples {
             .flat();
     }
 
+    /** Get the first example of the document, if it is before a part of it. */
+    getFirstBefore([firstText]: readonly string[], firstLine: number): FirstExample {
+        const [first] = this.all;
+        // The part can be the content of an example, whose marker is on the first line too.
+        const isBefore = first && (first.line < firstLine || (first.line === firstLine &&
+            first.content === stripTaskCheckboxFromContent(firstText.trim())));
+        return { label: isBefore ? first.label : null };
+    }
+
     /** Get the examples in the table which starts on a line, in reading order. */
     getInTable(startLine: number): NumberedExample[] {
         return this.all.filter(({ line, cell }) => line === startLine && cell !== undefined);
@@ -71,6 +80,7 @@ class ExampleCounter {
     private readonly examples: NumberedExample[] = [];
     private readonly numbers = new Map<string, number>();
     private nextNumber = 1;
+    private readonly firstExample: FirstExample = { label: null };
 
     constructor(private readonly options: PandocBlockOptions) {}
 
@@ -80,14 +90,10 @@ class ExampleCounter {
     }
 
     private walk(lines: readonly string[], position?: TablePosition): void {
-        /** The line after the last example of a container, where its list may continue. */
-        const listEnds = new WeakMap<PandocBlockContainer, number>();
         walkPandocBlocks(createDocumentLines(lines), this.options, {
-            onListItem: (container, start, end) => {
+            onListItem: (container, start) => {
                 const match = container.texts[start].match(EXAMPLE_ITEM);
-                const continuesList = listEnds.get(container) === start;
-                // Within other lists, Pandoc only accepts a list which starts with the number one.
-                if (match && (continuesList || !container.inList || this.nextNumber === 1)) {
+                if (match) {
                     const [marker, label, space] = match;
                     const content = container.texts[start].slice(marker.length);
                     this.add({
@@ -95,12 +101,11 @@ class ExampleCounter {
                         label,
                         content: (parseTaskCheckboxPrefix(space, content)?.content ?? content).trim()
                     });
-                    listEnds.set(container, skipBlankLines(container.texts, end + 1));
                 }
             },
             onTable: (container, table) => this.readTable(
                 table, position ?? { line: container.lines[table.startLine].line })
-        });
+        }, { firstExample: this.firstExample });
     }
 
     /** Only the cells of some tables have blocks, which can also be tables. */

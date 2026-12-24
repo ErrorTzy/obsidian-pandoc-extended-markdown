@@ -113,7 +113,7 @@ export function shouldKeepSourceBackedDefinitionMarkerPlain(
     if (
         context.config.enableDefinitionLists === false ||
         element.nodeName !== 'P' ||
-        !(context.sectionInfo?.text || context.shownSource)
+        !context.sectionInfo?.text
     ) {
         return false;
     }
@@ -130,7 +130,7 @@ export function shouldKeepSourceBackedDefinitionMarkerPlain(
 
     // The host renderer owns source-backed markers because rendered marker text
     // has already lost source formatting such as emphasis.
-    if (context.app || !context.sectionInfo) {
+    if (context.app) {
         return true;
     }
 

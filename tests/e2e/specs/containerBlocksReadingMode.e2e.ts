@@ -1,6 +1,6 @@
 import { browser, expect } from '@wdio/globals';
 
-/** Fenced divs and definition lists in quotes, list items, and footnotes. */
+/** Fenced divs, definition lists, and ordered lists with or in quotes, list items, and footnotes. */
 describe('Blocks in containers in reading mode', () => {
     before(async () => {
         await browser.execute(async () => {
@@ -70,6 +70,30 @@ describe('Blocks in containers in reading mode', () => {
         await open('container-blocks.md', NOTE.replace('> ::: note\n', ''));
         await waitForBlocks('blockquote', ['']);
         await waitForBlocks('.el-ol > ol > li', ['DIV Tip|DT Term|DD Text']);
+    });
+
+    it('shows ordered lists with other blocks in their items', async () => {
+        const items = ['(@a) one', '    - x', '    - y (@b)', '', '(@b) two', '', '    ```', '    code', '    ```'];
+        const path = 'container-lists.md';
+        const getItems = async (): Promise<string[]> => browser.execute(() => {
+            // @ts-ignore
+            const root: HTMLElement = app.workspace.getLeaf().view.contentEl;
+            return Array.from(root.querySelectorAll<HTMLElement>('.markdown-preview-view [data-example-number]'), item =>
+                `${item.dataset.exampleNumber} ${item.querySelectorAll('ul > li, pre').length} ${
+                    item.querySelector('ul')?.textContent?.replace(/\s+/g, ' ').trim() ?? ''}`);
+        });
+        const waitForItems = async (expected: string[]): Promise<void> => {
+            await browser.waitUntil(async () => JSON.stringify(await getItems()) === JSON.stringify(expected),
+                { timeout: 8000 }).catch(() => undefined);
+            expect(await getItems()).toEqual(expected);
+        };
+
+        await open(path, items.join('\n'));
+        await waitForItems(['1 2 x y (2)', '2 1 ']);
+        await open(path, ['(@) new', '', ...items].join('\n'));
+        await waitForItems(['1 0 ', '2 2 x y (3)', '3 1 ']);
+        await open(path, items.join('\n').replace('    - x\n', ''));
+        await waitForItems(['1 1 y (2)', '2 1 ']);
     });
 
     it('checks the tasks in them', async () => {

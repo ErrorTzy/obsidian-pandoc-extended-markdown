@@ -86,7 +86,7 @@ function appendDefinitionDescription(
         const firstIndex = lines.findIndex(line => line.trim().length > 0);
         if (firstIndex >= 0) {
             const text = trimOuterBlankLines(lines).join('\n');
-            appendBlockContent(dd, { text, firstLine: startLine + firstIndex }, context, !wrapParagraph);
+            appendBlockContent(dd, { text, firstLine: startLine + firstIndex, inList: true }, context, !wrapParagraph);
         }
         return;
     }

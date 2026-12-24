@@ -142,6 +142,22 @@ describe('tables in embeds and printed notes', () => {
             expect(element.querySelectorAll('dl')).toHaveLength(source.includes('Term') ? 1 : 0);
         });
 
+    it('renders ordered lists from their source, and no other ones', async () => {
+        renderMock.mockImplementation(renderMarkdown);
+        const text = 'x\n    a. y\n\n- a\n\n  b. x\n\n(@a) x\n    - y\n\n#. a\n#. b\n\n#. c (@a)';
+        const html = createSections(text).map(([section]) => section).join('');
+        const element = await process(html, 'print', text);
+
+        expect(Array.from(element.children, ({ innerHTML }) =>
+            innerHTML.replace(/<span [^>]*><\/span>| [a-z-]+="[^"]*"/g, ''))).toEqual([
+            '<p>x<br>\na. y</p>',
+            '<ul><li><p>a</p><p>b. x</p></li></ul>',
+            '<ol><li>x<ul><li>y</li></ul></li></ol>',
+            '<ol><li>a</li><li>b</li></ol>',
+            '<ol><li>c <span>(1)</span></li></ol>'
+        ]);
+    });
+
     it('does not guess which part of a note is shown elsewhere', async () => {
         const html = '<p>A B</p><hr><p>1 2</p>';
         const element = await process(html, 'custom-view');

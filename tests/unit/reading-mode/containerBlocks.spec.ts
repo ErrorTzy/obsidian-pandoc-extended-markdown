@@ -148,6 +148,91 @@ describe('blocks in containers', () => {
         });
     });
 
+    describe('ordered lists', () => {
+        const getListHtml = (): string => Array.from(preview.container.children, ({ innerHTML }) => innerHTML)
+            .join('').replace(OWN_MARKUP, '').replace(/<\/?(?:div|section)>/g, '');
+
+        it.each([
+            ['(@a) x\n    - b *k*\n    - c\n(@b) y',
+                '<ol><li>x<ul><li>b <em>k</em></li><li>c</li></ul></li><li>y</li></ol>'],
+            ['a. x\n\n   p\n\n   > q\nb. y',
+                '<ol><li><p>x</p><p>p</p><blockquote><p>q</p></blockquote></li><li><p>y</p></li></ol>'],
+            ['#. x\n   a) y\n      - z\n   b) w',
+                '<ol><li>x<ol><li>y<ul><li>z</li></ul></li><li>w</li></ol></li></ol>'],
+            ['- a\n  (@a) x\n  (@b) y\n- b', '<ul><li>a<ol><li>x</li><li>y</li></ol></li><li>b</li></ul>'],
+            ['- (@a) x\n- b', '<ul><li><ol><li>x</li></ol></li><li>b</li></ul>'],
+            ['> #. a\n> #. b\n>     - c', '<blockquote><ol><li>a</li><li>b<ul><li>c</li></ul></li></ol></blockquote>'],
+            ['(@a) x\n\n    ::: {#n}\n    in\n    :::',
+                '<ol><li><p>x</p><p>in</p></li></ol>'],
+            ['(@a) x\n\n    T\n    :   d', '<ol><li><p>x</p><dl><dt>T</dt><dd>d</dd></dl></li></ol>'],
+            ['(@)\n(@) x', '<ol><li></li><li>x</li></ol>']
+        ])('show the blocks in their items: %j', async (note, html) => {
+            await show(note);
+            expect(getListHtml()).toBe(html);
+        });
+
+        it.each([
+            ['- b. x\n- c', '<ul><li>b. x</li><li>c</li></ul>'],
+            ['- a\n  b. x', '<ul><li>a<br>b. x</li></ul>'],
+            ['(@) x\n\n    (@) y', '<ol><li><p>x</p><p>(@) y</p></li></ol>'],
+            ['(@) (@) y', '<ol><li>(@) y</li></ol>'],
+            ['(@a) x\n    (@) y\n        #. z', '<ol><li>x<br>(@) y<br>#. z</li></ol>'],
+            ['- b. x\n\n      ::: note\n      y\n      :::',
+                '<ul><li><p>b. x</p><pre><code>::: note\ny\n:::\n</code></pre></li></ul>'.replace(/\n/g, '')]
+        ])('do not start in an item with another number than one: %j', async (note, html) => {
+            await show(note);
+            expect(getListHtml()).toBe(html);
+        });
+
+        it('do not start with a line which is indented like code', async () => {
+            await show('x\n    a. y\n\n    b. z');
+            expect(getListHtml()).toBe('<p>x<br>a. y</p><pre><code>b. z</code></pre>');
+        });
+
+        it('have an item before the end of a div', async () => {
+            await show('::: {#n}\n(@a) x\n\n(@b) y\n:::\n\n::: {#m}\n- z\n\nb. w\n:::\n\nsee (@b)');
+            expect(getListHtml()).toBe('<ol><li>x</li></ol><ol><li>y</li></ol>' +
+                '<ul><li>z</li></ul><ol><li>w</li></ol><p>see <span>(2)</span></p>');
+        });
+
+        it('start with the example again whose number is one', async () => {
+            await show('(@a) x\n\ntext\n\n- (@a) y\n- (@b) z');
+            expect(getListHtml()).toBe(
+                '<ol><li>x</li></ol><p>text</p><ul><li><ol><li>y</li></ol></li><li>(@b) z</li></ul>');
+        });
+
+        it('have the numbers of their markers, even if they are in more sections', async () => {
+            await show('c) x\n\n#) y\n\ne) z\n\ntext\n\nb. w\n   - v');
+            expect(Array.from(preview.container.querySelectorAll('ol'), ({ type, start }) => [type, start]))
+                .toEqual([['a', 3], ['a', 4], ['a', 5], ['a', 2]]);
+        });
+
+        it('have the numbers of examples, which also follow edits', async () => {
+            const getNumbers = (): string[] => Array.from(
+                preview.container.querySelectorAll<HTMLElement>('[data-example-number]'),
+                ({ dataset }) => dataset.exampleNumber ?? '');
+            const rest = '- a\n\n(@b) y\n    - see (@b)';
+
+            await show(`(@a) x\n\n${rest}`);
+            expect(getNumbers()).toEqual(['1', '2']);
+            await show(`(@a) x\n(@) n\n\n${rest}`);
+            expect(getNumbers()).toEqual(['1', '2', '3']);
+            expect(preview.container.textContent).toContain('see (3)');
+        });
+
+        it('have the checkboxes of tasks, with their lines in the section', async () => {
+            await show('text\n\n(@a) [ ] x\n    p\n(@b) [x] y');
+            expect(Array.from(preview.container.querySelectorAll('input'), input =>
+                [input.checked, input.getAttribute('data-line')])).toEqual([[false, '0'], [true, '2']]);
+        });
+
+        it('stay text if they are turned off', async () => {
+            Object.assign(preview.settings, { enableHashAutoNumber: false });
+            await show('#. a\n   - b');
+            expect(preview.container.querySelector('ol')).toBeNull();
+        });
+    });
+
     it('are shown in footnotes', async () => {
         const reference = '<p>a<sup><a data-footref="n" href="#fn-1">[1]</a></sup></p>';
         const note = (content: string): string =>

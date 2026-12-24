@@ -33,7 +33,7 @@ export class RegionRenderer {
     ) {}
 
     show(region: PreviewRegion, source: TableSource): Loading {
-        const { sections, blocks, lineStart } = region;
+        const { sections, sharedSection, blocks, lineStart } = region;
         const host = sections[sections.length - 1];
         const key = getRegionKey(region, source, host);
         if (host.rendered && isUpToDate(region, host, key)) {
@@ -52,7 +52,10 @@ export class RegionRenderer {
             host.context,
             source,
             component,
-            new RenderedNotes(claims.flatMap(({ nodes }) => nodes), this.findNoteReference),
+            new RenderedNotes(
+                [...sharedSection?.claim().nodes ?? [], ...claims.flatMap(({ nodes }) => nodes)],
+                this.findNoteReference
+            ),
             host.lineStart
         );
         host.rendered = { key, component, startLine: lineStart, table: null };
@@ -135,7 +138,9 @@ function getRegionKey(
         // The number of a div depends on those before it.
         contained.size === 0 ? [] : lines.flatMap((_, index) =>
             contained.get(lineStart + index)?.reference.blockTitleText ?? []),
-        blocks.map(({ startLine, endLine }) => [startLine - lineStart, endLine - lineStart]),
+        // As does that of a list with other items before it.
+        blocks.map(({ content, startLine, endLine }) =>
+            [startLine - lineStart, endLine - lineStart, 'list' in content ? content.list.start : 0]),
         source.document.linkDefinitions,
         config
     ]);

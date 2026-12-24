@@ -28,6 +28,11 @@ export function createTableCellProcessor(
     ]);
 }
 
+/** Create a processor for text whose lists are known already, so that others are just text. */
+export function createTextProcessor(context: ReadingModeContext): CellProcessor {
+    return createPartProcessor(context, undefined, [createInlineProcessor()]);
+}
+
 /** Create processors for a definition list, whose terms and definitions are rendered on their own. */
 export function createDefinitionProcessors(
     context: ReadingModeContext,
@@ -42,7 +47,7 @@ export function createDefinitionProcessors(
         ...createExampleContext(new SourceNumbering({ document, own }), config)
     };
     return {
-        processTerm: createPartProcessor(listContext, undefined, [createInlineProcessor()]),
+        processTerm: createTextProcessor(listContext),
         // Definitions in a definition are known already, so that others are just text.
         processBody: createTableCellProcessor({
             ...listContext,

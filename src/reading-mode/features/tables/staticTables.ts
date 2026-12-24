@@ -8,12 +8,12 @@ import { getElementNodes } from '../../utils/domUtils';
 import { createDocumentRenderer } from './documentRenderer';
 import { renderNoteTables } from './noteTables';
 import { RenderedNotes, getNoteReferences } from './renderedNotes';
+import { mayContainBlocks } from './sourceBlocks';
 import { getStaticSource } from './tableSource';
 
 const DOCUMENT_SELECTOR = '.markdown-preview-view';
 /** Every table has dashes or pipes, unless Obsidian made rules or tables of them. */
 const POSSIBLE_TABLE = /--|\||\+[-=:]/;
-const POSSIBLE_BLOCK = /^\s*(?:[:~]\s|:::)/m;
 
 /** Whether an element shows a whole note at once, as in an embed or a PDF. */
 export function mayContainStaticTables({ element }: ReadingModeContext): boolean {
@@ -22,7 +22,8 @@ export function mayContainStaticTables({ element }: ReadingModeContext): boolean
     }
     const text = element.textContent ?? '';
     return element.querySelector('table, hr') !== null ||
-        POSSIBLE_TABLE.test(text) || POSSIBLE_BLOCK.test(text);
+        POSSIBLE_TABLE.test(text) || Array.from(element.querySelectorAll('p, li'))
+        .some(block => mayContainBlocks(block.textContent ?? ''));
 }
 
 /**

@@ -341,7 +341,7 @@ section of its own. These sections must not reach the other processors.
 |--------|---------|
 | **processor** | Entry point: chooses between sections, whole notes, and elements without a source |
 | **tableSource** | Parses and caches a text as `SourceBlock`s: its tables, and the blocks of `sourceBlocks` |
-| **sourceBlocks** | Finds the fenced divs and definition lists which only their source can show: those in quotes, list items, and footnotes, definition lists which contain tables, and all lists of a note without sections |
+| **sourceBlocks** | Finds the fenced divs, definition lists, and ordered lists which only their source can show: those in quotes, list items, and footnotes, definition lists which contain tables, ordered lists with further blocks in their items, and all lists of a note without sections |
 | **tableRegions** | Maps blocks to the sections which cover their lines, and joins blocks which share a section |
 | **tablePreview** | `TablePreview` tracks the sections of one preview, and decides which regions to show |
 | **previewSection** | `PreviewSection` keeps what Obsidian rendered while a table takes its place, and restores it |
@@ -365,6 +365,12 @@ section of its own. These sections must not reach the other processors.
   it. They are therefore blocks as well, which `walkPandocBlocks()` finds. A block renders all of its
   lines, so a `SourcePart` with those of a div can contain further blocks, down to any depth. It tells
   where its first line is in the document, for the numbers of examples and the lines of checkboxes.
+- `ListFinder` in `extended-lists/sourceLists` finds the ordered lists which Obsidian does not know and
+  whose text is not enough. All others are left to `ExtendedListBlockProcessor`. The items of a list
+  which are apart from each other are blocks of their own, since the sections of a long list would
+  otherwise all be rendered again after an edit. Each part starts with the number of its first item.
+- The first lines of a section stay in it if a block starts below them and goes on in the next section,
+  as they can have the fence of a div (`TableRegion.sharedSection`).
 - The original nodes of a section are kept, and return when its table is gone.
 - Obsidian does not render sections whose HTML stays the same, although an edit may
   have moved a column border or removed a caption. `refreshTablePreviews()` runs on
@@ -423,7 +429,7 @@ Obsidian renders `[*a* b]{.smallcaps}` as text with brackets around other elemen
 | **DefinitionListNormalizationProcessor** | 40 | Schedules delayed normalization/rebuild of rendered definition lists, using full source when available |
 | **FencedDivBlockProcessor** | 60 | Tells the preview of a section that its fenced divs may have changed, or schedules the DOM-based rendering if there is none |
 | **NativeListSpacingProcessor** | 70 | Reconciles assembled container DOM with Pandoc's `lists_without_preceding_blankline` block behavior |
-| **ExtendedListBlockProcessor** | 120 | Preserves existing rendered behavior for hash, fancy, example, and source-backed definition list paragraphs |
+| **ExtendedListBlockProcessor** | 120 | Preserves existing rendered behavior for hash, fancy, example, and source-backed definition list paragraphs. It leaves lines alone which Pandoc does not take for list items (`getTextMarkerLines()`), and notes without sections, whose lists are rendered from their source |
 | **InlineTextEngineProcessor** | 300 | Runs registered inline processors through the shared text-node replacement engine |
 | **CustomLabelListProcessor** | 400 | Runs the existing two-pass custom label list processor after other replacements |
 | **TextStyleProcessor** | 450 | Shows underlined text and small caps, after all processors which match their syntax in single text nodes |
@@ -678,7 +684,7 @@ Pipeline processors should orchestrate work only. Feature-specific parsing, rend
 | Feature Folder | Purpose |
 |----------------|---------|
 | **example-lists/** | Numbers examples and their references, and updates them after edits, see [Example Numbers](#example-numbers) |
-| **extended-lists/** | Parses and renders hash, fancy, example, and parsed-line definition-list content |
+| **extended-lists/** | Parses and renders hash, fancy, example, and parsed-line definition-list content. `sourceLists` finds the lists which need their source, and `listElement` creates the elements of all |
 | **definition-lists/** | Owns source-backed Pandoc definition-list parsing, rendering, parsed-line adaptation, and DOM normalization |
 | **fenced-divs/** | Owns fenced-div scheduling, source-opening validation, DOM candidate splitting, block rendering, label hydration, and reference hydration |
 | **custom-labels/** | Owns custom-label list parsing, marker rendering, definition paragraph rendering, and reference replacement |
@@ -890,8 +896,9 @@ note in Reading mode also renders its tables and callouts.
   number, and a reference can be before its example.
 - The cells of a grid table have example lists, which count along with the others. The cells of
   other tables, and captions, only have inline content, where `(@a)` is a reference or text.
-- In another list or in a definition, only the first example list of the document is one. In an
-  example, `(@a)` is always text.
+- In another list or in a definition, an example list has to start with the number one, so that it is
+  the first one of the document, or repeats the label of the first example. In an example, `(@b)` is
+  always text.
 
 In Reading mode, `readDocumentExamples()` reads a text once for all of its sections, and the
 `examples` of a `ReadingModeContext` tell the number of an item by its source line, or by its label
@@ -911,7 +918,7 @@ follow the behavior of Pandoc 3.11 and its `gridtables` 0.1.1.0 library.
 | Module | Purpose |
 |--------|---------|
 | **documentTables** | Entry point: `parseTableDocument()` returns tables, link definitions, and footnote labels; `createNoteCounter()` counts the footnote references before each table |
-| **blockWalker** | Finds blocks in the document and its containers, as a table can only start at a block boundary. `onInlines` receives every run of inline content, `onListItem` the lines of every list item, and `onHtml` the lines of every HTML tag which starts a block |
+| **blockWalker** | Finds blocks in the document and its containers, as a table can only start at a block boundary. In a list item, ordered lists have to start with the number one (`/shared/utils/pandocOrderedLists`). `onInlines` receives every run of inline content, `onListItem` the lines of every list item, and `onHtml` the lines of every HTML tag which starts a block |
 | **tableParser** | Tries each enabled table syntax and attaches captions |
 | **pipeTable**, **dashTable**, **gridTable**, **gridTrace** | Parsers for pipe, simple and multiline, and grid tables |
 | **tableSections** | Clips row and column spans to their section |

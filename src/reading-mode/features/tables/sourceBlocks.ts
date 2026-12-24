@@ -4,21 +4,32 @@ import type {
     PandocBlockKind,
     PandocBlockOptions,
     PandocBlockVisitor,
+    PandocContainerContext,
     PandocNote
 } from '../../../shared/tables/blockWalker';
 import type { DocumentTable } from '../../../shared/tables/documentTables';
 import type { PandocDefinitionListBlock } from '../definition-lists/sourceParser';
+import type { SourceKind, SourceList, SourceListItem } from '../extended-lists/sourceLists';
+import type { ExtendedListStyle } from '../extended-lists/listElement';
 
 import { walkPandocBlocks } from '../../../shared/tables/blockWalker';
 import { createDocumentLines } from '../../../shared/tables/documentTables';
 import { isBlankLine, skipBlankLines } from '../../../shared/tables/sourceLines';
 import { findPandocDefinitionListBlocks } from '../definition-lists/sourceParser';
+import { ListFinder, mayContainExtendedLists } from '../extended-lists/sourceLists';
 
 /** Lines of a document without the markup of the container which they are in. */
 export interface SourcePart {
     text: string;
     /** The line in the document which the first one is. */
     firstLine: number;
+    /** Whether the lines are in a list item, where fewer lists start. */
+    inList: boolean;
+}
+
+/** A list, whose items have their markers removed. */
+export interface ContainedList extends ExtendedListStyle {
+    items: { body: SourcePart; plainParagraphs: boolean[] }[];
 }
 
 /** A fenced div with the line in the document where it starts. */
@@ -36,17 +47,17 @@ export interface SourceBlock {
     content:
         | { table: DocumentTable }
         | { definitions: PandocDefinitionListBlock }
-        | { div: ContainedDiv };
+        | { div: ContainedDiv }
+        | { list: ContainedList };
 }
 
 /** Which blocks to find. Those in quotes, list items, and footnotes always are. */
 export interface BlockScope {
+    kind: SourceKind;
     /** Whether nothing else shows the divs outside of containers. */
     includesDivs: boolean;
     /** Tells which definition lists outside of containers nothing else shows. */
     includesDefinitions: (startLine: number, endLine: number) => boolean;
-    /** The line in the document which the first one is. */
-    firstLine: number;
 }
 
 interface FoundBlock extends SourceBlock {
@@ -58,23 +69,30 @@ interface LineRange {
     end: number;
 }
 
-const POSSIBLE_BLOCK = /:::|^[\s>]*[:~]\s/m;
+const POSSIBLE_BLOCK = /:::|^[ \t>]*[:~]\s/m;
+
+/** A quick check of whether a text can have blocks which Obsidian does not know. */
+export function mayContainBlocks(text: string): boolean {
+    return POSSIBLE_BLOCK.test(text) || mayContainExtendedLists(text);
+}
 
 /**
- * Find the fenced divs and definition lists which nothing else can show. Obsidian does not know
- * them, and neither splits quotes and lists where they start nor tells what it made of them.
+ * Find the fenced divs, definition lists, and ordered lists which nothing else can show. Obsidian
+ * does not know them, and neither splits quotes and lists where they start nor tells what it made
+ * of them.
  */
 export function findSourceBlocks(
-    text: string,
+    { text, firstLine }: SourcePart,
     options: PandocBlockOptions,
     config: ProcessorConfig,
-    scope: BlockScope
+    scope: BlockScope,
+    context: Partial<PandocContainerContext>
 ): { blocks: SourceBlock[]; notes: PandocNote[] } {
-    if (!POSSIBLE_BLOCK.test(text)) {
+    if (!mayContainBlocks(text)) {
         return { blocks: [], notes: [] };
     }
-    const finder = new BlockFinder(config, scope);
-    walkPandocBlocks(createDocumentLines(text.split('\n')), options, finder);
+    const finder = new BlockFinder(config, scope, firstLine);
+    walkPandocBlocks(createDocumentLines(text.split('\n')), options, finder, context);
     const found = finder.finish();
     return {
         blocks: found.filter(({ note }) => !note),
@@ -101,8 +119,28 @@ class BlockFinder implements PandocBlockVisitor {
     private readonly openDivs = new Map<PandocBlockContainer, number>();
     /** The last definitions of each container, which others may follow. */
     private readonly definitions = new Map<PandocBlockContainer, LineRange>();
+    private readonly lists: ListFinder;
 
-    constructor(private readonly config: ProcessorConfig, private readonly scope: BlockScope) {}
+    constructor(
+        private readonly config: ProcessorConfig,
+        private readonly scope: BlockScope,
+        /** The line in the document which the first one is. */
+        private readonly firstLine: number
+    ) {
+        this.lists = new ListFinder(config, scope.kind);
+    }
+
+    readonly onListItem = (
+        container: PandocBlockContainer,
+        start: number,
+        end: number,
+        item: PandocBlockContainer,
+        continuesList: boolean
+    ): void => {
+        if (!container.inDefinition) {
+            this.lists.addItem(container, start, end, item, continuesList);
+        }
+    };
 
     readonly onFencedDiv = (container: PandocBlockContainer, index: number, isOpening: boolean): void => {
         const isShown = container.depth === 0 && !this.scope.includesDivs;
@@ -122,6 +160,7 @@ class BlockFinder implements PandocBlockVisitor {
         end: number,
         kind: PandocBlockKind
     ): void => {
+        this.lists.addBlock(container, start, end, kind);
         if (kind !== 'definition' || container.inDefinition ||
             this.config.enableDefinitionLists === false) {
             return;
@@ -139,6 +178,7 @@ class BlockFinder implements PandocBlockVisitor {
     finish(): FoundBlock[] {
         this.openDivs.forEach((_, container) => this.addDiv(container, container.lines.length));
         this.definitions.forEach((range, container) => this.addDefinitions(container, range));
+        this.lists.finish().forEach(({ container, list }) => this.addList(container, list));
         return this.found;
     }
 
@@ -152,11 +192,28 @@ class BlockFinder implements PandocBlockVisitor {
                 startLine,
                 body: {
                     text: container.texts.slice(start + 1, bodyEnd).join('\n'),
-                    firstLine: startLine + 1
+                    firstLine: startLine + 1,
+                    inList: container.inList
                 }
             }
         });
     }
+
+    private addList(container: PandocBlockContainer, { items, ...style }: SourceList): void {
+        const range = { start: items[0].start, end: items[items.length - 1].end };
+        this.add(container, range, { list: { ...style, items: items.map(this.readItem) } });
+    }
+
+    private readonly readItem = (
+        { content, plainParagraphs }: SourceListItem
+    ): ContainedList['items'][number] => ({
+        body: {
+            text: content.texts.join('\n'),
+            firstLine: this.getDocumentLine(content, 0),
+            inList: true
+        },
+        plainParagraphs
+    });
 
     private addDefinitions(container: PandocBlockContainer, range: LineRange | undefined): void {
         if (!range) {
@@ -192,7 +249,7 @@ class BlockFinder implements PandocBlockVisitor {
     }
 
     private getDocumentLine({ lines }: PandocBlockContainer, index: number): number {
-        return this.scope.firstLine + lines[index].line;
+        return this.firstLine + lines[index].line;
     }
 }
 

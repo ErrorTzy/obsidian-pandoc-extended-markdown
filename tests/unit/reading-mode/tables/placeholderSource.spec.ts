@@ -3,9 +3,9 @@ import { getTableSource } from '../../../../src/reading-mode/features/tables/tab
 import { createProcessorConfig } from '../../../../src/shared/types/processorConfig';
 import { normalizeSettings } from '../../../../src/shared/types/settingsTypes';
 
-function createSource(lines: string[], lineStart = 0): string[] {
+function createSource(lines: string[], lineStart = 0, settings = {}): string[] {
     const { blocks } = getTableSource(
-        lines.join('\n'), createProcessorConfig({}, normalizeSettings({})));
+        lines.join('\n'), createProcessorConfig({}, normalizeSettings(settings)));
     return createPlaceholderSource(lines, { lineStart, lineEnd: lines.length - 1 }, blocks)
         .split('\n');
 }
@@ -35,9 +35,13 @@ describe('source with placeholders for tables', () => {
         expect(createSource(table)).toEqual([OPENING, ...table.slice(2).map(() => '.'), '</pre>']);
     });
 
-    it('removes the indentation of a list which Obsidian does not know', () => {
+    it('replaces a block of one line', () => {
+        expect(createSource(['- (@a) x', '- b'])).toEqual([`- ${OPENING}</pre>`, '- b']);
+    });
+
+    it('removes the indentation of a list which nothing renders', () => {
         const lines = ['A.  item', '', '    text', '', '    A    B', '    ---  ---', '    1    2'];
 
-        expect(createSource(lines, 2)).toEqual(['text', '', OPENING, '.', '</pre>']);
+        expect(createSource(lines, 2, { enableFancyLists: false })).toEqual(['text', '', OPENING, '.', '</pre>']);
     });
 });

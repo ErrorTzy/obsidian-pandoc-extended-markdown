@@ -87,6 +87,20 @@ Supported ordered markers include:
 - Uppercase Roman numerals: `I.`, `I)`
 - Hash auto-numbering: `#.`
 
+List items can contain any other blocks, which are indented as far as the text of the item, or by four columns in example lists:
+
+```markdown
+a.  First item
+
+    Another paragraph
+
+    - Nested list
+b.  Next item
+    i. Nested item
+```
+
+As in Pandoc, an ordered list in a list item has to start with the number one: `- b. text` is an item with text. Obsidian still shows numbers such as `- 2. text` as a list.
+
 List editing helpers:
 
 - Press Enter after a supported list item to continue the list.
