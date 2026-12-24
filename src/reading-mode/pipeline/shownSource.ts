@@ -42,6 +42,11 @@ export function isPrintedDocument(element: Element): boolean {
     return element.closest(EMBED_SELECTOR) === null && element.closest(PRINT_SELECTOR) !== null;
 }
 
+/** Whether an element is what Obsidian puts around each block of a printed note. */
+export function isPrintWrapper(element: Element): boolean {
+    return element.tagName === 'DIV' && element.attributes.length === 0;
+}
+
 /** Put an element around a block, like Obsidian does in printed notes. */
 export function wrapPrintedBlock(block: HTMLElement): HTMLElement {
     if (block.tagName === 'HR') {

@@ -621,8 +621,12 @@ change of the preview, and Obsidian adds a long note in a hundred parts or more:
 - `HostDefinitionLists` renders a list only to insert it, and to learn its text the first time.
 - `RenderedDefinitions` and `ElementTexts` read the preview once for all blocks, and match
   their text. It can differ from the source, for example because of an entity or another
-  plugin. In a note with nothing but definition lists, blocks are then found by the lines of
-  their sections.
+  plugin, and a term with a blank line after it has a section of its own, which looks like any
+  other paragraph. Blocks are then found by the lines of their sections. In a quote or a printed
+  note, `findSeparateBlocks()` looks at the elements next to a definition instead.
+- A list only takes sections which have lines of its block, as other text can be the same. It is
+  taken back if its section does not have the block anymore, which can be after a change of
+  another section. An embedded note has its own lists.
 - Obsidian only keeps the sections near the visible part in the document. `selectShownBlocks()`
   shows a list as a whole if all of its sections are there, and otherwise item by item.
 - A list takes the place of its first section. `emptySection()` empties the others instead of

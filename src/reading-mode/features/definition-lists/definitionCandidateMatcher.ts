@@ -226,11 +226,14 @@ export function getBlockQuoteContainer(
     return getBlockQuoteAncestors(root, element)[depth - 1] ?? null;
 }
 
+/** Obsidian also makes callouts of quotes. */
+const QUOTE_SELECTOR = 'blockquote, .callout-content';
+
 function getBlockQuoteAncestors(root: HTMLElement, element: HTMLElement): HTMLElement[] {
     const ancestors: HTMLElement[] = [];
     let current = element.parentElement;
     while (current) {
-        if (current.tagName === 'BLOCKQUOTE') {
+        if (current.matches(QUOTE_SELECTOR)) {
             ancestors.unshift(current);
         }
         if (current === root) {

@@ -135,6 +135,15 @@ export class PreviewSections {
             position.lineStart >= startLine && position.lineEnd <= endLine;
     }
 
+    /**
+     * Get the lines of the section which an element comes from. Returns null if they are not known,
+     * as for footnotes, whose section has the position of the last line.
+     */
+    getSourcePosition(element: HTMLElement): SectionInfo | null {
+        const section = this.getSection(element);
+        return section && !section.matches('.el-section') ? this.getPosition(section) : null;
+    }
+
     /** The elements of the sections whose content is in the document. */
     get shownSections(): HTMLElement[] {
         return this.sections.filter(section => this.isShown(section));

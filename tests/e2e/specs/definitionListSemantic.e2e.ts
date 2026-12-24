@@ -371,6 +371,38 @@ Another Term
         await deleteFileIfExists(path);
     });
 
+    it('renders terms and definitions with blank lines between them, also after an edit', async () => {
+        const path = 'definition-list-loose-e2e.md';
+        const embeddedPath = 'definition-list-loose-embedded-e2e.md';
+        const list = 'Loose Term\n\n:   first\n\n:   second';
+        const items = [
+            { tag: 'DT', text: 'Loose Term' },
+            { tag: 'DD', text: 'first' },
+            { tag: 'DD', text: 'second' }
+        ];
+        await createOrReplaceFile(embeddedPath, `embedded\n\n${list}\n\nafter`);
+        await createOrReplaceFile(path,
+            `text\n\n${list}\n\nafter\n\n> quote\n>\n> ${list.replace(/\n/g, '\n> ')}\n\n` +
+            '![[definition-list-loose-embedded-e2e]]');
+        await openFileInActiveLeaf(path);
+        await ensureReadingMode();
+        await waitForDefinitionLists([items, items, items]);
+        expect((await getDefinitionListStructure()).lists[0].html).toContain('<p>first</p>');
+
+        await ensureLivePreviewMode();
+        await browser.execute(() => {
+            // @ts-ignore
+            const { editor } = app.workspace.getLeaf().view;
+            editor.setValue(editor.getValue().replace('first', 'changed'));
+        });
+        await ensureReadingMode();
+        const changed = items.map(item => ({ ...item, text: item.text.replace('first', 'changed') }));
+        await waitForDefinitionLists([changed, items, items]);
+
+        await deleteFileIfExists(path);
+        await deleteFileIfExists(embeddedPath);
+    });
+
     it('renders nested definition list content inside a definition dd', async () => {
         const path = 'definition-list-nested-e2e.md';
         const markdown = `Description Term
@@ -846,7 +878,9 @@ async function getDefinitionListStructure(): Promise<{
             const leaf = leaves.find((candidate: { view?: { file?: { path?: string }, containerEl?: HTMLElement } }) =>
                 candidate.view?.file?.path === activeFile?.path
             );
-            const preview = leaf?.view?.containerEl?.querySelector('.markdown-preview-view');
+            // The hidden editor of the leaf also has a preview for each embedded note.
+            const preview = leaf?.view?.containerEl?.querySelector(
+                '.markdown-reading-view .markdown-preview-view');
             if (preview instanceof HTMLElement) {
                 return preview;
             }

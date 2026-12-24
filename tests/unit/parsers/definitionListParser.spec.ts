@@ -340,4 +340,17 @@ describe('DefinitionListParser', () => {
       }
     );
   });
+
+    it.each([
+        ['Term\n:   Def\n\n:   Def 2', [['Term', 'Def', 'Def 2']]],
+        ['Term\n\n:   Def\n\n~   Def 2\n\nOther\n\n:   Def 3', [['Term', 'Def', 'Def 2'], ['Other', 'Def 3']]],
+        ['> Term\n>\n> :   Def\n>\n> :   Def 2', [['Term', 'Def', 'Def 2']]],
+        // Without a blank line before it, a line continues the paragraph.
+        ['Term\n:   Def\n\n    more\nOther\n:   Def 2', [['Term', 'Def more Other', 'Def 2']]]
+    ])('keeps all definitions of a term like Pandoc: %j', (source, items) => {
+        const blocks = findPandocDefinitionListBlocks(source);
+        expect(blocks.flatMap(block => block.items.map(({ term, definitions }) =>
+            [term, ...definitions.map(({ plainText }) => plainText)]))).toEqual(items);
+        expect(blocks).toHaveLength(1);
+    });
 });

@@ -189,7 +189,7 @@ function normalizePreparedDefinitionLists(
         replaceWithDefinitionLists(root, blocks.active, lists);
         return;
     }
-    const rendered = new RenderedDefinitions(root, preview, blocks.isStandalone);
+    const rendered = new RenderedDefinitions(root, preview);
     blocks.active.forEach(block => {
         const list = replaceDefinitionListContent(
             root, block, lists, usedCandidates, rendered, texts);

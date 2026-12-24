@@ -2,7 +2,8 @@ import { CSS_CLASSES } from '../../../core/constants';
 
 import type { PreviewSections } from '../../utils/previewSections';
 
-import { getSectionContent } from '../../utils/sectionContent';
+import { isPrintWrapper } from '../../pipeline/shownSource';
+import { getSectionContent, isInEmbed } from '../../utils/sectionContent';
 import {
     containsCompleteDefinitionBlockCandidateText,
     getBlockQuoteDepthInRoot,
@@ -11,6 +12,7 @@ import {
 } from './definitionCandidateMatcher';
 import { type DefinitionDomSignature, normalizeCandidateText } from './definitionSignature';
 import {
+    getMarkedText,
     getTextWithLineBreaks,
     matchesCompleteRawDefinitionText,
     matchesDefinitionMarkerText,
@@ -23,6 +25,8 @@ import type { PandocDefinitionListBlock } from './sourceParser';
 
 const LIST_SELECTOR = `dl.${CSS_CLASSES.DEFINITION_LIST}`;
 const DEFINITION_MARKER = /^[:~•]/;
+/** What Obsidian makes of a term, a definition, or an indented block after one. */
+const SEPARATE_BLOCK = 'p, pre, ul, ol, blockquote';
 
 /** An element which shows a definition list, or its source text. */
 interface RenderedDefinition {
@@ -49,12 +53,13 @@ export class RenderedDefinitions {
 
     constructor(
         private readonly root: HTMLElement,
-        private readonly preview: PreviewSections | null,
-        /** Whether the note has nothing else than definition lists. */
-        private readonly isStandalone: boolean
+        private readonly preview: PreviewSections | null
     ) {
+        // An embedded note has its own definitions, even if they have the same text.
+        const hasEmbeds = root.querySelector('.internal-embed') !== null;
         const elements = Array.from(
-            root.querySelectorAll<HTMLElement>(`${LIST_SELECTOR}, .el-p, p, li`));
+            root.querySelectorAll<HTMLElement>(`${LIST_SELECTOR}, .el-p, p, li`))
+            .filter(element => !hasEmbeds || !isInEmbed(element, root));
         this.definitions = [...root.matches(LIST_SELECTOR) ? [root] : [], ...elements]
             .flatMap(element => this.read(element) ?? []);
     }
@@ -65,19 +70,48 @@ export class RenderedDefinitions {
         usedCandidates: ReadonlySet<HTMLElement>,
         signature: DefinitionDomSignature
     ): HTMLElement[] {
-        const candidates = this.findByText(block, usedCandidates, signature);
+        const candidates = this.findByText(block, usedCandidates, signature)
+            .filter(candidate => this.mayShow(candidate, block));
         if (candidates.length > 0 &&
             containsCompleteDefinitionBlockCandidateText(candidates, signature)) {
             return candidates;
         }
-        const paragraphs = findParagraphsInFencedDiv(candidates, signature);
-        if (paragraphs.length > 0) {
-            return paragraphs;
+        const separateBlocks = this.findSeparateBlocks(block, usedCandidates, signature);
+        if (separateBlocks.length > 0) {
+            return separateBlocks;
         }
-        const sections = this.preview && this.isStandalone
-            ? findSourceSections(block, this.preview)
-            : [];
+        // The text can also differ from the source, for example because of another plugin.
+        const sections = this.preview ? findSourceSections(block, this.preview) : [];
         return sections.some(section => usedCandidates.has(section)) ? [] : sections;
+    }
+
+    /**
+     * Find a block whose terms and definitions are elements of their own, as with blank lines
+     * between them. Those of an open note are in a quote or a fenced div, as others have sections.
+     */
+    private findSeparateBlocks(
+        block: PandocDefinitionListBlock,
+        usedCandidates: ReadonlySet<HTMLElement>,
+        signature: DefinitionDomSignature
+    ): HTMLElement[] {
+        for (const definition of this.definitions.slice(this.usedCount)) {
+            const { candidate, isList, quoteDepth, text } = definition;
+            if (!isList && candidate.matches('p') && quoteDepth === block.termContainerDepth &&
+                mayStartWith(text, signature) && !usedCandidates.has(candidate) &&
+                this.isCurrent(definition) && this.mayShow(candidate, block)) {
+                const blocks = findBlocksWith(candidate, signature);
+                if (blocks.length > 0) {
+                    return blocks;
+                }
+            }
+        }
+        return [];
+    }
+
+    /** Whether an element can come from the lines of a block, and not from others with the same text. */
+    private mayShow(element: HTMLElement, { startLine, endLine }: PandocDefinitionListBlock): boolean {
+        const position = this.preview?.getSourcePosition(element);
+        return !position || (position.lineStart <= endLine && position.lineEnd >= startLine);
     }
 
     private findByText(
@@ -183,28 +217,44 @@ function isOnlyContent(element: HTMLElement, section: HTMLElement): boolean {
     return content.length === 1 && content[0] === element;
 }
 
-/** Find a block of which a fenced div has the terms and definitions in paragraphs of their own. */
-function findParagraphsInFencedDiv(
-    [definition]: readonly HTMLElement[],
-    signature: DefinitionDomSignature
-): HTMLElement[] {
-    if (!definition?.parentElement?.matches('.pem-fenced-div-content')) {
-        return [];
-    }
-    let term: Element | null = definition;
+/** Whether a text is the start of a block, or that of its first definition. */
+function mayStartWith(text: string, { definitionTexts, termTexts }: DefinitionDomSignature): boolean {
+    const marked = getMarkedText(text);
+    return marked === null
+        ? normalizeCandidateText(text.trimStart().split('\n', 1)[0]) === termTexts[0]
+        : (definitionTexts[0] ?? '').startsWith(marked);
+}
+
+/** Get the elements next to each other which show a block, of which one is its start. */
+function findBlocksWith(definition: HTMLElement, signature: DefinitionDomSignature): HTMLElement[] {
+    let term: HTMLElement | null = definition;
     if (DEFINITION_MARKER.test(normalizeCandidateText(definition.textContent ?? ''))) {
         do {
-            term = term.previousElementSibling;
+            term = getAdjacentBlock(term, 'previousElementSibling');
         } while (term && (term.textContent ?? '').trim() === '');
     }
-    const paragraphs: HTMLElement[] = [];
+    const blocks: HTMLElement[] = [];
     let missingLength = normalizeCandidateText(signature.sequence.join('\n')).length;
-    for (let next = term; next?.matches('p') && missingLength > 0; next = next.nextElementSibling) {
-        paragraphs.push(next as HTMLElement);
+    for (let next = term; next?.matches(SEPARATE_BLOCK) && missingLength > 0;
+        next = getAdjacentBlock(next, 'nextElementSibling')) {
+        blocks.push(next);
         missingLength -= normalizeCandidateText(next.textContent ?? '').length;
     }
-    const text = paragraphs.map(getTextWithLineBreaks).join('\n');
-    return matchesCompleteRawDefinitionText(text, signature) ? paragraphs : [];
+    const text = blocks.map(block => block.matches('pre')
+        ? block.textContent ?? ''
+        : getTextWithLineBreaks(block)).join('\n');
+    return matchesCompleteRawDefinitionText(text, signature) ? blocks : [];
+}
+
+/** Get the block before or after another one, each of which is in an element of its own in a PDF. */
+function getAdjacentBlock(
+    block: HTMLElement,
+    direction: 'previousElementSibling' | 'nextElementSibling'
+): HTMLElement | null {
+    const wrapper = block.parentElement;
+    const isWrapped = wrapper !== null && isPrintWrapper(wrapper);
+    const adjacent = (isWrapped ? wrapper : block)[direction];
+    return (adjacent && isPrintWrapper(adjacent) ? adjacent.firstElementChild : adjacent) as HTMLElement | null;
 }
 
 /** Whether a text can match any block: with a marker at its start, or after its first line. */

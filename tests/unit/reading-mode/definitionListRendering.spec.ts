@@ -143,6 +143,19 @@ describe('rendering of definition lists', () => {
             await waitForReconciliation();
         };
 
+        /** Show a text whose blocks have blank lines between them. */
+        const showText = (newText: string): Promise<void> => {
+            text = newText;
+            let line = 0;
+            return show(newText.split('\n\n').map(block => {
+                const start = line;
+                line += block.split('\n').length + 1;
+                return [block.startsWith('    ')
+                    ? `<pre><code>${block.trim()}</code></pre>`
+                    : `<p>${block.replace(/\n/g, '<br>')}</p>`, start, line - 2];
+            }));
+        };
+
         beforeEach(() => {
             preview = new FakePreview(true, isEmbedded);
             makeReadable(preview.app, () => text);
@@ -265,17 +278,10 @@ describe('rendering of definition lists', () => {
         });
 
         it.each([
-            ['Term\n\n:   Text\n\nTerm 2\n:   Text 2',
-                '<p>Term</p><p>:   Text</p><p>Term 2<br>:   Text 2</p>'],
-            ['Term\n:   Text\n\nTerm 2\n\n:   Text 2',
-                '<p>Term<br>:   Text</p><p>Term 2</p><p>:   Text 2</p>']
-        ])('keeps the other content of a fenced div which has the source of a list: %j', async (source, html) => {
-            text = `::: note\nintro\n\n${source}\n\noutro\n\n:::\n\nafter`;
-            const content = `<p>intro</p>${html}<p>outro</p>`;
-            await show([
-                [`<div class="pem-fenced-div"><div class="pem-fenced-div-content">${content}</div></div>`, 0, 1],
-                ['', 3], ['', 5], ['', 7], ['', 9], ['', 11], ['<p>after</p>', 14]
-            ]);
+            ['Term\n\n:   Text\n\nTerm 2\n:   Text 2'],
+            ['Term\n:   Text\n\nTerm 2\n\n:   Text 2']
+        ])('keeps the other content of a fenced div which has the source of a list: %j', async source => {
+            await showText(`::: note\nintro\n\n${source}\n\noutro\n\n:::\n\nafter`);
             await waitForReconciliation();
 
             const shown = preview.container.querySelector('.pem-fenced-div-content') as HTMLElement;
@@ -283,6 +289,106 @@ describe('rendering of definition lists', () => {
                 .toEqual(['intro', 'TermTextTerm 2Text 2', 'outro']);
             expect(getLists(preview.container)).toEqual([['Term', 'Text', 'Term 2', 'Text 2']]);
             expect(preview.container.textContent).toContain('after');
+        });
+
+        describe('with blank lines between terms and definitions', () => {
+            /** Get the text of each element, and the terms and definitions of lists. */
+            const getContent = (): (string | string[])[] =>
+                Array.from(preview.container.children).flatMap((section): (string | string[])[] => {
+                    const lists = getLists(section as HTMLElement);
+                    return lists.length > 0 ? lists : section.textContent ? [section.textContent] : [];
+                });
+            it.each([
+                ['text\n\nTerm\n\n:   Def', ['text', ['Term', 'Def']]],
+                ['Term\n\n:   Def\n\nafter', [['Term', 'Def'], 'after']],
+                ['text\n\nTerm\n\n:   Def\n\n:   Def 2\n\nOther\n\n:   Def 3\n\nafter',
+                    ['text', ['Term', 'Def', 'Def 2', 'Other', 'Def 3'], 'after']],
+                ['text\n\nTerm\n:   Def\n\nOther\n\n:   Def 2', ['text', ['Term', 'Def', 'Other', 'Def 2']]],
+                // Only the last paragraph before a definition is a term.
+                ['Term\n\nTerm\n\n:   Def\n\ntext\n\nTerm\n\n:   Def',
+                    ['Term', ['Term', 'Def'], 'text', ['Term', 'Def']]],
+                ['text\n\nTerm\n\n    code\n\n:   Def', ['text', 'Term', 'code', ':   Def']]
+            ])('shows lists between other text: %j', async (source, content) => {
+                await showText(source);
+                expect(getContent()).toEqual(content);
+                const renders = renderMock.mock.calls.length;
+                await waitForReconciliation();
+                expect(renderMock.mock.calls.length).toBe(renders);
+            });
+
+            it('follows edits', async () => {
+                await showText('text\n\nTerm\n\n:   Def\n\nafter');
+                await showText('text\n\nTerm\n\n:   Changed\n\nafter');
+                expect(getContent()).toEqual(['text', ['Term', 'Changed'], 'after']);
+                await showText('text\n\nTerm\n\nChanged\n\nafter');
+                expect(getContent()).toEqual(['text', 'Term', 'Changed', 'after']);
+                await showText('text\n\nTerm\n\n:   Changed\n\nafter');
+                expect(getContent()).toEqual(['text', ['Term', 'Changed'], 'after']);
+
+                // The note still has the same list, but not in the same place.
+                await showText('text\n\nTerm\n\n:   A\n\nafter\n\nTerm\n\n:   A');
+                expect(getContent()).toEqual(['text', ['Term', 'A'], 'after', ['Term', 'A']]);
+                await showText('text\n\nTerm\n\nB\n\nafter\n\nTerm\n\n:   A');
+                expect(getContent()).toEqual(['text', 'Term', 'B', 'after', ['Term', 'A']]);
+            });
+
+            it('shows all blocks of a definition in a quote', async () => {
+                renderItemsWith('more', '<p>Def</p><p>more</p>');
+                text = '> text\n>\n> Term\n>\n> :   Def\n>\n>     more\n>\n> :   Def 2\n>\n> after';
+                const content = '<p>text</p><p>Term</p><p>:   Def</p><pre><code>more\n</code></pre>' +
+                    '<p>:   Def 2</p><p>after</p>';
+                await show([[`<blockquote>${content}</blockquote>`, 0, 10]]);
+                expect(getLists(preview.container)).toEqual([['Term', 'Defmore', 'Def 2']]);
+                const quote = preview.container.querySelector('blockquote') as HTMLElement;
+                expect(Array.from(quote.children, ({ tagName }) => tagName)).toEqual(['P', 'DL', 'P']);
+            });
+
+            it('leaves the lists of embedded notes alone', async () => {
+                await showText('Term\n\n:   Def');
+                // The list of the embedded note is not one of this note, which has no more lists then.
+                const embed = '<p><span class="internal-embed"><span></span></span></p>';
+                const list = preview.container.querySelector('dl') as HTMLElement;
+                text = 'text\n\n![[other]]';
+                preview.render(text, [['<p>text</p>', 0], [embed, 2]]);
+                preview.container.querySelector('.internal-embed > span')?.append(list);
+                await waitForReconciliation();
+                expect(getLists(preview.container)).toEqual([['Term', 'Def']]);
+
+                text = 'Term\n\n:   Def\n\n![[other]]';
+                await show([['<p>Term</p>', 0], ['<p>:   Def</p>', 2], [embed, 4]]);
+                expect(getContent()).toEqual([['Term', 'Def'], ['Term', 'Def']]);
+            });
+
+            it('shows the items whose sections are all in the document', async () => {
+                const isShown = showText('text\n\nTerm\n\n:   Def\n\nOther\n\n:   Def 2');
+                const sections = Array.from(preview.container.children);
+                preview.container.replaceChildren(...sections.slice(2));
+                await isShown;
+                expect(getContent()).toEqual([':   Def', ['Other', 'Def 2']]);
+                preview.container.replaceChildren(...sections);
+                await waitForReconciliation();
+                expect(getContent()).toEqual(['text', ['Term', 'Def', 'Other', 'Def 2']]);
+            });
+
+            it('shows lists in a fenced div', async () => {
+                await showText('text\n\n::: note\n\nTerm\n\n:   Def\n\nin\n\n:::\n\nafter');
+                const content = preview.container.querySelector('.pem-fenced-div-content') as HTMLElement;
+                expect(getLists(content)).toEqual([['Term', 'Def']]);
+                expect(content.textContent).toBe('TermDefin');
+                expect(preview.container.textContent).toBe('textNoteTermDefinafter');
+            });
+
+            it.each([
+                ['quote', '<blockquote>%</blockquote>', '> text\n>\n> Term\n>\n> :   Def\n>\n> after'],
+                ['callout', '<div class="callout"><div class="callout-content">%</div></div>',
+                    '> [!info]\n> text\n>\n> Term\n>\n> :   Def\n>\n> after']
+            ])('shows lists in a %s', async (_container, html, source) => {
+                text = `before\n\n${source}\n\nafter`;
+                const content = '<p>text</p><p>Term</p><p>:   Def</p><p>after</p>';
+                await show([['<p>before</p>', 0], [html.replace('%', content), 2, 8]]);
+                expect(getLists(preview.container)).toEqual([['Term', 'Def']]);
+                expect(preview.container.textContent).toBe('beforetextTermDefafter');
+            });
         });
 
         it('shows the content of a section again which is no part of its list anymore', async () => {

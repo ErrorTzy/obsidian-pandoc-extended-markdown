@@ -448,6 +448,7 @@ function readDefinitionListBlock(
 
         const definitions: PandocDefinitionDescription[] = [];
         while (index < lines.length) {
+            index = skipBlankLinesBeforeDefinition(lines, sourceLines, index, ownerContainerDepth);
             if (!isDefinitionMarkerInOwningContainer(
                 sourceLines[index],
                 ownerContainerDepth,
@@ -528,7 +529,8 @@ function readDefinitionDescription(
             break;
         }
 
-        if (sawBlank && canStartDefinitionListItem(lines, index)) {
+        // Without a blank line before it, a line continues the paragraph.
+        if (lines[index - 1].trim().length === 0 && canStartDefinitionListItem(lines, index)) {
             break;
         }
 
@@ -689,6 +691,21 @@ function isBlankThenListTerminator(lines: string[], index: number): boolean {
     }
 
     return getIndentWidth(getLeadingWhitespace(lines[index])) < 4;
+}
+
+/** Get the line of the next definition of a term, which can have blank lines before it. */
+function skipBlankLinesBeforeDefinition(
+    lines: string[],
+    sourceLines: string[],
+    index: number,
+    ownerContainerDepth: number
+): number {
+    let next = index;
+    while (next < lines.length && lines[next].trim().length === 0 &&
+        getBlockQuoteDepth(sourceLines[next]) >= ownerContainerDepth) {
+        next++;
+    }
+    return parseTopLevelDefinitionMarker(lines[next] ?? '') ? next : index;
 }
 
 function isBlankBeforeSiblingDefinition(lines: string[], index: number): boolean {

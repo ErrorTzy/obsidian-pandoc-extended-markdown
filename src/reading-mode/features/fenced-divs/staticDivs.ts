@@ -5,7 +5,7 @@ import type { SourceDivs } from './sourceDivs';
 import { walkPandocBlocks } from '../../../shared/tables/blockWalker';
 import { createDocumentLines } from '../../../shared/tables/documentTables';
 import { createTableOptions } from '../../../shared/utils/tableOptions';
-import { isPrintedDocument, wrapPrintedBlock } from '../../pipeline/shownSource';
+import { isPrintWrapper, isPrintedDocument, wrapPrintedBlock } from '../../pipeline/shownSource';
 import { getDocumentLines } from '../../utils/documentAnalysis';
 import { createFencedDivElement } from './rendering';
 import { SectionLines } from './sectionLines';
@@ -31,7 +31,10 @@ export function showStaticDivs(element: HTMLElement, text: string, config: Proce
         .filter(child => child.matches(FOOTNOTES) || child.querySelector(`:scope > ${FOOTNOTES}`));
     const nodes = Array.from(element.childNodes)
         .filter(node => !footnotes.includes(node as Element))
-        .flatMap(node => isPrinted && isWrapper(node) ? Array.from(node.childNodes) : [node]);
+        .flatMap(node =>
+            isPrinted && node.nodeType === Node.ELEMENT_NODE && isPrintWrapper(node as Element)
+                ? Array.from(node.childNodes)
+                : [node]);
 
     element.replaceChildren();
     new SectionSplitter(
@@ -83,9 +86,4 @@ function getTextLines(text: string, config: ProcessorConfig): string[] {
     });
     return documentLines.map((line, index) =>
         textLines.has(index) || !FENCE_OR_COMMENT.test(line) ? line : '');
-}
-
-/** Whether a node is what Obsidian puts around each block of a printed note. */
-function isWrapper(node: Node): boolean {
-    return node.nodeName === 'DIV' && (node as Element).attributes.length === 0;
 }
