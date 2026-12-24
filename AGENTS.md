@@ -4,7 +4,7 @@
 - `src/` contains the plugin source (TypeScript). Core entry points live in `src/core/`, with feature pipelines in `src/live-preview/` and `src/reading-mode/`, and shared utilities in `src/shared/`.
 - `views/` and `editor-extensions/` (inside `src/`) hold UI panels and editor behaviors.
 - `tests/` is split into `unit/`, `integration/`, and `e2e/` suites; shared Jest mocks live in `__mocks__/`.
-- `lua_filter/` contains the Pandoc Lua filter used for custom label lists.
+- `lua_filter/` contains the Pandoc Lua filters for custom label lists and fenced divs.
 - Root assets/config include `styles.css`, `manifest.json`, `esbuild.config.mjs`, and `tsconfig.json`.
 
 ## Build, Test, and Development Commands
@@ -33,7 +33,7 @@
 - Pandoc fenced divs render ids/classes on the div but do not render class names as titles by default.
 - Live Preview and Reading mode resolve known fenced-div citations such as `@id` into generated reference text; unknown citations remain raw/preserved for other citation processors.
 - Fenced-div block titles render when a `title` attribute is present or when at least one class is present. If neither `title` nor class is present, the block has no visible title, though an id-only reference still uses `Div` as its reference type.
-- `lua_filter/ReadableFencedDiv.lua` normalizes readable fenced-div shorthand for Pandoc export, and `lua_filter/FencedDivCrossRef.lua` wires fenced-div titles and cross-references in exported output.
+- `lua_filter/FencedDivExtendedSyntax.lua` normalizes readable fenced-div shorthand for Pandoc export, and wires fenced-div titles and cross-references in exported output.
 - Keep fenced-div citation/autocomplete support aligned across `FencedDivReferenceSuggest`, `FencedDivReferenceProcessor`, `FencedDivReferenceInlineProcessor`, `FencedDivReferenceWidget`, and `fencedDivReferenceContentProcessor`.
 
 ## Optional Pandoc Integration Notes
