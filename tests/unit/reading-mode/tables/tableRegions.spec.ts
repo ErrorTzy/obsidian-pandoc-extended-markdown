@@ -1,5 +1,5 @@
+import type { SourceBlock } from '../../../../src/reading-mode/features/tables/sourceBlocks';
 import type { SourceRange } from '../../../../src/reading-mode/features/tables/tableRegions';
-import type { TableBlock } from '../../../../src/reading-mode/features/tables/tableSource';
 
 import { findTableRegions, isStandaloneBlock } from '../../../../src/reading-mode/features/tables/tableRegions';
 import { getTableSource } from '../../../../src/reading-mode/features/tables/tableSource';
@@ -8,7 +8,7 @@ import { normalizeSettings } from '../../../../src/shared/types/settingsTypes';
 
 const CONFIG = createProcessorConfig({}, normalizeSettings({}));
 
-function getBlocks(lines: string[]): TableBlock[] {
+function getBlocks(lines: string[]): SourceBlock[] {
     return getTableSource(lines.join('\n'), CONFIG).blocks;
 }
 
@@ -96,7 +96,7 @@ describe('blocks of a source text', () => {
         ].join('\n'), CONFIG);
 
         expect(blocks).toEqual([]);
-        expect(notes).toEqual([{ label: 'a', text: ['First', '', ...SIMPLE, ''].join('\n') }]);
+        expect(notes).toEqual([{ label: 'a', line: 2, text: ['First', '', ...SIMPLE, ''].join('\n') }]);
     });
 
     it('parses a text again when settings change', () => {

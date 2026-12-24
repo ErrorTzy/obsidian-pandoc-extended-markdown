@@ -6,29 +6,41 @@ import type { TableSource } from './tableSource';
 
 import { DefinitionNotes } from '../definition-lists/definitionNotes';
 import { renderDefinitionBlockWithHost } from '../definition-lists/hostRenderer';
+import {
+    SourceNumbering,
+    createExampleContext,
+    readDocumentExamples
+} from '../example-lists/exampleNumbering';
 import { ReadingTableRenderer } from './readingTableRenderer';
 
-/**
- * Create a renderer for the blocks of a whole document, which include definition
- * lists. Those render the tables in their bodies with a `ReadingTableRenderer` of
- * their own, which therefore cannot depend on them.
- */
+/** Create a renderer for the blocks of a document, or of a part of it. */
 export function createDocumentRenderer(
     context: ReadingModeContext,
     source: TableSource,
     component: Component,
-    notes: RenderedNotes
+    notes: RenderedNotes,
+    /** The first line of the section which shows the blocks, if they are in one. */
+    sectionStart?: number
 ): ReadingTableRenderer {
-    const fullContext = { ...context, fullSource: source.text };
+    const { config } = context;
+    const { document: { noteLabels }, documentText } = source;
+    // The context can be that of an earlier version of the note.
+    const currentContext = {
+        ...context,
+        fullSource: documentText,
+        ...createExampleContext(
+            SourceNumbering.ofDocument(readDocumentExamples(documentText, config)), config)
+    };
     return new ReadingTableRenderer(
-        fullContext,
+        currentContext,
         source,
         component,
         notes,
         definitions => renderDefinitionBlockWithHost(
             definitions,
-            fullContext,
-            new DefinitionNotes(source.document.noteLabels, notes)
-        )
+            currentContext,
+            new DefinitionNotes(noteLabels, notes)
+        ),
+        sectionStart
     );
 }

@@ -11,33 +11,23 @@ interface NativeDefinitionFixture {
 }
 
 interface NativeDefinitionState {
-    capturedBeforeNormalization: boolean;
     definitionText: string;
     directDefinitionCount: number;
     directItemCount: number;
-    itemPreserved: boolean;
-    listPreserved: boolean;
     listStart: number | null;
     listTag: string;
     rootTailOccurrences: number;
     tailOccurrences: number;
-    tailPreserved: boolean;
     termText: string;
 }
 
 interface NestedNativeDefinitionState {
-    capturedBeforeNormalization: boolean;
     childOccurrences: number;
-    childPreserved: boolean;
     definitionOccurrences: number;
     directDefinitionCount: number;
-    itemPreserved: boolean;
-    listPreserved: boolean;
-    nestedListPreserved: boolean;
     nestedListTag: string;
     orderIsDefinitionThenChildList: boolean;
     tailOccurrences: number;
-    tailPreserved: boolean;
     termOccurrences: number;
 }
 
@@ -66,8 +56,6 @@ describe('Definitions contained by native lists in Reading mode', () => {
     });
 
     after(async () => {
-        await clearIdentityProbe();
-        await clearNestedIdentityProbe();
         await setSyntaxSettings({
             enableDefinitionLists: true,
             enableListsWithoutPrecedingBlankline: true
@@ -98,7 +86,6 @@ describe('Definitions contained by native lists in Reading mode', () => {
 
             await createOrReplaceFile(path, markdown);
             await openFileInActiveLeaf(path);
-            await installIdentityProbe(term, definition, tail);
             await ensureActiveFileReadingMode();
 
             try {
@@ -118,20 +105,15 @@ describe('Definitions contained by native lists in Reading mode', () => {
 
             const state = await getNativeDefinitionState(term, tail, rootTail);
             expect(state).toEqual({
-                capturedBeforeNormalization: true,
                 definitionText: definition,
                 directDefinitionCount: 1,
                 directItemCount: 2,
-                itemPreserved: true,
-                listPreserved: true,
                 listStart: fixture.listStart,
                 listTag: fixture.listTag,
                 rootTailOccurrences: 1,
                 tailOccurrences: 1,
-                tailPreserved: true,
                 termText: term
             });
-            await clearIdentityProbe();
         });
     }
 
@@ -160,7 +142,6 @@ describe('Definitions contained by native lists in Reading mode', () => {
             await setSyntaxSettings({ enableListsWithoutPrecedingBlankline: enabled });
             await createOrReplaceFile(path, markdown);
             await openFileInActiveLeaf(path);
-            await installNestedIdentityProbe(term, definition, child, tail);
             await ensureActiveFileReadingMode();
 
             try {
@@ -188,21 +169,14 @@ describe('Definitions contained by native lists in Reading mode', () => {
                 child,
                 tail
             )).toEqual({
-                capturedBeforeNormalization: true,
                 childOccurrences: 1,
-                childPreserved: true,
                 definitionOccurrences: 1,
                 directDefinitionCount: 1,
-                itemPreserved: true,
-                listPreserved: true,
-                nestedListPreserved: true,
                 nestedListTag: 'ul',
                 orderIsDefinitionThenChildList: true,
                 tailOccurrences: 1,
-                tailPreserved: true,
                 termOccurrences: 1
             });
-            await clearNestedIdentityProbe();
         });
     }
 
@@ -255,156 +229,6 @@ describe('Definitions contained by native lists in Reading mode', () => {
     });
 });
 
-async function installIdentityProbe(
-    term: string,
-    definition: string,
-    tail: string
-): Promise<void> {
-    await browser.execute((termText: string, definitionText: string, tailText: string) => {
-        type IdentityProbe = {
-            list: HTMLElement | null;
-            item: HTMLElement | null;
-            tail: HTMLElement | null;
-            observer: MutationObserver;
-        };
-        const probeKey = '__pemNativeDefinitionIdentityProbe';
-        const existing = (window as unknown as Record<string, IdentityProbe | undefined>)[probeKey];
-        existing?.observer.disconnect();
-
-        const capture = (probe: IdentityProbe): void => {
-            const lists = Array.from(document.querySelectorAll<HTMLElement>(
-                '.markdown-preview-view ul, .markdown-preview-view ol'
-            ));
-            for (const list of lists) {
-                const items = Array.from(list.children)
-                    .filter((child): child is HTMLLIElement => child instanceof HTMLLIElement);
-                const item = items.find(candidate => {
-                    const text = candidate.textContent ?? '';
-                    return text.includes(termText) && text.includes(definitionText);
-                });
-                const tailItem = items.find(candidate =>
-                    (candidate.textContent ?? '').includes(tailText)
-                );
-                if (!item || !tailItem || item.querySelector('dl.pem-definition-list')) {
-                    continue;
-                }
-                probe.list = list;
-                probe.item = item;
-                probe.tail = tailItem;
-                probe.observer.disconnect();
-                return;
-            }
-        };
-
-        const observer = new MutationObserver(() => capture(probe));
-        const probe: IdentityProbe = { list: null, item: null, tail: null, observer };
-        (window as unknown as Record<string, IdentityProbe>)[probeKey] = probe;
-        observer.observe(document.body, { childList: true, subtree: true });
-        capture(probe);
-    }, term, definition, tail);
-}
-
-async function clearIdentityProbe(): Promise<void> {
-    await browser.execute(() => {
-        const probeKey = '__pemNativeDefinitionIdentityProbe';
-        const record = window as unknown as Record<string, {
-            observer?: MutationObserver;
-        } | undefined>;
-        record[probeKey]?.observer?.disconnect();
-        delete record[probeKey];
-    });
-}
-
-async function installNestedIdentityProbe(
-    term: string,
-    definition: string,
-    child: string,
-    tail: string
-): Promise<void> {
-    await browser.execute((
-        termText: string,
-        definitionText: string,
-        childText: string,
-        tailText: string
-    ) => {
-        type IdentityProbe = {
-            list: HTMLElement | null;
-            item: HTMLLIElement | null;
-            nestedList: HTMLElement | null;
-            child: HTMLLIElement | null;
-            tail: HTMLLIElement | null;
-            observer: MutationObserver;
-        };
-        const probeKey = '__pemNestedNativeDefinitionIdentityProbe';
-        const record = window as unknown as Record<string, IdentityProbe | undefined>;
-        record[probeKey]?.observer.disconnect();
-
-        const capture = (probe: IdentityProbe): void => {
-            const lists = Array.from(document.querySelectorAll<HTMLElement>(
-                '.markdown-preview-view ul, .markdown-preview-view ol'
-            ));
-            for (const list of lists) {
-                const items = Array.from(list.children)
-                    .filter((node): node is HTMLLIElement => node instanceof HTMLLIElement);
-                const item = items.find(node => {
-                    const text = node.textContent ?? '';
-                    return text.includes(termText) && text.includes(definitionText);
-                }) ?? null;
-                const tail = items.find(node =>
-                    (node.textContent ?? '').includes(tailText)
-                ) ?? null;
-                const nestedList = item
-                    ? Array.from(item.children).find(node =>
-                        /^(UL|OL)$/.test(node.tagName) &&
-                        (node.textContent ?? '').includes(childText)
-                    ) as HTMLElement | undefined
-                    : null;
-                const child = nestedList
-                    ? Array.from(nestedList.children).find(node =>
-                        node instanceof HTMLLIElement &&
-                        (node.textContent ?? '').includes(childText)
-                    ) as HTMLLIElement | undefined
-                    : null;
-                if (!item || !tail || !nestedList || !child ||
-                    item.querySelector(':scope > dl.pem-definition-list')) {
-                    continue;
-                }
-                probe.list = list;
-                probe.item = item;
-                probe.nestedList = nestedList;
-                probe.child = child;
-                probe.tail = tail;
-                probe.observer.disconnect();
-                return;
-            }
-        };
-
-        const observer = new MutationObserver(() => capture(probe));
-        const probe: IdentityProbe = {
-            list: null,
-            item: null,
-            nestedList: null,
-            child: null,
-            tail: null,
-            observer
-        };
-        record[probeKey] = probe;
-        observer.observe(document.body, { childList: true, subtree: true });
-        capture(probe);
-    }, term, definition, child, tail);
-}
-
-async function clearNestedIdentityProbe(): Promise<void> {
-    await browser.execute(() => {
-        const probeKey = '__pemNestedNativeDefinitionIdentityProbe';
-        const record = window as unknown as Record<string, {
-            observer?: MutationObserver;
-        } | undefined>;
-        record[probeKey]?.observer?.disconnect();
-        delete record[probeKey];
-    });
-}
-
 async function getNestedNativeDefinitionState(
     term: string,
     definition: string,
@@ -417,13 +241,6 @@ async function getNestedNativeDefinitionState(
         childText: string,
         tailText: string
     ) => {
-        type IdentityProbe = {
-            list: HTMLElement | null;
-            item: HTMLLIElement | null;
-            nestedList: HTMLElement | null;
-            child: HTMLLIElement | null;
-            tail: HTMLLIElement | null;
-        };
         // @ts-ignore
         const activeFile = app.workspace.getActiveFile?.();
         // @ts-ignore
@@ -442,7 +259,6 @@ async function getNestedNativeDefinitionState(
         const items = list ? Array.from(list.children)
             .filter((node): node is HTMLLIElement => node instanceof HTMLLIElement) : [];
         const item = items.find(node => (node.textContent ?? '').includes(termText)) ?? null;
-        const tailItem = items.find(node => (node.textContent ?? '').includes(tailText)) ?? null;
         const definitionList = item?.querySelector<HTMLElement>(
             ':scope > dl.pem-definition-list'
         ) ?? null;
@@ -452,38 +268,20 @@ async function getNestedNativeDefinitionState(
                 (node.textContent ?? '').includes(childText)
             ) as HTMLElement | undefined
             : null;
-        const childItem = nestedList
-            ? Array.from(nestedList.children).find(node =>
-                node instanceof HTMLLIElement && (node.textContent ?? '').includes(childText)
-            ) as HTMLLIElement | undefined
-            : null;
-        const probe = (window as unknown as Record<string, IdentityProbe | undefined>)[
-            '__pemNestedNativeDefinitionIdentityProbe'
-        ];
         const text = preview?.textContent ?? '';
         const count = (target: string): number => text.split(target).length - 1;
 
         return {
-            capturedBeforeNormalization: Boolean(
-                probe?.list && probe.item && probe.nestedList && probe.child && probe.tail
-            ),
             childOccurrences: count(childText),
-            childPreserved: Boolean(probe?.child && probe.child === childItem),
             definitionOccurrences: count(definitionText),
             directDefinitionCount: item?.querySelectorAll(
                 ':scope > dl.pem-definition-list'
             ).length ?? 0,
-            itemPreserved: Boolean(probe?.item && probe.item === item),
-            listPreserved: Boolean(probe?.list && probe.list === list),
-            nestedListPreserved: Boolean(
-                probe?.nestedList && probe.nestedList === nestedList
-            ),
             nestedListTag: nestedList?.tagName.toLowerCase() ?? '',
             orderIsDefinitionThenChildList: Boolean(
                 definitionList && definitionList.nextElementSibling === nestedList
             ),
             tailOccurrences: count(tailText),
-            tailPreserved: Boolean(probe?.tail && probe.tail === tailItem),
             termOccurrences: count(termText)
         };
     }, term, definition, child, tail);
@@ -495,11 +293,6 @@ async function getNativeDefinitionState(
     rootTail: string
 ): Promise<NativeDefinitionState> {
     return browser.execute((termText: string, tailText: string, rootTailText: string) => {
-        type IdentityProbe = {
-            list: HTMLElement | null;
-            item: HTMLElement | null;
-            tail: HTMLElement | null;
-        };
         // @ts-ignore
         const activeFile = app.workspace.getActiveFile?.();
         // @ts-ignore
@@ -520,25 +313,17 @@ async function getNativeDefinitionState(
         const items = list ? Array.from(list.children)
             .filter((child): child is HTMLLIElement => child instanceof HTMLLIElement) : [];
         const item = items.find(candidate => (candidate.textContent ?? '').includes(termText)) ?? null;
-        const tailItem = items.find(candidate => (candidate.textContent ?? '').includes(tailText)) ?? null;
         const definitionList = item?.querySelector(':scope > dl.pem-definition-list') ?? null;
-        const probe = (window as unknown as Record<string, IdentityProbe | undefined>)[
-            '__pemNativeDefinitionIdentityProbe'
-        ];
         const text = preview?.textContent ?? '';
 
         return {
-            capturedBeforeNormalization: Boolean(probe?.list && probe.item && probe.tail),
             definitionText: definitionList?.querySelector(':scope > dd')?.textContent?.trim() ?? '',
             directDefinitionCount: item?.querySelectorAll(':scope > dl.pem-definition-list').length ?? 0,
             directItemCount: items.length,
-            itemPreserved: Boolean(probe?.item && probe.item === item),
-            listPreserved: Boolean(probe?.list && probe.list === list),
             listStart: list instanceof HTMLOListElement ? list.start : null,
             listTag: list?.tagName.toLowerCase() ?? '',
             rootTailOccurrences: count(text, rootTailText),
             tailOccurrences: count(text, tailText),
-            tailPreserved: Boolean(probe?.tail && probe.tail === tailItem),
             termText: definitionList?.querySelector(':scope > dt')?.textContent?.trim() ?? ''
         };
     }, term, tail, rootTail);

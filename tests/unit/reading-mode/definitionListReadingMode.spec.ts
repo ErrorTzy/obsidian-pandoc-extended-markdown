@@ -8,6 +8,10 @@ import { renderDefinitionBlockWithHost } from '../../../src/reading-mode/feature
 import { findPandocDefinitionListBlocks } from '../../../src/reading-mode/features/definition-lists/sourceParser';
 import { renderPandocDefinitionListBlock } from '../../../src/reading-mode/features/definition-lists/sourceRenderer';
 import { createReadingModeContext } from '../../../src/reading-mode/pipeline/registry';
+import { renderMarkdown } from './fakeMarkdown';
+
+const renderMock = MarkdownRenderer.render as jest.Mock;
+const originalRender = renderMock.getMockImplementation();
 
 describe('definition list reading mode rendering', () => {
     const docPath = 'definition-list-test.md';
@@ -63,6 +67,7 @@ describe('definition list reading mode rendering', () => {
 
     afterEach(() => {
         pluginStateManager.clearAllStates();
+        renderMock.mockImplementation(originalRender);
         jest.useRealTimers();
     });
 
@@ -252,12 +257,10 @@ describe('definition list reading mode rendering', () => {
             section.innerHTML = [
                 '<div class="native"><ul><li class="native-item" data-line="0">',
                 '<code>Term</code><br><span>: </span><code>def</code>',
-                '<ul class="child-list"><li class="child">CHILD</li></ul>',
+                '<ul class="child-list"><li class="child" data-line="2">CHILD</li></ul>',
                 '</li></ul></div>'
             ].join('');
-            const item = section.querySelector('.native-item');
-            const childList = section.querySelector('.child-list');
-            const child = section.querySelector('.child');
+            renderMock.mockImplementation(renderMarkdown);
             config.enableListsWithoutPrecedingBlankline = extensionEnabled;
 
             processReadingMode(
@@ -268,11 +271,8 @@ describe('definition list reading mode rendering', () => {
             );
             await waitForAsyncReconciliation();
 
-            const definition = item?.querySelector(':scope > dl.pem-definition-list');
-            expect(section.querySelector('.native-item')).toBe(item);
-            expect(item?.querySelector(':scope > ul.child-list')).toBe(childList);
-            expect(childList?.querySelector(':scope > li')).toBe(child);
-            expect(definition?.nextElementSibling).toBe(childList);
+            const definition = section.querySelector('li[data-line="0"] > dl.pem-definition-list');
+            expect(definition?.nextElementSibling?.tagName).toBe('UL');
             expect(definition?.querySelector('dt > code')?.textContent).toBe('Term');
             expect(definition?.querySelector('dd > code')?.textContent).toBe('def');
             expect(countOccurrences(section.textContent ?? '', 'CHILD')).toBe(1);
@@ -290,7 +290,7 @@ describe('definition list reading mode rendering', () => {
                 '<p><code>Term</code><br><span>: </span><code>def</code></p>',
                 '</blockquote></div>'
             ].join('');
-            const quote = section.querySelector('blockquote');
+            renderMock.mockImplementation(renderMarkdown);
             config.enableListsWithoutPrecedingBlankline = extensionEnabled;
 
             processReadingMode(
@@ -301,7 +301,7 @@ describe('definition list reading mode rendering', () => {
             );
             await waitForAsyncReconciliation();
 
-            expect(section.querySelector('blockquote')).toBe(quote);
+            const quote = section.querySelector('blockquote');
             expect(quote?.querySelector(':scope > dl.pem-definition-list dt > code')?.textContent)
                 .toBe('Term');
             expect(quote?.querySelector(':scope > dl.pem-definition-list dd > code')?.textContent)
@@ -406,24 +406,9 @@ describe('definition list reading mode rendering', () => {
             createApp(source) as any
         );
         context.fullSource = source;
-        const renderMock = MarkdownRenderer.render as jest.Mock;
-        const originalRender = renderMock.getMockImplementation();
-        renderMock.mockImplementation(async (...args: unknown[]) => {
-            const markdown = args[1] as string;
-            const target = args[2] as HTMLElement;
-            if (markdown.startsWith('- ')) {
-                target.innerHTML = `<ul><li>${markdown.slice(2)}</li></ul>`;
-                return;
-            }
-            target.innerHTML = `<p>${markdown}</p>`;
-        });
+        renderMock.mockImplementation(renderMarkdown);
 
-        let list: HTMLElement | null = null;
-        try {
-            list = await renderDefinitionBlockWithHost(block, context);
-        } finally {
-            renderMock.mockImplementation(originalRender);
-        }
+        const list = await renderDefinitionBlockWithHost(block, context, null);
 
         const descriptions = directChildren(list as HTMLElement, 'DD');
         const nested = descriptions[3]?.querySelector(':scope > ul > li > dl');

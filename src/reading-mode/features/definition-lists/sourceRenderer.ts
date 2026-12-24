@@ -11,11 +11,12 @@ import {
     trimOuterBlankLines
 } from './sourceParser';
 import type { RenderContext } from '../extended-lists/lineRenderer';
+import type { SourcePart } from '../tables/sourceBlocks';
 
 type ContentAppender = (element: HTMLElement, content: string, context: RenderContext) => void;
 type BlockContentAppender = (
     element: HTMLElement,
-    source: string,
+    source: SourcePart,
     context: RenderContext,
     unwrapSingleParagraph: boolean
 ) => void;
@@ -80,33 +81,28 @@ function appendDefinitionDescription(
     appendContent: ContentAppender,
     appendBlockContent?: BlockContentAppender
 ): void {
-    if (definition.nestedDefinitionBlocks.length > 0) {
-        appendDefinitionBodyWithNestedBlocks(
-            dd,
-            definition,
-            context,
-            appendContent,
-            appendBlockContent
-        );
+    const { lines, nestedDefinitionBlocks, startLine, wrapParagraph } = definition;
+    if (appendBlockContent) {
+        const firstIndex = lines.findIndex(line => line.trim().length > 0);
+        if (firstIndex >= 0) {
+            const text = trimOuterBlankLines(lines).join('\n');
+            appendBlockContent(dd, { text, firstLine: startLine + firstIndex }, context, !wrapParagraph);
+        }
+        return;
+    }
+    if (nestedDefinitionBlocks.length > 0) {
+        appendDefinitionBodyWithNestedBlocks(dd, definition, context, appendContent);
         return;
     }
 
-    appendDefinitionBodyFragment(
-        dd,
-        definition.lines,
-        definition.wrapParagraph,
-        context,
-        appendContent,
-        appendBlockContent
-    );
+    appendDefinitionBodyFragment(dd, lines, wrapParagraph, context, appendContent);
 }
 
 function appendDefinitionBodyWithNestedBlocks(
     dd: HTMLElement,
     definition: PandocDefinitionDescription,
     context: RenderContext,
-    appendContent: ContentAppender,
-    appendBlockContent?: BlockContentAppender
+    appendContent: ContentAppender
 ): void {
     let index = 0;
     definition.nestedDefinitionBlocks.forEach(block => {
@@ -119,8 +115,7 @@ function appendDefinitionBodyWithNestedBlocks(
             definition.lines.slice(index, blockStart),
             definition.wrapParagraph,
             context,
-            appendContent,
-            appendBlockContent
+            appendContent
         );
         if (block.nativeListParentIndex !== undefined) {
             const renderedList = renderListBlock(
@@ -139,18 +134,12 @@ function appendDefinitionBodyWithNestedBlocks(
                 definition.lines.slice(blockStart, block.endLine + 1),
                 definition.wrapParagraph,
                 context,
-                appendContent,
-                appendBlockContent
+                appendContent
             );
             index = block.endLine + 1;
             return;
         }
-        dd.appendChild(renderPandocDefinitionListBlock(
-            block,
-            context,
-            appendContent,
-            appendBlockContent
-        ));
+        dd.appendChild(renderPandocDefinitionListBlock(block, context, appendContent));
         index = block.endLine + 1;
     });
     appendDefinitionBodyFragment(
@@ -158,8 +147,7 @@ function appendDefinitionBodyWithNestedBlocks(
         definition.lines.slice(index),
         definition.wrapParagraph,
         context,
-        appendContent,
-        appendBlockContent
+        appendContent
     );
 }
 
@@ -168,22 +156,11 @@ function appendDefinitionBodyFragment(
     sourceLines: string[],
     wrapParagraph: boolean,
     context: RenderContext,
-    appendContent: ContentAppender,
-    appendBlockContent?: BlockContentAppender
+    appendContent: ContentAppender
 ): void {
     const lines = trimOuterBlankLines(sourceLines);
 
     if (lines.length === 0) {
-        return;
-    }
-
-    if (appendBlockContent) {
-        appendBlockContent(
-            dd,
-            lines.join('\n'),
-            context,
-            !wrapParagraph
-        );
         return;
     }
 

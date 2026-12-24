@@ -860,6 +860,22 @@ after paragraph-like text is left as ordinary paragraph content; a readable
 shorthand opener after a blank line can be normalized into a native Pandoc
 `Div`.
 
+Reading mode also shows fenced divs in block quotes, callouts, list items,
+definitions, and footnotes. As in Pandoc, such a div starts at the first column
+of its container, a closing fence only closes a div of the same container, and an
+open div ends with its container:
+
+```markdown
+> ::: note
+> This is in the quote.
+
+- item
+
+  ::: note
+  This is in the item.
+  :::
+```
+
 Implementation caveat: low-level test/helper calls to the Reading mode fenced
 div parser that do not provide source text cannot fully reconstruct source
 blank-line boundaries from DOM nodes alone.

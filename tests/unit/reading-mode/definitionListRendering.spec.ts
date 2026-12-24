@@ -3,6 +3,7 @@ import { App, MarkdownPostProcessorContext, MarkdownRenderer } from 'obsidian';
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { processReadingMode } from '../../../src/reading-mode/processor';
 import { ProcessorConfig } from '../../../src/shared/types/processorConfig';
+import { renderMarkdown } from './fakeMarkdown';
 import { FakePreview, SectionInput, createApp, parseHtml } from './tables/fakePreview';
 
 const renderMock = MarkdownRenderer.render as jest.Mock;
@@ -344,7 +345,7 @@ describe('rendering of definition lists', () => {
             });
 
             it('shows all blocks of a definition in a quote', async () => {
-                renderItemsWith('more', '<p>Def</p><p>more</p>');
+                renderMock.mockImplementation(renderMarkdown);
                 text = '> text\n>\n> Term\n>\n> :   Def\n>\n>     more\n>\n> :   Def 2\n>\n> after';
                 const content = '<p>text</p><p>Term</p><p>:   Def</p><pre><code>more\n</code></pre>' +
                     '<p>:   Def 2</p><p>after</p>';
@@ -394,9 +395,10 @@ describe('rendering of definition lists', () => {
                 ['callout', '<div class="callout"><div class="callout-content">%</div></div>',
                     '> [!info]\n> text\n>\n> Term\n>\n> :   Def\n>\n> after']
             ])('shows lists in a %s', async (_container, html, source) => {
+                renderMock.mockImplementation(renderMarkdown);
                 text = `before\n\n${source}\n\nafter`;
                 const content = '<p>text</p><p>Term</p><p>:   Def</p><p>after</p>';
-                await show([['<p>before</p>', 0], [html.replace('%', content), 2, 8]]);
+                await show([['<p>before</p>', 0], [html.replace('%', content), 2, 1 + source.split('\n').length]]);
                 expect(getLists(preview.container)).toEqual([['Term', 'Def']]);
                 expect(preview.container.textContent).toBe('beforetextTermDefafter');
             });

@@ -27,12 +27,14 @@ describe('ReadingTableRenderer', () => {
         const text = createNoteTables(count);
         const parent = getTableSource('', config);
         const source = createFragmentSource(
-            text, { ...parent, document: { ...parent.document, noteLabels } }, config);
+            { text, firstLine: 0 }, { ...parent, document: { ...parent.document, noteLabels } }, config);
         const context = {
             app: createApp() as App, config, sourcePath: 'note.md'
         } as unknown as ReadingModeContext;
         source.blocks.forEach(block =>
-            new ReadingTableRenderer(context, source, new Component(), notes).renderBlock(block));
+            new ReadingTableRenderer(
+                context, source, new Component(), notes, () => Promise.resolve(null)
+            ).renderBlock(block));
         return numbers;
     }
 

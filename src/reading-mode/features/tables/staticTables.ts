@@ -13,7 +13,7 @@ import { getStaticSource } from './tableSource';
 const DOCUMENT_SELECTOR = '.markdown-preview-view';
 /** Every table has dashes or pipes, unless Obsidian made rules or tables of them. */
 const POSSIBLE_TABLE = /--|\||\+[-=:]/;
-const POSSIBLE_DEFINITION = /^\s*[:~]\s/m;
+const POSSIBLE_BLOCK = /^\s*(?:[:~]\s|:::)/m;
 
 /** Whether an element shows a whole note at once, as in an embed or a PDF. */
 export function mayContainStaticTables({ element }: ReadingModeContext): boolean {
@@ -22,12 +22,12 @@ export function mayContainStaticTables({ element }: ReadingModeContext): boolean
     }
     const text = element.textContent ?? '';
     return element.querySelector('table, hr') !== null ||
-        POSSIBLE_TABLE.test(text) || POSSIBLE_DEFINITION.test(text);
+        POSSIBLE_TABLE.test(text) || POSSIBLE_BLOCK.test(text);
 }
 
 /**
- * Render the tables and definition lists of a note which Obsidian rendered without telling the
- * source of its blocks. The whole note is rendered again from its file.
+ * Render the tables and other blocks of a note which Obsidian rendered without telling the source
+ * of its blocks. The whole note is rendered again from its file.
  */
 export async function processStaticDocument(
     context: ReadingModeContext,

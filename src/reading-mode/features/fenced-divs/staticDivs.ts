@@ -6,7 +6,6 @@ import { walkPandocBlocks } from '../../../shared/tables/blockWalker';
 import { createDocumentLines } from '../../../shared/tables/documentTables';
 import { createTableOptions } from '../../../shared/utils/tableOptions';
 import { isPrintWrapper, isPrintedDocument, wrapPrintedBlock } from '../../pipeline/shownSource';
-import { getDocumentLines } from '../../utils/documentAnalysis';
 import { createFencedDivElement } from './rendering';
 import { SectionLines } from './sectionLines';
 import { SectionSplitter } from './sectionSplitter';
@@ -25,7 +24,7 @@ export function showStaticDivs(element: HTMLElement, text: string, config: Proce
     if (source.divs.length === 0) {
         return;
     }
-    const lines = getTextLines(text, config);
+    const lines = getTextLines(source.shownLines, config);
     const isPrinted = isPrintedDocument(element);
     const footnotes = Array.from(element.children)
         .filter(child => child.matches(FOOTNOTES) || child.querySelector(`:scope > ${FOOTNOTES}`));
@@ -76,8 +75,7 @@ class StaticContent implements DivContent {
 }
 
 /** Get the lines of a note, without those which look like fences or comments in code. */
-function getTextLines(text: string, config: ProcessorConfig): string[] {
-    const documentLines = getDocumentLines(text);
+function getTextLines(documentLines: readonly string[], config: ProcessorConfig): string[] {
     const textLines = new Set<number>();
     walkPandocBlocks(createDocumentLines(documentLines), createTableOptions(config), {
         onInlines: ({ lines }, start, end) =>

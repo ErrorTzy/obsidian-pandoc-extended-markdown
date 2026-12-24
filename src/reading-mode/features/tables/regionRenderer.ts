@@ -8,6 +8,7 @@ import type { TableRegion } from './tableRegions';
 import type { TableSource } from './tableSource';
 
 import { replaceSectionContent } from '../../utils/sectionContent';
+import { readSourceDivs } from '../fenced-divs/sourceDivs';
 import { createDocumentRenderer } from './documentRenderer';
 import { SourceListItem, completeListItems, getSourceListItems } from './listItems';
 import { RenderedNotes } from './renderedNotes';
@@ -51,7 +52,8 @@ export class RegionRenderer {
             host.context,
             source,
             component,
-            new RenderedNotes(claims.flatMap(({ nodes }) => nodes), this.findNoteReference)
+            new RenderedNotes(claims.flatMap(({ nodes }) => nodes), this.findNoteReference),
+            host.lineStart
         );
         host.rendered = { key, component, startLine: lineStart, table: null };
         if (!isStandaloneBlock(region, source.lines)) {
@@ -98,7 +100,7 @@ export class RegionRenderer {
             if (host.rendered !== rendered) {
                 return;
             }
-            completeListItems(content, getRegionListItems(region), lineStart);
+            completeListItems(content, getRegionListItems(region), host.lineStart);
             host.element.replaceChildren(...Array.from(content.childNodes));
             this.runPipeline(host.context, { text: source.text, lineStart, lineEnd });
             renderer.insertBlocks(host.element, blocks);
@@ -125,11 +127,17 @@ function getRegionKey(
     source: TableSource,
     host: PreviewSection
 ): string {
+    const { config } = host.context;
+    const { contained } = readSourceDivs(source.text, config);
+    const lines = source.lines.slice(lineStart, lineEnd + 1);
     return JSON.stringify([
-        source.lines.slice(lineStart, lineEnd + 1),
+        lines,
+        // The number of a div depends on those before it.
+        contained.size === 0 ? [] : lines.flatMap((_, index) =>
+            contained.get(lineStart + index)?.reference.blockTitleText ?? []),
         blocks.map(({ startLine, endLine }) => [startLine - lineStart, endLine - lineStart]),
         source.document.linkDefinitions,
-        host.context.config
+        config
     ]);
 }
 

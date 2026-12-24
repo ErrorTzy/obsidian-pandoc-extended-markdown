@@ -31,6 +31,8 @@ export interface PandocDefinitionListItem {
 }
 
 export interface PandocDefinitionDescription {
+    /** The line of its marker. */
+    startLine: number;
     marker: ':' | '~';
     lines: string[];
     plainText: string;
@@ -564,6 +566,7 @@ function readDefinitionDescription(
 
     return {
         description: {
+            startLine: markerLine,
             marker: marker?.marker ?? ':',
             lines: trimTrailingBlankLines(descriptionLines),
             plainText: normalizePlainText(descriptionLines),

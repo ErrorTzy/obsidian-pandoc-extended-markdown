@@ -49,6 +49,8 @@ export interface PandocContainerLine {
 export interface PandocNote {
     label: string;
     text: string;
+    /** The line of the label. */
+    line: number;
 }
 
 export interface PandocBlockContainer {
@@ -56,7 +58,10 @@ export interface PandocBlockContainer {
     texts: string[];
     /** The number of containers around the blocks, except fenced divs. */
     depth: number;
+    /** The number of open fenced divs, including those around the container. */
     fencedDivDepth: number;
+    /** The number of open fenced divs which start in the container, as no other ones can end there. */
+    openDivCount: number;
     inList: boolean;
     quoteDepth: number;
     inDefinition: boolean;
@@ -65,6 +70,9 @@ export interface PandocBlockContainer {
     /** List items end without the blank line which closes a trailing caption. */
     endsWithBlankLine: boolean;
 }
+
+/** What a block is. A `definition` is a term with all of its definitions. */
+export type PandocBlockKind = 'paragraph' | 'definition' | 'other';
 
 type BlockReader = (container: PandocBlockContainer, index: number) => number | null;
 
@@ -84,6 +92,8 @@ export const MAX_CONTAINER_DEPTH = 100;
 
 /** Receives blocks as container-relative, inclusive line index ranges. */
 export interface PandocBlockVisitor {
+    /** Receives every block in the order of their ends, so that a container comes after its blocks. */
+    onBlock?(container: PandocBlockContainer, start: number, end: number, kind: PandocBlockKind): void;
     onTable?(container: PandocBlockContainer, table: PandocTable): void;
     onParagraph?(container: PandocBlockContainer, start: number, end: number): void;
     /** Receives every run of inline content: paragraphs, headings, terms, and verse lines. */
@@ -92,8 +102,13 @@ export interface PandocBlockVisitor {
     onHtml?(container: PandocBlockContainer, start: number, end: number): void;
     onReference?(container: PandocBlockContainer, start: number, end: number): void;
     onNote?(label: string): void;
-    /** Receives the lines of a list item or definition before the blocks inside. */
-    onListItem?(container: PandocBlockContainer, start: number, end: number): void;
+    /** Receives the lines of a list item or definition before the blocks inside, which `item` has. */
+    onListItem?(
+        container: PandocBlockContainer,
+        start: number,
+        end: number,
+        item: PandocBlockContainer
+    ): void;
     /** Receives a line which starts a fenced div, or ends the innermost one of its container. */
     onFencedDiv?(container: PandocBlockContainer, index: number, isOpening: boolean): void;
 }
@@ -112,6 +127,8 @@ export function walkPandocBlocks(
 
 class PandocBlockWalker {
     private readonly isDivOpening: (line: string) => boolean;
+    private readonly definitionReader: BlockReader =
+        (container, index) => this.readDefinition(container, index);
     /** Reader precedence matters: a bullet precedes a table, a number follows it. */
     private readonly blockReaders: BlockReader[] = [
         (container, index) => this.readFencedCode(container, index),
@@ -130,7 +147,7 @@ class PandocBlockWalker {
         (container, index) => this.readQuote(container, index),
         (container, index) => isPandocThematicBreak(container.texts[index]) ? index + 1 : null,
         (container, index) => this.readListItem(container, index, 'ordered'),
-        (container, index) => this.readDefinition(container, index),
+        this.definitionReader,
         (container, index) => this.readNote(container, index),
         (container, index) => this.readReference(container, index)
     ];
@@ -158,12 +175,15 @@ class PandocBlockWalker {
         for (const reader of this.blockReaders) {
             const next = reader(container, index);
             if (next !== null) {
+                const kind = reader === this.definitionReader ? 'definition' : 'other';
+                this.visitor.onBlock?.(container, index, next - 1, kind);
                 return next;
             }
         }
         const end = this.getParagraphEnd(container, index);
         this.visitor.onParagraph?.(container, index, end - 1);
         this.visitor.onInlines?.(container, index, end - 1);
+        this.visitor.onBlock?.(container, index, end - 1, 'paragraph');
         return end;
     }
 
@@ -218,13 +238,15 @@ class PandocBlockWalker {
 
     private readFencedDivBoundary(container: PandocBlockContainer, index: number): number | null {
         const line = container.texts[index];
-        if (container.fencedDivDepth > 0 && isFencedDivEnd(line)) {
+        if (container.openDivCount > 0 && isFencedDivEnd(line)) {
             this.visitor.onFencedDiv?.(container, index, false);
+            container.openDivCount--;
             container.fencedDivDepth--;
             return index + 1;
         }
         if (line.startsWith(':::') && this.isDivOpening(line)) {
             this.visitor.onFencedDiv?.(container, index, true);
+            container.openDivCount++;
             container.fencedDivDepth++;
             return index + 1;
         }
@@ -361,7 +383,6 @@ class PandocBlockWalker {
             ? CONTINUATION_COLUMNS
             : marker.contentIndentColumns;
         const end = getListItemEnd(container, index, continuationColumns);
-        this.visitor.onListItem?.(container, index, end - 1);
         // A line with too little indentation belongs to the item with all of it kept.
         const itemLines = lines.slice(index, end).map((line, itemIndex) => {
             if (itemIndex === 0) {
@@ -372,14 +393,16 @@ class PandocBlockWalker {
                 getIndentation(line.text) >= continuationColumns ? continuationColumns : 0
             );
         });
-        this.walk({
+        const item: PandocBlockContainer = {
             ...createContainer(itemLines, container),
             inList: true,
             inDefinition: container.inDefinition || kind === 'definition',
             endsWithBlankLine: end >= texts.length
                 ? container.endsWithBlankLine
                 : isBlankLine(texts[end - 1])
-        });
+        };
+        this.visitor.onListItem?.(container, index, end - 1, item);
+        this.walk(item);
         return end;
     }
 
@@ -432,7 +455,9 @@ class PandocBlockWalker {
             ));
         }
         const noteContainer = createContainer(noteLines, container);
-        this.walk({ ...noteContainer, note: { label, text: noteContainer.texts.join('\n').replace(/^ +/, '') } });
+        // Pandoc only accepts the fence of a div at the start of a line.
+        const text = noteContainer.texts.join('\n').replace(/^ +(?! |:::)/, '');
+        this.walk({ ...noteContainer, note: { label, text, line: lines[index].line } });
         return end;
     }
 
@@ -452,6 +477,7 @@ function createContainer(lines: PandocContainerLine[], parent?: PandocBlockConta
         texts: lines.map(line => line.text),
         depth: parent ? parent.depth + 1 : 0,
         fencedDivDepth: parent?.fencedDivDepth ?? 0,
+        openDivCount: 0,
         inList: parent?.inList ?? false,
         quoteDepth: parent?.quoteDepth ?? 0,
         inDefinition: parent?.inDefinition ?? false,

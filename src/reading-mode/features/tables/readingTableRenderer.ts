@@ -6,7 +6,8 @@ import type { NumberedExample } from '../../../shared/utils/exampleNumbers';
 import type { ReadingModeContext } from '../../pipeline/types';
 import type { RenderedNotes } from './renderedNotes';
 import type { SourceRange } from './tableRegions';
-import type { TableBlock, TableSource } from './tableSource';
+import type { ContainedDiv, SourceBlock, SourcePart } from './sourceBlocks';
+import type { TableSource } from './tableSource';
 
 import { CSS_CLASSES } from '../../../core/constants';
 
@@ -16,17 +17,21 @@ import { replaceNoteReferences } from '../../../shared/tables/noteReferences';
 import { createInternalFragmentTarget } from '../../utils/internalFragment';
 import { PandocDefinitionListBlock } from '../definition-lists/sourceParser';
 import { SourceNumbering, readDocumentExamples } from '../example-lists/exampleNumbering';
+import { createFencedDivElement } from '../fenced-divs/rendering';
+import { readSourceDivs } from '../fenced-divs/sourceDivs';
 import { styleContentOfSource } from '../text-styles/textStyles';
 import { processFragmentMarkers } from '../unordered-lists/markerPreviews';
 import { CellProcessor, createTableCellProcessor } from './cellProcessor';
+import { completeListItems, readSourceItems } from './listItems';
 import { createPlaceholderSource, findPlaceholder } from './placeholderSource';
+import { createFragmentSource } from './tableSource';
 
-type DefinitionRenderer = (block: PandocDefinitionListBlock) => Promise<HTMLElement | null>;
+export type DefinitionRenderer = (block: PandocDefinitionListBlock) => Promise<HTMLElement | null>;
 
 /** Content which is empty at first, so that its height is only known later. */
 const LATE_CONTENT = '.internal-embed, .math, pre > code[class]';
 
-/** Renders the tables of one source text for reading mode. */
+/** Renders the blocks of one source text for reading mode. */
 export class ReadingTableRenderer {
     /** Processes the syntax of this plugin in content which is not part of the pipeline. */
     readonly processContent: CellProcessor;
@@ -37,23 +42,71 @@ export class ReadingTableRenderer {
         private readonly source: TableSource,
         private readonly component: Component,
         private readonly notes: RenderedNotes,
-        /** Only given for whole documents, see `createDocumentRenderer`. */
-        private readonly renderDefinitions?: DefinitionRenderer
+        /** Given by definition lists, whose bodies are rendered with a renderer of this kind. */
+        private readonly renderDefinitions: DefinitionRenderer,
+        /** The first line of the section which shows the blocks, if they are in one. */
+        private readonly sectionStart?: number
     ) {
         this.processContent = createTableCellProcessor(context);
     }
 
-    renderBlock({ content }: TableBlock): HTMLElement {
+    renderBlock({ content }: SourceBlock): HTMLElement {
         if ('table' in content) {
             return this.renderTable(content.table);
         }
+        return 'div' in content
+            ? this.renderDiv(content.div)
+            : this.renderDefinitionList(content.definitions);
+    }
+
+    private renderDiv({ body, startLine }: ContainedDiv): HTMLElement {
+        const div = readSourceDivs(this.source.documentText, this.context.config).contained.get(startLine);
+        const { block, content } = createFencedDivElement(
+            div?.attributes.id,
+            div?.attributes.classes ?? [],
+            (div?.depth ?? 0) + 1,
+            div?.title,
+            div?.reference.blockTitleText
+        );
+        this.renderPart(body, content);
+        return block;
+    }
+
+    /** Render lines which Obsidian has not rendered as they are, along with the blocks in them. */
+    private renderPart(part: SourcePart, target: HTMLElement): void {
+        const { config } = this.context;
+        const source = createFragmentSource(part, this.source, config);
+        const { blocks, firstLine, lines, text } = source;
+        const ownExamples = readDocumentExamples(source.documentText, config)
+            .getInLines(firstLine, firstLine + lines.length - 1);
+        const renderer = new ReadingTableRenderer(
+            this.context, source, this.component, this.notes, this.renderDefinitions, this.sectionStart);
+        const { content, loaded } = renderer.renderSurroundings(
+            { lineStart: 0, lineEnd: lines.length - 1 }, blocks);
+        const showContent = (): void => {
+            completeListItems(content, readSourceItems(source), this.sectionStart);
+            // The definitions are blocks already, so that others are just text.
+            createTableCellProcessor(
+                { ...this.context, config: { ...config, enableDefinitionLists: false } }, ownExamples
+            )(content);
+            processFragmentMarkers(content, text, config);
+            styleContentOfSource(content, text, config);
+            renderer.insertBlocks(content, blocks);
+            target.append(...Array.from(content.childNodes));
+        };
+        this.pending.push(content.hasChildNodes() || text.trim() === ''
+            ? (showContent(), () => renderer.whenRendered())
+            : () => loaded.then(showContent).then(() => renderer.whenRendered()));
+    }
+
+    private renderDefinitionList(definitions: PandocDefinitionListBlock): HTMLElement {
         const target = document.createElement('div');
-        const rendered = this.renderDefinitions?.(content.definitions).then(list => {
+        const rendered = this.renderDefinitions(definitions).then(list => {
             if (list) {
                 target.replaceWith(list);
             }
         });
-        this.pending.push(() => rendered ?? Promise.resolve());
+        this.pending.push(() => rendered);
         return target;
     }
 
@@ -61,7 +114,7 @@ export class ReadingTableRenderer {
      * Render source lines along with the blocks around their tables. The tables are
      * inserted by `insertBlocks`, so that their cells are not processed twice.
      */
-    renderSurroundings(range: SourceRange, blocks: readonly TableBlock[]): {
+    renderSurroundings(range: SourceRange, blocks: readonly SourceBlock[]): {
         content: HTMLElement;
         loaded: Promise<void>;
     } {
@@ -84,7 +137,7 @@ export class ReadingTableRenderer {
         return { content, loaded };
     }
 
-    insertBlocks(root: HTMLElement, blocks: readonly TableBlock[]): void {
+    insertBlocks(root: HTMLElement, blocks: readonly SourceBlock[]): void {
         this.notes.restore(root);
         blocks.forEach((block, index) =>
             findPlaceholder(root, index)?.replaceWith(this.renderBlock(block)));
@@ -96,9 +149,9 @@ export class ReadingTableRenderer {
     }
 
     /** Wait for content which changes its height after Obsidian measured its section. */
-    whenLateContentRendered(root: HTMLElement, blocks: readonly TableBlock[]): Promise<void> | void {
+    whenLateContentRendered(root: HTMLElement, blocks: readonly SourceBlock[]): Promise<void> | void {
         if (root.querySelector(LATE_CONTENT) ||
-            blocks.some(({ content }) => 'definitions' in content)) {
+            blocks.some(({ content }) => !('table' in content))) {
             return this.whenRendered();
         }
     }
@@ -141,12 +194,13 @@ export class ReadingTableRenderer {
         return element;
     }
 
-    /** Get the examples in a table, unless its lines are those of a fragment. */
+    /** Get the examples in a table, unless they are those of an earlier version of the note. */
     private findExamples({ startLine }: PandocTable): NumberedExample[] | undefined {
         const { examples, config } = this.context;
-        const document = readDocumentExamples(this.source.text, config);
+        const { documentText, firstLine } = this.source;
+        const document = readDocumentExamples(documentText, config);
         return examples instanceof SourceNumbering && examples.isOf(document)
-            ? document.getInTable(startLine)
+            ? document.getInTable(firstLine + startLine)
             : undefined;
     }
 

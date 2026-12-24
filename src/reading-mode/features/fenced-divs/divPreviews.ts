@@ -5,7 +5,6 @@ import type { ReadingModeContext } from '../../pipeline/types';
 import type { DivSection } from './shownDiv';
 import type { SourceDiv, SourceDivs } from './sourceDivs';
 
-import { getDocumentLines } from '../../utils/documentAnalysis';
 import { refreshPreviews } from '../../utils/previewRefresh';
 import { PreviewSections, findPreviewRenderer } from '../../utils/previewSections';
 import { TimeBudget } from '../../utils/timeBudget';
@@ -127,7 +126,7 @@ class DivPreview {
     }
 
     private showDivs(source: SourceDivs, preview: PreviewSections): void {
-        const document = { lines: getDocumentLines(preview.text), fences: source.fences };
+        const document = { lines: source.shownLines, fences: source.fences };
         const regions = findRegions(source, document.lines, preview);
         const previousDivs = new Map(this.shownDivs.map(div => [div.firstSection, div]));
         const isRenderedAgain = (section: HTMLElement): boolean => this.renderedSections.has(section);

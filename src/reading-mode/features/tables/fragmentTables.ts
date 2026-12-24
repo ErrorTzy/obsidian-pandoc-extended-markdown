@@ -1,41 +1,43 @@
 import { Component } from 'obsidian';
 
 import type { ReadingModeContext } from '../../pipeline/types';
+import type { SourcePart } from './sourceBlocks';
 
 import { createPlaceholderSource } from './placeholderSource';
-import { ReadingTableRenderer } from './readingTableRenderer';
+import { DefinitionRenderer, ReadingTableRenderer } from './readingTableRenderer';
 import { RenderedNotes, getNoteReferences } from './renderedNotes';
-import { createFragmentSource, getTableSource, hasTableSyntax } from './tableSource';
+import { createFragmentSource, getTableSource, hasBlockSyntax } from './tableSource';
 
-/** Tables in a part of a document which another renderer takes out of its context. */
+/** Tables and other blocks in a part of a document which another renderer takes out of its context. */
 export interface FragmentTables {
-    /** The part with placeholders in place of its tables. */
+    /** The part with placeholders in place of its blocks. */
     source: string;
     insert: (root: HTMLElement, component: Component) => Promise<void>;
 }
 
-/** Find the tables of a source fragment, such as the body of a definition. */
+/** Find the blocks in a part of a document, such as the body of a definition. */
 export function prepareFragmentTables(
-    fragment: string,
-    context: ReadingModeContext
+    part: SourcePart,
+    context: ReadingModeContext,
+    renderDefinitions: DefinitionRenderer
 ): FragmentTables | undefined {
-    if (!hasTableSyntax(context.config)) {
+    if (!hasBlockSyntax(context.config)) {
         return undefined;
     }
-    const documentText = context.fullSource ?? context.sectionInfo?.text ?? fragment;
+    const documentText = context.fullSource ?? context.sectionInfo?.text ?? part.text;
     const source = createFragmentSource(
-        fragment,
+        part,
         getTableSource(documentText, context.config),
         context.config
     );
-    const blocks = source.blocks.filter(({ content }) => 'table' in content);
+    const { blocks, lines } = source;
     if (blocks.length === 0) {
         return undefined;
     }
     return {
         source: createPlaceholderSource(
-            source.lines,
-            { lineStart: 0, lineEnd: source.lines.length - 1 },
+            lines,
+            { lineStart: 0, lineEnd: lines.length - 1 },
             blocks
         ),
         insert: async (root, component) => {
@@ -46,7 +48,8 @@ export function prepareFragmentTables(
                 source,
                 component,
                 new RenderedNotes([], label =>
-                    getNoteReferences(preview).find(note => note.label === label)?.element ?? null)
+                    getNoteReferences(preview).find(note => note.label === label)?.element ?? null),
+                renderDefinitions
             );
             renderer.insertBlocks(root, blocks);
             await renderer.whenRendered();

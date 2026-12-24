@@ -1,5 +1,5 @@
 import type { SourceRange } from './tableRegions';
-import type { TableBlock } from './tableSource';
+import type { SourceBlock } from './sourceBlocks';
 
 import { CSS_CLASSES } from '../../../core/constants';
 
@@ -17,7 +17,7 @@ const INDENTATION = /^\s*/;
 export function createPlaceholderSource(
     documentLines: readonly string[],
     { lineStart, lineEnd }: SourceRange,
-    blocks: readonly TableBlock[]
+    blocks: readonly SourceBlock[]
 ): string {
     const lines = documentLines.slice(lineStart, lineEnd + 1);
     blocks.forEach(({ startLine, endLine, offset }, index) => {

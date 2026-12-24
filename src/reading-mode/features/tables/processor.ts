@@ -8,7 +8,7 @@ import { processDivSection } from '../fenced-divs/divPreviews';
 import { refreshPreviews } from '../../utils/previewRefresh';
 import { mayContainStaticTables, processStaticDocument } from './staticTables';
 import { TablePreview } from './tablePreview';
-import { hasTableSyntax } from './tableSource';
+import { hasBlockSyntax } from './tableSource';
 
 const previews = new WeakMap<HTMLElement, TablePreview>();
 
@@ -20,7 +20,7 @@ export function processWithTables(
     context: ReadingModeContext,
     runPipeline: SectionProcessor
 ): Promise<void> | void {
-    if (!context.app || !hasTableSyntax(context.config)) {
+    if (!context.app || !hasBlockSyntax(context.config)) {
         runPipeline(context);
         return;
     }

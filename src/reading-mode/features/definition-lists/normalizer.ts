@@ -6,6 +6,7 @@ import { ProcessorConfig } from '../../../shared/types/processorConfig';
 
 import { RenderContext } from '../extended-lists/lineRenderer';
 import { ReadingModeContext } from '../../pipeline/types';
+import { getTableSource } from '../tables/tableSource';
 import { getDocumentLines, getFootnoteLines } from '../../utils/documentAnalysis';
 import { createDocumentCache } from '../../utils/documentCache';
 import { PreviewSections } from '../../utils/previewSections';
@@ -82,7 +83,9 @@ export async function normalizeExistingDefinitionListsWithHost(
     // The file can be older than an open note, and then has other lines than its sections.
     const sourceText = preview?.text ?? fullSourceText;
     context.fullSource = sourceText;
-    const blocks = getDefinitionBlockSets(sourceText, context.config);
+    const blocks = preview
+        ? getSectionBlockSets(sourceText, context.config)
+        : getDefinitionBlockSets(sourceText, context.config);
     const usedCandidates = new Set<HTMLElement>();
     const shownBlocks = preview
         ? {
@@ -232,6 +235,26 @@ const getDefinitionBlockSets = createDocumentCache((sourceText, config): Definit
         inFootnotes: findBlocksInFootnotes(sourceText, [...active, ...inactiveLazy]),
         isStandalone: isStandalonePandocDefinitionList(sourceText, active) &&
             active.every(block => !block.joinsLazyContainer)
+    };
+});
+
+/**
+ * Leave out the lists which are rendered along with the section or footnote they are in, as those
+ * in quotes and list items are.
+ */
+const getSectionBlockSets = createDocumentCache((sourceText, config): DefinitionBlockSets => {
+    const sets = getDefinitionBlockSets(sourceText, config);
+    const { blocks, notes } = getTableSource(sourceText, config);
+    const rendered = [
+        ...blocks,
+        ...notes.map(({ line, text }) => ({ startLine: line, endLine: line + text.split('\n').length - 1 }))
+    ];
+    const isLeft = ({ startLine, endLine }: PandocDefinitionListBlock): boolean =>
+        !rendered.some(block => block.startLine <= endLine && block.endLine >= startLine);
+    return rendered.length === 0 ? sets : {
+        ...sets,
+        active: sets.active.filter(isLeft),
+        inactiveLazy: sets.inactiveLazy.filter(isLeft)
     };
 });
 

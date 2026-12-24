@@ -1,129 +1,101 @@
 import type { ProcessorConfig } from '../../../shared/types/processorConfig';
 import type { PandocBlockOptions, PandocNote } from '../../../shared/tables/blockWalker';
-import type { DocumentTable, TableDocument } from '../../../shared/tables/documentTables';
+import type { TableDocument } from '../../../shared/tables/documentTables';
+import type { SourceBlock, SourcePart } from './sourceBlocks';
 
 import { createNoteCounter, parseTableDocument } from '../../../shared/tables/documentTables';
 import { createTableOptions } from '../../../shared/utils/tableOptions';
 import { createDocumentCache } from '../../utils/documentCache';
-import {
-    PandocDefinitionListBlock,
-    findPandocDefinitionListBlocks
-} from '../definition-lists/sourceParser';
+import { findSourceBlocks, selectOuterBlocks } from './sourceBlocks';
 
-/** Lines to render in place of Obsidian: a table, or a definition list. */
-export interface TableBlock {
-    startLine: number;
-    endLine: number;
-    /** Columns of container markup or indentation before the block. */
-    offset: number;
-    content: { table: DocumentTable } | { definitions: PandocDefinitionListBlock };
-}
-
-/** A source text with its tables, as needed to render any of them. */
+/** A source text with its tables and other blocks, as needed to render any of them. */
 export interface TableSource {
     text: string;
+    /** The document which the text is a part of, and the line of its first one there. */
+    documentText: string;
+    firstLine: number;
     lines: string[];
     options: PandocBlockOptions;
     document: TableDocument;
-    blocks: TableBlock[];
-    /** Footnotes with tables, which are rendered at the end of the document. */
+    blocks: SourceBlock[];
+    /** Footnotes with blocks, which are rendered at the end of the document. */
     notes: PandocNote[];
     /** Counts the footnote references before the table which starts at a line. */
     countPrecedingNotes: (startLine: number) => number;
 }
+
+/** Which parts of a text nothing else than its blocks can show. */
+type SourceKind = 'sections' | 'static' | 'part';
+
+/** Whether any syntax is enabled which can only be rendered from its source. */
+export function hasBlockSyntax(config: ProcessorConfig): boolean {
+    const { pipeTables, simpleTables, multilineTables, gridTables } = createTableOptions(config);
+    return Boolean(pipeTables || simpleTables || multilineTables || gridTables) ||
+        config.enableFencedDivs !== false || config.enableDefinitionLists !== false;
+}
+
+/** Parse a source text, which the sections of a document share. */
+export const getTableSource = createDocumentCache((text: string, config: ProcessorConfig) =>
+    createTableSource({ text, firstLine: 0 }, config, 'sections'));
 
 /**
  * Parse the source of a note without sections. What Obsidian makes of its definitions does not
  * tell which text belongs to them, so that they are rendered in its place like tables.
  */
 export function getStaticSource(text: string, config: ProcessorConfig): TableSource {
-    const source = getTableSource(text, config);
-    const definitions = getDefinitionBlocks(source, config);
-    return definitions.length === 0
-        ? source
-        : { ...source, blocks: mergeBlocks(source.blocks, definitions) };
+    return createTableSource({ text, firstLine: 0 }, config, 'static');
 }
-
-/** Whether any kind of table is enabled. */
-export function hasTableSyntax(config: ProcessorConfig): boolean {
-    const { pipeTables, simpleTables, multilineTables, gridTables } = createTableOptions(config);
-    return Boolean(pipeTables || simpleTables || multilineTables || gridTables);
-}
-
-/** Parse a source text, which the sections of a document share. */
-export const getTableSource = createDocumentCache(createTableSource);
 
 /** Parse a part of a document, whose content can refer to the rest of it. */
 export function createFragmentSource(
-    fragment: string,
-    { document: { linkDefinitions, noteLabels } }: TableSource,
+    part: SourcePart,
+    { document: { linkDefinitions, noteLabels }, documentText }: TableSource,
     config: ProcessorConfig
 ): TableSource {
-    const source = createTableSource(fragment, config);
+    const source = createTableSource(part, config, 'part');
     const document = { ...source.document, linkDefinitions, noteLabels };
     return {
         ...source,
+        documentText,
         document,
         countPrecedingNotes: createNoteCounter(source.lines, document)
     };
 }
 
-function createTableSource(text: string, config: ProcessorConfig): TableSource {
+function createTableSource(
+    { text, firstLine }: SourcePart,
+    config: ProcessorConfig,
+    kind: SourceKind
+): TableSource {
     const lines = text.split('\n');
     const options = createTableOptions(config);
     const document = parseTableDocument(lines, options);
-    const definitionTables = document.tables.filter(({ inDefinition, note }) =>
-        inDefinition && !note);
-    const definitions = definitionTables.length > 0
-        ? getDefinitionBlocks({ text, lines }, config, block => definitionTables.some(({ table }) =>
-            table.startLine >= block.startLine && table.endLine <= block.endLine))
-        : [];
     const tables = document.tables
         .filter(({ inDefinition, note }) => !inDefinition && !note)
-        .map((table): TableBlock => ({
+        .map((table): SourceBlock => ({
             startLine: table.table.startLine,
             endLine: table.table.endLine,
             offset: table.contained.offsets[0],
             content: { table }
         }));
-    const notes = new Set(document.tables.flatMap(({ note }) => note ? [note] : []));
+    const { blocks, notes } = findSourceBlocks(text, options, config, {
+        firstLine,
+        includesDivs: kind === 'part',
+        // Obsidian splits a definition with a table into sections which its processor cannot tell.
+        includesDefinitions: (startLine, endLine) => kind !== 'sections' ||
+            document.tables.some(({ inDefinition, table }) =>
+                inDefinition && table.startLine >= startLine && table.endLine <= endLine)
+    });
     return {
         text,
+        documentText: text,
+        firstLine,
         lines,
         options,
         document,
-        blocks: mergeBlocks(tables, definitions),
-        notes: Array.from(notes),
+        blocks: selectOuterBlocks([...tables, ...blocks]),
+        notes: Array.from(new Map([...document.tables.flatMap(({ note }) => note ?? []), ...notes]
+            .map(note => [note.line, note])).values()),
         countPrecedingNotes: createNoteCounter(lines, document)
     };
-}
-
-/** Add blocks to others, unless they have the same lines. */
-function mergeBlocks(blocks: readonly TableBlock[], added: readonly TableBlock[]): TableBlock[] {
-    return [...blocks, ...added.filter(({ startLine, endLine }) => !blocks.some(block =>
-        block.startLine <= endLine && block.endLine >= startLine))]
-        .sort((left, right) => left.startLine - right.startLine);
-}
-
-/** Lists in quotes and list items are left to the definition list processor. */
-function getDefinitionBlocks(
-    { text, lines }: Pick<TableSource, 'text' | 'lines'>,
-    config: ProcessorConfig,
-    isNeeded: (block: PandocDefinitionListBlock) => boolean = () => true
-): TableBlock[] {
-    if (config.enableDefinitionLists === false) {
-        return [];
-    }
-    return findPandocDefinitionListBlocks(text, config)
-        .filter(block => !block.joinsLazyContainer &&
-            block.nativeListParentIndex === undefined &&
-            block.termContainerDepth === 0 && block.definitionContainerDepth === 0 &&
-            isNeeded(block))
-        .map(definitions => {
-            let endLine = Math.min(definitions.endLine, lines.length - 1);
-            while (endLine > definitions.startLine && lines[endLine].trim() === '') {
-                endLine--;
-            }
-            return { startLine: definitions.startLine, endLine, offset: 0, content: { definitions } };
-        });
 }

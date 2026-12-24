@@ -238,7 +238,6 @@ Some differences from Pandoc remain:
 - Quotes are not converted to typographic quotes.
 - Links, footnote references, and callouts in Reading mode keep the elements which Obsidian creates for them.
 - Reading mode leaves pipe tables alone which only Obsidian recognizes, such as one directly below a line of text or the title of a callout. Pandoc needs a blank line before a table.
-- Definition lists which are themselves in a quote or a list item may show their tables as text in Reading mode.
 
 One consequence of matching Pandoc: a `---` line directly followed by text starts a multiline table with one column, which ends at the next `---` line. Put a blank line after each `---` which is meant as a horizontal rule, or turn off `Multiline tables`.
 

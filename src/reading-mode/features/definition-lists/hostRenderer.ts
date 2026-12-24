@@ -4,6 +4,7 @@ import { ReadingModeContext } from '../../pipeline/types';
 import { renderMarkdownFragment } from '../../utils/fragmentRenderer';
 import { CellProcessor, createDefinitionProcessors } from '../tables/cellProcessor';
 import { FragmentTables, prepareFragmentTables } from '../tables/fragmentTables';
+import type { SourcePart } from '../tables/sourceBlocks';
 import { processFragmentMarkers } from '../unordered-lists/markerPreviews';
 
 import type { DefinitionNotes } from './definitionNotes';
@@ -98,15 +99,16 @@ function queueFragment(
 
 function queueDefinitionBodyFragment(
     target: HTMLElement,
-    source: string,
+    part: SourcePart,
     unwrapSingleParagraph: boolean,
     pending: PendingInlineFragment[],
     process: CellProcessor,
     context: ReadingModeContext,
     notes: DefinitionNotes | null
 ): void {
-    const tables = prepareFragmentTables(source, context);
-    const surroundings = tables?.source ?? source;
+    const tables = prepareFragmentTables(part, context, definitions =>
+        renderDefinitionBlockWithHost(definitions, context, notes));
+    const surroundings = tables?.source ?? part.text;
     const prepared = preparePandocLineBreaks(notes?.prepare(surroundings) ?? surroundings);
     const lines = prepared.source.split('\n');
     const wrappedSource = [

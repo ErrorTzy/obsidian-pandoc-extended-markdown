@@ -1,4 +1,4 @@
-import type { TableBlock } from './tableSource';
+import type { SourceBlock } from './sourceBlocks';
 
 import { getRawColumn } from '../../../shared/tables/documentTables';
 
@@ -11,12 +11,12 @@ export interface SourceRange {
 /** Neighbouring sections which are rendered together, as they share the lines of blocks. */
 export interface TableRegion<Section extends SourceRange> extends SourceRange {
     sections: Section[];
-    blocks: TableBlock[];
+    blocks: SourceBlock[];
 }
 
 export function overlapsBlock(
     { lineStart, lineEnd }: SourceRange,
-    blocks: readonly TableBlock[]
+    blocks: readonly SourceBlock[]
 ): boolean {
     return blocks.some(({ startLine, endLine }) => startLine <= lineEnd && endLine >= lineStart);
 }
@@ -26,7 +26,7 @@ export function overlapsBlock(
  * all of its sections are known, as Obsidian renders long documents step by step.
  */
 export function findTableRegions<Section extends SourceRange>(
-    blocks: readonly TableBlock[],
+    blocks: readonly SourceBlock[],
     sections: readonly Section[]
 ): TableRegion<Section>[] {
     const sorted = [...sections].sort((left, right) => left.lineStart - right.lineStart);

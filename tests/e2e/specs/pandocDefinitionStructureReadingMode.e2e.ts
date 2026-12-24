@@ -53,13 +53,12 @@ describe('Pandoc definition structure in Reading mode', () => {
     for (const enabled of [false, true]) {
         const mode = enabled ? 'enabled' : 'disabled';
 
-        it(`retains the quoted container by identity with the extension ${mode}`, async () => {
+        it(`shows a definition in its quote with the extension ${mode}`, async () => {
             const path = `pandoc-definition-quoted-${mode}-reading-mode.md`;
             const term = `QUOTED_TERM_${mode.toUpperCase()}`;
             const definition = `QUOTED_DEFINITION_${mode.toUpperCase()}`;
             await setSyntaxSettings({ enableListsWithoutPrecedingBlankline: enabled });
             await createOrReplaceFile(path, `> ${term}\n> : ${definition}`);
-            await installQuotedIdentityProbe(term, definition);
             await openFileInActiveLeaf(path);
             await ensureActiveFileReadingMode();
 
@@ -71,11 +70,9 @@ describe('Pandoc definition structure in Reading mode', () => {
             });
 
             expect(await getQuotedState(term, definition)).toEqual({
-                capturedBeforeNormalization: true,
                 definitionCount: 1,
                 definitionOccurrences: 1,
                 quoteCount: 1,
-                quotePreserved: true,
                 rootDefinitionCount: 0,
                 termOccurrences: 1
             });
@@ -459,43 +456,10 @@ async function getNestedDefinitionState(
     }, outerTerm, nestedTerm, nestedDefinition);
 }
 
-async function installQuotedIdentityProbe(term: string, definition: string): Promise<void> {
-    await browser.execute((termText: string, definitionText: string) => {
-        interface DefinitionProbe {
-            observer: MutationObserver;
-            quote: HTMLElement | null;
-            sentinel: HTMLElement | null;
-        }
-        const key = '__pemDefinitionStructureProbe';
-        const record = window as unknown as Record<string, DefinitionProbe | undefined>;
-        record[key]?.observer.disconnect();
-
-        const capture = (probe: DefinitionProbe): void => {
-            const quote = Array.from(document.querySelectorAll<HTMLElement>(
-                '.markdown-preview-view blockquote'
-            )).find(candidate => {
-                const text = candidate.textContent ?? '';
-                return text.includes(termText) && text.includes(definitionText) &&
-                    !candidate.querySelector('dl.pem-definition-list');
-            });
-            if (quote) {
-                probe.quote = quote;
-                probe.observer.disconnect();
-            }
-        };
-        const observer = new MutationObserver(() => capture(probe));
-        const probe: DefinitionProbe = { observer, quote: null, sentinel: null };
-        record[key] = probe;
-        observer.observe(document.body, { childList: true, subtree: true });
-        capture(probe);
-    }, term, definition);
-}
-
 async function installSentinelIdentityProbe(sentinel: string): Promise<void> {
     await browser.execute((sentinelText: string) => {
         interface DefinitionProbe {
             observer: MutationObserver;
-            quote: HTMLElement | null;
             sentinel: HTMLElement | null;
         }
         const key = '__pemDefinitionStructureProbe';
@@ -512,7 +476,7 @@ async function installSentinelIdentityProbe(sentinel: string): Promise<void> {
             }
         };
         const observer = new MutationObserver(() => capture(probe));
-        const probe: DefinitionProbe = { observer, quote: null, sentinel: null };
+        const probe: DefinitionProbe = { observer, sentinel: null };
         record[key] = probe;
         observer.observe(document.body, { childList: true, subtree: true });
         capture(probe);
@@ -520,11 +484,9 @@ async function installSentinelIdentityProbe(sentinel: string): Promise<void> {
 }
 
 async function getQuotedState(term: string, definition: string): Promise<{
-    capturedBeforeNormalization: boolean;
     definitionCount: number;
     definitionOccurrences: number;
     quoteCount: number;
-    quotePreserved: boolean;
     rootDefinitionCount: number;
     termOccurrences: number;
 }> {
@@ -541,19 +503,14 @@ async function getQuotedState(term: string, definition: string): Promise<{
         ) ?? document.querySelector<HTMLElement>(
             '.workspace-leaf.mod-active .markdown-preview-view'
         );
-        const probe = (window as unknown as Record<string, {
-            quote: HTMLElement | null;
-        } | undefined>).__pemDefinitionStructureProbe;
         const text = preview?.textContent ?? '';
         const count = (target: string): number => text.split(target).length - 1;
         return {
-            capturedBeforeNormalization: Boolean(probe?.quote),
             definitionCount: preview?.querySelectorAll(
                 'blockquote > dl.pem-definition-list'
             ).length ?? 0,
             definitionOccurrences: count(definitionText),
             quoteCount: preview?.querySelectorAll('blockquote').length ?? 0,
-            quotePreserved: Boolean(probe?.quote && preview?.contains(probe.quote)),
             rootDefinitionCount: preview?.querySelectorAll(
                 ':scope > dl.pem-definition-list, :scope > .markdown-preview-sizer > dl.pem-definition-list'
             ).length ?? 0,

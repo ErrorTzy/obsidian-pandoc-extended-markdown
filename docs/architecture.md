@@ -340,16 +340,17 @@ section of its own. These sections must not reach the other processors.
 | Module | Purpose |
 |--------|---------|
 | **processor** | Entry point: chooses between sections, whole notes, and elements without a source |
-| **tableSource** | Parses and caches a text as `TableBlock`s: tables, and definition lists which contain tables, or all lists of a note without sections |
+| **tableSource** | Parses and caches a text as `SourceBlock`s: its tables, and the blocks of `sourceBlocks` |
+| **sourceBlocks** | Finds the fenced divs and definition lists which only their source can show: those in quotes, list items, and footnotes, definition lists which contain tables, and all lists of a note without sections |
 | **tableRegions** | Maps blocks to the sections which cover their lines, and joins blocks which share a section |
 | **tablePreview** | `TablePreview` tracks the sections of one preview, and decides which regions to show |
 | **previewSection** | `PreviewSection` keeps what Obsidian rendered while a table takes its place, and restores it |
 | **regionRenderer** | `RegionRenderer` shows a region in its last section, wherever a fenced div put the content of that |
-| **readingTableRenderer** | Renders blocks, and the Markdown around them |
+| **readingTableRenderer** | Renders blocks, the Markdown around them, and the blocks in that of a fenced div |
 | **documentRenderer** | Creates a `ReadingTableRenderer` for whole documents, which also renders definition lists |
 | **placeholderSource** | Replaces the lines of blocks with `pre` elements, keeping all line numbers |
 | **renderedNotes**, **listItems** | Carry footnote references and the source lines of list items over to new elements |
-| **noteTables**, **fragmentTables** | Tables in footnotes, and in the definitions of the definition list processor |
+| **noteTables**, **fragmentTables** | Blocks in footnotes, and in the definitions of the definition list processor |
 | **staticTables** | Embedded and printed notes, which Obsidian renders at once and without section info |
 | **cellProcessor** | Runs the list and inline processors on the content of a cell, or on the terms and definitions of a list |
 
@@ -360,6 +361,10 @@ section of its own. These sections must not reach the other processors.
 - A table on its own is placed directly in the section. If it is in a list or quote, or
   next to text, the lines of all its sections are rendered again with placeholders,
   processed by the pipeline, and then completed with the tables.
+- A quote or list is a single section, and Obsidian makes paragraphs of the fences and definitions in
+  it. They are therefore blocks as well, which `walkPandocBlocks()` finds. A block renders all of its
+  lines, so a `SourcePart` with those of a div can contain further blocks, down to any depth. It tells
+  where its first line is in the document, for the numbers of examples and the lines of checkboxes.
 - The original nodes of a section are kept, and return when its table is gone.
 - Obsidian does not render sections whose HTML stays the same, although an edit may
   have moved a column border or removed a caption. `refreshTablePreviews()` runs on
@@ -645,6 +650,8 @@ change of the preview, and Obsidian adds a long note in a hundred parts or more:
 - `DefinitionNotes` puts the footnote references which Obsidian has rendered into the list.
 - An embedded or printed note without sections has all of its lists rendered from its source by
   `staticTables`, since Obsidian takes the blocks in a definition for code.
+- Lists in quotes, list items, and footnotes are blocks of their section, see
+  [Tables](#tables-reading-modefeaturestables). `getSectionBlockSets()` leaves them out.
 - A definition has the lines from the content column of its marker on (`: a` has those with two
   spaces). Four more columns are those of a code block.
 
@@ -752,6 +759,9 @@ sections, and not by what is rendered:
   rendered yet, and goes on when that is done.
 - An edit which only removes a fence renders nothing. `DivPreview` observes the sections, and
   `refreshFencedDivPreviews()` runs for the same events as `refreshTablePreviews()`.
+- Divs in quotes, list items, footnotes, and definitions are not shown by `DivPreview`, but with the
+  tables. They end with their container. `readSourceDivs()` lists them as `contained`, since all divs
+  of a note are numbered together, and leaves their fences out of its `shownLines`.
 - Titles come from the source, so that they have the right numbers in long notes too. References in
   other sections are updated if the text has changed.
 - Obsidian adds the `data-line` of a checkbox to the line of the section which has it now, so it is
