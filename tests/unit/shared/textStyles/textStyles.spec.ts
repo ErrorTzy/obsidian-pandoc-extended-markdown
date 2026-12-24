@@ -1,6 +1,6 @@
+import { BracketReader } from '../../../../src/shared/tables/bracketReader';
 import {
     findInlineSpans,
-    getAttributedInlineEnd,
     removeStyleDelimiters
 } from '../../../../src/shared/textStyles/inlineSpans';
 import {
@@ -56,10 +56,13 @@ describe('inline spans', () => {
     });
 
     it('finds the end of brackets with attributes', () => {
-        expect(getAttributedInlineEnd('[a]{.x} b', 0)).toBe(7);
-        expect(getAttributedInlineEnd('[a](u){.x} b', 0)).toBe(10);
-        expect(getAttributedInlineEnd('[a] {.x}', 0)).toBeNull();
-        expect(getAttributedInlineEnd('a [b]{.x}', 0)).toBeNull();
+        const getEnd = (text: string): number | null =>
+            new BracketReader(text).getAttributedInlineEnd(0);
+
+        expect(getEnd('[a]{.x} b')).toBe(7);
+        expect(getEnd('[a](u){.x} b')).toBe(10);
+        expect(getEnd('[a] {.x}')).toBeNull();
+        expect(getEnd('a [b]{.x}')).toBeNull();
     });
 
     it('reads a long unclosed bracket sequence quickly', () => {

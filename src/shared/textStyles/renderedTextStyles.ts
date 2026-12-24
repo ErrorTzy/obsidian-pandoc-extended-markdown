@@ -1,5 +1,6 @@
 /** Styles text in the DOM which Obsidian's Markdown renderer has created. */
 import type { InlineSpan } from './inlineSpans';
+import type { StyleElements } from './styleElements';
 import type { SpanStyle, TextStyle } from './textStyles';
 
 import { CSS_CLASSES } from '../../core/constants';
@@ -31,7 +32,11 @@ interface ContentPiece {
 
 interface FoundSpan {
     span: InlineSpan;
-    pieces: ContentPiece[];
+    run: InlineRun;
+}
+
+interface ResolvedSpan extends FoundSpan {
+    style: SpanStyle;
 }
 
 const OPAQUE_ELEMENTS =
@@ -55,30 +60,33 @@ export function styleRenderedContent(
     if (!mayContainRenderedSpan(element)) {
         return;
     }
-    const found = getInlineRuns(element, resolve !== undefined).flatMap(pieces => {
-        const text = getText(pieces);
+    const found = getInlineRuns(element, resolve !== undefined).flatMap(run => {
+        const { text } = run;
         return mayContainStyledText(text)
             ? findRenderedStyledSpans(text, styles)
                 .filter(({ from }) => !isMarkupLine(getLineAt(text, from)))
-                .map((span): FoundSpan => ({ span, pieces }))
+                .map((span): FoundSpan => ({ span, run }))
             : [];
     });
     const resolved = resolve
-        ? resolve(found.map(({ span, pieces }) => {
-            const text = getText(pieces);
-            return {
-                content: text.slice(span.contentFrom, span.contentTo),
-                attributes: text.slice(span.contentTo, span.to)
-            };
-        }))
+        ? resolve(found.map(({ span, run: { text } }) => ({
+            content: text.slice(span.contentFrom, span.contentTo),
+            attributes: text.slice(span.contentTo, span.to)
+        })))
         : found.map(({ span }) => span);
-    // Spans are in the order of their start, so that inner ones are now styled first.
-    for (let index = found.length - 1; index >= 0; index--) {
+    const styled = found.flatMap((span, index): ResolvedSpan[] => {
         const style = resolved[index];
-        if (style) {
-            styleSpan(found[index], style);
-        }
+        return style ? [{ ...span, style }] : [];
+    });
+    if (styled.length === 0) {
+        return;
     }
+    splitAtDelimiters(styled);
+    // The browser updates every range whenever the document changes, so there is only one.
+    let range: Range | undefined;
+    const getRange = (): Range => range ??= document.createRange();
+    // Spans are in the order of their start, so that inner ones are now styled first.
+    styled.reverse().forEach(span => styleSpan(span, getRange));
 }
 
 /** A link with attributes has no brackets, as in the text `Page{.smallcaps}`. */
@@ -93,13 +101,19 @@ function getLineAt(text: string, offset: number): string {
     return text.slice(text.lastIndexOf('\n', offset) + 1, end < 0 ? undefined : end);
 }
 
-function getText(pieces: readonly ContentPiece[]): string {
-    return pieces.map(({ text }) => text).join('');
+function splitAtDelimiters(spans: readonly FoundSpan[]): void {
+    const positions = new Map<InlineRun, Set<number>>();
+    for (const { run, span: { from, contentFrom, contentTo, to } } of spans) {
+        const cuts = positions.get(run) ?? new Set();
+        [from, contentFrom, contentTo, to].forEach(position => cuts.add(position));
+        positions.set(run, cuts);
+    }
+    positions.forEach((cuts, run) => run.split([...cuts].sort((left, right) => left - right)));
 }
 
-function styleSpan({ span, pieces }: FoundSpan, style: SpanStyle): void {
-    const opening = takePieces(pieces, span.from, span.contentFrom);
-    const closing = takePieces(pieces, span.contentTo, span.to);
+function styleSpan({ span, run, style }: ResolvedSpan, getRange: () => Range): void {
+    const opening = run.getPieces(span.from, span.contentFrom);
+    const closing = run.getPieces(span.contentTo, span.to);
     const { outer, inner } = createStyleElements(style);
     const link = opening.find(({ isLinkBracket }) => isLinkBracket)?.node as Element | undefined;
     if (link) {
@@ -107,34 +121,11 @@ function styleSpan({ span, pieces }: FoundSpan, style: SpanStyle): void {
         link.replaceWith(outer);
         inner.append(...link.matches('.internal-link') ? [link] : Array.from(link.childNodes));
     } else {
-        const content = createRangeBetween(opening[opening.length - 1].node, closing[0].node);
-        inner.append(content.extractContents());
-        content.insertNode(outer);
+        wrapBetween(opening[opening.length - 1].node, closing[0].node, { outer, inner }, getRange);
     }
     [...opening, ...closing]
         .filter(({ isLinkBracket }) => !isLinkBracket)
         .forEach(({ node }) => removeWithEmptyParents(node));
-}
-
-/** Return the pieces in a range of the text, after splitting those at its ends. */
-function takePieces(pieces: ContentPiece[], from: number, to: number): ContentPiece[] {
-    const taken: ContentPiece[] = [];
-    let start = 0;
-    for (let index = 0; index < pieces.length && start < to; index++) {
-        const piece = pieces[index];
-        const end = start + piece.text.length;
-        const cut = [from, to].find(position => position > start && position < end);
-        if (cut !== undefined && isText(piece.node)) {
-            const node = piece.node.splitText(cut - start);
-            pieces.splice(index + 1, 0, { node, text: node.data });
-            piece.text = piece.node.data;
-        }
-        if (start >= from && piece.text.length > 0) {
-            taken.push(piece);
-        }
-        start += piece.text.length;
-    }
-    return taken;
 }
 
 /** Remove a delimiter, and formatting or a tag which consisted of delimiters only. */
@@ -146,9 +137,29 @@ function removeWithEmptyParents(node: Node): void {
     }
 }
 
+/** Move everything between two nodes into an element, which takes its place. */
+function wrapBetween(
+    opening: ChildNode,
+    closing: ChildNode,
+    { outer, inner }: StyleElements,
+    getRange: () => Range
+): void {
+    if (opening.parentNode === closing.parentNode) {
+        // A range counts the nodes before it, which takes long in a paragraph with many.
+        opening.after(outer);
+        while (outer.nextSibling && outer.nextSibling !== closing) {
+            inner.append(outer.nextSibling);
+        }
+    } else {
+        const range = getRange();
+        selectBetween(range, opening, closing);
+        inner.append(range.extractContents());
+        range.insertNode(outer);
+    }
+}
+
 /** Contain whole elements where possible, as an extracted part leaves an empty rest. */
-function createRangeBetween(opening: Node, closing: Node): Range {
-    const range = document.createRange();
+function selectBetween(range: Range, opening: Node, closing: Node): void {
     range.setStartAfter(opening);
     range.setEndBefore(closing);
     while (range.startContainer !== range.commonAncestorContainer &&
@@ -158,11 +169,68 @@ function createRangeBetween(opening: Node, closing: Node): Range {
     while (range.endContainer !== range.commonAncestorContainer && range.endOffset === 0) {
         range.setEndBefore(range.endContainer);
     }
-    return range;
 }
 
-/** Get the content of every paragraph, or other block which contains text. */
-function getInlineRuns(element: HTMLElement, includesLinks: boolean): ContentPiece[][] {
+/** The content of a paragraph, or of another block which contains text. */
+class InlineRun {
+    readonly text: string;
+    /** The index of the piece at each position where the text was split. */
+    private readonly indexes = new Map<number, number>();
+
+    constructor(private pieces: ContentPiece[]) {
+        this.text = pieces.map(({ text }) => text).join('');
+    }
+
+    /** Split the text nodes at ascending positions. */
+    split(positions: readonly number[]): void {
+        const pieces: ContentPiece[] = [];
+        let start = 0;
+        let next = 0;
+        for (const piece of this.pieces) {
+            const end = start + piece.text.length;
+            const cuts: number[] = [];
+            for (; next < positions.length && positions[next] < end; next++) {
+                if (positions[next] > start) {
+                    cuts.push(positions[next] - start);
+                }
+                this.indexes.set(positions[next], pieces.length + cuts.length);
+            }
+            splitPiece(piece, cuts).forEach(part => pieces.push(part));
+            start = end;
+        }
+        this.pieces = pieces;
+    }
+
+    /** Return the pieces between two positions where the text was split. */
+    getPieces(from: number, to: number): ContentPiece[] {
+        const first = this.indexes.get(from) ?? this.pieces.length;
+        let last = first;
+        for (let start = from; start < to; last++) {
+            start += this.pieces[last].text.length;
+        }
+        return this.pieces.slice(first, last);
+    }
+}
+
+function splitPiece(piece: ContentPiece, cuts: readonly number[]): ContentPiece[] {
+    const { node, text } = piece;
+    if (cuts.length === 0 || !isText(node)) {
+        return [piece];
+    }
+    const parts = [0, ...cuts].map((cut, index) => text.slice(cut, cuts[index]));
+    node.data = parts[0];
+    let previous = node;
+    return parts.map((part, index) => {
+        if (index > 0) {
+            const added = node.ownerDocument.createTextNode(part);
+            previous.after(added);
+            previous = added;
+        }
+        return { node: previous, text: part };
+    });
+}
+
+function getInlineRuns(element: HTMLElement, includesLinks: boolean): InlineRun[] {
     let run: ContentPiece[] = [];
     const runs = [run];
     const startRun = (): void => {
@@ -171,7 +239,9 @@ function getInlineRuns(element: HTMLElement, includesLinks: boolean): ContentPie
     };
     const visitChildren = (parent: Node): void => parent.childNodes.forEach(node => {
         if (isText(node)) {
-            run.push({ node, text: node.data });
+            if (node.data !== '') {
+                run.push({ node, text: node.data });
+            }
         } else if (!isElement(node)) {
             return;
         } else if (node.matches(BLOCK_ELEMENTS) && !node.matches(OPAQUE_ELEMENTS)) {
@@ -189,7 +259,7 @@ function getInlineRuns(element: HTMLElement, includesLinks: boolean): ContentPie
         }
     });
     visitChildren(element);
-    return runs;
+    return runs.map(pieces => new InlineRun(pieces));
 }
 
 function hasAttributesAfter(node: Node): boolean {

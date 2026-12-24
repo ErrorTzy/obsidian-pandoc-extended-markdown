@@ -166,6 +166,29 @@ table.striped tbody tr:nth-child(even) {
 }
 ```
 
+## Underline and Small Caps
+
+Both modes give the text of a span the same class:
+
+- Underlined text: `pem-underline`
+- Small caps: `pem-smallcaps`
+
+In Reading mode, this is the element which Pandoc creates: `<u>`, or `<span>` with
+Pandoc's own class `smallcaps`. Other classes of a span, such as `name` in
+`[text]{.smallcaps .name}`, are on an element around it. Live Preview only has them
+in callouts and tables, and its HTML spans keep their own class, as in
+`<span class="underline">`.
+
+```css
+.pem-underline {
+    text-decoration-style: wavy;
+}
+
+.pem-smallcaps {
+    letter-spacing: 0.05em;
+}
+```
+
 ## Definition Lists
 
 Definition lists can be styled in both Live Preview and Reading mode.

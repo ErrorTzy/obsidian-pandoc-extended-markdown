@@ -1,6 +1,7 @@
 /** Predicts the text which Obsidian shows for inline source, without its markup. */
+import { BracketReader, MAX_BRACKET_DEPTH } from '../tables/bracketReader';
 import { readInlineChunk } from '../tables/inlineChunks';
-import { getBracketEnd, getLinkTargetEnd, WIKILINK } from './inlineSpans';
+import { WIKILINK } from './inlineSpans';
 import { OBJECT_REPLACEMENT } from './renderedTextStyles';
 
 export interface RenderedText {
@@ -27,7 +28,12 @@ class RenderedTextReader {
     readonly rendered: RenderedText = { text: '', offsets: [] };
     readonly notes: RenderedText[] = [];
 
-    constructor(private readonly source: string) {}
+    constructor(
+        private readonly source: string,
+        private readonly brackets = new BracketReader(source),
+        /** The number of brackets around the text which is read. */
+        private depth = 0
+    ) {}
 
     read(from: number, to: number): void {
         for (let offset = from; offset < to;) {
@@ -50,21 +56,22 @@ class RenderedTextReader {
 
     /** Read a note like `^[text]`, or an image. */
     private readMarkedBracket(offset: number, to: number): number | null {
-        const { source } = this;
+        const { source, brackets } = this;
         const marker = source[offset];
-        if ((marker !== '^' && marker !== '!') || source[offset + 1] !== '[') {
+        if ((marker !== '^' && marker !== '!') || source[offset + 1] !== '[' ||
+            this.depth === MAX_BRACKET_DEPTH) {
             return null;
         }
-        const end = getBracketEnd(source, offset + 1);
+        const end = brackets.getBracketEnd(offset + 1);
         const markedEnd = end === null || marker === '^' || source[offset + 2] === '['
             ? end
-            : getLinkTargetEnd(source, end);
+            : brackets.readLinkTarget(end)?.end ?? null;
         if (end === null || markedEnd === null || markedEnd > to) {
             return null;
         }
         this.add(OBJECT_REPLACEMENT, offset);
         if (marker === '^') {
-            const note = new RenderedTextReader(source);
+            const note = new RenderedTextReader(source, brackets, this.depth + 1);
             note.read(offset + 2, end - 1);
             this.notes.push(note.rendered, ...note.notes);
         }
@@ -72,7 +79,10 @@ class RenderedTextReader {
     }
 
     private readBracket(offset: number, to: number): number | null {
-        const { source } = this;
+        const { source, brackets } = this;
+        if (this.depth === MAX_BRACKET_DEPTH) {
+            return null;
+        }
         const text = source.slice(offset, to);
         const reference = text.match(NOTE_REFERENCE);
         if (reference) {
@@ -80,14 +90,16 @@ class RenderedTextReader {
             return offset + reference[0].length;
         }
         const wikilink = text.match(WIKILINK);
-        const end = wikilink ? offset + wikilink[0].length : getBracketEnd(source, offset);
-        const linkEnd = wikilink || end === null ? end : getLinkTargetEnd(source, end);
+        const end = wikilink ? offset + wikilink[0].length : brackets.getBracketEnd(offset);
+        const linkEnd = wikilink || end === null ? end : brackets.readLinkTarget(end)?.end ?? null;
         if (end === null || linkEnd === null || linkEnd > to) {
             return null;
         }
         const alias = wikilink?.[1] ? text.indexOf('|') + 1 : 2;
         this.add('[', offset);
+        this.depth++;
         this.read(offset + (wikilink ? alias : 1), end - (wikilink ? 2 : 1));
+        this.depth--;
         this.add(']', end - 1);
         return linkEnd;
     }

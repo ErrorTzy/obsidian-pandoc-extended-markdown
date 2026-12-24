@@ -32,6 +32,28 @@ async function openDocument(lines: string[]): Promise<void> {
     expect(error).toBe(null);
 }
 
+/** Open a new note which has the text already, and is therefore not parsed by Obsidian yet. */
+async function openNewNote(lines: string[]): Promise<void> {
+    const error = await browser.executeAsync(async (
+        text: string,
+        done: (result: string | null) => void
+    ) => {
+        try {
+            const { app } = window as any;
+            const path = `text-styles-${Date.now()}.md`;
+            await app.vault.create(path, text);
+            const leaf = app.workspace.getLeaf();
+            await leaf.setViewState({ type: 'markdown', state: { file: path, mode: 'source', source: false } });
+            const { cm } = leaf.view.editor;
+            cm.dispatch({ selection: { anchor: cm.state.doc.length } });
+            setTimeout(() => done(null), 500);
+        } catch (failure) {
+            done(String(failure));
+        }
+    }, [...lines, ...END].join('\n'));
+    expect(error).toBe(null);
+}
+
 async function setCursor(line: number, column = 0): Promise<void> {
     await browser.execute((lineIndex: number, offset: number) => {
         const { cm } = (window as any).app.workspace.getLeaf().view.editor.editorComponent;
@@ -607,5 +629,33 @@ describe('Pandoc small caps in Live Preview', () => {
         } finally {
             await setStyle('enableUnderline', true);
         }
+    });
+});
+
+describe('Notes which are hard to read in Live Preview', () => {
+    it('open with math over several lines in a span', async () => {
+        await openNewNote([
+            'H~2~O [x $y$ z]{.smallcaps}',
+            '',
+            'a [x $$',
+            'y',
+            '$$ z]{.smallcaps} b'
+        ]);
+        expect((await getShownLines()).filter(line => line !== '')).toEqual([
+            'H2O «x »∑« z»',
+            'a «x »$$',
+            'y',
+            '$$« z» b'
+        ]);
+    });
+
+    it('show other text next to thousands of nested brackets', async () => {
+        await openNewNote([
+            'H~2~O [a]{.underline}',
+            '',
+            `${'['.repeat(5000)}b${']'.repeat(5000)} [c]{.underline}`
+        ]);
+
+        expect((await getShownLines())[0]).toBe('H2O ‹a›');
     });
 });

@@ -37,10 +37,14 @@ export function findScriptMatches(
 }
 
 function maskDelimiters(text: string, spans: InlineSpan[]): string {
-    return spans.reduce((masked, { from, contentFrom, contentTo, to }) =>
-        masked.slice(0, from) + DELIMITER_MASK.repeat(contentFrom - from) +
-        masked.slice(contentFrom, contentTo) + DELIMITER_MASK.repeat(to - contentTo) +
-        masked.slice(to), text);
+    if (spans.length === 0) {
+        return text;
+    }
+    const characters = text.split('');
+    for (const { from, contentFrom, contentTo, to } of spans) {
+        characters.fill(DELIMITER_MASK, from, contentFrom).fill(DELIMITER_MASK, contentTo, to);
+    }
+    return characters.join('');
 }
 
 /** Whether a script has whole styled spans, in text without spaces. */

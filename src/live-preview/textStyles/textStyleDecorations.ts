@@ -40,7 +40,8 @@ export function createTextStyleDecorations(
     if (visible.length === 0) {
         return Decoration.none;
     }
-    const builder = new TextStyleDecorationBuilder(view, Math.max(...visible.map(({ to }) => to)));
+    const end = visible.reduce((last, { to }) => Math.max(last, to), 0);
+    const builder = new TextStyleDecorationBuilder(view, end);
     return Decoration.set(visible.flatMap(span => builder.decorate(span)), true);
 }
 
@@ -89,13 +90,16 @@ class TextStyleDecorationBuilder {
             : [...text, ...hideDelimiters(span), ...this.hideFormatting(span)];
     }
 
-    /** Obsidian does not recognize math within brackets. */
+    /**
+     * Obsidian does not recognize math within brackets. Math of several lines stays as
+     * source, as CodeMirror does not let plugins replace line breaks.
+     */
     private decorateMath(span: DocumentSpan): Range<Decoration>[] {
         const { from, to, opening, content } = span;
-        if (content.length !== 1 || this.hasToken(from, /math/)) {
+        const { doc } = this.view.state;
+        if (content.length === 0 || to > doc.lineAt(from).to || this.hasToken(from, /math/)) {
             return exempt(span);
         }
-        const { doc } = this.view.state;
         const source = doc.sliceString(content[0].from, content[0].to);
         const isDisplay = doc.sliceString(opening[0].from, opening[0].to).startsWith('$$');
         const widget = new InlineMathWidget(source, isDisplay, this.view, from);

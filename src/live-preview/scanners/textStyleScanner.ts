@@ -5,6 +5,7 @@ import type { DocumentSpan } from '../../shared/textStyles/documentSpans';
 
 import { findDocumentSpans } from '../../shared/textStyles/documentSpans';
 import { getEnabledTextStyles, mayContainStyledText } from '../../shared/textStyles/textStyles';
+import { withErrorBoundary } from '../../shared/utils/errorHandler';
 import { createTableOptions } from '../../shared/utils/tableOptions';
 
 interface ScannedDocument {
@@ -36,8 +37,10 @@ export function scanStyledText(
         return scanned.spans;
     }
     const text = doc.toString();
+    // CodeMirror removes a plugin after an error, with all that it shows in the editor.
     const spans = mayContainStyledText(text)
-        ? findDocumentSpans(text.split('\n'), options, styles)
+        ? withErrorBoundary(
+            () => findDocumentSpans(text.split('\n'), options, styles), [], 'Styled text')
         : [];
     scannedDocuments.set(doc, { settingsKey, spans });
     return spans;

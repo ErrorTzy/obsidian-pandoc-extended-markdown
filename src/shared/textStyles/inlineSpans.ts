@@ -6,6 +6,7 @@
  */
 import type { SpanStyle, TextStyle } from './textStyles';
 
+import { BracketReader, MAX_BRACKET_DEPTH } from '../tables/bracketReader';
 import { readInlineChunk } from '../tables/inlineChunks';
 import { parseTableAttributes } from '../tables/tableAttributes';
 import { getSpanStyle, mayContainStyledText, TEXT_STYLES } from './textStyles';
@@ -34,11 +35,8 @@ export interface InlineSpan extends SpanStyle {
 interface InlineContext {
     inStyledText: boolean;
     inLink: boolean;
-}
-
-interface LinkTarget {
-    target: string;
-    end: number;
+    /** The number of brackets around the text. */
+    depth: number;
 }
 
 const AUTOLINK = /^<(?:https?|ftps?|file|mailto|obsidian|doi|tel|data):[^\s<>]*>/i;
@@ -46,7 +44,6 @@ const AUTOLINK = /^<(?:https?|ftps?|file|mailto|obsidian|doi|tel|data):[^\s<>]*>
 const VERBATIM_HTML = /^(?:<(pre|script|textarea)\b[^>]*>[\s\S]*?<\/\1\s*>|<\?[\s\S]*?\?>)/i;
 export const WIKILINK = /^\[\[[^[\]|\n]+(\|)?[^[\]\n]*\]\]/;
 const CITATION_KEY = /(?:^|[^\p{L}\p{N}\\])@(?:[\p{L}\p{N}_*]|\{[^\s{}]+\})/u;
-const LINK_TITLE = /^\s+(?:"[\s\S]*?"|'[\s\S]*?')\s*\)/;
 
 /** Find spans in the order of their start, so that outer spans precede inner ones. */
 export function findInlineSpans(text: string, styles: readonly TextStyle[]): InlineSpan[] {
@@ -71,11 +68,6 @@ export function findRenderedStyledSpans(
         : [];
 }
 
-/** Return the offset after a bracketed span, link, or image with attributes of its own. */
-export function getAttributedInlineEnd(text: string, offset: number): number | null {
-    return new InlineSpanScanner(text, true, []).getAttributedInlineEnd(offset);
-}
-
 /**
  * Remove what is not shown of styled text, so that rendered text compares equal to
  * itself before it was styled, whichever styles are enabled.
@@ -90,18 +82,9 @@ export function removeStyleDelimiters(text: string): string {
     return shown.join('') + text.slice(removed[removed.length - 1]?.[1] ?? 0);
 }
 
-/** Return the offset after the brackets which open at an offset. */
-export function getBracketEnd(text: string, offset: number): number | null {
-    return new InlineSpanScanner(text, true, []).getBracketEnd(offset, text.length);
-}
-
-/** Return the offset after the `(destination "title")` which starts at an offset. */
-export function getLinkTargetEnd(text: string, offset: number): number | null {
-    return new InlineSpanScanner(text, true, []).readLinkTarget(offset, text.length)?.end ?? null;
-}
-
 class InlineSpanScanner {
     private readonly spans: InlineSpan[] = [];
+    private readonly brackets: BracketReader;
 
     constructor(
         private readonly text: string,
@@ -109,24 +92,18 @@ class InlineSpanScanner {
         private readonly isSource: boolean,
         /** Other styles are ignored. */
         private readonly styles: readonly TextStyle[]
-    ) {}
+    ) {
+        this.brackets = new BracketReader(text, isSource);
+    }
 
     scan(): InlineSpan[] {
-        this.scanRange(0, this.text.length, { inStyledText: false, inLink: false });
+        this.scanRange(0, this.text.length, { inStyledText: false, inLink: false, depth: 0 });
         return this.spans;
     }
 
-    getAttributedInlineEnd(offset: number): number | null {
-        const { text } = this;
-        const from = text[offset] === '!' ? offset + 1 : offset;
-        const end = text[from] === '[' && text[from + 1] !== '^'
-            ? this.getBracketEnd(from, text.length)
-            : null;
-        if (end === null) {
-            return null;
-        }
-        const target = this.readLinkTarget(end, text.length);
-        return parseTableAttributes(text, target?.end ?? end)?.end ?? null;
+    /** Scan the text between two brackets, whose offsets include the brackets. */
+    private scanBrackets(from: number, end: number, context: InlineContext): void {
+        this.scanRange(from + 1, end - 1, { ...context, depth: context.depth + 1 });
     }
 
     private scanRange(from: number, to: number, context: InlineContext): void {
@@ -161,7 +138,7 @@ class InlineSpanScanner {
     private addNote(from: number, to: number, context: InlineContext): void {
         const { text } = this;
         const end = this.isSource && text[from + 1] === '['
-            ? this.getBracketEnd(from + 1, to)
+            ? this.brackets.getBracketEnd(from + 1, to)
             : null;
         if (end !== null && !/[[(]/.test(text[end] ?? '') && !parseTableAttributes(text, end)) {
             this.addSpan('note', from, from + 2, end - 1, end, context);
@@ -175,9 +152,9 @@ class InlineSpanScanner {
         isImage: boolean
     ): number {
         const { text } = this;
-        const end = this.getBracketEnd(from, to);
+        const end = this.brackets.getBracketEnd(from, to);
         // A footnote reference is no span, whether or not the footnote exists.
-        if (end === null || text[from + 1] === '^') {
+        if (end === null || text[from + 1] === '^' || context.depth === MAX_BRACKET_DEPTH) {
             return from + 1;
         }
         const attributes = isImage ? null : parseTableAttributes(text, end);
@@ -186,7 +163,7 @@ class InlineSpanScanner {
             if (style) {
                 this.addSpan('styled', from, from + 1, end - 1, attributes.end, context, style);
             }
-            this.scanRange(from + 1, end - 1, {
+            this.scanBrackets(from, end, {
                 ...context,
                 inStyledText: context.inStyledText || style !== null
             });
@@ -204,7 +181,7 @@ class InlineSpanScanner {
         isImage: boolean
     ): number {
         const { text } = this;
-        const link = this.readLinkTarget(end, to);
+        const link = this.brackets.readLinkTarget(end, to);
         if (link) {
             const index = this.spans.length;
             if (!context.inLink && !isImage) {
@@ -212,7 +189,7 @@ class InlineSpanScanner {
                     target: link.target
                 });
             }
-            this.scanRange(from + 1, end - 1, { ...context, inLink: true });
+            this.scanBrackets(from, end, { ...context, inLink: true });
             const hasStyledText = this.spans.slice(index).some(({ kind }) => kind === 'styled');
             if (!context.inStyledText && !hasStyledText) {
                 this.spans.length = index;
@@ -228,33 +205,16 @@ class InlineSpanScanner {
 
         // `[a][b]` is read as a reference, even if there is no definition of `b`.
         const isReference = text[end] === '[' && text[end + 1] !== '^';
-        const referenceEnd = isReference ? this.getBracketEnd(end, to) : null;
+        const referenceEnd = isReference ? this.brackets.getBracketEnd(end, to) : null;
         if (referenceEnd === null && !isImage && isCitation(text.slice(from + 1, end - 1))) {
             return end;
         }
-        this.scanRange(from + 1, end - 1, context);
+        this.scanBrackets(from, end, context);
         if (referenceEnd !== null) {
-            this.scanRange(end + 1, referenceEnd - 1, context);
+            this.scanBrackets(end, referenceEnd, context);
             return this.skipAttributes(referenceEnd, to);
         }
         return isImage ? this.skipAttributes(end, to) : end;
-    }
-
-    /** Return the offset after the bracket which closes the one at an offset. */
-    getBracketEnd(from: number, to: number): number | null {
-        let depth = 0;
-        for (let offset = from; offset < to;) {
-            const character = this.text[offset];
-            if (character === '[') {
-                depth++;
-            } else if (character === ']' && --depth === 0) {
-                return offset + 1;
-            }
-            offset = this.isSource
-                ? readInlineChunk(this.text, offset)?.end ?? offset + 1
-                : offset + 1;
-        }
-        return null;
     }
 
     private getOpaqueEnd(offset: number): number | null {
@@ -275,38 +235,6 @@ class InlineSpanScanner {
     private skipAttributes(offset: number, to: number): number {
         const end = parseTableAttributes(this.text, offset)?.end ?? offset;
         return end <= to ? end : offset;
-    }
-
-    /** Read the `(destination "title")` of an inline link. */
-    readLinkTarget(from: number, to: number): LinkTarget | null {
-        const { text } = this;
-        if (text[from] !== '(') {
-            return null;
-        }
-        let offset = from + 1;
-        while (offset < to && /\s/.test(text[offset])) {
-            offset++;
-        }
-        const bracketed = text.slice(offset, to).match(/^<([^<>\n]*)>/);
-        const start = offset;
-        let depth = 0;
-        for (offset += bracketed?.[0].length ?? 0; offset < to; offset++) {
-            const title = text.slice(offset, to).match(LINK_TITLE);
-            if (title || (text[offset] === ')' && depth === 0)) {
-                return {
-                    target: bracketed?.[1] ?? text.slice(start, offset).trim(),
-                    end: offset + (title?.[0].length ?? 1)
-                };
-            }
-            if (text[offset] === '\\') {
-                offset++;
-            } else if (text[offset] === '(') {
-                depth++;
-            } else if (text[offset] === ')') {
-                depth--;
-            }
-        }
-        return null;
     }
 
     private addSpan(

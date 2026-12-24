@@ -42,6 +42,7 @@ interface EditorUpdateResult {
 
 interface MockDecoration {
   spec: Record<string, unknown>;
+  range(from: number, to?: number): MockDecorationEntry;
 }
 
 interface MockDecorationEntry {
@@ -342,18 +343,34 @@ export const ViewPlugin = {
   fromClass: <T>(_cls: new (...args: unknown[]) => T, _config?: unknown) => ({})
 };
 
+function createMockDecoration(spec: Record<string, unknown>): MockDecoration {
+  const decoration: MockDecoration = {
+    spec,
+    range: (from, to = from) => ({ from, to, decoration })
+  };
+  return decoration;
+}
+
 export class Decoration {
+  static get none(): DecorationSet {
+    return DecorationSet.empty;
+  }
   static mark(config: Record<string, unknown>): MockDecoration {
-    return { spec: config };
+    return createMockDecoration(config);
   }
   static replace(config: Record<string, unknown>): MockDecoration {
-    return { spec: config };
+    return createMockDecoration(config);
   }
   static widget(config: Record<string, unknown>): MockDecoration {
-    return { spec: config };
+    return createMockDecoration(config);
   }
   static line(config: Record<string, unknown>): MockDecoration {
-    return { spec: config };
+    return createMockDecoration(config);
+  }
+  static set(decorations: MockDecorationEntry[], sort = false): DecorationSet {
+    return new DecorationSet(sort
+      ? [...decorations].sort((left, right) => left.from - right.from)
+      : decorations);
   }
 }
 

@@ -12,6 +12,8 @@ import { createDocumentLines } from '../../../shared/tables/documentTables';
 import { findRenderedStyledSpans, findStyledSpans } from '../../../shared/textStyles/inlineSpans';
 import { getRenderedTexts } from '../../../shared/textStyles/renderedText';
 import { getEnabledTextStyles, mayContainStyledAttributes } from '../../../shared/textStyles/textStyles';
+import { withErrorBoundary } from '../../../shared/utils/errorHandler';
+import { findLineIndex, getLineStarts } from '../../../shared/utils/lineStarts';
 import { createTableOptions } from '../../../shared/utils/tableOptions';
 import { createDocumentCache } from '../../utils/documentCache';
 
@@ -34,10 +36,17 @@ interface InlineSource {
     isNote: boolean;
 }
 
-/** Find the spans of a text in their order. */
+/**
+ * Find the spans of a text in their order. If that fails, brackets stay as they are, as
+ * Obsidian does not show any section of a note after an error.
+ */
 export function findSourceSpans(text: string, config: ProcessorConfig): SourceSpan[] {
     const styles = getEnabledTextStyles(config);
-    return findInlineSources(text, config).flatMap(source => findInlineSpans(source, styles));
+    return withErrorBoundary(
+        () => findInlineSources(text, config).flatMap(source => findInlineSpans(source, styles)),
+        [],
+        'Styled text'
+    );
 }
 
 /** Find the spans of a document, for each of its sections. */
@@ -71,13 +80,14 @@ function findInlineSpans(
     styles: readonly TextStyle[]
 ): SourceSpan[] {
     const styled = new Map(findStyledSpans(text, styles).map(span => [span.from, span]));
+    const lineStarts = getLineStarts(text.split('\n'));
     return getRenderedTexts(text).flatMap((rendered, index) =>
         findRenderedStyledSpans(rendered.text, styles).map((span): SourceSpan => {
             const offset = rendered.offsets[span.from];
             return {
                 content: rendered.text.slice(span.contentFrom, span.contentTo),
                 attributes: rendered.text.slice(span.contentTo, span.to),
-                line: lines[text.slice(0, offset).split('\n').length - 1],
+                line: lines[findLineIndex(lineStarts, offset)],
                 isNote: isNote || index > 0,
                 style: styled.get(offset) ?? null
             };
@@ -91,8 +101,9 @@ export function matchSourceSpans(
 ): Array<SpanStyle | null> {
     const takeExact = createMatcher(source, getSpanKey);
     const exact = rendered.map(takeExact);
+    const taken = new Set(exact);
     const takeReplaced = createMatcher(
-        source.filter(span => REPLACED_SYNTAX.test(span.content) && !exact.includes(span)),
+        source.filter(span => REPLACED_SYNTAX.test(span.content) && !taken.has(span)),
         getAttributesKey
     );
     return rendered.map((span, index) =>

@@ -51,7 +51,7 @@ In Live Preview and Reading mode, bracketed and HTML spans with these classes re
 - Within small caps, inline code is in small caps too. Math and inline notes are not.
 - `![text]{.underline}` and `[one][two]{.underline}` are not underlined, because Pandoc reads them as an image and a reference link.
 
-Where Obsidian and Pandoc disagree about the document, Live Preview follows Obsidian. Markdown inside HTML elements stays as source, and an unclosed code fence hides the rest of the note. In callouts and in the cells of Obsidian's own pipe tables, a backslash before `[` does not prevent a style.
+Where Obsidian and Pandoc disagree about the document, Live Preview follows Obsidian. Markdown inside HTML elements stays as source, and an unclosed code fence hides the rest of the note. Math over several lines of a span also stays as source, and if one of these lines starts with `$$`, Obsidian reads the text after it as math. In callouts and in the cells of Obsidian's own pipe tables, a backslash before `[` does not prevent a style.
 
 Reading mode starts from what Obsidian rendered, which leads to other differences from Pandoc:
 

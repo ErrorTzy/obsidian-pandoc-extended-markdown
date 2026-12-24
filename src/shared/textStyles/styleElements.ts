@@ -8,10 +8,14 @@ import { TEXT_STYLE_DEFINITIONS } from './textStyles';
 /** Classes which Pandoc writes as an element of the same name. */
 const ELEMENT_CLASSES = ['kbd', 'mark', 'dfn'];
 
+/** Elements within each other, which are the same if there is only one. */
+export interface StyleElements {
+    outer: HTMLElement;
+    inner: HTMLElement;
+}
+
 /** Create one element per style, each of which contains the next, within any others. */
-export function createStyleElements(
-    { styles, attributes }: SpanStyle
-): { outer: HTMLElement; inner: HTMLElement } {
+export function createStyleElements({ styles, attributes }: SpanStyle): StyleElements {
     const elements = [
         ...attributes ? createAttributeElements(attributes) : [],
         ...styles.map(style => {

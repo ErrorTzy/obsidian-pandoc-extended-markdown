@@ -5,6 +5,7 @@ import type { SpanStyle, TextStyle } from './textStyles';
 
 import { walkPandocBlocks } from '../tables/blockWalker';
 import { createDocumentLines, getRawColumn } from '../tables/documentTables';
+import { findLineIndex, getLineStarts } from '../utils/lineStarts';
 import { findInlineSpans } from './inlineSpans';
 import { mayContainStyledText } from './textStyles';
 
@@ -40,7 +41,7 @@ export function findDocumentSpans(
             if (mayContainStyledText(text)) {
                 const locator = new TextLocator(
                     container, start, end, documentLines, lineStarts);
-                spans.push(...findInlineSpans(text, styles).map(span => locator.locate(span)));
+                findInlineSpans(text, styles).forEach(span => spans.push(locator.locate(span)));
             }
         }
     });
@@ -49,15 +50,15 @@ export function findDocumentSpans(
 
 /** Converts offsets in the joined text of a block to offsets in the document. */
 class TextLocator {
-    /** Lines of the block, with the offset of each line in the joined text. */
     private readonly lines: Array<{
-        start: number;
         text: string;
         raw: string;
         rawStart: number;
         /** Columns of container markup before the text. */
         columns: number;
     }> = [];
+    /** The offset of each line in the joined text. */
+    private readonly starts: number[];
 
     constructor(
         { lines, texts }: PandocBlockContainer,
@@ -66,17 +67,15 @@ class TextLocator {
         documentLines: readonly string[],
         lineStarts: readonly number[]
     ) {
-        let start = 0;
+        this.starts = getLineStarts(texts.slice(first, last + 1));
         for (let index = first; index <= last; index++) {
             const { line, offset } = lines[index];
             this.lines.push({
-                start,
                 text: texts[index],
                 raw: documentLines[line],
                 rawStart: lineStarts[line],
                 columns: offset
             });
-            start += texts[index].length + 1;
         }
     }
 
@@ -94,25 +93,20 @@ class TextLocator {
     }
 
     private getRanges(from: number, to: number): DocumentRange[] {
-        return this.lines.flatMap(line => {
-            const indentation = line.text.length - line.text.trimStart().length;
-            const start = Math.max(from - line.start, indentation);
-            const end = Math.min(to - line.start, line.text.length);
-            return start < end
-                ? [{
-                    from: line.rawStart + getRawColumn(line.raw, line.columns + start),
-                    to: line.rawStart + getRawColumn(line.raw, line.columns + end)
-                }]
-                : [];
-        });
+        const ranges: DocumentRange[] = [];
+        for (let index = findLineIndex(this.starts, from);
+            index < this.lines.length && this.starts[index] < to; index++) {
+            const { text, raw, rawStart, columns } = this.lines[index];
+            const indentation = text.length - text.trimStart().length;
+            const start = Math.max(from - this.starts[index], indentation);
+            const end = Math.min(to - this.starts[index], text.length);
+            if (start < end) {
+                ranges.push({
+                    from: rawStart + getRawColumn(raw, columns + start),
+                    to: rawStart + getRawColumn(raw, columns + end)
+                });
+            }
+        }
+        return ranges;
     }
-}
-
-function getLineStarts(lines: readonly string[]): number[] {
-    let start = 0;
-    return lines.map(line => {
-        const current = start;
-        start += line.length + 1;
-        return current;
-    });
 }

@@ -3,6 +3,7 @@ import { MarkdownPostProcessorContext, TFile } from 'obsidian';
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { normalizeNativeListText } from '../../../src/reading-mode/features/native-lists/sourceLine';
 import { processReadingMode } from '../../../src/reading-mode/processor';
+import * as inlineSpans from '../../../src/shared/textStyles/inlineSpans';
 import { createProcessorConfig } from '../../../src/shared/types/processorConfig';
 import { PandocExtendedMarkdownSettings } from '../../../src/shared/types/settingsTypes';
 
@@ -231,5 +232,24 @@ describe('text styles in reading mode', () => {
     it('compares list items regardless of their styles', () => {
         expect(normalizeNativeListText('a [b [c]{.ul}]{.smallcaps #i} d')).toBe('a b c d');
         expect(normalizeNativeListText('a [b]{.x} d')).toBe('a [b]{.x} d');
+    });
+
+    it('keeps the text of a document which cannot be parsed', () => {
+        const parse = jest.spyOn(inlineSpans, 'findStyledSpans').mockImplementation(() => {
+            throw new RangeError('Maximum call stack size exceeded');
+        });
+
+        expect(render('x^2^ [unparsed]{.ul}', '<p>x^2^ [unparsed]{.ul}</p>'))
+            .toBe('<p>x<sup class="pem-superscript">2</sup> [unparsed]{.ul}</p>');
+        parse.mockRestore();
+    });
+
+    it('shows a note with thousands of nested brackets', () => {
+        const brackets = `${'['.repeat(5000)}a${']'.repeat(5000)}`;
+        const source = `${brackets} [b]{.underline}\n\n[c]{.underline}`;
+
+        expect(render(source, '<p>[c]{.underline}</p>', { lines: [2, 2] })).toBe(`<p>${U}c</u></p>`);
+        expect(render(source, `<p>${brackets} [b]{.underline}</p>`, { lines: [0, 0] }))
+            .toBe(`<p>${brackets} ${U}b</u></p>`);
     });
 });

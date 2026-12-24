@@ -4,8 +4,8 @@ import type {
     PandocTableParseContext
 } from './types';
 
-import { getAttributedInlineEnd } from '../textStyles/inlineSpans';
 import { getFenceOpening, isHtmlBlockBoundary } from '../utils/pandocBlockBoundaries';
+import { BracketReader } from './bracketReader';
 import { readInlineChunk } from './inlineChunks';
 import { isBlankLine, isFencedDivEnd, isListStart } from './sourceLines';
 import { createEmptyTableAttributes, parseTableAttributes } from './tableAttributes';
@@ -83,6 +83,7 @@ function findTrailingAttributes(
     text: string,
     startOffset: number
 ): { attributes: PandocTableAttributes; start: number; end: number } | null {
+    const brackets = new BracketReader(text);
     let offset = startOffset;
     while (offset < text.length) {
         if (text[offset] === '{') {
@@ -91,7 +92,7 @@ function findTrailingAttributes(
                 return { attributes: parsed.attributes, start: offset, end: parsed.end };
             }
         }
-        offset = getAttributedInlineEnd(text, offset) ??
+        offset = brackets.getAttributedInlineEnd(offset) ??
             getInlineChunkEnd(text, offset) ?? offset + 1;
     }
     return null;

@@ -272,4 +272,18 @@ describe('Text styles in Reading mode', () => {
 
         expect(result).toEqual({ embedded: texts, variant: 'small-caps', printed: texts, previewed: texts });
     });
+
+    it('appear in notes with thousands of nested brackets, or of spans in a paragraph', async () => {
+        const nested = `a ${SC}\n\n${'['.repeat(5000)}b${']'.repeat(5000)} ${SC}\n\nc ${SC}`;
+        const spans = Array.from({ length: 2000 }, (_, index) => `line ${index} ${SC}`).join('\n');
+        const rendered = await renderInReadingMode([
+            { name: 'nested', steps: [nested] },
+            { name: 'spans', steps: [spans] }
+        ], root => [`${root.querySelectorAll('.smallcaps').length} of ${root.querySelectorAll('p').length}`]);
+
+        expect(rendered.map(({ steps, errors }) => ({ shown: steps[0], errors }))).toEqual([
+            { shown: ['3 of 3'], errors: [] },
+            { shown: ['2000 of 1'], errors: [] }
+        ]);
+    });
 });

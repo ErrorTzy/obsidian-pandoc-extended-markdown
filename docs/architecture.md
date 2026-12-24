@@ -237,6 +237,10 @@ precedence, and rebuilds and maps both sets together.
   missing, and `styles.css` removes the link color. `hmd-barelink` tokens tell where.
 - Spans which start in a token for code blocks or math stay as source, as Obsidian ends
   some of these blocks later than Pandoc does.
+- Math over several lines stays as source, too. CodeMirror does not open a note in which a
+  view plugin replaces a line break, so no decoration here may cross one.
+- An error in a view plugin ends all rendering of this plugin in the editor.
+  `scanStyledText()` therefore reports a document which it cannot parse, and shows its source.
 - `STYLED_EXEMPT` marks visible source in styled text, whose case matters, and inline
   notes, which Pandoc moves out of the text. Neither is in small caps, nor is math.
 - Superscripts and subscripts replace their text with a widget, so `findScriptMatches()`
@@ -357,6 +361,8 @@ Obsidian renders `[*a* b]{.smallcaps}` as text with brackets around other elemen
   the rendered brackets to it in order, by their letters and digits. Only spans whose
   text the plugin has replaced, as in references, are matched by their attributes alone.
 - Without a source, as in some views of other plugins, text is styled by its look.
+- An error in a post-processor leaves the whole note empty. `findSourceSpans()` therefore
+  reports a document which it cannot parse, whose brackets then stay in the text.
 - Footnotes are in a section of their own, whose text is anywhere in the source.
 - `renderMarkdownFragment()` renders source again for definition lists, native lists, and
   fenced divs. It writes the elements into the source, so there is nothing to match, and
@@ -599,6 +605,7 @@ Pipeline processors should orchestrate work only. Feature-specific parsing, rend
 | **native-lists/** | Reconciles native-list paragraphs and blockquote/footnote container placement without dropping source-backed content or live DOM tails |
 | **tables/** | Shows Pandoc tables in place of the sections which Obsidian made of their lines, see [Tables](#tables-reading-modefeaturestables) |
 | **super-sub/** | Provides the legacy whole-element superscript/subscript processor used by focused tests and compatibility paths |
+| **text-styles/** | Shows underlined text and small caps in place of their brackets, see [Text Styles](#text-styles-reading-modefeaturestext-styles) |
 | **unordered-lists/** | Maps source unordered-list markers to rendered reading-mode list item classes |
 
 Definition-list file names describe their data flow:
@@ -729,13 +736,14 @@ follow the behavior of Pandoc 3.11 and its `gridtables` 0.1.1.0 library.
 | Module | Purpose |
 |--------|---------|
 | **documentTables** | Entry point: `parseTableDocument()` returns tables, link definitions, and footnote labels; `createNoteCounter()` counts the footnote references before each table |
-| **blockWalker** | Finds blocks in the document and its containers, as a table can only start at a block boundary. `onInlines` receives every run of inline content |
+| **blockWalker** | Finds blocks in the document and its containers, as a table can only start at a block boundary. `onInlines` receives every run of inline content, and `onHtml` the lines of every HTML tag which starts a block |
 | **tableParser** | Tries each enabled table syntax and attaches captions |
 | **pipeTable**, **dashTable**, **gridTable**, **gridTrace** | Parsers for pipe, simple and multiline, and grid tables |
 | **tableSections** | Clips row and column spans to their section |
 | **tableCaption**, **tableAttributes**, **htmlAttributes** | Captions, attributes, and their HTML names |
 | **cellSource**, **noteReferences** | Prepare cell Markdown so that a CommonMark renderer produces Pandoc's blocks and line breaks |
 | **inlineChunks**, **sourceLines**, **textWidth** | Inline spans, line classification, and display width |
+| **bracketReader** | Finds the end of brackets, link destinations, and attributes, for captions and [text styles](#text-styles-sharedtextstyles) |
 
 `/shared/tables/editing/` rewrites the source of a table for the new text of a cell:
 
@@ -773,6 +781,19 @@ A span can have several styles, which nest in the order of Pandoc. Only enabled 
 are passed to the parser. `tests/integration/pipeline/pandocTextStyleOracle.spec.ts`
 compares it with the installed Pandoc.
 
+The parser runs on the whole document after every edit, and on whatever a corrupted file
+contains. `tests/unit/shared/textStyles/longDocuments.spec.ts` checks that this stays fast:
+
+- An unclosed bracket is only recognized at the end of its paragraph. Use one
+  `BracketReader` per text, which remembers all ends that it has passed.
+- Text in more than `MAX_BRACKET_DEPTH` (100) nested brackets is not searched, as each
+  level calls the parser again.
+- Use `findLineIndex()` in `/shared/utils/lineStarts` to find the line of an offset,
+  instead of reading all lines before it.
+- The browser updates every `Range` object whenever the DOM changes. `renderedTextStyles`
+  therefore splits text nodes at all delimiters at once, and moves the nodes between them.
+  Only spans which overlap other formatting need a range, and all those in an element share it.
+
 #### Utilities (`/shared/utils/`)
 
 | Utility | Purpose | Used For |
@@ -787,6 +808,7 @@ compares it with the installed Pandoc.
 | **pandocBlockBoundaries** | Pandoc paragraph-interrupting block, container, table, raw block, reference-definition, and block/inline fence recognition | Shared list block validation and Reading mode source rendering |
 | **listBlockValidator** | Tracks Pandoc paragraph/list block state for `lists_without_preceding_blankline` | Live Preview and Reading mode |
 | **pandocListItemContinuations** | Tracks nested-list item frames and reports literal paragraph/code continuation ranges in source coordinates | Shared list validation and Reading Mode reconciliation |
+| **lineStarts** | Offsets of lines, and the line at an offset | Text styles |
 | **placeholderProcessor** | Process `#a`, `#b` | Custom labels |
 | **cursorUtils** | Cursor position calculations | Inline processors |
 | **contextUtils** | Reference context building | Inline processors, widgets |
@@ -888,13 +910,15 @@ For each content region from Phase 1:
    - ProcessorConfig and RenderContext
    - document counters and label maps from PluginStateManager
    - source lines for Pandoc list validation
-3. processWithTables() replaces the tables, and decides what the pipeline processes:
+3. readShownSource() reads the file of an embedded or printed note, which has no section
+   info, if its text may contain underlined text or small caps
+4. processWithTables() replaces the tables, and decides what the pipeline processes:
    - sections without tables go to the pipeline as they are
    - sections of a table are emptied, and the last one shows the table
    - embedded and printed notes with tables are rendered again from their file
    - it returns a promise if some content loads later, which Obsidian waits for
-4. createDefaultReadingModePipeline() registers block and inline processors
-5. ReadingModePipeline runs enabled processors by priority:
+5. createDefaultReadingModePipeline() registers block and inline processors
+6. ReadingModePipeline runs enabled processors by priority:
    - source-aware marker classes
    - delayed definition list normalization
    - section-scoped fenced div rendering
@@ -902,8 +926,9 @@ For each content region from Phase 1:
    - extended list paragraph rendering
    - shared inline text replacement
    - custom label list post-pass
-6. Processors own any required scheduling or source lookup
-7. Idempotency is enforced with processed-element state and inline skip rules
+   - underlined text and small caps, whose brackets can be in different text nodes
+7. Processors own any required scheduling or source lookup
+8. Idempotency is enforced with processed-element state and inline skip rules
 ```
 
 ### State Management Flow
