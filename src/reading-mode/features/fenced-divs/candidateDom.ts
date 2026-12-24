@@ -114,10 +114,12 @@ export function insertFencedDiv(
     sourceElement.remove();
 }
 
-export function shouldSkipElement(element: Element): boolean {
+export function shouldSkipElement(element: Element, root: Element): boolean {
+    // The closest one comes first, as divs can be nested deeply.
+    const div = element.closest('.pem-fenced-div');
     return Boolean(
-        // The closest one comes first, as divs can be nested deeply.
-        element.closest('.pem-fenced-div') ||
+        // An embedded note can be in a div of the note around it.
+        (div && root.contains(div)) ||
         element.closest('h1, h2, h3, h4, h5, h6') ||
         element.closest('pre, code') ||
         // The content of a block moves with it, and a block with the list which it is in.

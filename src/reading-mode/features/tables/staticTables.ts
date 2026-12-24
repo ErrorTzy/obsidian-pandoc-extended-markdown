@@ -3,7 +3,7 @@ import { MarkdownRenderChild } from 'obsidian';
 import type { ReadingModeContext } from '../../pipeline/types';
 import type { SectionProcessor } from './regionRenderer';
 
-import { EMBED_SELECTOR, PRINT_SELECTOR, readShownSource } from '../../pipeline/shownSource';
+import { isPrintedDocument, readShownSource, wrapPrintedBlock } from '../../pipeline/shownSource';
 import { getElementNodes } from '../../utils/domUtils';
 import { createDocumentRenderer } from './documentRenderer';
 import { renderNoteTables } from './noteTables';
@@ -37,7 +37,7 @@ export async function processStaticDocument(
         return;
     }
 
-    const isPrinted = !element.closest(EMBED_SELECTOR) && element.closest(PRINT_SELECTOR) !== null;
+    const isPrinted = isPrintedDocument(element);
     const originals = getElementNodes(Array.from(element.childNodes));
     // A printed note may begin with its name. Its blocks are wrapped, unlike the name
     // and the blocks of notes which are embedded in it.
@@ -74,13 +74,4 @@ export async function processStaticDocument(
         footnotes && renderNoteTables(footnotes, source, context, label =>
             references.find(note => note.label === label)?.element ?? null)
     ]);
-}
-
-function wrapPrintedBlock(block: HTMLElement): HTMLElement {
-    if (block.tagName === 'HR') {
-        return block;
-    }
-    const wrapper = document.createElement('div');
-    wrapper.appendChild(block);
-    return wrapper;
 }

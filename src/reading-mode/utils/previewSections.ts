@@ -20,19 +20,24 @@ export function findPreviewRenderer(
     if (!container.classList.contains('markdown-preview-section')) {
         return null;
     }
-    const views = app?.workspace?.getLeavesOfType?.('markdown')
-        .map(({ view }) => view as ExtendedMarkdownView) ?? [];
+    const views = getPreviewViews(app);
     const found = embedRenderers.get(container) ?? views
         .map(({ previewMode }) => previewMode?.renderer)
         .find(renderer => renderer?.sizerEl === container);
     if (found) {
         return found;
     }
-    const embedRenderer = findEmbedRenderer(views as unknown[] as ExtendedComponent[], container);
+    const embedRenderer = findEmbedRenderer(views, container);
     if (embedRenderer) {
         embedRenderers.set(container, embedRenderer);
     }
     return embedRenderer;
+}
+
+/** Get the views which can show notes: those of notes, and canvases with notes in their cards. */
+export function getPreviewViews(app: App | undefined): (ExtendedMarkdownView & ExtendedComponent)[] {
+    return ['markdown', 'canvas'].flatMap(type => app?.workspace?.getLeavesOfType?.(type) ?? [])
+        .map(({ view }) => view as ExtendedMarkdownView & ExtendedComponent);
 }
 
 /** Go through all components of some views, which include embeds in embeds and in popovers. */
@@ -43,10 +48,12 @@ function findEmbedRenderer(
     const components = new Set(views);
     // A set also goes through what is added to it on the way.
     for (const component of components) {
-        if (component.renderer?.sizerEl === container) {
-            return component.renderer;
+        const renderer = component.renderer ?? component.previewMode?.renderer;
+        if (renderer?.sizerEl === container) {
+            return renderer;
         }
         component._children?.forEach(child => components.add(child));
+        component.canvas?.nodes?.forEach(({ child }) => child && components.add(child));
         if (component.hoverPopover) {
             components.add(component.hoverPopover);
         }

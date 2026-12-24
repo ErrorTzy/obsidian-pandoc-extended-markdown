@@ -2,6 +2,10 @@ import { scheduleFencedDivProcessing } from '../../features/fenced-divs/processo
 import { processDivSection } from '../../features/fenced-divs/divPreviews';
 import { prepareCapturedListClosingSignatures } from '../../features/fenced-divs/capturedListSignatures';
 import { scheduleCoordinatedFencedDivRun } from '../../features/fenced-divs/processingCoordinator';
+import { processHydratedFencedDivReferences } from '../../features/fenced-divs/rendering';
+import { readSourceDivs, updateFencedDivLabels } from '../../features/fenced-divs/sourceDivs';
+import { showStaticDivs } from '../../features/fenced-divs/staticDivs';
+import { isStaticDocument, readShownSource } from '../shownSource';
 import { readFullSourceText } from '../sourceText';
 import { BlockDomProcessor, ReadingModeContext } from '../types';
 
@@ -19,10 +23,9 @@ export class FencedDivBlockProcessor implements BlockDomProcessor {
             return;
         }
         if (context.app) {
-            scheduleCoordinatedFencedDivRun(
-                context.element,
-                isCurrent => scheduleFencedDivProcessingWithFullSource(context, isCurrent)
-            );
+            scheduleCoordinatedFencedDivRun(context.element, isCurrent => isStaticDocument(context)
+                ? processStaticDocument(context, isCurrent)
+                : scheduleFencedDivProcessingWithFullSource(context, isCurrent));
             return;
         }
 
@@ -33,6 +36,22 @@ export class FencedDivBlockProcessor implements BlockDomProcessor {
             context.sectionInfo?.text
         );
     }
+}
+
+async function processStaticDocument(
+    context: ReadingModeContext,
+    isCurrent: () => boolean
+): Promise<void> {
+    const { config, counters, element, sourcePath } = context;
+    const shownSource = context.shownSource ?? readShownSource(context);
+    await waitForPreviewDomToSettle();
+    const text = await shownSource;
+    if (text === undefined || !isCurrent()) {
+        return;
+    }
+    showStaticDivs(element, text, config);
+    updateFencedDivLabels(counters.fencedDivLabels, readSourceDivs(text, config));
+    processHydratedFencedDivReferences(element, sourcePath, config);
 }
 
 async function scheduleFencedDivProcessingWithFullSource(

@@ -28,6 +28,7 @@ export type SectionInput = [html: string, lineStart: number, lineEnd?: number];
 export class FakePreview extends Component {
     readonly container = document.createElement('div');
     readonly file = { path: 'note.md' } as TFile;
+    sourcePath = this.file.path;
     readonly app: App;
     /** How often Obsidian had to go through its sections to find one. */
     searches = 0;
@@ -43,7 +44,9 @@ export class FakePreview extends Component {
         /** Whether the renderer has the properties which are not part of the public API. */
         private readonly exposesSections = true,
         /** Whether another note shows this one, so that it has no view of its own. */
-        isEmbedded = false
+        isEmbedded = false,
+        /** Whether a card of a canvas shows the note. */
+        isInCanvas = false
     ) {
         super();
         this.container.className = 'markdown-preview-sizer markdown-preview-section';
@@ -56,7 +59,10 @@ export class FakePreview extends Component {
         if (isEmbedded) {
             containerEl.className = 'internal-embed markdown-embed';
         }
-        this.app = createApp([{ view }]);
+        const card = { child: { previewMode: { containerEl, renderer } } };
+        this.app = isInCanvas
+            ? createApp([], [{ view: { containerEl, canvas: { nodes: new Map([['card', card]]) } } }])
+            : createApp([{ view }]);
         this.load();
     }
 
@@ -133,7 +139,7 @@ export class FakePreview extends Component {
         element.classList.add(`el-${element.firstElementChild?.tagName.toLowerCase() ?? 'div'}`);
         const context = {
             docId: 'document',
-            sourcePath: 'note.md',
+            sourcePath: this.sourcePath,
             frontmatter: null,
             containerEl: this.container,
             addChild: (child: MarkdownRenderChild) => {
@@ -157,10 +163,11 @@ export class FakePreview extends Component {
     }
 }
 
-export function createApp(leaves: object[] = []): App {
+export function createApp(leaves: object[] = [], canvasLeaves: object[] = []): App {
+    const leavesByType: Record<string, object[]> = { markdown: leaves, canvas: canvasLeaves };
     return {
         metadataCache: { getFirstLinkpathDest: () => null },
-        workspace: { getActiveFile: () => null, getLeavesOfType: () => leaves },
+        workspace: { getActiveFile: () => null, getLeavesOfType: (type: string) => leavesByType[type] ?? [] },
         vault: { getAbstractFileByPath: () => null }
     } as unknown as App;
 }

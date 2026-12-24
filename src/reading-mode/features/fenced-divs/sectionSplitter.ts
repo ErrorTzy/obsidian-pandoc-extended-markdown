@@ -59,6 +59,10 @@ export class SectionSplitter {
             this.addLines(lines, this.lines.findAll(lines.map(({ text }) => text)), element);
             return;
         }
+        const line = this.lines.findLineAfterHiddenFence(getFirstLine(element));
+        if (line !== null) {
+            this.applyFences(line);
+        }
         const place = element.matches(CONTAINER) ? this.findFence(element) : null;
         if (place) {
             this.addContainerWithFence(element, place);
@@ -141,6 +145,10 @@ export class SectionSplitter {
             this.addBlock(block);
         }
     }
+}
+
+function getFirstLine({ textContent }: Element): string {
+    return textContent?.trim().split('\n', 1)[0] ?? '';
 }
 
 /** Get the text of a paragraph or list item, without the blocks after it. */

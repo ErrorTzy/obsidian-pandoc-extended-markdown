@@ -712,7 +712,8 @@ Fenced-div file names describe their ownership:
 | **sourceDivs.ts** | Finds the divs of a note like Pandoc, with their titles, numbers, and labels |
 | **sectionSplitter.ts** | Takes the content of a section apart where its fences are |
 | **sectionLines.ts**, **renderedLines.ts** | Find the source lines of rendered text, and split text into its lines |
-| **processor.ts** | Finds divs in rendered text, for elements without sections such as printed notes |
+| **staticDivs.ts** | Shows the divs of a note which Obsidian rendered at once, as in a PDF or an embed in one |
+| **processor.ts** | Finds divs in rendered text, for elements which are not known to be in a note |
 | **candidateDom.ts** | Splits and replaces rendered paragraph/list-item DOM candidates |
 | **sourceOpenings.ts** | Validates which rendered openers are allowed by source block boundaries |
 | **divContent.ts** | Adds lines to all open divs, and only joins the content of those with a reference |
@@ -744,8 +745,14 @@ sections, and not by what is rendered:
 - As in Pandoc, an opening does not interrupt a paragraph, a closing fence in an Obsidian comment
   counts, and an open div ends with its note.
 
-A note without sections, for example one which is printed, is processed by its rendered text. There
-a div which is not closed stays open for what is added later, but only takes what comes after it.
+A printed note, and the embeds in it, have no sections. `showStaticDivs()` splits all of their blocks
+at once in the same way, and matches the fences in the text with those in the source by their order.
+Any other element, such as one of a view whose renderer cannot be found, is processed by its rendered
+text. There a div which is not closed stays open for what is added later, but only takes what comes
+after it.
+
+Every note only has its own divs. An embedded note ends the ones which it leaves open, and is one
+block for the note around it.
 
 ### Panel Modules (`/views/panels/modules/`)
 
@@ -934,7 +941,7 @@ contains. `tests/unit/shared/textStyles/longDocuments.spec.ts` checks that this 
 | **fragmentRenderer** | Renders source fragments through Obsidian, with the link definitions of their document. `readRenderedText()` keeps their text | Definition lists, native lists, fenced divs |
 | **documentCache** | Keeps what was parsed from the last few documents | tables, text styles, definition lists |
 | **documentAnalysis** | Lines, list blocks, definition lists, and footnotes of a document, for all of its sections | Block processors |
-| **previewSections** | Finds the renderer of an open or embedded note, reads the positions of all its sections at once, and has changed ones measured again | Tables, definition lists, fenced divs |
+| **previewSections** | Finds the renderer of a note in a tab, an embed, or a card of a canvas, reads the positions of all its sections at once, and has changed ones measured again | Tables, definition lists, fenced divs |
 | **sectionContent** | Moves the content of a section into another one, and finds, replaces, or returns it | Fenced divs, tables, definition lists |
 | **previewRefresh** | Updates a feature in all previews of a note after edits for which Obsidian renders nothing | Tables, fenced divs |
 | **timeBudget** | Limits the time for work which is repeated after each change | Definition lists, fenced divs |

@@ -230,6 +230,28 @@ describe('Fenced div reading mode', () => {
         await deleteFileIfExists(filePath);
     });
 
+    it('ends the open divs of an embedded note with it', async () => {
+        const innerPath = 'fenced-div-reading-mode-inner-e2e.md';
+        const outerPath = 'fenced-div-reading-mode-outer-e2e.md';
+        const canvasPath = 'fenced-div-reading-mode-e2e.canvas';
+        await createOrReplaceFile(innerPath, 'inner\n\n::: a5\n\nin div');
+        await createOrReplaceFile(outerPath, `start\n\n![[${innerPath}]]\n\nend`);
+        await createOrReplaceFile(canvasPath, JSON.stringify({
+            nodes: [{ id: 'card', type: 'file', file: outerPath, x: 0, y: 0, width: 600, height: 600 }],
+            edges: []
+        }));
+        await openFileInActiveLeaf(outerPath);
+        await ensureReadingMode();
+        await waitForDivTexts(['A5in div']);
+
+        // A card of a canvas has no view of its own.
+        await openFileInActiveLeaf(canvasPath);
+        await waitForDivTexts(['A5in div'], '.canvas-node-content');
+        for (const path of [canvasPath, outerPath, innerPath]) {
+            await deleteFileIfExists(path);
+        }
+    });
+
     it('matches Pandoc when an Obsidian comment contains a fenced-div closing marker', async () => {
         const filePath = 'fenced-div-reading-mode-comment-close-e2e.md';
         const content = [
@@ -663,6 +685,18 @@ async function openFileInActiveLeaf(path: string): Promise<void> {
             await app.workspace.getLeaf().openFile(file);
         }
     }, path);
+}
+
+/** Wait until the divs of an element have the given texts, and `end` comes after all of them. */
+async function waitForDivTexts(expected: string[], selector = '.markdown-reading-view'): Promise<void> {
+    await browser.waitUntil(() => browser.execute((expectedTexts: string[], rootSelector: string) => {
+        const root = document.querySelector(rootSelector);
+        const divs = Array.from(root?.querySelectorAll('.pem-fenced-div') ?? []);
+        const texts = divs.map(div => (div.textContent ?? '').replace(/\s*\n\s*/g, ''));
+        const end = Array.from(root?.querySelectorAll('p') ?? []).find(({ textContent }) => textContent === 'end');
+        return JSON.stringify(texts) === JSON.stringify(expectedTexts) &&
+            end !== undefined && !end.closest('.pem-fenced-div');
+    }, expected, selector), { timeoutMsg: `${selector} does not have the divs ${expected.join(', ')}` });
 }
 
 /** Replace the text of the open note in its editor. */

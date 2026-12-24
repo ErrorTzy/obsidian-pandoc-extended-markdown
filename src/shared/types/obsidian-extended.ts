@@ -108,6 +108,10 @@ export interface ExtendedComponent {
     /** The popover of a link in what the component shows. */
     hoverPopover?: ExtendedComponent | null;
     renderer?: ExtendedPreviewRenderer;
+    /** The preview in a card of a canvas. */
+    previewMode?: ExtendedPreviewMode;
+    /** The cards of a canvas, which are not children of its view. */
+    canvas?: { nodes?: ReadonlyMap<string, { child?: ExtendedComponent }> };
 }
 
 /**

@@ -61,13 +61,17 @@ function describeContent(root: Element): string {
     }).filter(Boolean).join(' ');
 }
 
-describe.each([['open', false], ['embedded', true]])('fenced divs in an %s note', (_name, isEmbedded) => {
+describe.each([
+    ['an open note', false, false],
+    ['an embedded note', true, false],
+    ['a card of a canvas', false, true]
+])('fenced divs in %s', (_name, isEmbedded, isInCanvas) => {
     const previews: FakePreview[] = [];
     let text = '';
 
     const wait = (): Promise<void> => new Promise(resolve => window.setTimeout(resolve, 30));
     const openNote = (): FakePreview => {
-        const preview = new FakePreview(true, isEmbedded);
+        const preview = new FakePreview(true, isEmbedded, isInCanvas);
         Object.assign(preview.app.workspace, { getActiveFile: () => ({ path: 'note.md' }) });
         Object.assign(preview.app.vault, { cachedRead: () => Promise.resolve(text) });
         document.body.append(preview.container.parentElement as HTMLElement);

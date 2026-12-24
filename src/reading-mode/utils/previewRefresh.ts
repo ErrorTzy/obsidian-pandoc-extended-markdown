@@ -1,8 +1,6 @@
 import type { App, TFile } from 'obsidian';
 
-import type { ExtendedMarkdownView } from '../../shared/types/obsidian-extended';
-
-import { findPreviewRenderer } from './previewSections';
+import { findPreviewRenderer, getPreviewViews } from './previewSections';
 
 interface RefreshedPreview {
     readonly sourcePath: string | null;
@@ -18,8 +16,7 @@ export function refreshPreviews(
     previews: WeakMap<HTMLElement, RefreshedPreview>,
     changedFile?: TFile
 ): void {
-    app.workspace.getLeavesOfType('markdown').forEach(({ view }) => {
-        const { containerEl, file, previewMode } = view as ExtendedMarkdownView;
+    getPreviewViews(app).forEach(({ containerEl, file, previewMode }) => {
         // Notes can also be embedded in the editor.
         (containerEl ?? previewMode?.containerEl)
             ?.querySelectorAll<HTMLElement>('.markdown-preview-section')

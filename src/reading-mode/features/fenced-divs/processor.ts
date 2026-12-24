@@ -12,6 +12,7 @@ import {
 
 import { findTextCandidates } from '../../utils/domUtils';
 import { isBeforeInDocument } from '../../utils/previewSections';
+import { isInEmbed } from '../../utils/sectionContent';
 import {
     CANDIDATE_SELECTOR,
     appendBlockToFencedDiv,
@@ -71,7 +72,7 @@ export function scheduleFencedDivProcessing(
         return Promise.resolve();
     }
 
-    const section = element.closest<HTMLElement>('.markdown-preview-section');
+    const section = findSectionContainer(element);
     const process = (root: HTMLElement): void => {
         if (options.isCurrent?.() === false) {
             return;
@@ -111,6 +112,12 @@ export function scheduleFencedDivProcessing(
     });
 }
 
+/** Get the element which holds the sections of a note, but not of one which it is embedded in. */
+function findSectionContainer(element: HTMLElement): HTMLElement | null {
+    const container = element.closest<HTMLElement>('.markdown-preview-section, .internal-embed');
+    return container?.matches('.internal-embed') ? null : container;
+}
+
 function scheduleFencedDivLabelHydration(
     element: HTMLElement,
     docPath: string,
@@ -139,7 +146,7 @@ export function processFencedDivs(
         return;
     }
 
-    const stack = preserveStack ? getChunkStack(docPath) : [];
+    const stack = preserveStack ? getChunkStack(docPath, element) : [];
     const labels = pluginStateManager.getDocumentCounters(docPath).fencedDivLabels;
     if (shouldResetDocumentCounters(element, preserveStack, stack)) {
         labels.clear();
@@ -163,7 +170,9 @@ export function processFencedDivs(
         : false;
 
     for (const candidate of candidates) {
-        if (shouldSkipElement(candidate) || isBeforeOpenDiv(candidate)) {
+        if (shouldSkipElement(candidate, element) || isBeforeOpenDiv(candidate) ||
+            // An embedded note is processed on its own, and has its own divs.
+            isInEmbed(candidate, element)) {
             continue;
         }
         if (isRenderedBlock(candidate)) {
@@ -268,14 +277,20 @@ export function processFencedDivs(
     }
 }
 
-function getChunkStack(docPath: string): ActiveFencedDiv[] {
+/** Get the divs which are still open, unless they are of another view of the same note. */
+function getChunkStack(docPath: string, element: HTMLElement): ActiveFencedDiv[] {
     let stack = chunkStacks.get(docPath);
-    if (!stack) {
+    if (!stack || (stack.length > 0 && getView(stack[0].contentElement) !== getView(element))) {
         stack = [];
         chunkStacks.set(docPath, stack);
+        chunkLastProcessedFenceWasClosing.delete(docPath);
     }
 
     return stack;
+}
+
+function getView(element: HTMLElement): Node {
+    return element.closest('.markdown-preview-view') ?? element.getRootNode();
 }
 
 function getDocumentTypeCounters(docPath: string): FencedDivTypeCounters {

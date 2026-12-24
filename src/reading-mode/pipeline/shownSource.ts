@@ -3,8 +3,16 @@ import { App, parseLinktext, resolveSubpath } from 'obsidian';
 import { readFullSourceText } from './sourceText';
 import { ReadingModeContext } from './types';
 
-export const EMBED_SELECTOR = '.internal-embed';
-export const PRINT_SELECTOR = '.print';
+const EMBED_SELECTOR = '.internal-embed';
+const PRINT_SELECTOR = '.print';
+
+const DOCUMENT_SELECTOR = '.markdown-preview-view';
+
+/** Whether an element shows a note at once, as in a PDF or an embed in one. */
+export function isStaticDocument(context: ReadingModeContext): boolean {
+    return !context.sectionInfo && context.element.matches(DOCUMENT_SELECTOR) &&
+        isShownFromFile(context);
+}
 
 /** Read the source of an element which shows a note at once, as in an embed or a PDF. */
 export async function readShownSource(context: ReadingModeContext): Promise<string | undefined> {
@@ -27,4 +35,19 @@ export async function readShownSource(context: ReadingModeContext): Promise<stri
 /** Other views show any part of a note, or text which is not in it. */
 export function isShownFromFile({ element }: ReadingModeContext): boolean {
     return element.closest(`${EMBED_SELECTOR}, ${PRINT_SELECTOR}`) !== null;
+}
+
+/** Whether an element shows a printed note, and not one which is embedded in it. */
+export function isPrintedDocument(element: Element): boolean {
+    return element.closest(EMBED_SELECTOR) === null && element.closest(PRINT_SELECTOR) !== null;
+}
+
+/** Put an element around a block, like Obsidian does in printed notes. */
+export function wrapPrintedBlock(block: HTMLElement): HTMLElement {
+    if (block.tagName === 'HR') {
+        return block;
+    }
+    const wrapper = document.createElement('div');
+    wrapper.appendChild(block);
+    return wrapper;
 }
