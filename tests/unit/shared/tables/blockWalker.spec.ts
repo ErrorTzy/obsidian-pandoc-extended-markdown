@@ -51,4 +51,25 @@ describe('walkPandocBlocks', () => {
         });
         expect(starts).toEqual(expected);
     });
+
+    it.each([
+        ['a formula', 'a $$\n(@x) = 1\n- b\n$$ c\n- d', 'a $$ (@x) = 1 - b $$ c | - | >d'],
+        ['a formula in a list item', '- a $x\n  - b$ c', '- | >a $x - b$ c'],
+        ['a formula at the start of a paragraph', '$$\n#. b\n$$', '$$ #. b $$'],
+        ['code', 'a `b\n- c` d', 'a `b - c` d'],
+        ['an HTML tag', 'a <b c="\n- d"> e', 'a <b c=" - d"> e'],
+        ['the arguments of a command', 'a \\foo{\n- d} e', 'a \\foo{ - d} e'],
+        ['the second one of two formulas', 'a $x$ $y\n- z$', 'a $x$ $y - z$']
+    ])('finds no list in %s', (_name, text, expected) => {
+        expect(describeBlocks(text)).toBe(expected);
+    });
+
+    it.each([
+        ['a formula which does not end', 'a $$\n- b', 'a $$ | - | >b'],
+        ['a formula which does not end in its paragraph', 'a $$\n- b\n\n$$', 'a $$ | - | >b | $$'],
+        ['dollars which are no formula', 'a $ x\n- b$', 'a $ x | - | >b$'],
+        ['code in a list item', '- a `b\n  - c` d', '- | >a `b | >- | >>c` d']
+    ])('finds a list after %s', (_name, text, expected) => {
+        expect(describeBlocks(text)).toBe(expected);
+    });
 });

@@ -26,6 +26,9 @@ const BLANK_LINE_BEFORE_LINE = /\n[ \t]*\n/g;
 /** The name of a wikilink ends before these. */
 const WIKILINK_NAME_END = /[\]\n]/g;
 
+/** What the constructs of `readInlineChunk` start with. */
+export const CHUNK_START = /[`$<\\]/;
+
 export type InlineChunkKind = 'code' | 'math' | 'html' | 'escape' | 'tex';
 
 export interface InlineChunk {
@@ -37,19 +40,7 @@ export interface InlineChunk {
 let latestReader: InlineChunkReader | null = null;
 
 export function readInlineChunk(text: string, offset: number): InlineChunk | null {
-    switch (text[offset]) {
-        case '`':
-            return toChunk('code', getReader(text).getCodeSpanEnd(offset));
-        case '$':
-            return toChunk('math', getReader(text).getMathEnd(offset));
-        case '<':
-            return toChunk('html', getReader(text).getHtmlTagEnd(offset));
-        case '\\':
-            return toChunk('escape', getEscapeEnd(text, offset)) ??
-                toChunk('tex', getReader(text).getTexCommandEnd(offset));
-        default:
-            return null;
-    }
+    return CHUNK_START.test(text[offset] ?? '') ? getReader(text).read(offset) : null;
 }
 
 /** Get the offset after an element with verbatim content, or a processing instruction. */
@@ -75,7 +66,7 @@ function toChunk(kind: InlineChunkKind, end: number | null): InlineChunk | null 
 }
 
 /** Remembers what it has passed, as a corrupted text can have thousands of unclosed chunks. */
-class InlineChunkReader {
+export class InlineChunkReader {
     private readonly search: TextSearch;
     private backticks: BacktickRuns | null = null;
     /** The end of inline math for every offset which was passed on the way to it. */
@@ -85,6 +76,22 @@ class InlineChunkReader {
 
     constructor(readonly text: string) {
         this.search = new TextSearch(text);
+    }
+
+    read(offset: number): InlineChunk | null {
+        switch (this.text[offset]) {
+            case '`':
+                return toChunk('code', this.getCodeSpanEnd(offset));
+            case '$':
+                return toChunk('math', this.getMathEnd(offset));
+            case '<':
+                return toChunk('html', this.getHtmlTagEnd(offset));
+            case '\\':
+                return toChunk('escape', getEscapeEnd(this.text, offset)) ??
+                    toChunk('tex', this.getTexCommandEnd(offset));
+            default:
+                return null;
+        }
     }
 
     getCodeSpanEnd(offset: number): number | null {

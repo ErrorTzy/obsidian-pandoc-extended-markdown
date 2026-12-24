@@ -189,6 +189,12 @@ describe('blocks in containers', () => {
             expect(getListHtml()).toBe('<p>x<br>a. y</p><pre><code>b. z</code></pre>');
         });
 
+        it('do not start in a formula', async () => {
+            await show('a $$\n(@x) = 1\n#. b\n$$ c\n\n(@y) z (@x)');
+            expect(getListHtml()).toBe('<p>a $$<br>(@x) = 1<br>#. b<br>$$ c</p><ol><li>z (@x)</li></ol>');
+            expect(preview.container.querySelector<HTMLElement>('li')?.dataset.exampleNumber).toBe('1');
+        });
+
         it('have an item before the end of a div', async () => {
             await show('::: {#n}\n(@a) x\n\n(@b) y\n:::\n\n::: {#m}\n- z\n\nb. w\n:::\n\nsee (@b)');
             expect(getListHtml()).toBe('<ol><li>x</li></ol><ol><li>y</li></ol>' +

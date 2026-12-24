@@ -87,6 +87,8 @@ export interface PandocTableParseContext {
     inFencedDiv: boolean;
     /** Whether a list marker ends the current paragraph. */
     listsInterruptParagraphs: boolean;
+    /** Whether the lines are in a list item, where a list marker also ends inline code. */
+    inList?: boolean;
     /** Whether a blank line follows the final line, as at the end of a document. */
     endsWithBlankLine: boolean;
 }

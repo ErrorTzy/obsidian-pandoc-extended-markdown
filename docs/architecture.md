@@ -918,7 +918,7 @@ follow the behavior of Pandoc 3.11 and its `gridtables` 0.1.1.0 library.
 | Module | Purpose |
 |--------|---------|
 | **documentTables** | Entry point: `parseTableDocument()` returns tables, link definitions, and footnote labels; `createNoteCounter()` counts the footnote references before each table |
-| **blockWalker** | Finds blocks in the document and its containers, as a table can only start at a block boundary. In a list item, ordered lists have to start with the number one (`/shared/utils/pandocOrderedLists`). `onInlines` receives every run of inline content, `onListItem` the lines of every list item, and `onHtml` the lines of every HTML tag which starts a block |
+| **blockWalker** | Finds blocks in the document and its containers, as a table can only start at a block boundary. In a list item, ordered lists have to start with the number one (`/shared/utils/pandocOrderedLists`). Lines in a formula, code, or a tag which goes on from an earlier line start no block (`spanningChunks`). `onInlines` receives every run of inline content, `onListItem` the lines of every list item, and `onHtml` the lines of every HTML tag which starts a block |
 | **tableParser** | Tries each enabled table syntax and attaches captions |
 | **pipeTable**, **dashTable**, **gridTable**, **gridTrace** | Parsers for pipe, simple and multiline, and grid tables |
 | **tableSections** | Clips row and column spans to their section |

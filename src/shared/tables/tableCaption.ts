@@ -9,6 +9,7 @@ import { getFenceOpening, isHtmlBlockBoundary } from '../utils/pandocBlockBounda
 import { BracketReader } from './bracketReader';
 import { readInlineChunk } from './inlineChunks';
 import { isBlankLine, isFencedDivEnd, isListStart } from './sourceLines';
+import { findEndOutsideChunks } from './spanningChunks';
 import { createEmptyTableAttributes, parseTableAttributes } from './tableAttributes';
 
 const CAPTION_START = /^ {0,3}(?::(?!\p{P})|[Tt]able:)/u;
@@ -60,13 +61,18 @@ export function getParagraphEndLine(
     startLine: number,
     context: PandocTableParseContext
 ): number {
-    const { inFencedDiv, listsInterruptParagraphs } = context;
-    const next = LineSearch.of(lines).find(
-        `paragraph end ${inFencedDiv} ${listsInterruptParagraphs}`,
-        startLine + 1,
-        (_, line) => endsParagraph(lines, line, context)
-    );
-    return (next < 0 ? lines.length : next) - 1;
+    const { inFencedDiv, inList, listsInterruptParagraphs } = context;
+    const findEnd = (from: number): number => {
+        const next = LineSearch.of(lines).find(
+            `paragraph end ${inFencedDiv} ${listsInterruptParagraphs}`,
+            from,
+            (_, line) => endsParagraph(lines, line, context)
+        );
+        return next < 0 ? lines.length : next;
+    };
+    // In lists, Pandoc also ends inline code at a list marker, but no other construct.
+    return findEndOutsideChunks(lines, startLine, findEnd, (kind, line) =>
+        kind !== 'code' || !inList || !isListStart(lines[line])) - 1;
 }
 
 function endsParagraph(

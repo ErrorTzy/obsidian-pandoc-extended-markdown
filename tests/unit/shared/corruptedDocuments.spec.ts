@@ -18,6 +18,8 @@ const analyzeLists = (text: string): unknown => ListBlockValidator.analyzeListBl
     text.split('\n'), { enableListsWithoutPrecedingBlankline: true }, true);
 const parseTables = (text: string): unknown => parseTableDocument(
     text.split('\n'), createTableOptions(DEFAULT_SETTINGS));
+const parseInterruptedParagraphs = (text: string): unknown => parseTableDocument(
+    text.split('\n'), createTableOptions({ ...DEFAULT_SETTINGS, enableListsWithoutPrecedingBlankline: true }));
 const parseDefinitions = (text: string): unknown =>
     findPandocDefinitionListBlocks(text, DEFAULT_SETTINGS);
 const processReferences = (text: string): unknown => processContent(text, {
@@ -36,7 +38,8 @@ describe('corrupted documents', () => {
         ['HTML tables', analyzeLists, '<table>\n\n'.repeat(30_000)],
         ['footnote references', extractFootnotes, '[^'.repeat(120_000)],
         ['custom labels', processReferences, '{::'.repeat(80_000)],
-        ['wikilinks', joinInlineLines, '[[a'.repeat(80_000)]
+        ['wikilinks', joinInlineLines, '[[a'.repeat(80_000)],
+        ['formulas between lists', parseInterruptedParagraphs, 'x $$ `a\n- y $$ <b c=" \\d{\n'.repeat(10_000)]
     ])('reads thousands of unclosed %s in linear time', (_name, read, text) => {
         const start = performance.now();
         read(text);

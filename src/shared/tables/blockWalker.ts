@@ -221,6 +221,7 @@ class PandocBlockWalker {
             inFencedDiv: container.fencedDivDepth > 0,
             listsInterruptParagraphs: container.inList ||
                 this.options.listsInterruptParagraphs === true,
+            inList: container.inList,
             endsWithBlankLine: container.endsWithBlankLine
         };
     }
