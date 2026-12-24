@@ -8,22 +8,26 @@ import { getElementNodes } from '../../utils/domUtils';
 import { createDocumentRenderer } from './documentRenderer';
 import { renderNoteTables } from './noteTables';
 import { RenderedNotes, getNoteReferences } from './renderedNotes';
-import { getTableSource } from './tableSource';
+import { getStaticSource } from './tableSource';
 
 const DOCUMENT_SELECTOR = '.markdown-preview-view';
 /** Every table has dashes or pipes, unless Obsidian made rules or tables of them. */
 const POSSIBLE_TABLE = /--|\||\+[-=:]/;
+const POSSIBLE_DEFINITION = /^\s*[:~]\s/m;
 
 /** Whether an element shows a whole note at once, as in an embed or a PDF. */
 export function mayContainStaticTables({ element }: ReadingModeContext): boolean {
-    return element.matches(DOCUMENT_SELECTOR) &&
-        (element.querySelector('table, hr') !== null ||
-            POSSIBLE_TABLE.test(element.textContent ?? ''));
+    if (!element.matches(DOCUMENT_SELECTOR)) {
+        return false;
+    }
+    const text = element.textContent ?? '';
+    return element.querySelector('table, hr') !== null ||
+        POSSIBLE_TABLE.test(text) || POSSIBLE_DEFINITION.test(text);
 }
 
 /**
- * Render the tables of a note which Obsidian rendered without telling the source
- * of its blocks. The whole note is rendered again from the source of its file.
+ * Render the tables and definition lists of a note which Obsidian rendered without telling the
+ * source of its blocks. The whole note is rendered again from its file.
  */
 export async function processStaticDocument(
     context: ReadingModeContext,
@@ -31,7 +35,7 @@ export async function processStaticDocument(
 ): Promise<void> {
     const { element, postProcessorContext } = context;
     const text = context.shownSource ?? await readShownSource(context);
-    const source = text === undefined ? null : getTableSource(text, context.config);
+    const source = text === undefined ? null : getStaticSource(text, context.config);
     if (!source || (source.blocks.length === 0 && source.notes.length === 0)) {
         runPipeline(context);
         return;

@@ -54,6 +54,13 @@ export class DocumentExamples {
         return this.byLabel.get(label) ?? null;
     }
 
+    /** Get the examples in a range of lines, without those in tables. */
+    getInLines(startLine: number, endLine: number): NumberedExample[] {
+        const lines = this.byLine.size > 0 ? endLine - startLine + 1 : 0;
+        return Array.from({ length: lines }, (_, index) => this.getAt(startLine + index) ?? [])
+            .flat();
+    }
+
     /** Get the examples in the table which starts on a line, in reading order. */
     getInTable(startLine: number): NumberedExample[] {
         return this.all.filter(({ line, cell }) => line === startLine && cell !== undefined);

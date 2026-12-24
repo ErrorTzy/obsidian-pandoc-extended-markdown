@@ -1,5 +1,7 @@
 import { ReadingModeRenderer, RenderContext } from '../extended-lists/lineRenderer';
 import { ReadingModeContext } from '../../pipeline/types';
+import type { PreviewSections } from '../../utils/previewSections';
+import { DefinitionNotes } from './definitionNotes';
 import {
     type DefinitionDomSignature,
     getDefinitionDomSignature
@@ -57,7 +59,11 @@ export class HostDefinitionLists implements DefinitionBlockLists {
     private readonly rendered = new Set<PandocDefinitionListBlock>();
     private missing = new Set<PandocDefinitionListBlock>();
 
-    constructor(private readonly context: ReadingModeContext) {}
+    constructor(
+        private readonly context: ReadingModeContext,
+        private readonly root: HTMLElement,
+        private readonly preview: PreviewSections | null
+    ) {}
 
     static hasSignature(block: PandocDefinitionListBlock): boolean {
         return signatures.has(block);
@@ -87,7 +93,11 @@ export class HostDefinitionLists implements DefinitionBlockLists {
     /** Render the lists of some blocks. Returns whether Obsidian could render all of them. */
     async render(blocks: readonly PandocDefinitionListBlock[]): Promise<boolean> {
         const lists = await Promise.all(blocks.map(block =>
-            renderDefinitionBlockWithHost(block, this.context)));
+            renderDefinitionBlockWithHost(
+                block,
+                this.context,
+                DefinitionNotes.find(block, this.context, this.root, this.preview)
+            )));
         lists.forEach((list, index) => {
             const block = blocks[index];
             this.rendered.add(block);

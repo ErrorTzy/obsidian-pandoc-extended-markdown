@@ -212,9 +212,11 @@ export class TableContentRenderer {
     }
 }
 
-export function renderNoteNumber(label: string | null, number: number): string {
-    const id = label === null ? '' : ` data-footnote-id="${label.replace(/["<>&]/g, '')}"`;
-    return `<sup class="footnote-ref ${CSS_CLASSES.TABLE_NOTE_REFERENCE}"${id}>${number}</sup>`;
+/** Create a reference to a footnote, which only has a label or a number. */
+export function renderNoteNumber(label: string | null, number: number | string): string {
+    const removeMarkup = (text: string): string => text.replace(/["<>&]/g, '');
+    const id = label === null ? '' : ` data-footnote-id="${removeMarkup(label)}"`;
+    return `<sup class="footnote-ref ${CSS_CLASSES.TABLE_NOTE_REFERENCE}"${id}>${removeMarkup(String(number))}</sup>`;
 }
 
 function getContentNodes(target: HTMLElement, inline: boolean): Node[] {

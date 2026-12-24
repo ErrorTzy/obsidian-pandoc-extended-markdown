@@ -4,6 +4,7 @@ import type { ReadingModeContext } from '../../pipeline/types';
 import type { RenderedNotes } from './renderedNotes';
 import type { TableSource } from './tableSource';
 
+import { DefinitionNotes } from '../definition-lists/definitionNotes';
 import { renderDefinitionBlockWithHost } from '../definition-lists/hostRenderer';
 import { ReadingTableRenderer } from './readingTableRenderer';
 
@@ -24,6 +25,10 @@ export function createDocumentRenderer(
         source,
         component,
         notes,
-        definitions => renderDefinitionBlockWithHost(definitions, fullContext)
+        definitions => renderDefinitionBlockWithHost(
+            definitions,
+            fullContext,
+            new DefinitionNotes(source.document.noteLabels, notes)
+        )
     );
 }

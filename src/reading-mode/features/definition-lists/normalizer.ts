@@ -9,6 +9,7 @@ import { ReadingModeContext } from '../../pipeline/types';
 import { getDocumentLines, getFootnoteLines } from '../../utils/documentAnalysis';
 import { createDocumentCache } from '../../utils/documentCache';
 import { PreviewSections } from '../../utils/previewSections';
+import { getSectionContent, replaceSectionContent } from '../../utils/sectionContent';
 import {
     type DefinitionBlockLists,
     HostDefinitionLists,
@@ -91,7 +92,7 @@ export async function normalizeExistingDefinitionListsWithHost(
             active: selectShownBlocks(blocks.active, blocks.inFootnotes, preview, usedCandidates)
         }
         : selectMentionedBlocks(blocks, root);
-    const lists = new HostDefinitionLists(context);
+    const lists = new HostDefinitionLists(context, root, preview);
     let required = [...shownBlocks.inactiveLazy, ...shownBlocks.active]
         .filter(block => !HostDefinitionLists.hasSignature(block));
 
@@ -353,7 +354,7 @@ function replaceDefinitionListContent(
         root.replaceChildren(list);
     } else {
         const wrapper = getLayoutWrapper(firstCandidate);
-        original = wrapper ? Array.from(wrapper.childNodes) : [firstCandidate];
+        original = wrapper ? getSectionContent(wrapper) : [firstCandidate];
         replaceDefinitionListCandidate(firstCandidate, [list]);
         const removed = rendered.remove(extraCandidates, list);
         original.push(...wrapper ? [] : removed);
@@ -399,7 +400,8 @@ function replaceNativeListDefinition(
 function replaceDefinitionListCandidate(candidate: HTMLElement, replacementNodes: Node[]): void {
     const wrapper = getLayoutWrapper(candidate);
     if (wrapper) {
-        wrapper.replaceChildren(...replacementNodes);
+        // A fenced div can show the content of a section.
+        replaceSectionContent(wrapper, replacementNodes);
     } else if (candidate.parentNode) {
         candidate.replaceWith(...replacementNodes);
     }

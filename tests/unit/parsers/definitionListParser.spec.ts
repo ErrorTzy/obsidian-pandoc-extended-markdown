@@ -353,4 +353,22 @@ describe('DefinitionListParser', () => {
             [term, ...definitions.map(({ plainText }) => plainText)]))).toEqual(items);
         expect(blocks).toHaveLength(1);
     });
+
+    it.each([
+        // A definition has the lines from the column on where its own text starts.
+        ['Term\n: a\n\n  b', ['a', '', 'b']],
+        ['Term\n:  a\n\n  b', ['a']],
+        ['Term\n:   a\n\n   b', ['a']],
+        ['Term\n:\ta\n\n    b', ['a', '', 'b']],
+        ['Term\n  :   a\n\n    b', ['a']],
+        ['Term\n  :   a\n\n      b', ['a', '', 'b']],
+        // Four more columns are those of a code block.
+        ['Term\n: a\n\n      b', ['a', '', '    b']],
+        ['Term\n:   a\n\n        b', ['a', '', '    b']],
+        ['Term\n:   + a\n    + b', ['+ a', '+ b']],
+        ['Term\n:   ```\n    a\n      b\n    ```', ['```', 'a', '  b', '```']]
+    ])('removes the indentation of a definition like Pandoc: %j', (source, lines) => {
+        const [block] = findPandocDefinitionListBlocks(source);
+        expect(block.items[0].definitions.map(definition => definition.lines)).toEqual([lines]);
+    });
 });

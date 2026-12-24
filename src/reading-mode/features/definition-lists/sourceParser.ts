@@ -511,6 +511,7 @@ function readDefinitionDescription(
 ): { description: PandocDefinitionDescription, nextIndex: number } {
     const marker = parseTopLevelDefinitionMarker(lines[markerLine]);
     const owner = parsePandocListMarker(lines[markerLine], true);
+    const contentIndent = owner?.contentIndentColumns ?? 2;
     const descriptionLines = [marker?.content ?? ''];
     let index = markerLine + 1;
     let sawBlank = false;
@@ -535,7 +536,8 @@ function readDefinitionDescription(
         }
 
         if (lines[index].trim().length === 0) {
-            if (isBlankBeforeSiblingDefinition(lines, index + 1) || isBlankThenListTerminator(lines, index + 1)) {
+            if (isBlankBeforeSiblingDefinition(lines, index + 1) ||
+                isBlankThenListTerminator(lines, index + 1, contentIndent)) {
                 break;
             }
             sawBlank = true;
@@ -549,7 +551,7 @@ function readDefinitionDescription(
 
         descriptionLines.push(normalizeDefinitionContinuation(
             lines[index],
-            owner?.contentIndentColumns ?? 2,
+            contentIndent,
             descriptionLines[0]
         ));
         index++;
@@ -591,12 +593,11 @@ function normalizeDefinitionContinuation(
 ): string {
     // The description body starts at the definition marker's content column.
     // Project continuations into that coordinate system so a child definition
-    // marker is parsed recursively at its actual body depth. Keep the existing
-    // list-body representation for the synchronous native-list fallback.
-    if (!parseMarkdownListItem(firstLine)) {
-        return stripIndentColumns(line, ownerContentIndent);
-    }
-    return stripContinuationIndent(line);
+    // marker is parsed recursively at its actual body depth. One in a list item
+    // keeps its indentation, which tells it from those of the body itself.
+    return parseMarkdownListItem(firstLine) && parseIndentedDefinitionMarker(line)
+        ? line
+        : stripIndentColumns(line, ownerContentIndent);
 }
 
 function isDefinitionMarkerInOwningContainer(
@@ -677,7 +678,7 @@ function isListTerminator(lines: string[], index: number): boolean {
     return false;
 }
 
-function isBlankThenListTerminator(lines: string[], index: number): boolean {
+function isBlankThenListTerminator(lines: string[], index: number, contentIndent = 4): boolean {
     while (index < lines.length && lines[index].trim().length === 0) {
         index++;
     }
@@ -690,7 +691,7 @@ function isBlankThenListTerminator(lines: string[], index: number): boolean {
         return false;
     }
 
-    return getIndentWidth(getLeadingWhitespace(lines[index])) < 4;
+    return getIndentWidth(getLeadingWhitespace(lines[index])) < contentIndent;
 }
 
 /** Get the line of the next definition of a term, which can have blank lines before it. */
@@ -749,13 +750,6 @@ function parseDefinitionMarkerAtAnyIndent(
         content: stripIndentColumns(line.slice(parsed.markerEnd), paddingColumns),
         indentColumns: parsed.indentColumns
     };
-}
-
-function stripContinuationIndent(line: string): string {
-    if (parseIndentedDefinitionMarker(line)) {
-        return line;
-    }
-    return line.replace(/^ {0,2}/, '');
 }
 
 function trimTrailingBlankLines(lines: string[]): string[] {

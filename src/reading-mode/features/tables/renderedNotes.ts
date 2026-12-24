@@ -12,6 +12,8 @@ const INLINE_LABEL = '[inline';
  */
 export class RenderedNotes {
     private readonly available = new Map<string | null, HTMLElement[]>();
+    /** The first reference to each note, for one which has more than Obsidian has rendered. */
+    private readonly first = new Map<string, HTMLElement>();
     private readonly taken: Array<{ element: HTMLElement; source: string }> = [];
 
     constructor(
@@ -21,11 +23,14 @@ export class RenderedNotes {
     ) {
         getElementNodes(originals).flatMap(getNoteReferences).forEach(({ label, element }) => {
             this.available.set(label, [...this.available.get(label) ?? [], element]);
+            if (label !== null && !this.first.has(label)) {
+                this.first.set(label, element);
+            }
         });
     }
 
     /** Markup which `restore` exchanges for the reference itself. */
-    readonly render = (label: string | null, number: number): string => {
+    readonly render = (label: string | null, number: number | string): string => {
         this.taken.push({
             element: this.take(label) ?? createNoteNumber(label, number),
             source: label === null ? '^[…]' : `[^${label}]`
@@ -53,7 +58,7 @@ export class RenderedNotes {
         if (reference) {
             return reference.cloneNode(true) as HTMLElement;
         }
-        const other = label === null ? null : this.findReference(label);
+        const other = label === null ? null : this.findReference(label) ?? this.first.get(label);
         const copy = other?.cloneNode(true) as HTMLElement | undefined;
         // Only one reference can be the target of a link from the note.
         copy?.removeAttribute('id');
@@ -74,7 +79,7 @@ export function getNoteReferences(
     });
 }
 
-function createNoteNumber(label: string | null, number: number): HTMLElement {
+function createNoteNumber(label: string | null, number: number | string): HTMLElement {
     const template = new DOMParser().parseFromString(renderNoteNumber(label, number), 'text/html');
     return document.importNode(template.body.firstElementChild as HTMLElement, true);
 }

@@ -10,7 +10,7 @@ import {
     findPandocDefinitionListBlocks
 } from '../definition-lists/sourceParser';
 
-/** Lines to render in place of Obsidian: a table, or a definition list with tables. */
+/** Lines to render in place of Obsidian: a table, or a definition list. */
 export interface TableBlock {
     startLine: number;
     endLine: number;
@@ -30,6 +30,18 @@ export interface TableSource {
     notes: PandocNote[];
     /** Counts the footnote references before the table which starts at a line. */
     countPrecedingNotes: (startLine: number) => number;
+}
+
+/**
+ * Parse the source of a note without sections. What Obsidian makes of its definitions does not
+ * tell which text belongs to them, so that they are rendered in its place like tables.
+ */
+export function getStaticSource(text: string, config: ProcessorConfig): TableSource {
+    const source = getTableSource(text, config);
+    const definitions = getDefinitionBlocks(source, config);
+    return definitions.length === 0
+        ? source
+        : { ...source, blocks: mergeBlocks(source.blocks, definitions) };
 }
 
 /** Whether any kind of table is enabled. */
@@ -62,8 +74,9 @@ function createTableSource(text: string, config: ProcessorConfig): TableSource {
     const document = parseTableDocument(lines, options);
     const definitionTables = document.tables.filter(({ inDefinition, note }) =>
         inDefinition && !note);
-    const definitions = definitionTables.length > 0 && config.enableDefinitionLists !== false
-        ? getDefinitionBlocks(text, lines, definitionTables, config)
+    const definitions = definitionTables.length > 0
+        ? getDefinitionBlocks({ text, lines }, config, block => definitionTables.some(({ table }) =>
+            table.startLine >= block.startLine && table.endLine <= block.endLine))
         : [];
     const tables = document.tables
         .filter(({ inDefinition, note }) => !inDefinition && !note)
@@ -79,27 +92,33 @@ function createTableSource(text: string, config: ProcessorConfig): TableSource {
         lines,
         options,
         document,
-        blocks: [...tables, ...definitions.filter(block => !tables.some(table =>
-            table.startLine <= block.endLine && table.endLine >= block.startLine))]
-            .sort((left, right) => left.startLine - right.startLine),
+        blocks: mergeBlocks(tables, definitions),
         notes: Array.from(notes),
         countPrecedingNotes: createNoteCounter(lines, document)
     };
 }
 
+/** Add blocks to others, unless they have the same lines. */
+function mergeBlocks(blocks: readonly TableBlock[], added: readonly TableBlock[]): TableBlock[] {
+    return [...blocks, ...added.filter(({ startLine, endLine }) => !blocks.some(block =>
+        block.startLine <= endLine && block.endLine >= startLine))]
+        .sort((left, right) => left.startLine - right.startLine);
+}
+
 /** Lists in quotes and list items are left to the definition list processor. */
 function getDefinitionBlocks(
-    text: string,
-    lines: readonly string[],
-    tables: readonly DocumentTable[],
-    config: ProcessorConfig
+    { text, lines }: Pick<TableSource, 'text' | 'lines'>,
+    config: ProcessorConfig,
+    isNeeded: (block: PandocDefinitionListBlock) => boolean = () => true
 ): TableBlock[] {
+    if (config.enableDefinitionLists === false) {
+        return [];
+    }
     return findPandocDefinitionListBlocks(text, config)
         .filter(block => !block.joinsLazyContainer &&
             block.nativeListParentIndex === undefined &&
             block.termContainerDepth === 0 && block.definitionContainerDepth === 0 &&
-            tables.some(({ table }) =>
-                table.startLine >= block.startLine && table.endLine <= block.endLine))
+            isNeeded(block))
         .map(definitions => {
             let endLine = Math.min(definitions.endLine, lines.length - 1);
             while (endLine > definitions.startLine && lines[endLine].trim() === '') {

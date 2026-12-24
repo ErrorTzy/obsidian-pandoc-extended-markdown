@@ -340,7 +340,7 @@ section of its own. These sections must not reach the other processors.
 | Module | Purpose |
 |--------|---------|
 | **processor** | Entry point: chooses between sections, whole notes, and elements without a source |
-| **tableSource** | Parses and caches a text as `TableBlock`s: tables, and definition lists which contain tables |
+| **tableSource** | Parses and caches a text as `TableBlock`s: tables, and definition lists which contain tables, or all lists of a note without sections |
 | **tableRegions** | Maps blocks to the sections which cover their lines, and joins blocks which share a section |
 | **tablePreview** | `TablePreview` tracks the sections of one preview, and decides which regions to show |
 | **previewSection** | `PreviewSection` keeps what Obsidian rendered while a table takes its place, and restores it |
@@ -351,7 +351,7 @@ section of its own. These sections must not reach the other processors.
 | **renderedNotes**, **listItems** | Carry footnote references and the source lines of list items over to new elements |
 | **noteTables**, **fragmentTables** | Tables in footnotes, and in the definitions of the definition list processor |
 | **staticTables** | Embedded and printed notes, which Obsidian renders at once and without section info |
-| **cellProcessor** | Runs the list and inline processors on the content of a cell |
+| **cellProcessor** | Runs the list and inline processors on the content of a cell, or on the terms and definitions of a list |
 
 - The sections of a table are emptied one by one, and `RegionRenderer` shows the table in
   the last one. This is synchronous, so Obsidian measures the final height right
@@ -639,6 +639,14 @@ change of the preview, and Obsidian adds a long note in a hundred parts or more:
   definition marker is therefore left to the host renderer too, and not converted from its text.
 - In a fenced div, a list replaces its own paragraphs only, and not the section of the div. The
   functions in `/reading-mode/utils/sectionContent` find the content of a section there.
+- The parts of a list are internal fragments, which the pipeline skips. `hostRenderer.ts` runs
+  `createDefinitionProcessors()` on each of them: only the inline processors on a term, and also
+  the list processor on a definition, before its line breaks become spaces.
+- `DefinitionNotes` puts the footnote references which Obsidian has rendered into the list.
+- An embedded or printed note without sections has all of its lists rendered from its source by
+  `staticTables`, since Obsidian takes the blocks in a definition for code.
+- A definition has the lines from the content column of its marker on (`: a` has those with two
+  spaces). Four more columns are those of a code block.
 
 #### Inline Text Processors (`/reading-mode/pipeline/inline/`)
 
@@ -679,6 +687,7 @@ Definition-list file names describe their data flow:
 | **sourceParser.ts** | Parses validator-approved, container-normalized source into Pandoc definition-list blocks and records lazy-container joins |
 | **sourceRenderer.ts** | Renders parsed source blocks and surrounding paragraph content |
 | **hostRenderer.ts** | Builds definition-list structure while rendering arbitrary inline fragments through Obsidian |
+| **definitionNotes.ts** | Carries footnote references over to a list, as its parts are rendered without the footnotes |
 | **definitionSignature.ts** | Builds normalized source/DOM signatures for deterministic candidate matching without coupling matching rules to DOM mutation |
 | **definitionTextMatcher.ts** | Compares source-backed definition text with rendered DOM without owning candidate selection or mutation |
 | **definitionCandidateMatcher.ts** | Finds candidates in lazy containers, and tells whether candidates show a complete block |

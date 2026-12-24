@@ -441,6 +441,29 @@ Another Term
         await deleteFileIfExists(path);
     });
 
+    it('shows references to footnotes and examples, and stays in its fenced div', async () => {
+        const path = 'definition-list-references-e2e.md';
+        await createOrReplaceFile(path, '(@a) example\n\n::: note\n\nTerm[^1]\n: see (@a)[^2]\n\n  - item\n\n' +
+            'inside\n\n:::\n\nafter\n\n[^1]: one\n[^2]: two');
+        await openFileInActiveLeaf(path);
+        await ensureReadingMode();
+        await waitForDefinitionLists([[
+            { tag: 'DT', text: 'Term[1]' },
+            { tag: 'DD', text: 'see (1)[2]\nitem' }
+        ]]);
+
+        const state = await browser.execute(() => {
+            const content = document.querySelector('.workspace-leaf.mod-active .pem-fenced-div-content');
+            return {
+                content: Array.from(content?.children ?? [], child => child.tagName),
+                links: Array.from(content?.querySelectorAll('dl a.footnote-link') ?? [],
+                    link => link.getAttribute('data-footref'))
+            };
+        });
+        expect(state).toEqual({ content: ['DL', 'P'], links: ['1', '2'] });
+        await deleteFileIfExists(path);
+    });
+
     it('matches Pandoc HTML structure for representative definition lists', async () => {
         const fixtures = [
             {
@@ -497,6 +520,26 @@ Another Term
                 markdown: `*apple*
 : **red** fruit
 : \`computer\``
+            },
+            {
+                name: 'indented-lists',
+                markdown: `Term
+:   - one
+    - two
+
+Other
+:   1. one
+    2. two`
+            },
+            {
+                name: 'extended-lists',
+                markdown: `Term
+:   a. one
+    b. two
+
+Other^2^
+:   (@x) one
+    (@) H~2~O`
             }
         ];
 

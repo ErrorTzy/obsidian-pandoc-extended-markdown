@@ -108,6 +108,29 @@ describe('tables in embeds and printed notes', () => {
         expect(describeBlocks(element)).toEqual([['H1', undefined], ['TABLE', 'THEAD']]);
     });
 
+    it('renders definition lists from their source', async () => {
+        renderMock.mockImplementation((_app: App, markdown: string, target: HTMLElement) => {
+            const html = markdown.replace(/^- /, '').split(/\n\n\s*/)
+                .map(block => block.startsWith('<') ? block : `<p>${block}</p>`).join('');
+            target.append(...parseHtml(markdown.startsWith('- ') ? `<ul><li>${html}</li></ul>` : html));
+            return Promise.resolve();
+        });
+        const element = await process(
+            '<div><p>text</p></div><div><p>Term<br>\n:   one</p></div><div><pre><code>two</code></pre></div>' +
+                '<div><p>end</p></div>',
+            'print',
+            'text\n\nTerm\n:   one\n\n    two\n\nend\n\nOther\n: *only*'
+        );
+
+        expect(describeBlocks(element))
+            .toEqual([['DIV', 'P'], ['DIV', 'DL'], ['DIV', 'P'], ['DIV', 'DL']]);
+        expect(element.querySelector('dt')?.textContent).toBe('Term');
+        const [first, second] = Array.from(element.querySelectorAll('dd'));
+        expect(first.textContent).toContain('two');
+        expect(second.innerHTML).toBe('*only*');
+        expect(element.querySelector('pre')).toBeNull();
+    });
+
     it('does not guess which part of a note is shown elsewhere', async () => {
         const html = '<p>A B</p><hr><p>1 2</p>';
         const element = await process(html, 'custom-view');

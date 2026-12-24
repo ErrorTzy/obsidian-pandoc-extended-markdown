@@ -46,6 +46,16 @@ describe('footnote references of rendered tables', () => {
         expect(target.querySelector('[id], [data-footnote-id]')).toBeNull();
     });
 
+    it('links to a note once more than Obsidian did', () => {
+        const notes = new RenderedNotes([createElement(reference('a', '1'))]);
+        const target = createElement(`${notes.render('a', 8)} ${notes.render('a', 9)}`);
+
+        notes.restore(target);
+
+        expect(target.textContent).toBe('[1] [1]');
+        expect(target.querySelectorAll('[id]')).toHaveLength(1);
+    });
+
     it('falls back to the number of the note', () => {
         const notes = new RenderedNotes([]);
         const target = createElement(notes.render('a', 9));

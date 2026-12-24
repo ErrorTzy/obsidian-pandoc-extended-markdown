@@ -277,6 +277,17 @@ describe('rendering of definition lists', () => {
             expect(Array.from(childNodes, node => node.textContent)).toEqual(['after']);
         });
 
+        it('shows a list in the fenced div of its source, also if its text is another one', async () => {
+            renderItemsWith('- item', '<p>Text</p><ul><li>shown</li></ul>');
+            await showText('::: note\n\nTerm\n:   Text\n\n    - item\n\nin\n\n:::\n\nafter');
+            await waitForReconciliation();
+
+            const shown = preview.container.querySelector('.pem-fenced-div-content') as HTMLElement;
+            expect(Array.from(shown.children, child => [child.tagName, child.textContent]))
+                .toEqual([['DL', 'TermTextshown'], ['P', 'in']]);
+            expect(getLists(preview.container)).toHaveLength(1);
+        });
+
         it.each([
             ['Term\n\n:   Text\n\nTerm 2\n:   Text 2'],
             ['Term\n:   Text\n\nTerm 2\n\n:   Text 2']

@@ -2,15 +2,19 @@ import { MarkdownRenderChild, MarkdownRenderer } from 'obsidian';
 
 import { ReadingModeContext } from '../../pipeline/types';
 import { renderMarkdownFragment } from '../../utils/fragmentRenderer';
+import { CellProcessor, createDefinitionProcessors } from '../tables/cellProcessor';
 import { FragmentTables, prepareFragmentTables } from '../tables/fragmentTables';
 import { processFragmentMarkers } from '../unordered-lists/markerPreviews';
 
+import type { DefinitionNotes } from './definitionNotes';
 import { PandocDefinitionListBlock } from './sourceParser';
 import { renderPandocDefinitionListBlock } from './sourceRenderer';
 
 interface PendingInlineFragment {
     anchor: Comment;
     extractListItem: boolean;
+    /** Processes the syntax of this plugin, before line breaks are removed. */
+    process: CellProcessor;
     hardBreakToken?: string;
     normalizeLineBreaks: boolean;
     source: string;
@@ -33,24 +37,29 @@ let nextHardBreakToken = 0;
 /** Build definition-list structure while delegating every inline fragment to Obsidian. */
 export async function renderDefinitionBlockWithHost(
     block: PandocDefinitionListBlock,
-    context: ReadingModeContext
+    context: ReadingModeContext,
+    notes: DefinitionNotes | null
 ): Promise<HTMLElement | null> {
     if (!context.app || typeof MarkdownRenderer?.render !== 'function') {
         return null;
     }
 
     const pending: PendingInlineFragment[] = [];
+    const { processTerm, processBody } = createDefinitionProcessors(context, block);
     const list = renderPandocDefinitionListBlock(
         block,
         context.renderContext,
-        (target, source) => queueFragment(target, source, true, pending),
+        (target, source) =>
+            queueFragment(target, notes?.prepare(source) ?? source, true, pending, processTerm),
         (target, source, _renderContext, unwrapSingleParagraph) =>
             queueDefinitionBodyFragment(
                 target,
                 source,
                 unwrapSingleParagraph,
                 pending,
-                context
+                processBody,
+                context,
+                notes
             )
     );
     const child = new MarkdownRenderChild(list);
@@ -60,6 +69,7 @@ export async function renderDefinitionBlockWithHost(
         await Promise.all(pending.map(fragment =>
             renderInlineFragment(fragment, context, child)
         ));
+        notes?.restore(list);
         return list;
     } catch {
         child.unload();
@@ -71,7 +81,8 @@ function queueFragment(
     target: HTMLElement,
     source: string,
     unwrapSingleParagraph: boolean,
-    pending: PendingInlineFragment[]
+    pending: PendingInlineFragment[],
+    process: CellProcessor
 ): void {
     const anchor = target.ownerDocument.createComment('pem-inline-fragment');
     target.appendChild(anchor);
@@ -79,6 +90,7 @@ function queueFragment(
         anchor,
         extractListItem: false,
         normalizeLineBreaks: false,
+        process,
         source,
         unwrapSingleParagraph
     });
@@ -89,10 +101,13 @@ function queueDefinitionBodyFragment(
     source: string,
     unwrapSingleParagraph: boolean,
     pending: PendingInlineFragment[],
-    context: ReadingModeContext
+    process: CellProcessor,
+    context: ReadingModeContext,
+    notes: DefinitionNotes | null
 ): void {
     const tables = prepareFragmentTables(source, context);
-    const prepared = preparePandocLineBreaks(tables?.source ?? source);
+    const surroundings = tables?.source ?? source;
+    const prepared = preparePandocLineBreaks(notes?.prepare(surroundings) ?? surroundings);
     const lines = prepared.source.split('\n');
     const wrappedSource = [
         `- ${lines[0]}`,
@@ -105,6 +120,7 @@ function queueDefinitionBodyFragment(
         extractListItem: true,
         hardBreakToken: prepared.token,
         normalizeLineBreaks: true,
+        process,
         source: wrappedSource,
         tables,
         unwrapSingleParagraph
@@ -124,9 +140,7 @@ async function renderInlineFragment(
     const target = document.createElement('div');
     await renderMarkdownFragment(fragment.source, target, context, child);
     processFragmentMarkers(target, fragment.source, context.config);
-    const renderedNodes = fragment.extractListItem
-        ? getRenderedListItemNodes(target, fragment.unwrapSingleParagraph)
-        : getRenderedFragmentNodes(target, fragment.unwrapSingleParagraph);
+    const renderedNodes = processRenderedNodes(fragment, target);
     const nodes = fragment.normalizeLineBreaks
         ? normalizeRenderedLineBreaks(renderedNodes, fragment.hardBreakToken as string)
         : renderedNodes;
@@ -138,6 +152,30 @@ async function renderInlineFragment(
     // Tables come last, as their cells are complete.
     await fragment.tables?.insert(content, child);
     fragment.anchor.replaceWith(...Array.from(content.childNodes));
+}
+
+/** Get the content of a fragment along with the syntax which only this plugin knows. */
+function processRenderedNodes(
+    { extractListItem, process, unwrapSingleParagraph }: PendingInlineFragment,
+    target: HTMLElement
+): Node[] {
+    const nodes = extractListItem ? getRenderedListItemNodes(target) : getMeaningfulNodes(target);
+    const firstBlock = nodes.findIndex(isBlockElement);
+    const text = firstBlock < 0 ? nodes : nodes.slice(0, firstBlock);
+    const content = document.createElement('div');
+    content.append(...nodes);
+    // Extended lists are only recognized in a paragraph, whose lines are still separate.
+    const paragraph = document.createElement('p');
+    if (text.length > 0) {
+        paragraph.append(...text);
+        content.prepend(paragraph);
+    }
+    process(content);
+    const isOnlyParagraph = content.childNodes.length === 1 && isParagraph(content.childNodes[0]);
+    if (unwrapSingleParagraph && (isOnlyParagraph || content.contains(paragraph))) {
+        content.firstChild?.replaceWith(...Array.from(content.firstChild.childNodes));
+    }
+    return Array.from(content.childNodes);
 }
 
 /**
@@ -356,10 +394,7 @@ function replaceHardBreakTokens(node: Text, token: string): void {
     node.replaceWith(replacement);
 }
 
-function getRenderedListItemNodes(
-    target: HTMLElement,
-    unwrapSingleParagraph: boolean
-): Node[] {
+function getRenderedListItemNodes(target: HTMLElement): Node[] {
     const meaningful = getMeaningfulNodes(target);
     const list = meaningful.length === 1 && isList(meaningful[0])
         ? meaningful[0]
@@ -367,34 +402,7 @@ function getRenderedListItemNodes(
     const items = list
         ? Array.from(list.children).filter(child => child.tagName === 'LI')
         : [];
-    if (items.length !== 1) {
-        return [];
-    }
-
-    const nodes = getMeaningfulNodes(items[0]);
-    if (unwrapSingleParagraph) {
-        return unwrapOnlyParagraph(nodes);
-    }
-    if (nodes.some(isParagraph)) {
-        return nodes;
-    }
-
-    const firstBlockIndex = nodes.findIndex(isBlockElement);
-    const inlineEnd = firstBlockIndex < 0 ? nodes.length : firstBlockIndex;
-    if (inlineEnd === 0) {
-        return nodes;
-    }
-    const paragraph = document.createElement('p');
-    paragraph.append(...nodes.slice(0, inlineEnd));
-    return [paragraph, ...nodes.slice(inlineEnd)];
-}
-
-function getRenderedFragmentNodes(
-    target: HTMLElement,
-    unwrapSingleParagraph: boolean
-): Node[] {
-    const meaningful = getMeaningfulNodes(target);
-    return unwrapSingleParagraph ? unwrapOnlyParagraph(meaningful) : meaningful;
+    return items.length === 1 ? getMeaningfulNodes(items[0]) : [];
 }
 
 /** Leave out whitespace around blocks, but not that between words with formatting. */
@@ -404,13 +412,6 @@ function getMeaningfulNodes(target: ParentNode): Node[] {
         [node.previousSibling, node.nextSibling].every(sibling =>
             sibling !== null && !isBlockElement(sibling))
     );
-}
-
-function unwrapOnlyParagraph(nodes: Node[]): Node[] {
-    if (nodes.length === 1 && isParagraph(nodes[0])) {
-        return Array.from(nodes[0].childNodes);
-    }
-    return nodes;
 }
 
 function isParagraph(node: Node): node is HTMLParagraphElement {

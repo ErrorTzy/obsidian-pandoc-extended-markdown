@@ -50,7 +50,6 @@ export class ReadingTableRenderer {
         const target = document.createElement('div');
         const rendered = this.renderDefinitions?.(content.definitions).then(list => {
             if (list) {
-                this.processContent(list);
                 target.replaceWith(list);
             }
         });
