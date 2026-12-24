@@ -1,5 +1,5 @@
 // External libraries
-import { Plugin, Notice, Editor, MarkdownView, WorkspaceLeaf, addIcon, Component } from 'obsidian';
+import { Plugin, Notice, Editor, MarkdownView, TFile, WorkspaceLeaf, addIcon, Component } from 'obsidian';
 import { Prec } from '@codemirror/state';
 import { keymap } from '@codemirror/view';
 
@@ -23,6 +23,7 @@ import { ListPatterns } from '../shared/patterns';
 import { pandocExtendedMarkdownExtension } from '../live-preview/extension';
 import { editTableSource } from '../live-preview/tables/tableCellController';
 import { styleEditorContent } from '../live-preview/textStyles/renderedContent';
+import { refreshFencedDivPreviews } from '../reading-mode/features/fenced-divs/divPreviews';
 import { refreshTablePreviews } from '../reading-mode/features/tables/processor';
 import { processReadingMode } from '../reading-mode/processor';
 import { isInternalMarkdownFragment } from '../reading-mode/utils/fragmentRenderer';
@@ -138,10 +139,12 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
             return processReadingMode(element, context, config, this.app);
         });
 
-        this.registerEvent(this.app.workspace.on('layout-change', () =>
-            refreshTablePreviews(this.app)));
-        this.registerEvent(this.app.metadataCache.on('changed', file =>
-            refreshTablePreviews(this.app, file)));
+        const refreshPreviews = (changedFile?: TFile): void => {
+            refreshTablePreviews(this.app, changedFile);
+            refreshFencedDivPreviews(this.app, changedFile);
+        };
+        this.registerEvent(this.app.workspace.on('layout-change', () => refreshPreviews()));
+        this.registerEvent(this.app.metadataCache.on('changed', file => refreshPreviews(file)));
     }
 
     private setupModeChangeDetection(): void {

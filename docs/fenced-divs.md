@@ -851,7 +851,8 @@ Production Reading mode uses the original section source to recover block
 boundary information that is missing from the rendered DOM. This is important
 because Obsidian preview paragraphs do not reliably preserve whether a blank
 line existed before a candidate fence. With section source available, Reading
-mode should match Live Preview/scanning for paragraph-adjacent openings.
+mode matches Live Preview/scanning and Pandoc for paragraph-adjacent openings,
+also within another fenced div.
 
 The Lua filter also checks block boundaries before converting readable shorthand
 that Pandoc parsed as paragraph text. A readable shorthand opener immediately

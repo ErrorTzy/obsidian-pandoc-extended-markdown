@@ -1,4 +1,5 @@
 import { scheduleFencedDivProcessing } from '../../features/fenced-divs/processor';
+import { processDivSection } from '../../features/fenced-divs/divPreviews';
 import { prepareCapturedListClosingSignatures } from '../../features/fenced-divs/capturedListSignatures';
 import { scheduleCoordinatedFencedDivRun } from '../../features/fenced-divs/processingCoordinator';
 import { readFullSourceText } from '../sourceText';
@@ -14,6 +15,9 @@ export class FencedDivBlockProcessor implements BlockDomProcessor {
     }
 
     process(context: ReadingModeContext): void {
+        if (processDivSection(context)) {
+            return;
+        }
         if (context.app) {
             scheduleCoordinatedFencedDivRun(
                 context.element,
@@ -58,7 +62,7 @@ async function scheduleFencedDivProcessingWithFullSource(
         context.sourcePath,
         context.config,
         sourceText,
-        { app: context.app, capturedListClosingSignatures, isCurrent }
+        { capturedListClosingSignatures, isCurrent }
     );
 }
 

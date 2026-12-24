@@ -1,6 +1,8 @@
 import { CSS_CLASSES } from '../../../core/constants';
 
 import type { PreviewSections } from '../../utils/previewSections';
+
+import { getSectionContent } from '../../utils/sectionContent';
 import {
     containsCompleteDefinitionBlockCandidateText,
     getBlockQuoteDepthInRoot,
@@ -118,14 +120,20 @@ export class RenderedDefinitions {
         return group;
     }
 
-    /** Remove elements which showed a part of a block, now that a list shows all of it. */
-    remove(candidates: readonly HTMLElement[], list: HTMLElement): void {
-        candidates.forEach(candidate => {
-            if (this.preview?.getSection(candidate) === candidate) {
-                emptySection(candidate, list, this.preview);
-            } else {
-                candidate.remove();
+    /**
+     * Remove elements which showed a part of a block, now that a list shows all of it. Returns
+     * those which are not all of a section, whose content could be restored.
+     */
+    remove(candidates: readonly HTMLElement[], list: HTMLElement): HTMLElement[] {
+        return candidates.filter(candidate => {
+            const section = this.preview?.getSection(candidate);
+            if (this.preview && section &&
+                (section === candidate || isOnlyContent(candidate, section))) {
+                emptySection(section, list, this.preview);
+                return false;
             }
+            candidate.remove();
+            return true;
         });
     }
 
@@ -168,6 +176,11 @@ export class RenderedDefinitions {
             text
         };
     }
+}
+
+function isOnlyContent(element: HTMLElement, section: HTMLElement): boolean {
+    const content = getSectionContent(section);
+    return content.length === 1 && content[0] === element;
 }
 
 /** Find a block of which a fenced div has the terms and definitions in paragraphs of their own. */

@@ -86,6 +86,8 @@ export interface ExtendedPreviewSection {
     el: HTMLElement;
     start: { line: number };
     end: { line: number };
+    /** Whether Obsidian has made the content of the section, which it does step by step. */
+    rendered?: boolean;
     /** Forgets the height of the section, which is measured when it is shown the next time. */
     resetCompute?: () => void;
 }

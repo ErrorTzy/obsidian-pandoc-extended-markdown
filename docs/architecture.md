@@ -344,7 +344,7 @@ section of its own. These sections must not reach the other processors.
 | **tableRegions** | Maps blocks to the sections which cover their lines, and joins blocks which share a section |
 | **tablePreview** | `TablePreview` tracks the sections of one preview, and decides which regions to show |
 | **previewSection** | `PreviewSection` keeps what Obsidian rendered while a table takes its place, and restores it |
-| **regionRenderer** | `RegionRenderer` shows a region in its last section, or where a fenced div put its table |
+| **regionRenderer** | `RegionRenderer` shows a region in its last section, wherever a fenced div put the content of that |
 | **readingTableRenderer** | Renders blocks, and the Markdown around them |
 | **documentRenderer** | Creates a `ReadingTableRenderer` for whole documents, which also renders definition lists |
 | **placeholderSource** | Replaces the lines of blocks with `pre` elements, keeping all line numbers |
@@ -356,8 +356,7 @@ section of its own. These sections must not reach the other processors.
 - The sections of a table are emptied one by one, and `RegionRenderer` shows the table in
   the last one. This is synchronous, so Obsidian measures the final height right
   after. A promise is only returned for content which loads later, such as embeds:
-  when it resolves, Obsidian puts all section elements back in their places, which
-  also takes lists out of the fenced divs they were moved into.
+  when it resolves, Obsidian puts all section elements back in their places.
 - A table on its own is placed directly in the section. If it is in a list or quote, or
   next to text, the lines of all its sections are rendered again with placeholders,
   processed by the pipeline, and then completed with the tables.
@@ -367,13 +366,16 @@ section of its own. These sections must not reach the other processors.
   `layout-change`, and when the metadata of the shown file changes, to compare all
   regions with the current text. It does nothing if the text is the same as in the
   last refresh and no section was rendered since.
+- `processWithTables()` tells the fenced divs about every section, as the sections of a table
+  never reach their processor.
 - `getSectionInfo()` goes through all sections of a note to find one. Calling it for
   every section takes about a second in a note with 10,000 of them, so
   `readSectionPositions()` in `/reading-mode/utils/previewSections` reads the same data from
   the renderer, which is not a public API. `TablePreview` falls back to `getSectionInfo()`
   if there is no such renderer.
-- Tables have the class `pem-table`. Fenced div processing treats them, like definition
-  lists, as blocks which it moves into the open div, and does not look for fences in them.
+- Tables have the class `pem-table`. Where there are no sections, fenced div processing treats
+  them, like definition lists, as blocks which it moves into the open div, and does not look
+  for fences in them.
 - Tables which only Obsidian recognizes are left alone.
 
 #### Text Styles (`/reading-mode/features/text-styles/`)
@@ -414,7 +416,7 @@ Obsidian renders `[*a* b]{.smallcaps}` as text with brackets around other elemen
 |-----------|----------|---------|
 | **UnorderedListMarkerProcessor** | 20 | Adds or clears source-marker classes on rendered unordered list items |
 | **DefinitionListNormalizationProcessor** | 40 | Schedules delayed normalization/rebuild of rendered definition lists, using full source when available |
-| **FencedDivBlockProcessor** | 60 | Schedules section-scoped fenced div block rendering |
+| **FencedDivBlockProcessor** | 60 | Tells the preview of a section that its fenced divs may have changed, or schedules the DOM-based rendering if there is none |
 | **NativeListSpacingProcessor** | 70 | Reconciles assembled container DOM with Pandoc's `lists_without_preceding_blankline` block behavior |
 | **ExtendedListBlockProcessor** | 120 | Preserves existing rendered behavior for hash, fancy, example, and source-backed definition list paragraphs |
 | **InlineTextEngineProcessor** | 300 | Runs registered inline processors through the shared text-node replacement engine |
@@ -631,7 +633,8 @@ change of the preview, and Obsidian adds a long note in a hundred parts or more:
   room at the end of an embed.
 - Math, code, and images have no text in a rendered paragraph. A line with nothing but a
   definition marker is therefore left to the host renderer too, and not converted from its text.
-- In a fenced div, a list replaces its own paragraphs only, and not the section of the div.
+- In a fenced div, a list replaces its own paragraphs only, and not the section of the div. The
+  functions in `/reading-mode/utils/sectionContent` find the content of a section there.
 
 #### Inline Text Processors (`/reading-mode/pipeline/inline/`)
 
@@ -704,7 +707,12 @@ Fenced-div file names describe their ownership:
 
 | File | Purpose |
 |------|---------|
-| **processor.ts** | Coordinates scheduling and block processing |
+| **divPreviews.ts** | One `DivPreview` for all sections of a preview: finds the sections of each div, and shows them again after edits |
+| **shownDiv.ts** | `ShownDiv` adds sections to a div one after the other, and can give each one its content back |
+| **sourceDivs.ts** | Finds the divs of a note like Pandoc, with their titles, numbers, and labels |
+| **sectionSplitter.ts** | Takes the content of a section apart where its fences are |
+| **sectionLines.ts**, **renderedLines.ts** | Find the source lines of rendered text, and split text into its lines |
+| **processor.ts** | Finds divs in rendered text, for elements without sections such as printed notes |
 | **candidateDom.ts** | Splits and replaces rendered paragraph/list-item DOM candidates |
 | **sourceOpenings.ts** | Validates which rendered openers are allowed by source block boundaries |
 | **divContent.ts** | Adds lines to all open divs, and only joins the content of those with a reference |
@@ -713,10 +721,31 @@ Fenced-div file names describe their ownership:
 | **rendering.ts** | Creates fenced-div DOM, hydrates labels, and hydrates references |
 | **types.ts** | Shares fenced-div reading-mode implementation types |
 
-A div which is not closed stays open for the sections which Obsidian adds later. It only takes
-what comes after it, by the positions in `PreviewSections`, as Obsidian also adds sections
-before it, for example after a change. When a note is rendered again, its open divs are not
-among its sections anymore, and are forgotten.
+An open or embedded note has sections, and Obsidian keeps the element of each one whose HTML
+stays the same, with whatever is in it. `DivPreview` therefore shows divs by the lines of the
+sections, and not by what is rendered:
+
+- A div is shown in the section where it starts. The others give it their content, but stay where
+  they are, as Obsidian puts their elements back. `moveSectionContent()` leaves a comment in front
+  of the content, so that `PreviewSections.getSection()` still finds the section of an element, and
+  `returnSectionContent()` can put back what is there by then.
+- A section with fences is split, and a function which restores its nodes is kept.
+- Every section remembers which divs are open after it. After an edit, sections are added again from
+  the first one which is new, was rendered again, or has other fences. All divs first return the
+  content which they do not keep, as it can be in another div now.
+- Divs which share a section are one region. It ends before the first section which Obsidian has not
+  rendered yet, and goes on when that is done.
+- An edit which only removes a fence renders nothing. `DivPreview` observes the sections, and
+  `refreshFencedDivPreviews()` runs for the same events as `refreshTablePreviews()`.
+- Titles come from the source, so that they have the right numbers in long notes too. References in
+  other sections are updated if the text has changed.
+- Obsidian adds the `data-line` of a checkbox to the line of the section which has it now, so it is
+  shifted by the lines in between.
+- As in Pandoc, an opening does not interrupt a paragraph, a closing fence in an Obsidian comment
+  counts, and an open div ends with its note.
+
+A note without sections, for example one which is printed, is processed by its rendered text. There
+a div which is not closed stays open for what is added later, but only takes what comes after it.
 
 ### Panel Modules (`/views/panels/modules/`)
 
@@ -905,8 +934,10 @@ contains. `tests/unit/shared/textStyles/longDocuments.spec.ts` checks that this 
 | **fragmentRenderer** | Renders source fragments through Obsidian, with the link definitions of their document. `readRenderedText()` keeps their text | Definition lists, native lists, fenced divs |
 | **documentCache** | Keeps what was parsed from the last few documents | tables, text styles, definition lists |
 | **documentAnalysis** | Lines, list blocks, definition lists, and footnotes of a document, for all of its sections | Block processors |
-| **previewSections** | Finds the renderer of an open or embedded note, reads the positions of all its sections at once, and has changed ones measured again | tables, definition lists |
-| **timeBudget** | Limits the time for work which is repeated after each change | Definition lists |
+| **previewSections** | Finds the renderer of an open or embedded note, reads the positions of all its sections at once, and has changed ones measured again | Tables, definition lists, fenced divs |
+| **sectionContent** | Moves the content of a section into another one, and finds, replaces, or returns it | Fenced divs, tables, definition lists |
+| **previewRefresh** | Updates a feature in all previews of a note after edits for which Obsidian renders nothing | Tables, fenced divs |
+| **timeBudget** | Limits the time for work which is repeated after each change | Definition lists, fenced divs |
 | **internalFragment** | Marks elements which this plugin renders into, so that its own post-processor skips them | fragmentRenderer, tables |
 
 ## Processing Pipeline Details

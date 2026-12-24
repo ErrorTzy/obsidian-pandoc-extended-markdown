@@ -11,7 +11,7 @@ import {
 } from '../../../shared/utils/fencedDivReferenceMetadata';
 
 import { findTextCandidates } from '../../utils/domUtils';
-import { PreviewSections, isBeforeInDocument } from '../../utils/previewSections';
+import { isBeforeInDocument } from '../../utils/previewSections';
 import {
     CANDIDATE_SELECTOR,
     appendBlockToFencedDiv,
@@ -51,7 +51,6 @@ interface PendingSectionProcessing {
 }
 
 interface FencedDivProcessingOptions {
-    app?: unknown;
     capturedListClosingSignatures?: CapturedListClosingSignatures;
     isCurrent?: () => boolean;
 }
@@ -77,19 +76,13 @@ export function scheduleFencedDivProcessing(
         if (options.isCurrent?.() === false) {
             return;
         }
-        const preview = section && PreviewSections.read(options.app, section);
-        if (preview && isOutdated(chunkStacks.get(docPath), preview)) {
-            chunkStacks.delete(docPath);
-            chunkLastProcessedFenceWasClosing.delete(docPath);
-        }
         processFencedDivs(
             root,
             docPath,
             config,
             true,
             sourceText,
-            options.capturedListClosingSignatures,
-            preview
+            options.capturedListClosingSignatures
         );
         scheduleFencedDivLabelHydration(root, docPath, config);
     };
@@ -134,19 +127,13 @@ function scheduleFencedDivLabelHydration(
     }, 0);
 }
 
-/** Whether the open divs are not part of the note anymore, as it was rendered again. */
-function isOutdated(stack: ActiveFencedDiv[] | undefined, preview: PreviewSections): boolean {
-    return stack?.some(({ contentElement }) => !preview.getSection(contentElement)) ?? false;
-}
-
 export function processFencedDivs(
     element: HTMLElement,
     docPath: string,
     config: ProcessorConfig,
     preserveStack: boolean = false,
     sourceText?: string,
-    capturedListClosingSignatures?: CapturedListClosingSignatures,
-    preview: PreviewSections | null = null
+    capturedListClosingSignatures?: CapturedListClosingSignatures
 ): void {
     if (config.enableFencedDivs === false) {
         return;
@@ -165,9 +152,8 @@ export function processFencedDivs(
         : findTextCandidates(element, CANDIDATE_SELECTOR);
     // Everything before a div which is still open from the last time was processed then.
     const openDiv = stack[stack.length - 1]?.contentElement;
-    const isBeforeOpenDiv = (candidate: Element): boolean => openDiv !== undefined && (preview
-        ? preview.isBefore(candidate as HTMLElement, openDiv)
-        : isBeforeInDocument(candidate, openDiv));
+    const isBeforeOpenDiv = (candidate: Element): boolean =>
+        openDiv !== undefined && isBeforeInDocument(candidate, openDiv);
     const sourceOpeningState = sourceText
         ? createSourceOpeningState(sourceText, config, capturedListClosingSignatures)
         : undefined;

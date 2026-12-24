@@ -1,12 +1,11 @@
 import { App, TFile } from 'obsidian';
 
-import type {
-    ExtendedMarkdownView,
-    ExtendedPostProcessorContext
-} from '../../../shared/types/obsidian-extended';
+import type { ExtendedPostProcessorContext } from '../../../shared/types/obsidian-extended';
 import type { ReadingModeContext } from '../../pipeline/types';
 import type { SectionProcessor } from './regionRenderer';
 
+import { processDivSection } from '../fenced-divs/divPreviews';
+import { refreshPreviews } from '../../utils/previewRefresh';
 import { mayContainStaticTables, processStaticDocument } from './staticTables';
 import { TablePreview } from './tablePreview';
 import { hasTableSyntax } from './tableSource';
@@ -26,6 +25,8 @@ export function processWithTables(
         return;
     }
     if (context.sectionInfo) {
+        // Tables replace the pipeline for their sections, which can be in a fenced div too.
+        processDivSection(context);
         return getPreview(context, runPipeline).process(context);
     }
     if (mayContainStaticTables(context)) {
@@ -40,24 +41,7 @@ export function processWithTables(
  * Only the previews of the changed file are updated if one is given.
  */
 export function refreshTablePreviews(app: App, changedFile?: TFile): void {
-    app.workspace.getLeavesOfType('markdown').forEach(({ view }) => {
-        const { file, previewMode } = view as ExtendedMarkdownView;
-        previewMode?.containerEl?.querySelectorAll<HTMLElement>('.markdown-preview-section')
-            .forEach(container => {
-                const preview = previews.get(container);
-                // An embedded note has another path than the view, a renamed one an old path.
-                const isAffected = !changedFile || changedFile === file ||
-                    changedFile.path === preview?.sourcePath;
-                if (!preview || !isAffected) {
-                    return;
-                }
-                if (previewMode.renderer?.onRendered) {
-                    previewMode.renderer.onRendered(() => preview.refresh());
-                } else {
-                    preview.refresh();
-                }
-            });
-    });
+    refreshPreviews(app, previews, changedFile);
 }
 
 /** Sections share a preview through their container, which they join after this call. */

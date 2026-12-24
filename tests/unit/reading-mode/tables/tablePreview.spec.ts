@@ -144,12 +144,13 @@ describe.each([
         document.body.append(preview.container);
         await wait();
         const content = preview.container.querySelector('.pem-fenced-div-content');
-        expect(content?.innerHTML).toBe(HTML_TABLE);
+        const getTables = (): string[] => Array.from(content?.children ?? [], ({ outerHTML }) => outerHTML);
+        expect(getTables()).toEqual([HTML_TABLE]);
 
         preview.render(text.replace('2', '9'), sections('1    9'));
         await wait();
 
-        expect(content?.innerHTML).toBe(HTML_TABLE.replace('2<', '9<'));
+        expect(getTables()).toEqual([HTML_TABLE.replace('2<', '9<')]);
         expect(preview.container.querySelectorAll('table')).toHaveLength(1);
         preview.container.remove();
     });

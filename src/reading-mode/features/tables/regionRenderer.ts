@@ -7,6 +7,7 @@ import type { ReadingTableRenderer } from './readingTableRenderer';
 import type { TableRegion } from './tableRegions';
 import type { TableSource } from './tableSource';
 
+import { replaceSectionContent } from '../../utils/sectionContent';
 import { createDocumentRenderer } from './documentRenderer';
 import { SourceListItem, completeListItems, getSourceListItems } from './listItems';
 import { RenderedNotes } from './renderedNotes';
@@ -113,7 +114,7 @@ export class RegionRenderer {
             previous.table.replaceWith(table);
             this.displaced = this.displaced.filter(rendered => rendered !== previous);
         } else {
-            host.element.replaceChildren(table);
+            replaceSectionContent(host.element, [table]);
         }
     }
 }

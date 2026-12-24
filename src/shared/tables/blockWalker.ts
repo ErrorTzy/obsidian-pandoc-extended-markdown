@@ -92,6 +92,8 @@ export interface PandocBlockVisitor {
     onHtml?(container: PandocBlockContainer, start: number, end: number): void;
     onReference?(container: PandocBlockContainer, start: number, end: number): void;
     onNote?(label: string): void;
+    /** Receives a line which starts a fenced div, or ends the innermost one of its container. */
+    onFencedDiv?(container: PandocBlockContainer, index: number, isOpening: boolean): void;
 }
 
 /** Container state which affects how the blocks inside are read. */
@@ -215,10 +217,12 @@ class PandocBlockWalker {
     private readFencedDivBoundary(container: PandocBlockContainer, index: number): number | null {
         const line = container.texts[index];
         if (container.fencedDivDepth > 0 && isFencedDivEnd(line)) {
+            this.visitor.onFencedDiv?.(container, index, false);
             container.fencedDivDepth--;
             return index + 1;
         }
         if (line.startsWith(':::') && this.isDivOpening(line)) {
+            this.visitor.onFencedDiv?.(container, index, true);
             container.fencedDivDepth++;
             return index + 1;
         }

@@ -3,6 +3,8 @@ import { MarkdownRenderChild } from 'obsidian';
 import type { ReadingModeContext } from '../../pipeline/types';
 import type { SourceRange } from './tableRegions';
 
+import { getSectionContent, isMoved, replaceSectionContent } from '../../utils/sectionContent';
+
 /** What Obsidian made of a section whose lines belong to a table. */
 export interface SectionClaim {
     nodes: Node[];
@@ -69,7 +71,7 @@ export class PreviewSection implements SourceRange {
 
     /** What the section shows, if a fenced div has moved it out of the section. */
     get movedRegion(): RenderedRegion | null {
-        return this.rendered?.table && !this.element.contains(this.rendered.table)
+        return this.rendered?.table && !this.element.contains(this.rendered.table) && !isMoved(this.element)
             ? this.rendered
             : null;
     }
@@ -78,7 +80,7 @@ export class PreviewSection implements SourceRange {
     claim(): SectionClaim {
         if (!this.currentClaim) {
             this.currentClaim = {
-                nodes: Array.from(this.element.childNodes),
+                nodes: getSectionContent(this.element),
                 layoutClass: Array.from(this.element.classList)
                     .find(name => LAYOUT_CLASS.test(name)) ?? null,
                 lifetime: new SectionLifetime(this.element, () => {
@@ -88,7 +90,7 @@ export class PreviewSection implements SourceRange {
                 })
             };
             this.context.postProcessorContext.addChild(this.currentClaim.lifetime);
-            this.element.replaceChildren();
+            replaceSectionContent(this.element, []);
         }
         this.setLayoutClass(TABLE_LAYOUT_CLASS);
         return this.currentClaim;
@@ -97,7 +99,7 @@ export class PreviewSection implements SourceRange {
     /** Remove what was rendered for a region, but keep the claim. */
     clear(): void {
         if (this.rendered) {
-            this.element.replaceChildren();
+            replaceSectionContent(this.element, []);
             this.currentClaim?.lifetime.removeChild(this.rendered.component);
             this.rendered = null;
         }
@@ -106,7 +108,7 @@ export class PreviewSection implements SourceRange {
     /** Show the section as Obsidian rendered it. */
     restore(): void {
         if (this.currentClaim) {
-            this.element.replaceChildren(...this.currentClaim.nodes);
+            replaceSectionContent(this.element, this.currentClaim.nodes);
             this.setLayoutClass(this.currentClaim.layoutClass);
             this.endClaim();
         }

@@ -1,6 +1,7 @@
 import { CSS_CLASSES } from '../../../core/constants';
 import { changeManyNodes } from '../../../shared/utils/documentChanges';
 
+import { isInEmbed } from '../../utils/sectionContent';
 import { InlineTextMatch, InlineTextProcessor, ReadingModeContext } from '../types';
 
 interface ProcessorMatch extends InlineTextMatch {
@@ -56,13 +57,16 @@ export function processInlineTextNodes(
 
 function collectTextNodes(element: HTMLElement): Text[] {
     const skipped = new Map<Element, boolean>();
+    // An embedded note is processed on its own, with its own labels.
+    const hasEmbeds = element.querySelector('.internal-embed') !== null;
     const walker = document.createTreeWalker(
         element,
         NodeFilter.SHOW_TEXT,
         {
             acceptNode(node) {
                 const parent = node.parentElement;
-                if (!parent || isInSkippedElement(parent, skipped)) {
+                if (!parent || isInSkippedElement(parent, skipped) ||
+                    (hasEmbeds && isInEmbed(parent, element))) {
                     return NodeFilter.FILTER_REJECT;
                 }
 

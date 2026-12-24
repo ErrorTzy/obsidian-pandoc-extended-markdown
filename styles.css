@@ -1634,6 +1634,11 @@
     margin-bottom: 0;
 }
 
+/* Obsidian would fold everything up to the end of the div, or even after it. */
+.pem-fenced-div-content > :is(h1, h2, h3, h4, h5, h6) > .heading-collapse-indicator {
+    display: none;
+}
+
 /* CodeMirror-specific definition term styling */
 .cm-pem-definition-term {
     background: var(--pem-definition-list-bg);

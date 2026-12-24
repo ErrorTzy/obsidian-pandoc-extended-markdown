@@ -352,9 +352,11 @@ function replaceDefinitionListContent(
     } else if (firstCandidate === root) {
         root.replaceChildren(list);
     } else {
-        original = Array.from(getLayoutWrapper(firstCandidate)?.childNodes ?? candidates);
+        const wrapper = getLayoutWrapper(firstCandidate);
+        original = wrapper ? Array.from(wrapper.childNodes) : [firstCandidate];
         replaceDefinitionListCandidate(firstCandidate, [list]);
-        rendered.remove(extraCandidates, list);
+        const removed = rendered.remove(extraCandidates, list);
+        original.push(...wrapper ? [] : removed);
     }
     markInsertedList(root, list, block, usedCandidates, original);
     return list;

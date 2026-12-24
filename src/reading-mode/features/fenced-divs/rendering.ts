@@ -5,8 +5,12 @@ import { pluginStateManager } from '../../../core/state/pluginStateManager';
 import { FencedDivReference } from '../../../shared/types/fencedDivTypes';
 import { ProcessorConfig } from '../../../shared/types/processorConfig';
 import { processInlineTextNodes } from '../../pipeline/inline/textReplacementEngine';
-import { FencedDivReferenceInlineProcessor } from '../../pipeline/inline/fencedDivReferenceInlineProcessor';
+import {
+    FencedDivReferenceInlineProcessor,
+    showFencedDivReference
+} from '../../pipeline/inline/fencedDivReferenceInlineProcessor';
 import { ReadingModeContext } from '../../pipeline/types';
+import { isInEmbed } from '../../utils/sectionContent';
 import { getFencedDivCssClasses } from '../../../live-preview/pipeline/structural/fencedDiv/parser';
 import {
     createFencedDivReference,
@@ -95,6 +99,34 @@ export function hydrateRenderedFencedDivLabels(
         labels.set(label, reference);
         ensureFencedDivTitleElement(block, reference);
     }
+}
+
+/** Show the current title of a div, whose number can change with other divs. */
+export function updateFencedDivTitle(block: HTMLElement, { blockTitleText }: FencedDivReference): void {
+    const title = block.querySelector<HTMLElement>(`:scope > .${CSS_CLASSES.FENCED_DIV_TITLE}`);
+    if (title && title.textContent !== blockTitleText) {
+        title.textContent = blockTitleText;
+    }
+}
+
+/** Show the current titles of the divs which an element refers to, or the source of references. */
+export function updateFencedDivReferences(
+    element: HTMLElement,
+    labels: ReadonlyMap<string, FencedDivReference>
+): void {
+    element.querySelectorAll<HTMLElement>(`.${CSS_CLASSES.FENCED_DIV_REFERENCE}`).forEach(span => {
+        // An embedded note has its own labels.
+        if (isInEmbed(span, element)) {
+            return;
+        }
+        const label = span.dataset.pandocDivRef;
+        const reference = label ? labels.get(label) : undefined;
+        if (reference) {
+            showFencedDivReference(span, reference);
+        } else {
+            span.replaceWith(`@${label ?? ''}`);
+        }
+    });
 }
 
 export function processHydratedFencedDivReferences(

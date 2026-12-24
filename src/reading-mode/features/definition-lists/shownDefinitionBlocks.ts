@@ -1,4 +1,6 @@
 import type { FoundSections, PreviewSections } from '../../utils/previewSections';
+
+import { getSectionContent, querySectionContent } from '../../utils/sectionContent';
 import { emptySection, getListOfSection, restoreSection } from './emptiedSections';
 import type { PandocDefinitionListBlock } from './sourceParser';
 
@@ -35,9 +37,9 @@ export function selectShownBlocks(
     preview: PreviewSections,
     usedCandidates: Set<HTMLElement>
 ): PandocDefinitionListBlock[] {
-    const claim = (element: HTMLElement): void => {
-        usedCandidates.add(element);
-        element.querySelectorAll<HTMLElement>('.el-p, p, li, dl')
+    const claim = (section: HTMLElement): void => {
+        usedCandidates.add(section);
+        querySectionContent(section, '.el-p, p, li, dl')
             .forEach(candidate => usedCandidates.add(candidate));
     };
     const positions = blocks.map(block =>
@@ -94,7 +96,8 @@ function findPosition(
     const { sections, elements } = preview.find(startLine, endLine);
     elements.forEach(element => restoreOutdatedLists(element, knownKeys, preview));
     const list = sections.length > 1 ? findListOfBlock(sections, block, preview) : null;
-    const replaced = list ? elements.filter(element => !element.contains(list) &&
+    const listSection = list && preview.getSection(list);
+    const replaced = list ? elements.filter(element => element !== listSection &&
         preview.isWithin(element, startLine, endLine)) : [];
     return { sections, elements, list, replaced };
 }
@@ -107,8 +110,7 @@ function findListOfBlock(
 ): HTMLElement | null {
     const isOfBlock = (list: HTMLElement): boolean =>
         insertedLists.get(list)?.blockKey === getBlockKey(block);
-    return sections.flatMap(section =>
-        Array.from(section.querySelectorAll('dl'))).find(isOfBlock) ??
+    return sections.flatMap(section => querySectionContent(section, 'dl')).find(isOfBlock) ??
         sections.flatMap(section => getListOfSection(section) ?? [])
             .find(list => isOfBlock(list) && preview.getSection(list) !== null) ?? null;
 }
@@ -126,7 +128,7 @@ export function findSourceSections(
     const sections = preview.find(startLine, endLine).sections
         .filter(section => !section.matches('.el-section'));
     const isSource = (section: HTMLElement): boolean => section.parentElement !== null &&
-        preview.isWithin(section, startLine, endLine) && section.hasChildNodes();
+        preview.isWithin(section, startLine, endLine) && getSectionContent(section).length > 0;
     // The first section has a term. The others can also be blocks in a definition.
     return termContainerDepth === 0 && sections[0]?.matches('.el-p') && sections.every(isSource) &&
         !findListOfBlock(sections, block, preview) ? sections : [];
@@ -138,7 +140,7 @@ function restoreOutdatedLists(
     knownKeys: ReadonlySet<string>,
     preview: PreviewSections
 ): void {
-    section.querySelectorAll('dl').forEach(list => {
+    querySectionContent(section, 'dl').forEach(list => {
         const inserted = insertedLists.get(list);
         if (inserted?.original.length && !knownKeys.has(inserted.blockKey)) {
             list.replaceWith(...inserted.original);

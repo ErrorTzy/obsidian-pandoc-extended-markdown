@@ -159,7 +159,8 @@ export function comparableWords(text: string): string {
     return (removeStyleDelimiters(text).normalize('NFC').match(/[\p{L}\p{N}_]+/gu) ?? []).join('\n');
 }
 
-function splitListPrefix(block: Element, list: Element, lastItem: Element): Element {
+/** Split a list after an item. Returns the first part, and leaves the items after it in place. */
+export function splitListPrefix(block: Element, list: Element, lastItem: Element): Element {
     if (!lastItem.nextElementSibling) {
         return block;
     }

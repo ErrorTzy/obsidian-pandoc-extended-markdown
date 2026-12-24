@@ -2,6 +2,8 @@ import { CSS_CLASSES } from '../../../core/constants';
 
 import type { PreviewSections } from '../../utils/previewSections';
 
+import { getSectionContent, replaceSectionContent } from '../../utils/sectionContent';
+
 interface EmptiedSection {
     content: Node[];
     /** The list which shows the content now. */
@@ -19,16 +21,17 @@ export function emptySection(
     list: HTMLElement,
     preview: PreviewSections
 ): void {
-    if (section.hasChildNodes()) {
-        emptiedSections.set(section, { content: Array.from(section.childNodes), list });
-        section.replaceChildren();
+    const content = getSectionContent(section);
+    if (content.length > 0) {
+        emptiedSections.set(section, { content, list });
+        replaceSectionContent(section, []);
         preview.markChanged(section);
     }
 }
 
 /** Get the list which shows the content of an emptied section. */
 export function getListOfSection(section: HTMLElement): HTMLElement | null {
-    return section.hasChildNodes() ? null : emptiedSections.get(section)?.list ?? null;
+    return getSectionContent(section).length > 0 ? null : emptiedSections.get(section)?.list ?? null;
 }
 
 /**
@@ -60,8 +63,8 @@ export function markLastList(preview: PreviewSections): void {
 export function restoreSection(section: HTMLElement, preview: PreviewSections): void {
     const emptied = emptiedSections.get(section);
     emptiedSections.delete(section);
-    if (emptied && !section.hasChildNodes()) {
-        section.replaceChildren(...emptied.content);
+    if (emptied && getSectionContent(section).length === 0) {
+        replaceSectionContent(section, emptied.content);
         preview.markChanged(section);
     }
 }

@@ -1,10 +1,7 @@
 import { pluginStateManager } from '../../core/state/pluginStateManager';
-import type { FencedDivReference } from '../../shared/types/fencedDivTypes';
 
-import { extractFencedDivs } from '../../shared/extractors/fencedDivExtractor';
-
+import { readSourceDivs, updateFencedDivLabels } from '../features/fenced-divs/sourceDivs';
 import { getDocumentLines } from '../utils/documentAnalysis';
-import { createDocumentCache } from '../utils/documentCache';
 import { ReadingModePipeline } from './ReadingModePipeline';
 import { createInlineProcessors } from './inline/createInlineProcessors';
 import { CustomLabelListProcessor } from './processors/customLabelListProcessor';
@@ -44,7 +41,9 @@ export function createReadingModeContext(
         (section ? postProcessorContext.getSectionInfo?.(section) : null) ??
         null;
     const counters = pluginStateManager.getDocumentCounters(sourcePath);
-    hydrateFencedDivLabelsFromSource(sectionInfo?.text || '', config, counters.fencedDivLabels);
+    if (sectionInfo?.text) {
+        updateFencedDivLabels(counters.fencedDivLabels, readSourceDivs(sectionInfo.text, config));
+    }
 
     return {
         element,
@@ -64,64 +63,4 @@ export function createReadingModeContext(
                 pluginStateManager.getLabeledExampleContent(sourcePath, label)
         }
     };
-}
-
-type FencedDivLabels = ReadingModeContext['counters']['fencedDivLabels'];
-
-const getFencedDivs = createDocumentCache(extractFencedDivs);
-
-/** The divs whose labels were added last, with one of the references for them. */
-const hydratedDivs = new WeakMap<FencedDivLabels, {
-    items: ReturnType<typeof getFencedDivs>;
-    reference: FencedDivReference;
-}>();
-
-function hydrateFencedDivLabelsFromSource(
-    source: string,
-    config: ReadingModeContext['config'],
-    labels: FencedDivLabels
-): void {
-    if (!source || config.enableFencedDivs === false || config.enableFencedDivExtras === false) {
-        return;
-    }
-
-    const items = getFencedDivs(source, config);
-    const hydrated = hydratedDivs.get(labels);
-    // Labels are only removed all at once, so the others are still there too.
-    if (hydrated?.items === items &&
-        labels.get(hydrated.reference.label) === hydrated.reference) {
-        return;
-    }
-
-    for (const item of items) {
-        if (!item.label || labels.has(item.label)) {
-            continue;
-        }
-
-        labels.set(item.label, {
-            label: item.label,
-            title: item.title,
-            titleTemplate: item.title,
-            displayName: item.referenceText,
-            typeLabel: item.typeLabel,
-            typeKey: item.typeKey,
-            number: item.number,
-            numberParts: item.numberParts,
-            numberingEnabled: item.numberingEnabled,
-            referenceText: item.referenceText,
-            blockTitleText: item.blockTitleText,
-            lineNumber: item.lineNumber + 1,
-            classes: item.classes,
-            // Joining the lines of nested divs takes long, and few contents are shown.
-            get content() {
-                return item.content;
-            }
-        });
-    }
-
-    const label = items.find(item => item.label)?.label;
-    const reference = label === undefined ? undefined : labels.get(label);
-    if (reference) {
-        hydratedDivs.set(labels, { items, reference });
-    }
 }

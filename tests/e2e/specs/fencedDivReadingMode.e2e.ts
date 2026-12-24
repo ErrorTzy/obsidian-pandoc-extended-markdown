@@ -152,6 +152,7 @@ describe('Fenced div reading mode', () => {
         const content = [
             '::: {.outer #outer}',
             'Outer opening content.',
+            '',
             '::: {.inner #inner}',
             'Nested content.',
             ':::',
@@ -199,6 +200,33 @@ describe('Fenced div reading mode', () => {
         expect(state.rawText).not.toContain('@inner');
         expect(state.rawText).not.toContain('@warn');
 
+        await deleteFileIfExists(filePath);
+    });
+
+    it('follows edits, although Obsidian only renders the changed sections', async () => {
+        const filePath = 'fenced-div-reading-mode-edit-e2e.md';
+        const original = ['before', '::: note', '# Heading', 'inside 1', '- a\n- b', ':::', 'after'].join('\n\n');
+        const changed = original.replace('inside', 'changed');
+        const edits: [text: string, blockTexts: string[]][] = [
+            [changed, ['NoteHeadingchanged 1ab']],
+            [changed.replace('::: note', '::: tip'), ['TipHeadingchanged 1ab']],
+            [changed.replace('::: note\n\n', '').replace(':::\n\n', ''), []],
+            [original, ['NoteHeadinginside 1ab']]
+        ];
+        await createOrReplaceFile(filePath, original);
+        await openFileInActiveLeaf(filePath);
+        await ensureReadingMode();
+
+        for (const [text, blockTexts] of edits) {
+            await editActiveFile(text);
+            await ensureReadingMode();
+            const state = await getReadingModeFencedDivState();
+            expect(state.blockTexts.map(blockText => blockText.replace(/\s*\n\s*/g, ''))).toEqual(blockTexts);
+            expect(state.rawText).not.toContain(':::');
+            for (const word of ['before', 'Heading', '1', 'b', 'after']) {
+                expect(state.rawText).toContain(word);
+            }
+        }
         await deleteFileIfExists(filePath);
     });
 
@@ -635,6 +663,18 @@ async function openFileInActiveLeaf(path: string): Promise<void> {
             await app.workspace.getLeaf().openFile(file);
         }
     }, path);
+}
+
+/** Replace the text of the open note in its editor. */
+async function editActiveFile(text: string): Promise<void> {
+    await browser.execute(async (newText: string) => {
+        // @ts-ignore
+        const leaf = app.workspace.getLeaf();
+        const viewState = leaf.getViewState();
+        await leaf.setViewState({ ...viewState, state: { ...viewState.state, mode: 'source' } });
+        // @ts-ignore
+        leaf.view.editor.setValue(newText);
+    }, text);
 }
 
 async function ensureReadingMode(): Promise<void> {
