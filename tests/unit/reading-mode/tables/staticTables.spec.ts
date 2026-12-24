@@ -3,6 +3,7 @@ import { App, MarkdownPostProcessorContext, MarkdownRenderer, resolveSubpath } f
 import { processReadingMode } from '../../../../src/reading-mode/processor';
 import { createProcessorConfig } from '../../../../src/shared/types/processorConfig';
 import { normalizeSettings } from '../../../../src/shared/types/settingsTypes';
+import { createSections, renderMarkdown } from '../fakeMarkdown';
 import { createApp, parseHtml } from './fakePreview';
 
 const TABLE = 'A    B\n---  ---\n1    2';
@@ -130,6 +131,16 @@ describe('tables in embeds and printed notes', () => {
         expect(second.innerHTML).toBe('*only*');
         expect(element.querySelector('pre')).toBeNull();
     });
+
+    it.each(['a\nb\n:   x', 'a\nb\n:   x\n\nTerm\n:   y'])(
+        'leaves text alone which Pandoc does not take for a definition: %j', async source => {
+            renderMock.mockImplementation(renderMarkdown);
+            const element = await process(
+                createSections(source).map(([html]) => `<div>${html}</div>`).join(''), 'print', source);
+
+            expect(element.querySelector('p')?.innerHTML).toBe('a<br>\nb<br>\n:   x');
+            expect(element.querySelectorAll('dl')).toHaveLength(source.includes('Term') ? 1 : 0);
+        });
 
     it('does not guess which part of a note is shown elsewhere', async () => {
         const html = '<p>A B</p><hr><p>1 2</p>';

@@ -30,11 +30,12 @@ export function mayContainStaticTables({ element }: ReadingModeContext): boolean
  * of its blocks. The whole note is rendered again from its file.
  */
 export async function processStaticDocument(
-    context: ReadingModeContext,
+    unreadContext: ReadingModeContext,
     runPipeline: SectionProcessor
 ): Promise<void> {
+    const text = unreadContext.shownSource ?? await readShownSource(unreadContext);
+    const context = { ...unreadContext, shownSource: text };
     const { element, postProcessorContext } = context;
-    const text = context.shownSource ?? await readShownSource(context);
     const source = text === undefined ? null : getStaticSource(text, context.config);
     if (!source || (source.blocks.length === 0 && source.notes.length === 0)) {
         runPipeline(context);

@@ -649,7 +649,8 @@ change of the preview, and Obsidian adds a long note in a hundred parts or more:
   the list processor on a definition, before its line breaks become spaces.
 - `DefinitionNotes` puts the footnote references which Obsidian has rendered into the list.
 - An embedded or printed note without sections has all of its lists rendered from its source by
-  `staticTables`, since Obsidian takes the blocks in a definition for code.
+  `staticTables`, since Obsidian takes the blocks in a definition for code. No other lines of it
+  are definitions, even if they look like some.
 - Lists in quotes, list items, and footnotes are blocks of their section, see
   [Tables](#tables-reading-modefeaturestables). `getSectionBlockSets()` leaves them out.
 - A definition has the lines from the content column of its marker on (`: a` has those with two
