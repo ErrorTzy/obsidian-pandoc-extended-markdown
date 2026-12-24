@@ -20,7 +20,16 @@ const LINE_ATTRIBUTE = 'data-line';
 const ITEM_START = /[\s>]*(?:(?:([-+*])|\d+[.)])(?=\s|$)|\[\^[^\s\]]+\]:)/y;
 const UNORDERED_ITEM = /^ {0,3}([-+*])(?=\s|$)/;
 /** Content which is not rendered where its source is, or has been marked before. */
-const SEPARATE_CONTENT = '.footnotes, table, dl';
+const FOOTNOTES = '.footnotes';
+const FOOTNOTE = `${FOOTNOTES} > ol > li`;
+const SEPARATE_CONTENT = `${FOOTNOTES}, table, dl`;
+const BLOCK = /^(?:UL|OL|DL|PRE|TABLE|BLOCKQUOTE|DIV)$/;
+
+/** The marker of an unordered item, and the text on its line. */
+interface SourceItem {
+    marker: string;
+    text: string;
+}
 
 /** Find list items, except those of embedded notes, which have their own lines. */
 function getListItems(element: HTMLElement): HTMLElement[] {
@@ -89,8 +98,8 @@ export function applyMarkersOfLines(
 }
 
 /**
- * Style the items of Markdown which was rendered on its own. They have no lines, so that this
- * only works if the source has as many items, and all of them are left as they are otherwise.
+ * Style the items of Markdown which was rendered on its own. They have no lines, so that they are
+ * told apart by their order and text.
  */
 export function applyMarkersOfSource(
     element: HTMLElement,
@@ -98,30 +107,127 @@ export function applyMarkersOfSource(
     settings: TableSettings
 ): void {
     const items = getListItems(element).filter(isUnordered);
-    const ownItems = items.filter(item => {
-        const separate = item.closest(SEPARATE_CONTENT);
-        return !separate || !element.contains(separate);
-    });
-    if (ownItems.length === 0) {
+    const isIn = (item: HTMLElement, selector: string): boolean => {
+        const container = item.closest(selector);
+        return container !== null && element.contains(container);
+    };
+    const ownItems = items.filter(item => !isIn(item, SEPARATE_CONTENT));
+    const noteItems = items.filter(item => isIn(item, FOOTNOTES) && !isIn(item, 'table, dl'));
+    if (ownItems.length === 0 && noteItems.length === 0) {
         return;
     }
-    const markers = readMarkers(source, settings);
-    if (markers.length === ownItems.length) {
-        ownItems.forEach((item, index) => showMarker(item, markers[index]));
-    }
+    const { body, notes } = readSourceItems(source, settings);
+    showMarkers(ownItems, findMarkers(ownItems, body));
+    element.querySelectorAll(FOOTNOTE).forEach(note => {
+        const shown = noteItems.filter(item => note.contains(item));
+        // Notes are in the order of their references, which are not known here.
+        const index = notes.findIndex(candidate => isShownBy(candidate, shown));
+        if (shown.length > 0 && index >= 0) {
+            showMarkers(shown, notes.splice(index, 1)[0].map(({ marker }) => marker));
+        }
+    });
 }
 
-function readMarkers(source: readonly string[], settings: TableSettings): string[] {
-    const markers: string[] = [];
+function showMarkers(items: readonly HTMLElement[], markers: readonly (string | undefined)[]): void {
+    items.forEach((item, index) => {
+        if (markers[index]) {
+            showMarker(item, markers[index]);
+        }
+    });
+}
+
+function isShownBy(source: readonly SourceItem[], items: readonly HTMLElement[]): boolean {
+    return source.length === items.length && source.every(({ text }, index) =>
+        containsInOrder(getWords(text), getWords(getFirstLine(items[index]))));
+}
+
+/** Read the items of a source, and those in each of its footnotes. */
+function readSourceItems(
+    source: readonly string[],
+    settings: TableSettings
+): { body: SourceItem[]; notes: SourceItem[][] } {
+    const body: SourceItem[] = [];
+    const notes = new Map<number, SourceItem[]>();
     // Obsidian, which rendered the source, always accepts lists without a blank line before them.
     const options = createTableOptions({ ...settings, enableListsWithoutPrecedingBlankline: true });
     walkPandocBlocks(createDocumentLines(source), options, {
         onListItem: ({ texts, note, inDefinition }, start) => {
-            const marker = texts[start].match(UNORDERED_ITEM)?.[1];
-            if (marker && !note && !inDefinition) {
-                markers.push(marker);
+            const match = texts[start].match(UNORDERED_ITEM);
+            if (!match || inDefinition) {
+                return;
+            }
+            const items = note ? notes.get(note.line) ?? [] : body;
+            items.push({ marker: match[1], text: texts[start].slice(match[0].length) });
+            if (note) {
+                notes.set(note.line, items);
             }
         }
     });
-    return markers;
+    return { body, notes: Array.from(notes.values()) };
+}
+
+/**
+ * Find the markers of items. The source can have more of them, which are in a comment, or are
+ * rendered later.
+ */
+function findMarkers(items: readonly HTMLElement[], source: readonly SourceItem[]): (string | undefined)[] {
+    if (items.length === source.length) {
+        return source.map(({ marker }) => marker);
+    }
+    const sourceWords = source.map(({ text }) => getWords(text));
+    const indexes: (number | null)[] = [];
+    let next = 0;
+    for (const item of items) {
+        const words = getWords(getFirstLine(item));
+        let index = words.length === 0 ? source.length : next;
+        while (index < source.length && !containsInOrder(sourceWords[index], words)) {
+            index++;
+        }
+        const isFound = index < source.length;
+        indexes.push(isFound ? index : null);
+        next = isFound ? index + 1 : next;
+    }
+    fillGaps(indexes, source.length);
+    return indexes.map(index => index === null ? undefined : source[index].marker);
+}
+
+/** Find the items whose text is not that of their source, if no other ones are at their place. */
+function fillGaps(indexes: (number | null)[], sourceLength: number): void {
+    for (let start = 0; start < indexes.length; start++) {
+        if (indexes[start] !== null) {
+            continue;
+        }
+        let end = start;
+        while (end < indexes.length && indexes[end] === null) {
+            end++;
+        }
+        const first = start === 0 ? 0 : (indexes[start - 1] as number) + 1;
+        if ((indexes[end] ?? sourceLength) - first === end - start) {
+            for (let index = start; index < end; index++) {
+                indexes[index] = first + index - start;
+            }
+        }
+        start = end;
+    }
+}
+
+/** Get the first line of an item, but not that of a block in it. */
+function getFirstLine(item: HTMLElement): string {
+    const nodes = Array.from(item.childNodes);
+    const end = nodes.findIndex(node => BLOCK.test(node.nodeName));
+    const text = nodes.slice(0, end < 0 ? nodes.length : end).map(({ textContent }) => textContent).join('');
+    return text.trim().split('\n', 1)[0];
+}
+
+function getWords(text: string): string[] {
+    return text.match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+/** Whether some words are in others, which can also have those of links and attributes. */
+function containsInOrder(words: readonly string[], shown: readonly string[]): boolean {
+    let count = 0;
+    for (const word of words) {
+        count += word === shown[count] ? 1 : 0;
+    }
+    return count === shown.length;
 }

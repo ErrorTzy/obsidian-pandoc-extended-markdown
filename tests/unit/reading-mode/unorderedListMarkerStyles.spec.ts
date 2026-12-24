@@ -145,10 +145,22 @@ describe('unordered list marker reading mode styles', () => {
         expect(markSection('- a\n\n* b', list(item(0, `b${embed}`)), 2)).toBe('*b ?x');
     });
 
-    it('leaves items without lines alone unless all of them are known', () => {
-        const html = '<ul><li>a</li><li>b</li></ul>';
-        expect(markSection('+ a\n* b', html, 0)).toBe('+a *b');
-        expect(markSection('+ a\n* b\n- c', html, 0)).toBe('?a ?b');
+    it.each([
+        ['all of them', '+ a\n* b', '<li>a</li><li>b</li>', '+a *b'],
+        ['those outside of a comment', '+ a\n\n%%\n- x\n%%\n\n* b\n- c', '<li>a</li><li>b</li><li>c</li>', '+a *b -c'],
+        ['those with links and other markup', '%% - x %%\n\n%%\n- x\n%%\n\n+ [a](b.c) **d**\n* e',
+            '<li><a>a</a> <strong>d</strong></li><li>e</li>', '+a *e'],
+        ['one with another text between them', '%%\n- x\n%%\n\n- a\n+ $b$\n* c', '<li>a</li><li>?</li><li>c</li>', '-a +? *c'],
+        ['none with another text at the end', '%%\n- x\n%%\n\n+ a\n* $b$\n- $c$', '<li>a</li><li>?</li>', '+a ??']
+    ])('finds the items without lines in their source: %s', (_name, text, items, expected) => {
+        expect(markSection(text, `<ul>${items}</ul>`, 0)).toBe(expected);
+    });
+
+    it('finds the items without lines in footnotes, which are in the order of their references', () => {
+        const text = '- x[^a] y[^b]\n\n[^b]: + b\n\n    * c\n\n[^a]: * a\n\n[^c]: - d';
+        const note = (...items: string[]): string => `<li><ul><li>${items.join('</li></ul><ul><li>')}</li></ul></li>`;
+        expect(markSection(text, `<ul><li>x</li></ul><section class="footnotes"><ol>
+            ${note('a')}${note('b', 'c')}${note('other')}</ol></section>`, 0)).toBe('-x *a +b *c ?o');
     });
 });
 

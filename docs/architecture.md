@@ -882,7 +882,9 @@ and have the markers of that line in turn. `MarkerPreview` reads them again afte
 changing nothing but a marker leaves the HTML of a section as it is, which Obsidian then keeps.
 
 Printed notes, definitions, and table cells have no lines. `applyMarkersOfSource()` pairs their items with
-those of their source in order, and leaves all as they are if their numbers differ.
+those of their source in order. If the source has more of them, such as in a comment, items are found by
+the words of their first lines. Printed footnotes are found by their items, as they are in the order of
+their references.
 
 #### Example Numbers
 
