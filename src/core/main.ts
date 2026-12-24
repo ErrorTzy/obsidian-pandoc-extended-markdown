@@ -29,6 +29,7 @@ import { refreshTablePreviews } from '../reading-mode/features/tables/processor'
 import { refreshListMarkerPreviews } from '../reading-mode/features/unordered-lists/markerPreviews';
 import { processReadingMode } from '../reading-mode/processor';
 import { isInternalMarkdownFragment } from '../reading-mode/utils/fragmentRenderer';
+import { restoreScrollMethods } from '../reading-mode/utils/movedContentScroll';
 import { ExampleReferenceSuggest } from '../editor-extensions/suggestions/exampleReferenceSuggest';
 import { CustomLabelReferenceSuggest } from '../editor-extensions/suggestions/customLabelReferenceSuggest';
 import { FencedDivReferenceSuggest } from '../editor-extensions/suggestions/fencedDivReferenceSuggest';
@@ -276,6 +277,7 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
     onunload() {
         // Clear all states on unload
         pluginStateManager.clearAllStates();
+        restoreScrollMethods(this.app);
         
         // List panel views will auto-reinitialize when plugin reloads
         // Other cleanup is handled automatically by Obsidian

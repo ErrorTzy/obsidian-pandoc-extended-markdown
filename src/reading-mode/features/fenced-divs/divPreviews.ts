@@ -5,6 +5,7 @@ import type { ReadingModeContext } from '../../pipeline/types';
 import type { DivSection } from './shownDiv';
 import type { SourceDiv, SourceDivs } from './sourceDivs';
 
+import { followMovedContent } from '../../utils/movedContentScroll';
 import { refreshPreviews } from '../../utils/previewRefresh';
 import { PreviewSections, findPreviewRenderer } from '../../utils/previewSections';
 import { TimeBudget } from '../../utils/timeBudget';
@@ -100,6 +101,7 @@ class DivPreview {
             this.source = readSourceDivs(preview.text, this.context.config);
             if (this.source.divs.length > 0 || this.shownDivs.length > 0) {
                 this.showDivs(this.source, preview);
+                followMovedContent(findPreviewRenderer(this.context.app as App | undefined, this.container));
                 if (previousSource && previousSource !== this.source) {
                     this.updateReferences(this.source, preview);
                 }

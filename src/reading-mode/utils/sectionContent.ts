@@ -8,6 +8,8 @@ const LINE_ATTRIBUTE = 'data-line';
 /** Comments in front of the content of a section, which ends with the next one or their parent. */
 const markedSections = new WeakMap<Node, HTMLElement>();
 const markers = new WeakMap<HTMLElement, Comment>();
+/** The first of these comments for each section, of which each part can have one. */
+const firstMarkers = new WeakMap<HTMLElement, Comment>();
 /** Elements which have had such a comment. */
 const targets = new WeakSet<Element>();
 
@@ -48,6 +50,11 @@ export function getContentTarget(section: HTMLElement): HTMLElement | null {
     return getMarker(section)?.parentElement ?? null;
 }
 
+/** Get the first element of what another element shows of a section. */
+export function getMovedContentStart(section: HTMLElement): HTMLElement | null {
+    return (firstMarkers.get(section)?.nextElementSibling ?? null) as HTMLElement | null;
+}
+
 /** Show the content of a section at the end of another element. */
 export function moveSectionContent(section: HTMLElement, target: HTMLElement): void {
     const content = getSectionContent(section);
@@ -76,6 +83,9 @@ export function returnSectionContent(section: HTMLElement): void {
 export function markSection(section: HTMLElement, target: HTMLElement): Comment {
     const marker = document.createComment('');
     markedSections.set(marker, section);
+    if (!firstMarkers.get(section)?.parentNode) {
+        firstMarkers.set(section, marker);
+    }
     targets.add(target);
     target.append(marker);
     return marker;

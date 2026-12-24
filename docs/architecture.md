@@ -1013,6 +1013,7 @@ contains. `tests/unit/shared/textStyles/longDocuments.spec.ts` checks that this 
 | **documentAnalysis** | Lines, list blocks, definition lists, and footnotes of a document, for all of its sections | Block processors |
 | **previewSections** | Finds the renderer of a note in a tab, an embed, or a card of a canvas, reads the positions of all its sections at once, and has changed ones measured again | Tables, definition lists, fenced divs |
 | **sectionContent** | Moves the content of a section into another one, and finds, replaces, or returns it | Fenced divs, tables, definition lists |
+| **movedContentScroll** | Wraps the methods of a preview for scrolling, so that links to headings, search results, and switches of the mode find the lines whose section is empty | Fenced divs |
 | **previewRefresh** | Updates a feature in all previews of a note after edits for which Obsidian renders nothing | Tables, fenced divs |
 | **timeBudget** | Limits the time for work which is repeated after each change | Definition lists, fenced divs |
 | **internalFragment** | Marks elements which this plugin renders into, so that its own post-processor skips them | fragmentRenderer, tables |

@@ -77,6 +77,19 @@ export interface ExtendedPreviewRenderer {
     sections?: ExtendedPreviewSection[];
     /** Renders and measures what is missing, and then shows the sections near the visible part. */
     queueRender?: () => void;
+    /** Element which scrolls. */
+    previewEl?: HTMLElement;
+    /** Scrolls to a line, with its fraction. Returns false if some sections are not measured yet. */
+    applyScroll?: (line: number, options?: PreviewScrollOptions) => boolean;
+    /** Gets the line at the top of the visible part, or null if that is not known yet. */
+    getScroll?: () => number | null;
+    /** Marks an element for a moment. */
+    highlightEl?: (element: HTMLElement) => void;
+}
+
+export interface PreviewScrollOptions {
+    center?: boolean;
+    highlight?: boolean;
 }
 
 /**

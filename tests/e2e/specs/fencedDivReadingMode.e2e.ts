@@ -230,6 +230,46 @@ describe('Fenced div reading mode', () => {
         await deleteFileIfExists(filePath);
     });
 
+    it('finds headings in a long div, and keeps the position when the mode changes', async () => {
+        const result = await browser.executeAsync(async (done: (value: unknown) => void) => {
+            const { app } = window as any;
+            const pause = (duration = 400) => new Promise(resolve => setTimeout(resolve, duration));
+            const text = (part: number) => `Part ${part}. ${'Some words. '.repeat(20 + part)}`;
+            const parts = Array.from({ length: 40 }, (_, part) => `## Heading ${part}\n\n${text(part)}`).join('\n\n');
+            const file = await app.vault.create('fenced-div-scroll.md',
+                `Before\n\n::: note\n\n${parts}\n\n:::\n\n${Array.from({ length: 20 }, (_, part) => text(part)).join('\n\n')}`);
+            const leaf = app.workspace.getLeaf();
+            await leaf.openFile(file, { state: { mode: 'preview' } });
+            await pause(800);
+            const { view } = leaf;
+            const { previewEl } = view.previewMode.renderer;
+            const getDistance = (): number => {
+                const heading = previewEl.querySelector('h2[data-heading="Heading 20"]');
+                return heading
+                    ? Math.abs(heading.getBoundingClientRect().top - previewEl.getBoundingClientRect().top)
+                    : Infinity;
+            };
+            await app.workspace.openLinkText('fenced-div-scroll#Heading 20', '');
+            await pause();
+            const afterLink = getDistance();
+            const flashing = previewEl.querySelector('.is-flashing')?.textContent;
+            // The user scrolls, which Obsidian remembers for the other mode.
+            previewEl.scrollTop += 1;
+            await pause();
+            app.commands.executeCommandById('markdown:toggle-preview');
+            await pause();
+            const editorLine = Math.floor(view.editMode.getScroll());
+            view.editMode.cm.scrollDOM.scrollTop += 1;
+            await pause();
+            previewEl.scrollTop = 0;
+            app.commands.executeCommandById('markdown:toggle-preview');
+            await pause();
+            done({ afterLink: afterLink < 5, flashing, editorLine, afterSwitch: getDistance() < 10 });
+        });
+
+        expect(result).toEqual({ afterLink: true, flashing: 'Heading 20', editorLine: 84, afterSwitch: true });
+    });
+
     it('ends the open divs of an embedded note with it', async () => {
         const innerPath = 'fenced-div-reading-mode-inner-e2e.md';
         const outerPath = 'fenced-div-reading-mode-outer-e2e.md';
