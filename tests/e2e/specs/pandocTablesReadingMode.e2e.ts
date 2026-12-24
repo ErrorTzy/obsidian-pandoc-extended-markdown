@@ -226,4 +226,28 @@ describe('Pandoc tables in Reading mode', () => {
             embedded: 2
         });
     });
+
+    it('scroll on their own if they are wide', async () => {
+        const cells = (text: string): string => `| ${Array(30).fill(text).join(' | ')} |`;
+        const table = `${cells('a_long_header')}\n${cells('---')}\n${cells('a_long_cell')}`;
+        const text = [
+            '::: note', 'text', '', table, ':::', '',
+            'Term', '', `:   text`, '', indent(table, 4), '', 'End'
+        ].join('\n');
+        const result = await browser.executeAsync(async (source: string, done: (value: unknown) => void) => {
+            const { app } = window as any;
+            const file = await app.vault.create('tables-wide.md', source);
+            const leaf = app.workspace.getLeaf();
+            await leaf.openFile(file, { state: { mode: 'preview' } });
+            await new Promise(resolve => setTimeout(resolve, 700));
+            const { previewEl } = leaf.view.previewMode.renderer;
+            const scrolls = (element: Element) => element.scrollWidth > element.clientWidth;
+            done({
+                note: scrolls(previewEl),
+                tables: Array.from(previewEl.querySelectorAll('.pem-fenced-div-content, dl'), scrolls as any)
+            });
+        }, text);
+
+        expect(result).toEqual({ note: false, tables: [true, true] });
+    });
 });

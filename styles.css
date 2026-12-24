@@ -2739,6 +2739,12 @@ button.pem-panel-identity-token {
     overflow-x: auto;
 }
 
+/* Obsidian only lets the tables scroll which have their own section, or are in a callout. */
+.pem-fenced-div-content:has(> table),
+.markdown-rendered .pem-definition-list:has(> dd > table) {
+    overflow-x: auto;
+}
+
 /* A row without any text is as high as a line, so that its cells can be clicked. */
 .pem-table-widget :is(th, td):empty::before {
     content: "\200b";
