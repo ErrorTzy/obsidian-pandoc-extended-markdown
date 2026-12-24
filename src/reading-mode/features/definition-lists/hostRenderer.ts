@@ -3,6 +3,7 @@ import { MarkdownRenderChild, MarkdownRenderer } from 'obsidian';
 import { ReadingModeContext } from '../../pipeline/types';
 import { renderMarkdownFragment } from '../../utils/fragmentRenderer';
 import { FragmentTables, prepareFragmentTables } from '../tables/fragmentTables';
+import { processFragmentMarkers } from '../unordered-lists/markerPreviews';
 
 import { PandocDefinitionListBlock } from './sourceParser';
 import { renderPandocDefinitionListBlock } from './sourceRenderer';
@@ -122,6 +123,7 @@ async function renderInlineFragment(
 
     const target = document.createElement('div');
     await renderMarkdownFragment(fragment.source, target, context, child);
+    processFragmentMarkers(target, fragment.source, context.config);
     const renderedNodes = fragment.extractListItem
         ? getRenderedListItemNodes(target, fragment.unwrapSingleParagraph)
         : getRenderedFragmentNodes(target, fragment.unwrapSingleParagraph);

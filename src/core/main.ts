@@ -26,6 +26,7 @@ import { styleEditorContent } from '../live-preview/textStyles/renderedContent';
 import { refreshExamplePreviews } from '../reading-mode/features/example-lists/examplePreviews';
 import { refreshFencedDivPreviews } from '../reading-mode/features/fenced-divs/divPreviews';
 import { refreshTablePreviews } from '../reading-mode/features/tables/processor';
+import { refreshListMarkerPreviews } from '../reading-mode/features/unordered-lists/markerPreviews';
 import { processReadingMode } from '../reading-mode/processor';
 import { isInternalMarkdownFragment } from '../reading-mode/utils/fragmentRenderer';
 import { ExampleReferenceSuggest } from '../editor-extensions/suggestions/exampleReferenceSuggest';
@@ -144,9 +145,14 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
             refreshTablePreviews(this.app, changedFile);
             refreshFencedDivPreviews(this.app, changedFile);
             refreshExamplePreviews(this.app, changedFile);
+            // Items in fenced divs have the lines which those give them.
+            refreshListMarkerPreviews(this.app, changedFile);
         };
         this.registerEvent(this.app.workspace.on('layout-change', () => refreshPreviews()));
-        this.registerEvent(this.app.metadataCache.on('changed', file => refreshPreviews(file)));
+        // Embedded notes get their new text from the same event, but after this plugin.
+        this.registerEvent(this.app.metadataCache.on('changed', file => {
+            window.setTimeout(() => refreshPreviews(file));
+        }));
     }
 
     private setupModeChangeDetection(): void {

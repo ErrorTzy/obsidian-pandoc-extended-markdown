@@ -670,7 +670,7 @@ Pipeline processors should orchestrate work only. Feature-specific parsing, rend
 | **tables/** | Shows Pandoc tables in place of the sections which Obsidian made of their lines, see [Tables](#tables-reading-modefeaturestables) |
 | **super-sub/** | Provides the legacy whole-element superscript/subscript processor used by focused tests and compatibility paths |
 | **text-styles/** | Shows underlined text and small caps in place of their brackets, see [Text Styles](#text-styles-reading-modefeaturestext-styles) |
-| **unordered-lists/** | Maps source unordered-list markers to rendered reading-mode list item classes |
+| **unordered-lists/** | Styles unordered list items by their source markers, see [List Markers](#list-markers) |
 
 Definition-list file names describe their data flow:
 
@@ -846,6 +846,17 @@ listAutocompletion/
 | **definitionListExtractor** | DefinitionListItem[] | Definition panel |
 | **fencedDivExtractor** | FencedDivPanelItem[] | Fenced div panel, scanner context |
 | **footnoteExtractor** | FootnotePanelItem[] | Footnote panel, cursor positioning |
+
+#### List Markers
+
+Obsidian tells the line of each list item relative to the one of its section (`data-line`), also in
+quotes, callouts, and footnotes. `applyMarkersOfLines()` reads the marker from that line, and does not
+count markers, as the source can have others in code. Items which start on the same line are nested,
+and have the markers of that line in turn. `MarkerPreview` reads them again after an edit, as
+changing nothing but a marker leaves the HTML of a section as it is, which Obsidian then keeps.
+
+Printed notes, definitions, and table cells have no lines. `applyMarkersOfSource()` pairs their items with
+those of their source in order, and leaves all as they are if their numbers differ.
 
 #### Example Numbers
 

@@ -33,7 +33,7 @@ export function processReadingMode(
         processWithTables(withShownSource(readingContext, shownSource), runPipeline));
 }
 
-/** Whether an element has syntax whose rendered text can also be that of other source. */
+/** Whether an element has syntax which cannot be told from what Obsidian rendered. */
 function needsShownSource(context: ReadingModeContext): boolean {
     if (context.sectionInfo || !isShownFromFile(context)) {
         return false;
@@ -41,6 +41,7 @@ function needsShownSource(context: ReadingModeContext): boolean {
     const { config } = context;
     const text = context.element.textContent ?? '';
     return (config.enableExampleLists !== false && text.includes('(@')) ||
+        (config.enableUnorderedListMarkerStyles !== false && context.element.querySelector('ul') !== null) ||
         (getEnabledTextStyles(config).length > 0 && mayContainStyledAttributes(text));
 }
 

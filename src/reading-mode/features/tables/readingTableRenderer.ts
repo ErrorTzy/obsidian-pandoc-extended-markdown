@@ -17,6 +17,7 @@ import { createInternalFragmentTarget } from '../../utils/internalFragment';
 import { PandocDefinitionListBlock } from '../definition-lists/sourceParser';
 import { SourceNumbering, readDocumentExamples } from '../example-lists/exampleNumbering';
 import { styleContentOfSource } from '../text-styles/textStyles';
+import { processFragmentMarkers } from '../unordered-lists/markerPreviews';
 import { CellProcessor, createTableCellProcessor } from './cellProcessor';
 import { createPlaceholderSource, findPlaceholder } from './placeholderSource';
 
@@ -129,6 +130,7 @@ export class ReadingTableRenderer {
                 finishContent: (element, source) => {
                     this.notes.restore(element);
                     processCell(element);
+                    processFragmentMarkers(element, source, this.context.config);
                     styleContentOfSource(element, source, this.context.config);
                     this.markUnresolvedLinks(element);
                 }

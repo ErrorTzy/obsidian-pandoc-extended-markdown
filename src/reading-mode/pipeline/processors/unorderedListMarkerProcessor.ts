@@ -1,7 +1,4 @@
-import {
-    applyUnorderedListMarkerClasses,
-    clearUnorderedListMarkerClasses
-} from '../../features/unordered-lists/markerClasses';
+import { processListMarkers } from '../../features/unordered-lists/markerPreviews';
 import { BlockDomProcessor, ReadingModeContext } from '../types';
 
 export class UnorderedListMarkerProcessor implements BlockDomProcessor {
@@ -10,11 +7,6 @@ export class UnorderedListMarkerProcessor implements BlockDomProcessor {
     priority = 20;
 
     process(context: ReadingModeContext): void {
-        if (context.config.enableUnorderedListMarkerStyles !== false) {
-            applyUnorderedListMarkerClasses(context.element, context.postProcessorContext);
-            return;
-        }
-
-        clearUnorderedListMarkerClasses(context.element);
+        processListMarkers(context);
     }
 }
