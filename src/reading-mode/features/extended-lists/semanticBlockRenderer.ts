@@ -1,5 +1,6 @@
 import { CSS_CLASSES, getFancyListClass } from '../../../core/constants';
 import { pluginStateManager } from '../../../core/state/pluginStateManager';
+import { getExampleItem } from './exampleListMarker';
 import {
     ExampleListData,
     FancyListData,
@@ -16,6 +17,7 @@ import { resolveSourceDataLines } from './sourceDataLineResolver';
 import { appendExtendedListItemContent } from './taskListItem';
 
 import { ReadingModeContext } from '../../pipeline/types';
+import { numberExample } from '../example-lists/exampleItems';
 import { changeManyNodes } from '../../../shared/utils/documentChanges';
 import { getIndentColumns } from '../../../shared/utils/orderedListMarkers';
 import { ListBlockValidator } from '../../../shared/utils/listBlockValidator';
@@ -90,6 +92,7 @@ function makeRenderedDataLinesSectionRelative(
     }
 
     parsedLines.forEach(line => {
+        line.sourceLine = line.dataLine;
         if (line.dataLine !== undefined && line.dataLine >= sectionStart) {
             line.dataLine -= sectionStart;
         }
@@ -110,6 +113,9 @@ function applyPandocListValidation(
         if (isListLine(parsedLine) &&
             context.validationLines.length > 0 &&
             (parsedLine.dataLine === undefined || invalidListLines.has(parsedLine.dataLine))) {
+            parsedLine.type = 'plain';
+        }
+        if (parsedLine.type === 'example' && !context.examples.isExample(getExampleItem(parsedLine))) {
             parsedLine.type = 'plain';
         }
     });
@@ -260,19 +266,8 @@ function updateCountersForListItem(
         return;
     }
 
-    const data = parsedLine.metadata as ExampleListData;
-    const number = pluginStateManager.incrementExampleCounter(context.sourcePath);
     item.classList.add(CSS_CLASSES.EXAMPLE_ITEM);
-    item.setAttribute('data-example-number', String(number));
-
-    if (data.label) {
-        pluginStateManager.setLabeledExample(
-            context.sourcePath,
-            data.label,
-            number,
-            data.content?.trim()
-        );
-    }
+    numberExample(item, getExampleItem(parsedLine), context);
 }
 
 function isSemanticListSuffix(parsedLines: ParsedLine[], startIndex: number): boolean {

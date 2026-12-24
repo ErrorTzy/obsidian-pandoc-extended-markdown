@@ -1,5 +1,12 @@
 import { pluginStateManager } from '../../core/state/pluginStateManager';
 
+import { findFragmentExamples } from '../../shared/rendering/fragmentExamples';
+import {
+    RenderedNumbering,
+    SourceNumbering,
+    createExampleContext,
+    readDocumentExamples
+} from '../features/example-lists/exampleNumbering';
 import { readSourceDivs, updateFencedDivLabels } from '../features/fenced-divs/sourceDivs';
 import { getDocumentLines } from '../utils/documentAnalysis';
 import { ReadingModePipeline } from './ReadingModePipeline';
@@ -43,7 +50,15 @@ export function createReadingModeContext(
     const counters = pluginStateManager.getDocumentCounters(sourcePath);
     if (sectionInfo?.text) {
         updateFencedDivLabels(counters.fencedDivLabels, readSourceDivs(sectionInfo.text, config));
+        counters.examples = readDocumentExamples(sectionInfo.text, config);
     }
+    // The cells of a table in the editor are not in the source as they are rendered.
+    const fragment = findFragmentExamples(element);
+    const examples = fragment
+        ? new SourceNumbering(fragment)
+        : counters.examples
+            ? SourceNumbering.ofDocument(counters.examples)
+            : new RenderedNumbering(sourcePath);
 
     return {
         element,
@@ -55,12 +70,6 @@ export function createReadingModeContext(
         app,
         counters,
         validationLines: sectionInfo?.text ? getDocumentLines(sectionInfo.text) : [],
-        renderContext: {
-            strictLineBreaks: config.strictLineBreaks,
-            getExampleNumber: (label: string) =>
-                pluginStateManager.getLabeledExampleNumber(sourcePath, label),
-            getExampleContent: (label: string) =>
-                pluginStateManager.getLabeledExampleContent(sourcePath, label)
-        }
+        ...createExampleContext(examples, config)
     };
 }

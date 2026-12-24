@@ -4,7 +4,9 @@ import { ListPatterns } from '../../../shared/patterns';
 import { ProcessorConfig } from '../../../shared/types/processorConfig';
 import { findPandocDefinitionListBlocks } from '../../features/definition-lists/sourceParser';
 import { renderPandocDefinitionSource } from '../../features/definition-lists/sourceRenderer';
-import { ReadingModeParser, ExampleListData } from '../../features/extended-lists/lineParser';
+import { rememberExample } from '../../features/example-lists/exampleItems';
+import { getExampleItem } from '../../features/extended-lists/exampleListMarker';
+import { ReadingModeParser } from '../../features/extended-lists/lineParser';
 import { ReadingModeRenderer } from '../../features/extended-lists/lineRenderer';
 import {
     applySourceDefinitionBoundaries,
@@ -16,6 +18,7 @@ import {
 } from '../../features/extended-lists/sourceBackedCandidate';
 import { getDocumentListAnalysis } from '../../utils/documentAnalysis';
 import { findTextCandidates } from '../../utils/domUtils';
+import { isInEmbed } from '../../utils/sectionContent';
 import { BlockDomProcessor, ReadingModeContext } from '../types';
 import {
     tryRenderSemanticListParagraph
@@ -130,6 +133,10 @@ export class ExtendedListBlockProcessor implements BlockDomProcessor {
                     invalidListLines.has(parsedLine.dataLine))) {
                 parsedLine.type = 'plain';
             }
+            if (parsedLine.type === 'example' &&
+                !context.examples.isExample(getExampleItem(parsedLine))) {
+                parsedLine.type = 'plain';
+            }
         });
 
         const numberProvider = (type: string, index: number): number => {
@@ -140,19 +147,7 @@ export class ExtendedListBlockProcessor implements BlockDomProcessor {
             }
 
             if (type === 'example' && parsedLine.type === 'example') {
-                const metadata = parsedLine.metadata as ExampleListData;
-                const number = pluginStateManager.incrementExampleCounter(context.sourcePath);
-
-                if (metadata.label) {
-                    pluginStateManager.setLabeledExample(
-                        context.sourcePath,
-                        metadata.label,
-                        number,
-                        metadata.content?.trim()
-                    );
-                }
-
-                return number;
+                return context.examples.takeNumber(getExampleItem(parsedLine));
             }
 
             return 0;
@@ -163,6 +158,12 @@ export class ExtendedListBlockProcessor implements BlockDomProcessor {
             context.renderContext,
             numberProvider
         );
+
+        const examples = parsedLines.filter(({ type }) => type === 'example');
+        newElements
+            .flatMap(element => 'dataset' in element && element.dataset.exampleNumber ? [element] : [])
+            .forEach((element, index) =>
+                rememberExample(element, getExampleItem(examples[index]), context.sectionInfo));
 
         if (newElements.length > 0) {
             newElements.forEach(element => parent.insertBefore(element, node));
@@ -239,7 +240,10 @@ export class ExtendedListBlockProcessor implements BlockDomProcessor {
 }
 
 function getCandidateTextContainers(element: HTMLElement): Element[] {
-    const descendants = findTextCandidates(element, 'p, li');
+    // An embedded note is processed on its own, with its own examples.
+    const hasEmbeds = element.querySelector('.internal-embed') !== null;
+    const descendants = findTextCandidates(element, 'p, li')
+        .filter(candidate => !hasEmbeds || !isInEmbed(candidate, element));
     if (element.matches('p, li')) {
         return [element, ...descendants];
     }

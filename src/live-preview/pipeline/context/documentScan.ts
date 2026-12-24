@@ -11,20 +11,18 @@ import { PandocExtendedMarkdownSettings } from '../../../core/settings';
 import { ListPatterns } from '../../../shared/patterns';
 
 // Utils
-import { isCustomLabelListsEnabled } from '../../../shared/types/settingsTypes';
+import { isCustomLabelListsEnabled, isSyntaxFeatureEnabled } from '../../../shared/types/settingsTypes';
+import { DocumentExamples } from '../../../shared/utils/exampleNumbers';
 import { ListBlockValidator } from '../../../shared/utils/listBlockValidator';
 import { resolveOrderedListItems } from '../../../shared/utils/orderedListMarkers';
 import { PlaceholderContext } from '../../../shared/utils/placeholderProcessor';
+import { createTableOptions } from '../../../shared/utils/tableOptions';
 import { detectMarkdownCodeBlockRegions } from '../utils/codeDetection';
 
 // Internal modules
 import { CustomLabelScanResult, scanCustomLabels } from '../../scanners/customLabelScanner';
 import { scanFencedDivs } from '../../scanners/fencedDivScanner';
-import {
-    createExampleScanResult,
-    ExampleScanResult,
-    scanExampleLabelsFromDoc
-} from './exampleLabelScan';
+import { createExampleScanResult, ExampleScanResult } from './exampleLabelScan';
 
 /**
  * What the decorations of a document depend on besides its visible lines. The document is only
@@ -38,6 +36,7 @@ export class DocumentScan {
     readonly codeBlocks: CodeRegion[];
     /** One-based numbers of lines which are no list items although they look like them. */
     readonly invalidLines: Set<number>;
+    readonly documentExamples: DocumentExamples;
     readonly examples: ExampleScanResult;
     readonly fencedDivLabels: Map<string, FencedDivReference>;
     /** Whether something before a line can change how it is shown. */
@@ -58,9 +57,11 @@ export class DocumentScan {
             : [];
         this.invalidLines = new Set(Array.from(
             ListBlockValidator.validateListBlocks(this.lines, settings), index => index + 1));
-        this.examples = text.includes('(@')
-            ? scanExampleLabelsFromDoc(doc, settings, this.codeBlocks, this.lines, this.invalidLines)
-            : createExampleScanResult();
+        this.documentExamples = DocumentExamples.read(
+            isSyntaxFeatureEnabled(settings, 'enableExampleLists') ? text : '',
+            createTableOptions(settings)
+        );
+        this.examples = createExampleScanResult(this.documentExamples);
         this.fencedDivLabels = hasFencedDivs
             ? scanFencedDivs(doc, settings, this.codeBlocks)
             : new Map<string, FencedDivReference>();

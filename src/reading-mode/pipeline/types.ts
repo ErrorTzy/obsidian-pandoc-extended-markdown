@@ -4,6 +4,7 @@ import { ProcessorConfig } from '../../shared/types/processorConfig';
 import { DocumentCounters } from '../../shared/types/settingsTypes';
 import { SectionInfo } from '../../shared/types/obsidian-extended';
 
+import type { ExampleNumbering } from '../features/example-lists/exampleNumbering';
 import { RenderContext } from '../features/extended-lists/lineRenderer';
 
 export type ReadingModePhase = 'setup' | 'block' | 'inline' | 'cleanup';
@@ -19,6 +20,7 @@ export interface ReadingModeContext {
     shownSource?: string;
     config: ProcessorConfig;
     renderContext: RenderContext;
+    examples: ExampleNumbering;
     counters: DocumentCounters;
     app?: ObsidianAppLike;
     validationLines: string[];

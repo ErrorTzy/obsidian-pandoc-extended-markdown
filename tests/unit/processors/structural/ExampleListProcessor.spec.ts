@@ -33,7 +33,7 @@ describe('ExampleListProcessor', () => {
         },
         exampleLabels: new Map(),
         exampleContent: new Map(),
-        exampleLineNumbers: new Map(),
+        exampleLineNumbers: new Map([[1, 1], [2, 2], [3, 3]]),
         duplicateExampleLabels: new Map(),
         duplicateExampleContent: new Map(),
         customLabels: new Map(),

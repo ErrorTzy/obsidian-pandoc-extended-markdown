@@ -661,6 +661,7 @@ Pipeline processors should orchestrate work only. Feature-specific parsing, rend
 
 | Feature Folder | Purpose |
 |----------------|---------|
+| **example-lists/** | Numbers examples and their references, and updates them after edits, see [Example Numbers](#example-numbers) |
 | **extended-lists/** | Parses and renders hash, fancy, example, and parsed-line definition-list content |
 | **definition-lists/** | Owns source-backed Pandoc definition-list parsing, rendering, parsed-line adaptation, and DOM normalization |
 | **fenced-divs/** | Owns fenced-div scheduling, source-opening validation, DOM candidate splitting, block rendering, label hydration, and reference hydration |
@@ -840,11 +841,36 @@ listAutocompletion/
 
 | Extractor | Returns | Used By |
 |-----------|---------|---------|
-| **exampleListExtractor** | ExampleListItem[] | Panels, context building |
+| **exampleListExtractor** | ExampleListItem[] | Panels |
 | **customLabelExtractor** | CustomLabel[] | Panels, processing |
 | **definitionListExtractor** | DefinitionListItem[] | Definition panel |
 | **fencedDivExtractor** | FencedDivPanelItem[] | Fenced div panel, scanner context |
 | **footnoteExtractor** | FootnotePanelItem[] | Footnote panel, cursor positioning |
+
+#### Example Numbers
+
+`DocumentExamples` in `/shared/utils/exampleNumbers` reads the examples of a whole document and
+gives them the numbers of Pandoc. All views use it: Live Preview, Reading mode, the panel, and the
+suggestions. Numbers cannot be counted while elements are rendered. Obsidian renders sections in
+any order, only those which an edit has changed, and some of them twice, as the hidden editor of a
+note in Reading mode also renders its tables and callouts.
+
+- Numbers follow the order of the source. An example with the label of an earlier one has the same
+  number, and a reference can be before its example.
+- The cells of a grid table have example lists, which count along with the others. The cells of
+  other tables, and captions, only have inline content, where `(@a)` is a reference or text.
+- In another list or in a definition, only the first example list of the document is one. In an
+  example, `(@a)` is always text.
+
+In Reading mode, `readDocumentExamples()` reads a text once for all of its sections, and the
+`examples` of a `ReadingModeContext` tell the number of an item by its source line, or by its label
+and text if the line is not known (tables, definitions, printed notes). `ExamplePreview` updates the
+sections which Obsidian keeps after an edit. The counter and the labels in `pluginStateManager` only
+remain for elements whose source cannot be found (`RenderedNumbering`).
+
+The cells of a table in the editor pass the post-processor like any other Markdown. Their elements
+come from `createExampleFragment()`, which tells the examples of the cell, so that they neither count
+nor register anything. They are no internal fragments, as other syntax in them still has to be processed.
 
 #### Tables (`/shared/tables/`)
 
@@ -854,7 +880,7 @@ follow the behavior of Pandoc 3.11 and its `gridtables` 0.1.1.0 library.
 | Module | Purpose |
 |--------|---------|
 | **documentTables** | Entry point: `parseTableDocument()` returns tables, link definitions, and footnote labels; `createNoteCounter()` counts the footnote references before each table |
-| **blockWalker** | Finds blocks in the document and its containers, as a table can only start at a block boundary. `onInlines` receives every run of inline content, and `onHtml` the lines of every HTML tag which starts a block |
+| **blockWalker** | Finds blocks in the document and its containers, as a table can only start at a block boundary. `onInlines` receives every run of inline content, `onListItem` the lines of every list item, and `onHtml` the lines of every HTML tag which starts a block |
 | **tableParser** | Tries each enabled table syntax and attaches captions |
 | **pipeTable**, **dashTable**, **gridTable**, **gridTrace** | Parsers for pipe, simple and multiline, and grid tables |
 | **tableSections** | Clips row and column spans to their section |
@@ -963,7 +989,7 @@ contains. `tests/unit/shared/textStyles/longDocuments.spec.ts` checks that this 
    - Mark regions to skip
 
 2. Document Scanning
-   - Extract example labels → Map<label, number>
+   - Number examples (`DocumentExamples`) → Map<label, number>
    - Extract custom labels → Map<label, processed>
    - Extract labeled fenced divs, including readable shorthand title templates when enabled → Map<label, reference metadata>
    - Skip code regions

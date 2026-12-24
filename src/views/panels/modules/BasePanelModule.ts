@@ -152,10 +152,11 @@ export abstract class BasePanelModule implements PanelModule {
         const exampleContent = new Map<string, string>();
 
         if (isSyntaxFeatureEnabled(this.plugin.settings, 'enableExampleLists')) {
-            const exampleItems = extractExampleLists(content);
+            const exampleItems = extractExampleLists(content, this.plugin.settings);
             exampleItems.forEach(item => {
                 const label = item.rawLabel.substring(1);
-                if (label) {
+                // References show the first of several examples with the same label.
+                if (label && !exampleLabels.has(label)) {
                     exampleLabels.set(label, item.renderedNumber);
                     exampleContent.set(label, item.content.trim());
                 }

@@ -4,6 +4,7 @@ import type { PandocBlockOptions } from '../tables/blockWalker';
 import type { PreparedTableContent } from '../tables/cellSource';
 import type { PandocTable } from '../tables/types';
 import type { TextStyle } from '../textStyles/textStyles';
+import type { FragmentExamples } from './fragmentExamples';
 import type { PandocTableContentRenderer } from './tableRenderer';
 
 import { CSS_CLASSES } from '../../core/constants';
@@ -36,6 +37,8 @@ export interface TableRenderContext {
     /** Number of footnote references before the table. */
     precedingNotes: number;
     transformText: (text: string) => string;
+    /** The examples in the table, which are numbered along with those around it. */
+    examples?: FragmentExamples;
     /** The styles to show for spans like `[text]{.underline}`, unless a hook does it. */
     textStyles?: readonly TextStyle[];
 }

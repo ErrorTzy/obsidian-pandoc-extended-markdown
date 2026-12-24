@@ -3,6 +3,8 @@ import PandocExtendedMarkdownPlugin from '../../core/main';
 import { CSS_CLASSES, TEXT_PROCESSING } from '../../core/constants';
 import { ListPatterns } from '../../shared/patterns';
 import { isSyntaxFeatureEnabled } from '../../shared/types/settingsTypes';
+import { DocumentExamples } from '../../shared/utils/exampleNumbers';
+import { createTableOptions } from '../../shared/utils/tableOptions';
 
 interface ExampleSuggestion {
     label: string;
@@ -58,41 +60,22 @@ export class ExampleReferenceSuggest extends EditorSuggest<ExampleSuggestion> {
     getSuggestions(context: EditorSuggestContext): ExampleSuggestion[] {
         const { query } = context;
         
-        // Scan document for example labels with their text
-        const doc = context.editor.getValue();
-        const lines = doc.split('\n');
-        const exampleData = new Map<string, { number: number, text: string }>();
-        let counter = 1;
-        
-        for (const line of lines) {
-            const match = ListPatterns.isExampleList(line);
-            if (match) {
-                const label = match[3]; // match[3] is the label from (@label)
-                if (label) { // Only process labeled examples, not (@)
-                    // Extract the text after the marker
-                    const markerEnd = match[0].length; // Length of the entire match
-                    const text = line.substring(markerEnd).trim();
-                    if (!exampleData.has(label)) {
-                        exampleData.set(label, { number: counter, text });
-                    }
-                }
-                counter++;
-            }
-        }
-        
+        const examples = DocumentExamples.read(
+            context.editor.getValue(), createTableOptions(this.plugin.settings));
+
         // Filter by query
         const suggestions: ExampleSuggestion[] = [];
-        for (const [label, data] of exampleData) {
+        for (const { label, number, content, isDuplicate } of examples.all) {
             // Filter: label must start with query (case-insensitive)
-            if (!query || label.toLowerCase().startsWith(query.toLowerCase())) {
+            if (label && !isDuplicate && (!query || label.toLowerCase().startsWith(query.toLowerCase()))) {
                 // Truncate preview text
-                let previewText = data.text;
+                let previewText = content;
                 if (previewText.length > TEXT_PROCESSING.PREVIEW_TRUNCATE_LENGTH) {
                     previewText = previewText.substring(0, TEXT_PROCESSING.PREVIEW_TRUNCATE_LENGTH) + TEXT_PROCESSING.PREVIEW_ELLIPSIS;
                 }
                 suggestions.push({ 
                     label, 
-                    number: data.number,
+                    number,
                     previewText: previewText || '(no description)'
                 });
             }

@@ -1,3 +1,6 @@
+import type { ExampleItem } from '../example-lists/exampleNumbering';
+import type { ExampleListData, ParsedLine } from './lineParser';
+
 import { ListPatterns } from '../../../shared/patterns';
 
 export interface ExampleListInfo {
@@ -29,4 +32,10 @@ export function parseExampleListMarker(line: string): ExampleListInfo | null {
         originalMarker: match[2],
         label: match[3] || undefined
     };
+}
+
+/** Get what tells the number of a parsed example. */
+export function getExampleItem({ metadata, sourceLine, dataLine }: ParsedLine): ExampleItem {
+    const { label = '', content } = metadata as ExampleListData;
+    return { label, text: content.trim(), line: sourceLine ?? dataLine };
 }

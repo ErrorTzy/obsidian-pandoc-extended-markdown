@@ -4,6 +4,12 @@ import { ExtendedPostProcessorContext, SectionInfo } from '../shared/types/obsid
 import { ProcessorConfig } from '../shared/types/processorConfig';
 import { getEnabledTextStyles, mayContainStyledAttributes } from '../shared/textStyles/textStyles';
 
+import {
+    SourceNumbering,
+    createExampleContext,
+    readDocumentExamples
+} from './features/example-lists/exampleNumbering';
+import { processExampleSection } from './features/example-lists/examplePreviews';
 import { processWithTables } from './features/tables/processor';
 import {
     createDefaultReadingModePipeline,
@@ -19,18 +25,33 @@ export function processReadingMode(
     app?: ObsidianAppLike
 ): Promise<void> | void {
     const readingContext = createReadingModeContext(element, context, config, app);
+    processExampleSection(readingContext);
     if (!needsShownSource(readingContext)) {
         return processWithTables(readingContext, runPipeline);
     }
     return readShownSource(readingContext).then(shownSource =>
-        processWithTables({ ...readingContext, shownSource }, runPipeline));
+        processWithTables(withShownSource(readingContext, shownSource), runPipeline));
 }
 
 /** Whether an element has syntax whose rendered text can also be that of other source. */
 function needsShownSource(context: ReadingModeContext): boolean {
-    return !context.sectionInfo && isShownFromFile(context) &&
-        getEnabledTextStyles(context.config).length > 0 &&
-        mayContainStyledAttributes(context.element.textContent ?? '');
+    if (context.sectionInfo || !isShownFromFile(context)) {
+        return false;
+    }
+    const { config } = context;
+    const text = context.element.textContent ?? '';
+    return (config.enableExampleLists !== false && text.includes('(@')) ||
+        (getEnabledTextStyles(config).length > 0 && mayContainStyledAttributes(text));
+}
+
+function withShownSource(context: ReadingModeContext, shownSource?: string): ReadingModeContext {
+    const { config } = context;
+    return shownSource === undefined ? context : {
+        ...context,
+        shownSource,
+        ...createExampleContext(
+            SourceNumbering.ofDocument(readDocumentExamples(shownSource, config)), config)
+    };
 }
 
 /** Process an element, whose source may have changed since its context was created. */

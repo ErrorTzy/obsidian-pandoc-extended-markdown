@@ -92,6 +92,8 @@ export interface PandocBlockVisitor {
     onHtml?(container: PandocBlockContainer, start: number, end: number): void;
     onReference?(container: PandocBlockContainer, start: number, end: number): void;
     onNote?(label: string): void;
+    /** Receives the lines of a list item or definition before the blocks inside. */
+    onListItem?(container: PandocBlockContainer, start: number, end: number): void;
     /** Receives a line which starts a fenced div, or ends the innermost one of its container. */
     onFencedDiv?(container: PandocBlockContainer, index: number, isOpening: boolean): void;
 }
@@ -359,6 +361,7 @@ class PandocBlockWalker {
             ? CONTINUATION_COLUMNS
             : marker.contentIndentColumns;
         const end = getListItemEnd(container, index, continuationColumns);
+        this.visitor.onListItem?.(container, index, end - 1);
         // A line with too little indentation belongs to the item with all of it kept.
         const itemLines = lines.slice(index, end).map((line, itemIndex) => {
             if (itemIndex === 0) {

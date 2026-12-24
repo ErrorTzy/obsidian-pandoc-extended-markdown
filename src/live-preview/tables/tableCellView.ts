@@ -5,6 +5,7 @@ import type { TableRenderContext } from '../../shared/rendering/tableContentRend
 
 import { CSS_CLASSES } from '../../core/constants';
 
+import { createExampleFragment } from '../../shared/rendering/fragmentExamples';
 import { TableContentRenderer } from '../../shared/rendering/tableContentRenderer';
 
 interface CellContent {
@@ -92,6 +93,10 @@ export class TableCellView {
                 this.renderedKey = null;
             }
             return false;
+        }, {
+            createTarget: () => context.examples
+                ? createExampleFragment(context.examples)
+                : document.createElement('div')
         }).render(this.element, content);
     }
 }

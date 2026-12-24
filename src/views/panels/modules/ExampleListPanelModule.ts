@@ -22,7 +22,7 @@ export class ExampleListPanelModule extends BasePanelModule {
     }
 
     protected extractData(content: string): void {
-        this.exampleItems = extractExampleLists(content);
+        this.exampleItems = extractExampleLists(content, this.plugin.settings);
     }
 
     protected buildRenderingContext(content: string): void {

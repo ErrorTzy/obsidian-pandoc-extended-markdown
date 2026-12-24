@@ -1,7 +1,5 @@
-import { setTooltip } from 'obsidian';
-
-import { CSS_CLASSES, DECORATION_STYLES } from '../../../core/constants';
 import { ListPatterns } from '../../../shared/patterns';
+import { createExampleReference } from '../../features/example-lists/exampleReferences';
 import { InlineTextMatch, InlineTextProcessor, ReadingModeContext } from '../types';
 
 export class ExampleReferenceInlineProcessor implements InlineTextProcessor {
@@ -29,17 +27,8 @@ export class ExampleReferenceInlineProcessor implements InlineTextProcessor {
 
     createReplacement(match: InlineTextMatch, context: ReadingModeContext): Node {
         const label = getStringData(match, 'label');
-        const number = context.renderContext.getExampleNumber?.(label);
-        const span = document.createElement('span');
-        span.className = CSS_CLASSES.EXAMPLE_REF;
-        span.textContent = number !== undefined ? `(${number})` : `(@${label})`;
-
-        const tooltipText = context.renderContext.getExampleContent?.(label);
-        if (tooltipText) {
-            setTooltip(span, tooltipText, { delay: DECORATION_STYLES.TOOLTIP_DELAY_MS });
-        }
-
-        return span;
+        return createExampleReference(label, context.renderContext) ??
+            document.createTextNode(`(@${label})`);
     }
 
     process(): void {

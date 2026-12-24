@@ -41,9 +41,11 @@ export class ProcessingContextFactory {
         ]);
         const customScanResult = scan.getCustomLabels(this.getPlaceholderContext(docPath));
 
-        if (docPath && customScanResult.placeholderContext) {
+        if (docPath) {
             const counters = this.stateManager.getDocumentCounters(docPath);
             counters.placeholderContext = customScanResult.placeholderContext;
+            // Obsidian renders the content of callouts without telling where it is.
+            counters.examples = scan.documentExamples;
         }
 
         const context = this.buildContext({

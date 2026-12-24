@@ -1,6 +1,8 @@
 import { App, Component, MarkdownRenderer, getLinkpath } from 'obsidian';
 
 import type { DocumentTable } from '../../../shared/tables/documentTables';
+import type { PandocTable } from '../../../shared/tables/types';
+import type { NumberedExample } from '../../../shared/utils/exampleNumbers';
 import type { ReadingModeContext } from '../../pipeline/types';
 import type { RenderedNotes } from './renderedNotes';
 import type { SourceRange } from './tableRegions';
@@ -13,6 +15,7 @@ import { getUsedLinkDefinitions } from '../../../shared/tables/documentTables';
 import { replaceNoteReferences } from '../../../shared/tables/noteReferences';
 import { createInternalFragmentTarget } from '../../utils/internalFragment';
 import { PandocDefinitionListBlock } from '../definition-lists/sourceParser';
+import { SourceNumbering, readDocumentExamples } from '../example-lists/exampleNumbering';
 import { styleContentOfSource } from '../text-styles/textStyles';
 import { CellProcessor, createTableCellProcessor } from './cellProcessor';
 import { createPlaceholderSource, findPlaceholder } from './placeholderSource';
@@ -104,6 +107,7 @@ export class ReadingTableRenderer {
         const { lines, options, document: { linkDefinitions, noteLabels } } = this.source;
         const tableSource = lines.slice(table.startLine, table.endLine + 1).join('\n');
         const hasNotes = tableSource.includes('[^') || tableSource.includes('^[');
+        const processCell = createTableCellProcessor(this.context, this.findExamples(table));
         const renderer = new TableContentRenderer(
             {
                 app: this.context.app as App | undefined,
@@ -124,7 +128,7 @@ export class ReadingTableRenderer {
                 createTarget: createInternalFragmentTarget,
                 finishContent: (element, source) => {
                     this.notes.restore(element);
-                    this.processContent(element);
+                    processCell(element);
                     styleContentOfSource(element, source, this.context.config);
                     this.markUnresolvedLinks(element);
                 }
@@ -134,6 +138,15 @@ export class ReadingTableRenderer {
         element.classList.add(CSS_CLASSES.TABLE);
         this.pending.push(() => renderer.whenRendered());
         return element;
+    }
+
+    /** Get the examples in a table, unless its lines are those of a fragment. */
+    private findExamples({ startLine }: PandocTable): NumberedExample[] | undefined {
+        const { examples, config } = this.context;
+        const document = readDocumentExamples(this.source.text, config);
+        return examples instanceof SourceNumbering && examples.isOf(document)
+            ? document.getInTable(startLine)
+            : undefined;
     }
 
     /** Obsidian only does this for the content of a section it has just rendered. */

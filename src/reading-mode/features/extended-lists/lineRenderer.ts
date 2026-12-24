@@ -5,10 +5,10 @@
  * This module only creates DOM - it does not parse or manage state.
  */
 
-import { setTooltip } from 'obsidian';
-import { CSS_CLASSES, DECORATION_STYLES } from '../../../core/constants';
+import { CSS_CLASSES } from '../../../core/constants';
 import { ListPatterns } from '../../../shared/patterns';
 import { renderDefinitionListAt } from '../definition-lists/parsedLineAdapter';
+import { createExampleReference } from '../example-lists/exampleReferences';
 import { appendMathContent } from './mathContentRenderer';
 
 import { ParsedLine, HashListData, FancyListData, ExampleListData, DefinitionData, ReferenceData } from './lineParser';
@@ -227,25 +227,9 @@ export class ReadingModeRenderer {
                 elements.push(document.createTextNode(text.substring(lastIndex, ref.startIndex)));
             }
 
-            // Get the example number if available
-            const exampleNumber = context.getExampleNumber?.(ref.label);
-            
-            if (exampleNumber !== undefined) {
-                const span = document.createElement('span');
-                span.className = CSS_CLASSES.EXAMPLE_REF;
-                span.textContent = `(${exampleNumber})`;
-                
-                // Add tooltip if content is available
-                const tooltipText = context.getExampleContent?.(ref.label);
-                if (tooltipText) {
-                    setTooltip(span, tooltipText, { delay: DECORATION_STYLES.TOOLTIP_DELAY_MS });
-                }
-                
-                elements.push(span);
-            } else {
-                // Render as plain text if reference not found
-                elements.push(document.createTextNode(ref.fullMatch));
-            }
+            // Render as plain text if reference not found
+            elements.push(createExampleReference(ref.label, context) ??
+                document.createTextNode(ref.fullMatch));
 
             lastIndex = ref.endIndex;
         });
@@ -311,25 +295,9 @@ export class ReadingModeRenderer {
                 elements.push(document.createTextNode(content.substring(lastIndex, startIndex)));
             }
 
-            // Get the example number if available
-            const exampleNumber = context.getExampleNumber?.(label);
-            
-            if (exampleNumber !== undefined) {
-                const span = document.createElement('span');
-                span.className = CSS_CLASSES.EXAMPLE_REF;
-                span.textContent = `(${exampleNumber})`;
-                
-                // Add tooltip if content is available
-                const tooltipText = context.getExampleContent?.(label);
-                if (tooltipText) {
-                    setTooltip(span, tooltipText, { delay: DECORATION_STYLES.TOOLTIP_DELAY_MS });
-                }
-                
-                elements.push(span);
-            } else {
-                // Render as plain text if reference not found
-                elements.push(document.createTextNode(match[0]));
-            }
+            // Render as plain text if reference not found
+            elements.push(createExampleReference(label, context) ??
+                document.createTextNode(match[0]));
 
             lastIndex = endIndex;
         });

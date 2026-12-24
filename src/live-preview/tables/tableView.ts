@@ -106,12 +106,13 @@ export class PandocTableView {
 
     private renderContents(): void {
         const { located, context } = this.content;
-        const { noteLabels, transformText, textStyles } = context;
+        const { examples, noteLabels, transformText, textStyles } = context;
         const views = this.caption ? [this.caption, ...this.cells] : this.cells;
         let precedingNotes = context.precedingNotes;
         getPandocTableContents(located.table).forEach((content, index) => {
             const { source } = content;
             const notes = countNoteReferences(source, noteLabels);
+            const ownExamples = examples?.own.filter(({ cell }) => cell === index) ?? [];
             views[index].update({
                 key: JSON.stringify([
                     transformText(source),
@@ -120,10 +121,15 @@ export class PandocTableView {
                     notes,
                     content.blocks ? context.options : null,
                     context.linkDefinitions,
-                    context.sourcePath
+                    context.sourcePath,
+                    ownExamples.map(({ number }) => number)
                 ]),
                 content,
-                context: { ...context, precedingNotes }
+                context: {
+                    ...context,
+                    precedingNotes,
+                    examples: examples && { ...examples, own: ownExamples }
+                }
             });
             precedingNotes += notes;
         });

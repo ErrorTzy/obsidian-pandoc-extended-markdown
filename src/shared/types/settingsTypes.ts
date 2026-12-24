@@ -1,6 +1,7 @@
 /**
  * Settings and state-related type definitions for the Pandoc Extended Markdown plugin.
  */
+import type { DocumentExamples } from '../utils/exampleNumbers';
 import { PlaceholderContext } from '../utils/placeholderProcessor';
 import {
     DEFAULT_ORDERED_LIST_MARKER_ORDER,
@@ -25,7 +26,9 @@ export type ViewMode = "reading" | "live" | "source";
  * Document-specific counters and data
  */
 export interface DocumentCounters {
-    exampleCounter: number;
+    /** The examples in the latest known source of the document. */
+    examples?: DocumentExamples;
+    exampleCounter: number;                // Only counts examples while the source is not known
     exampleMap: Map<string, number>;      // Maps example labels to numbers
     exampleContent: Map<string, string>;   // Maps example labels to content
     hashCounter: number;                   // Counter for hash auto-numbering lists

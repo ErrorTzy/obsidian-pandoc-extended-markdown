@@ -27,6 +27,8 @@ export interface ParsedLine {
     content: string;
     metadata?: HashListData | FancyListData | ExampleListData | DefinitionData | ReferenceData;
     dataLine?: number;
+    /** The line in the document, if `dataLine` is the one in its section. */
+    sourceLine?: number;
 }
 
 interface TaskListData {

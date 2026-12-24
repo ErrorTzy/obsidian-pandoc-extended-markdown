@@ -2,6 +2,7 @@ import { MarkdownPostProcessorContext, MarkdownRenderer } from 'obsidian';
 
 import { NativeListSpacingProcessor } from '../../../src/reading-mode/pipeline/processors/nativeListSpacingProcessor';
 import { ReadingModeContext } from '../../../src/reading-mode/pipeline/types';
+import { RenderedNumbering } from '../../../src/reading-mode/features/example-lists/exampleNumbering';
 import { replaceInterruptedListParagraph } from '../../../src/reading-mode/features/native-lists/interruptedParagraphRenderer';
 import {
     findFootnoteListRelocations,
@@ -1261,6 +1262,7 @@ function createContext(section: HTMLElement, sourceText: string = source): Readi
             fencedDivLabels: new Map()
         },
         validationLines: sourceText.split('\n'),
+        examples: new RenderedNumbering('test.md'),
         renderContext: {
             strictLineBreaks: false,
             getExampleNumber: () => undefined,

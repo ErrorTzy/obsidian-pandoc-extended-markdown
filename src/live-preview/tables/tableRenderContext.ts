@@ -3,6 +3,7 @@ import { App } from 'obsidian';
 
 import type { PandocExtendedMarkdownSettings } from '../../core/settings';
 import type { ProcessingContext } from '../../shared/rendering/ContentProcessorRegistry';
+import type { FragmentExamples } from '../../shared/rendering/fragmentExamples';
 import type { TableRenderContext } from '../../shared/rendering/tableContentRenderer';
 import type { PandocBlockOptions } from '../../shared/tables/blockWalker';
 import type { DocumentTable, TableDocument } from '../../shared/tables/documentTables';
@@ -45,8 +46,14 @@ export class TableRenderContextFactory {
             noteLabels,
             precedingNotes: hasNotes ? this.countPrecedingNotes(table.startLine) : 0,
             transformText,
+            examples: source.includes('(@') ? this.findExamples(table.startLine) : undefined,
             textStyles: getEnabledTextStyles(this.settings)
         };
+    }
+
+    private findExamples(startLine: number): FragmentExamples {
+        const { documentExamples: document } = DocumentScan.of(this.doc, this.settings);
+        return { document, own: document.getInTable(startLine) };
     }
 
     private createReferenceTransform(): (text: string) => string {

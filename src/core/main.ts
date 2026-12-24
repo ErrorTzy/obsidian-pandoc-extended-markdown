@@ -23,6 +23,7 @@ import { ListPatterns } from '../shared/patterns';
 import { pandocExtendedMarkdownExtension } from '../live-preview/extension';
 import { editTableSource } from '../live-preview/tables/tableCellController';
 import { styleEditorContent } from '../live-preview/textStyles/renderedContent';
+import { refreshExamplePreviews } from '../reading-mode/features/example-lists/examplePreviews';
 import { refreshFencedDivPreviews } from '../reading-mode/features/fenced-divs/divPreviews';
 import { refreshTablePreviews } from '../reading-mode/features/tables/processor';
 import { processReadingMode } from '../reading-mode/processor';
@@ -142,6 +143,7 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
         const refreshPreviews = (changedFile?: TFile): void => {
             refreshTablePreviews(this.app, changedFile);
             refreshFencedDivPreviews(this.app, changedFile);
+            refreshExamplePreviews(this.app, changedFile);
         };
         this.registerEvent(this.app.workspace.on('layout-change', () => refreshPreviews()));
         this.registerEvent(this.app.metadataCache.on('changed', file => refreshPreviews(file)));

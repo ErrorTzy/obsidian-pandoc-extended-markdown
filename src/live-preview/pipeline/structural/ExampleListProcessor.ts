@@ -31,8 +31,9 @@ export class ExampleListProcessor extends BaseStructuralProcessor {
             return { decorations: [] };
         }
 
-        // Check if this list item is in an invalid block
-        if (this.isInvalidPandocListLine(line, context)) {
+        // Check if this list item is in an invalid block, or in another list where it is text
+        if (this.isInvalidPandocListLine(line, context) ||
+            !context.exampleLineNumbers.has(line.number)) {
             return { decorations: [] };
         }
 
@@ -156,9 +157,8 @@ export class ExampleListProcessor extends BaseStructuralProcessor {
             });
         } else {
             // Use normal widget for unique labels
-            const exampleNumber = context.exampleLineNumbers?.get(line.number) || 
-                                 (markerInfo.label ? context.exampleLabels?.get(markerInfo.label) : 0) || 0;
-            
+            const exampleNumber = context.exampleLineNumbers.get(line.number) ?? 0;
+
             decorations.push({
                 from: markerInfo.markerStart,
                 to: markerInfo.markerEnd,

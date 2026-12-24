@@ -11,6 +11,7 @@ import {
 } from '../../pipeline/inline/fencedDivReferenceInlineProcessor';
 import { ReadingModeContext } from '../../pipeline/types';
 import { isInEmbed } from '../../utils/sectionContent';
+import { RenderedNumbering } from '../example-lists/exampleNumbering';
 import { getFencedDivCssClasses } from '../../../live-preview/pipeline/structural/fencedDiv/parser';
 import {
     createFencedDivReference,
@@ -149,6 +150,7 @@ export function processHydratedFencedDivReferences(
             sourcePath: docPath,
             config,
             renderContext: {},
+            examples: new RenderedNumbering(docPath),
             counters,
             validationLines: []
         },

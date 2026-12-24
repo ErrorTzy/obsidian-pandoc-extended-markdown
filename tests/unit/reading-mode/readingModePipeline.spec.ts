@@ -1,6 +1,7 @@
 import { MarkdownPostProcessorContext } from 'obsidian';
 
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
+import { RenderedNumbering } from '../../../src/reading-mode/features/example-lists/exampleNumbering';
 import { processFencedDivs } from '../../../src/reading-mode/features/fenced-divs/processor';
 import { ReadingModePipeline } from '../../../src/reading-mode/pipeline/ReadingModePipeline';
 import { processInlineTextNodes } from '../../../src/reading-mode/pipeline/inline/textReplacementEngine';
@@ -52,6 +53,7 @@ describe('reading mode pipeline', () => {
         sectionInfo: null,
         sourcePath: docPath,
         config: createConfig(),
+        examples: new RenderedNumbering(docPath),
         renderContext: {
             strictLineBreaks: false
         },
