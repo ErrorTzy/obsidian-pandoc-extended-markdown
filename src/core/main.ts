@@ -23,6 +23,7 @@ import { ListPatterns } from '../shared/patterns';
 import { pandocExtendedMarkdownExtension } from '../live-preview/extension';
 import { editTableSource } from '../live-preview/tables/tableCellController';
 import { styleEditorContent } from '../live-preview/textStyles/renderedContent';
+import { refreshLabelPreviews } from '../reading-mode/features/custom-labels/labelPreviews';
 import { refreshExamplePreviews } from '../reading-mode/features/example-lists/examplePreviews';
 import { refreshFencedDivPreviews } from '../reading-mode/features/fenced-divs/divPreviews';
 import { refreshTablePreviews } from '../reading-mode/features/tables/processor';
@@ -146,6 +147,7 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
             refreshTablePreviews(this.app, changedFile);
             refreshFencedDivPreviews(this.app, changedFile);
             refreshExamplePreviews(this.app, changedFile);
+            refreshLabelPreviews(this.app, changedFile);
             // Items in fenced divs have the lines which those give them.
             refreshListMarkerPreviews(this.app, changedFile);
         };

@@ -12,15 +12,15 @@ import { ListPatterns } from '../../../shared/patterns';
 
 // Utils
 import { isCustomLabelListsEnabled, isSyntaxFeatureEnabled } from '../../../shared/types/settingsTypes';
+import { DocumentLabels } from '../../../shared/utils/documentLabels';
 import { DocumentExamples } from '../../../shared/utils/exampleNumbers';
 import { ListBlockValidator } from '../../../shared/utils/listBlockValidator';
 import { resolveOrderedListItems } from '../../../shared/utils/orderedListMarkers';
-import { PlaceholderContext } from '../../../shared/utils/placeholderProcessor';
 import { createTableOptions } from '../../../shared/utils/tableOptions';
 import { detectMarkdownCodeBlockRegions } from '../utils/codeDetection';
 
 // Internal modules
-import { CustomLabelScanResult, scanCustomLabels } from '../../scanners/customLabelScanner';
+import { CustomLabelScanResult, createCustomLabelScanResult } from '../../scanners/customLabelScanner';
 import { scanFencedDivs } from '../../scanners/fencedDivScanner';
 import { createExampleScanResult, ExampleScanResult } from './exampleLabelScan';
 
@@ -38,17 +38,14 @@ export class DocumentScan {
     readonly invalidLines: Set<number>;
     readonly documentExamples: DocumentExamples;
     readonly examples: ExampleScanResult;
+    readonly documentLabels: DocumentLabels;
+    readonly customLabels: CustomLabelScanResult;
     readonly fencedDivLabels: Map<string, FencedDivReference>;
     /** Whether something before a line can change how it is shown. */
     readonly hasPrecedingState: boolean;
-    private readonly hasCustomLabels: boolean;
     private readonly orderedItems = new Map<string, ResolvedOrderedListItem[]>();
-    private customLabels: { result: CustomLabelScanResult; revision: number } | undefined;
 
-    private constructor(
-        private readonly doc: Text,
-        private readonly settings: PandocExtendedMarkdownSettings
-    ) {
+    private constructor(doc: Text, private readonly settings: PandocExtendedMarkdownSettings) {
         const text = doc.toString();
         const hasFencedDivs = text.includes(':::');
         this.lines = text.split('\n');
@@ -62,12 +59,16 @@ export class DocumentScan {
             createTableOptions(settings)
         );
         this.examples = createExampleScanResult(this.documentExamples);
+        this.documentLabels = DocumentLabels.read(
+            isCustomLabelListsEnabled(settings) ? text : '',
+            createTableOptions(settings)
+        );
+        this.customLabels = createCustomLabelScanResult(this.documentLabels);
         this.fencedDivLabels = hasFencedDivs
             ? scanFencedDivs(doc, settings, this.codeBlocks)
             : new Map<string, FencedDivReference>();
         this.hasPrecedingState = hasFencedDivs ||
             this.lines.some(line => ListPatterns.isHashList(line));
-        this.hasCustomLabels = text.includes('{::');
     }
 
     static of(doc: Text, settings: PandocExtendedMarkdownSettings): DocumentScan {
@@ -99,33 +100,4 @@ export class DocumentScan {
         }
         return items;
     }
-
-    /** Scan custom labels, whose numbers are also kept in a context for other views. */
-    getCustomLabels(placeholderContext: PlaceholderContext): CustomLabelScanResult {
-        if (!this.hasCustomLabels) {
-            placeholderContext.reset();
-            return createEmptyCustomScanResult(placeholderContext);
-        }
-        if (!isCustomLabelListsEnabled(this.settings)) {
-            return createEmptyCustomScanResult(placeholderContext);
-        }
-        const known = this.customLabels;
-        if (known?.result.placeholderContext === placeholderContext &&
-            known.revision === placeholderContext.revision) {
-            return known.result;
-        }
-        const result = scanCustomLabels(
-            this.doc, this.settings, placeholderContext, this.codeBlocks);
-        this.customLabels = { result, revision: placeholderContext.revision };
-        return result;
-    }
-}
-
-function createEmptyCustomScanResult(placeholderContext: PlaceholderContext): CustomLabelScanResult {
-    return {
-        customLabels: new Map<string, string>(),
-        rawToProcessed: new Map<string, string>(),
-        duplicateLabels: new Set<string>(),
-        placeholderContext
-    };
 }

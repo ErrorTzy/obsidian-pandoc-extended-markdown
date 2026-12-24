@@ -430,8 +430,8 @@ Obsidian renders `[*a* b]{.smallcaps}` as text with brackets around other elemen
 | **FencedDivBlockProcessor** | 60 | Tells the preview of a section that its fenced divs may have changed, or schedules the DOM-based rendering if there is none |
 | **NativeListSpacingProcessor** | 70 | Reconciles assembled container DOM with Pandoc's `lists_without_preceding_blankline` block behavior |
 | **ExtendedListBlockProcessor** | 120 | Preserves existing rendered behavior for hash, fancy, example, and source-backed definition list paragraphs. It leaves lines alone which Pandoc does not take for list items (`getTextMarkerLines()`), and notes without sections, whose lists are rendered from their source |
+| **CustomLabelListProcessor** | 130 | Shows the markers of custom label items, and gives each item in a paragraph its own one. Any label which is left is a reference for the inline processors |
 | **InlineTextEngineProcessor** | 300 | Runs registered inline processors through the shared text-node replacement engine |
-| **CustomLabelListProcessor** | 400 | Runs the existing two-pass custom label list processor after other replacements |
 | **TextStyleProcessor** | 450 | Shows underlined text and small caps, after all processors which match their syntax in single text nodes |
 
 Extended ordered-list rendering emits Pandoc-compatible task item content and
@@ -904,13 +904,32 @@ note in Reading mode also renders its tables and callouts.
 
 In Reading mode, `readDocumentExamples()` reads a text once for all of its sections, and the
 `examples` of a `ReadingModeContext` tell the number of an item by its source line, or by its label
-and text if the line is not known (tables, definitions, printed notes). `ExamplePreview` updates the
-sections which Obsidian keeps after an edit. The counter and the labels in `pluginStateManager` only
+and text if the line is not known (tables, definitions, printed notes). `examplePreviews.ts` updates
+the sections which Obsidian keeps after an edit (see `numberedPreview`). The counter and the labels in `pluginStateManager` only
 remain for elements whose source cannot be found (`RenderedNumbering`).
 
 The cells of a table in the editor pass the post-processor like any other Markdown. Their elements
 come from `createExampleFragment()`, which tells the examples of the cell, so that they neither count
 nor register anything. They are no internal fragments, as other syntax in them still has to be processed.
+
+#### Custom Labels
+
+`DocumentLabels` in `/shared/utils/documentLabels` does the same for custom labels. It finds the
+items of a document like `CustomLabelList.lua` does, and all views use its numbers.
+
+- An item starts at the beginning of a line of a paragraph, wherever the paragraph is: in lists,
+  quotes, fenced divs, definitions, and cells. Lines in code and formulas start none, and neither do
+  headings, terms, and verse.
+- Placeholders are numbered in the order of the items. Those in a footnote count where the note is
+  first referred to.
+- `isDefined()` tells whether an item has a label, and `getLabel()` what a reference shows. The
+  latter can also be an expression, or another item with more or fewer primes.
+
+In Reading mode, `readDocumentLabels()` reads a text once for all of its sections, and
+`labels` of a `ReadingModeContext` has the result. `labelItems.ts` replaces the markers in the text
+which Obsidian rendered, so that the rest of an item stays as it is. Markers and references keep
+their label in the source as `data-custom-label`, which `labelPreviews.ts` needs to update them after
+edits. If the source is not known, the labels are those in the rendered element.
 
 #### Tables (`/shared/tables/`)
 
@@ -1014,6 +1033,7 @@ contains. `tests/unit/shared/textStyles/longDocuments.spec.ts` checks that this 
 | **previewSections** | Finds the renderer of a note in a tab, an embed, or a card of a canvas, reads the positions of all its sections at once, and has changed ones measured again | Tables, definition lists, fenced divs |
 | **sectionContent** | Moves the content of a section into another one, and finds, replaces, or returns it | Fenced divs, tables, definition lists |
 | **movedContentScroll** | Wraps the methods of a preview for scrolling, so that links to headings, search results, and switches of the mode find the lines whose section is empty | Fenced divs |
+| **numberedPreview** | Updates what sections show after an edit if its numbers depend on the whole note, as Obsidian only renders changed sections | Example lists, custom labels |
 | **previewRefresh** | Updates a feature in all previews of a note after edits for which Obsidian renders nothing | Tables, fenced divs |
 | **timeBudget** | Limits the time for work which is repeated after each change | Definition lists, fenced divs |
 | **internalFragment** | Marks elements which this plugin renders into, so that its own post-processor skips them | fragmentRenderer, tables |
@@ -1031,7 +1051,7 @@ contains. `tests/unit/shared/textStyles/longDocuments.spec.ts` checks that this 
 
 2. Document Scanning
    - Number examples (`DocumentExamples`) → Map<label, number>
-   - Extract custom labels → Map<label, processed>
+   - Number custom labels (`DocumentLabels`) → Map<label, processed>
    - Extract labeled fenced divs, including readable shorthand title templates when enabled → Map<label, reference metadata>
    - Skip code regions
 
@@ -1123,8 +1143,8 @@ For each content region from Phase 1:
    - section-scoped fenced div rendering
    - Pandoc native-list/container reconciliation after fenced-div assembly
    - extended list paragraph rendering
+   - custom label items
    - shared inline text replacement
-   - custom label list post-pass
    - underlined text and small caps, whose brackets can be in different text nodes
 7. Processors own any required scheduling or source lookup
 8. Idempotency is enforced with processed-element state and inline skip rules

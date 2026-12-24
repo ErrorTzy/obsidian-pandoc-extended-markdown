@@ -42,16 +42,6 @@ export interface LintingIssue {
 }
 
 /**
- * Custom label information for parsing
- */
-export interface CustomLabelInfo {
-    indent: string;
-    originalMarker: string;
-    label: string;
-    processedLabel?: string;  // Label after placeholder processing
-}
-
-/**
  * Definition list structure
  */
 export interface DefinitionList {

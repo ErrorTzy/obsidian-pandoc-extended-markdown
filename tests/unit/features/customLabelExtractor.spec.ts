@@ -1,4 +1,5 @@
-import { extractCustomLabels, processLabels, CustomLabel } from '../../../src/shared/extractors/customLabelExtractor';
+import { extractCustomLabels } from '../../../src/shared/extractors/customLabelExtractor';
+import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
 
 describe('Custom Label Extractor', () => {
     describe('extractCustomLabels', () => {
@@ -8,7 +9,7 @@ describe('Custom Label Extractor', () => {
 {::Q} Third statement
 Regular text without labels`;
 
-            const labels = extractCustomLabels(content, true);
+            const labels = extractCustomLabels(content, DEFAULT_SETTINGS);
             
             expect(labels).toHaveLength(3);
             expect(labels[0]).toMatchObject({
@@ -40,7 +41,7 @@ Regular text without labels`;
 {::P(#c)} Third
 {::Q(#a)} Another first`;
 
-            const labels = extractCustomLabels(content, true);
+            const labels = extractCustomLabels(content, DEFAULT_SETTINGS);
             
             expect(labels[0].label).toBe('P1');
             expect(labels[1].label).toBe('P2');
@@ -52,7 +53,7 @@ Regular text without labels`;
             const content = `{::P(#a)} As shown in {::P(#b)}
 {::P(#b)} This follows from {::P(#a)}`;
 
-            const labels = extractCustomLabels(content, true);
+            const labels = extractCustomLabels(content, DEFAULT_SETTINGS);
             
             expect(labels[0].renderedContent).toBe('As shown in P2');
             expect(labels[1].renderedContent).toBe('This follows from P1');
@@ -62,7 +63,7 @@ Regular text without labels`;
             const content = `{::P(#a)} First proposition
 {::P(#b)} Second proposition`;
 
-            const labels = extractCustomLabels(content, false);
+            const labels = extractCustomLabels(content, { ...DEFAULT_SETTINGS, enableCustomLabelLists: false });
             expect(labels).toHaveLength(0);
         });
 
@@ -70,15 +71,23 @@ Regular text without labels`;
             const content = `{::P(#a),(#b)} Combined reference
 {::Q(#a)-(#c)} Range reference`;
 
-            const labels = extractCustomLabels(content, true);
+            const labels = extractCustomLabels(content, DEFAULT_SETTINGS);
             
             expect(labels[0].label).toBe('P1,2');
             expect(labels[1].label).toBe('Q1-3');
         });
 
         it('should handle empty content', () => {
-            const labels = extractCustomLabels('', true);
+            const labels = extractCustomLabels('', DEFAULT_SETTINGS);
             expect(labels).toHaveLength(0);
+        });
+
+        it('should give labels the numbers of Pandoc', () => {
+            const content = '```\n{::P(#z)} code\n```\n\n{::P(#a)} x[^1]\n\n- {::P(#b)} y {::P(#n)}\n\n[^1]: {::P(#n)} z';
+
+            const labels = extractCustomLabels(content, DEFAULT_SETTINGS);
+            expect(labels.map(({ label, lineNumber }) => [label, lineNumber])).toEqual([['P1', 4], ['P3', 6], ['P2', 8]]);
+            expect(labels[1].renderedContent).toBe('y P2');
         });
 
         it('should ignore non-label lines', () => {
@@ -88,82 +97,10 @@ Another regular paragraph
    {::Q} Indented label
 Final paragraph`;
 
-            const labels = extractCustomLabels(content, true);
+            const labels = extractCustomLabels(content, DEFAULT_SETTINGS);
             expect(labels).toHaveLength(2);
             expect(labels[0].lineNumber).toBe(1);
             expect(labels[1].lineNumber).toBe(3);
-        });
-    });
-
-    describe('processLabels', () => {
-        it('should create correct label mappings', () => {
-            const lines = [
-                '{::P(#a)} First',
-                '{::P(#b)} Second',
-                '{::Q(#a)} Third',
-                'Regular text'
-            ];
-
-            const { processedLabels, rawToProcessed } = processLabels(lines);
-            
-            expect(processedLabels.size).toBe(3);
-            expect(processedLabels.get('P1')).toBe('First');
-            expect(processedLabels.get('P2')).toBe('Second');
-            expect(processedLabels.get('Q1')).toBe('Third');
-            
-            expect(rawToProcessed.size).toBe(3);
-            expect(rawToProcessed.get('P(#a)')).toBe('P1');
-            expect(rawToProcessed.get('P(#b)')).toBe('P2');
-            expect(rawToProcessed.get('Q(#a)')).toBe('Q1');
-        });
-
-        it('should handle labels without placeholders', () => {
-            const lines = [
-                '{::P} Simple label',
-                '{::Q123} Numbered label'
-            ];
-
-            const { processedLabels, rawToProcessed } = processLabels(lines);
-            
-            expect(processedLabels.get('P')).toBe('Simple label');
-            expect(processedLabels.get('Q123')).toBe('Numbered label');
-            expect(rawToProcessed.get('P')).toBe('P');
-            expect(rawToProcessed.get('Q123')).toBe('Q123');
-        });
-
-        it('should handle mixed placeholder and non-placeholder labels', () => {
-            const lines = [
-                '{::P(#a)} With placeholder',
-                '{::P} Without placeholder',
-                '{::P(#b)} Another placeholder'
-            ];
-
-            const { processedLabels, rawToProcessed } = processLabels(lines);
-            
-            expect(rawToProcessed.get('P(#a)')).toBe('P1');
-            expect(rawToProcessed.get('P')).toBe('P');
-            expect(rawToProcessed.get('P(#b)')).toBe('P2');
-        });
-
-        it('should handle empty lines array', () => {
-            const { processedLabels, rawToProcessed } = processLabels([]);
-            
-            expect(processedLabels.size).toBe(0);
-            expect(rawToProcessed.size).toBe(0);
-        });
-
-        it('should extract content after label correctly', () => {
-            const lines = [
-                '{::P(#a)}    Content with leading spaces',
-                '{::Q} Content with space',
-                '{::R(#a)} Content with single space'
-            ];
-
-            const { processedLabels } = processLabels(lines);
-            
-            expect(processedLabels.get('P1')).toBe('Content with leading spaces');
-            expect(processedLabels.get('Q')).toBe('Content with space');
-            expect(processedLabels.get('R1')).toBe('Content with single space');
         });
     });
 });

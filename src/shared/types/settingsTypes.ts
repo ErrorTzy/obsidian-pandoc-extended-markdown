@@ -1,8 +1,8 @@
 /**
  * Settings and state-related type definitions for the Pandoc Extended Markdown plugin.
  */
+import type { DocumentLabels } from '../utils/documentLabels';
 import type { DocumentExamples } from '../utils/exampleNumbers';
-import { PlaceholderContext } from '../utils/placeholderProcessor';
 import {
     DEFAULT_ORDERED_LIST_MARKER_ORDER,
     OrderedListMarkerStyle,
@@ -28,13 +28,12 @@ export type ViewMode = "reading" | "live" | "source";
 export interface DocumentCounters {
     /** The examples in the latest known source of the document. */
     examples?: DocumentExamples;
+    /** The custom labels in the latest known source of the document. */
+    labels?: DocumentLabels;
     exampleCounter: number;                // Only counts examples while the source is not known
     exampleMap: Map<string, number>;      // Maps example labels to numbers
     exampleContent: Map<string, string>;   // Maps example labels to content
     hashCounter: number;                   // Counter for hash auto-numbering lists
-    placeholderContext: PlaceholderContext; // Context for placeholder auto-numbering
-    customLabels?: Map<string, string>;   // Maps processed custom labels to content
-    rawToProcessed?: Map<string, string>; // Maps raw labels to processed labels
     fencedDivLabels: Map<string, FencedDivReference>; // Maps fenced div ids to display metadata
 }
 

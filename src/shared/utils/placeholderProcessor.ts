@@ -36,12 +36,6 @@ export class PlaceholderContext {
     private definedLabels = new Set<string>();  // Track which labels are actually defined
     /** Defined labels without trailing primes, whose variations are all valid references. */
     private definedBaseLabels = new Set<string>();
-    private changeCount = 0;
-
-    /** Changes with the labels, so that results which depend on them can be kept until then. */
-    get revision(): number {
-        return this.changeCount;
-    }
     
     /**
      * Process a label with placeholders, maintaining consistent numbering.
@@ -65,7 +59,6 @@ export class PlaceholderContext {
         this.processedLabels.set(rawLabel, processedLabel);
         this.definedLabels.add(processedLabel);  // Mark this label as defined
         this.definedBaseLabels.add(this.getBaseLabel(processedLabel));
-        this.changeCount++;
         return processedLabel;
     }
     
@@ -194,7 +187,6 @@ export class PlaceholderContext {
         this.definedLabels.clear();
         this.definedBaseLabels.clear();
         this.nextNumber = 1;
-        this.changeCount++;
     }
     
     /**

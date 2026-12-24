@@ -4,6 +4,7 @@ import type { ReadingModeContext } from '../../pipeline/types';
 import type { RenderedNotes } from './renderedNotes';
 import type { TableSource } from './tableSource';
 
+import { readDocumentLabels } from '../custom-labels/documentLabels';
 import { DefinitionNotes } from '../definition-lists/definitionNotes';
 import { renderDefinitionBlockWithHost } from '../definition-lists/hostRenderer';
 import {
@@ -29,7 +30,8 @@ export function createDocumentRenderer(
         ...context,
         fullSource: documentText,
         ...createExampleContext(
-            SourceNumbering.ofDocument(readDocumentExamples(documentText, config)), config)
+            SourceNumbering.ofDocument(readDocumentExamples(documentText, config)), config),
+        labels: readDocumentLabels(documentText, config)
     };
     return new ReadingTableRenderer(
         currentContext,

@@ -3,6 +3,7 @@ import { MarkdownPostProcessorContext } from 'obsidian';
 import { ProcessorConfig } from '../../shared/types/processorConfig';
 import { DocumentCounters } from '../../shared/types/settingsTypes';
 import { SectionInfo } from '../../shared/types/obsidian-extended';
+import type { DocumentLabels } from '../../shared/utils/documentLabels';
 
 import type { ExampleNumbering } from '../features/example-lists/exampleNumbering';
 import { RenderContext } from '../features/extended-lists/lineRenderer';
@@ -21,6 +22,7 @@ export interface ReadingModeContext {
     config: ProcessorConfig;
     renderContext: RenderContext;
     examples: ExampleNumbering;
+    labels: DocumentLabels;
     counters: DocumentCounters;
     app?: ObsidianAppLike;
     validationLines: string[];

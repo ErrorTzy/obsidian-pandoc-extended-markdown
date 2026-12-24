@@ -35,7 +35,7 @@ export class ExampleListPanelModule extends BasePanelModule {
 
         const rawToProcessed = new Map<string, string>();
         if (isCustomLabelListsEnabled(this.plugin.settings)) {
-            extractCustomLabels(content, true).forEach(label => {
+            extractCustomLabels(content, this.plugin.settings).forEach(label => {
                 const match = label.rawLabel.match(/\{::([^}]+)\}/);
                 if (match) rawToProcessed.set(match[1], label.label);
             });

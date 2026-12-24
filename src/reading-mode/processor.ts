@@ -4,6 +4,8 @@ import { ExtendedPostProcessorContext, SectionInfo } from '../shared/types/obsid
 import { ProcessorConfig } from '../shared/types/processorConfig';
 import { getEnabledTextStyles, mayContainStyledAttributes } from '../shared/textStyles/textStyles';
 
+import { readDocumentLabels } from './features/custom-labels/documentLabels';
+import { processLabelSection } from './features/custom-labels/labelPreviews';
 import {
     SourceNumbering,
     createExampleContext,
@@ -26,6 +28,7 @@ export function processReadingMode(
 ): Promise<void> | void {
     const readingContext = createReadingModeContext(element, context, config, app);
     processExampleSection(readingContext);
+    processLabelSection(readingContext);
     if (!needsShownSource(readingContext)) {
         return processWithTables(readingContext, runPipeline);
     }
@@ -41,6 +44,7 @@ function needsShownSource(context: ReadingModeContext): boolean {
     const { config } = context;
     const text = context.element.textContent ?? '';
     return (config.enableExampleLists !== false && text.includes('(@')) ||
+        (config.enableCustomLabelLists === true && text.includes('{::')) ||
         (config.enableUnorderedListMarkerStyles !== false && context.element.querySelector('ul') !== null) ||
         (getEnabledTextStyles(config).length > 0 && mayContainStyledAttributes(text));
 }
@@ -51,7 +55,8 @@ function withShownSource(context: ReadingModeContext, shownSource?: string): Rea
         ...context,
         shownSource,
         ...createExampleContext(
-            SourceNumbering.ofDocument(readDocumentExamples(shownSource, config)), config)
+            SourceNumbering.ofDocument(readDocumentExamples(shownSource, config)), config),
+        labels: readDocumentLabels(shownSource, config)
     };
 }
 

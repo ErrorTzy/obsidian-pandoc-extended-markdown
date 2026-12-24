@@ -1,5 +1,7 @@
 import { MarkdownRenderChild, MarkdownRenderer } from 'obsidian';
 
+import { CSS_CLASSES } from '../../../core/constants';
+
 import { ReadingModeContext } from '../../pipeline/types';
 import { renderMarkdownFragment } from '../../utils/fragmentRenderer';
 import { CellProcessor, createDefinitionProcessors } from '../tables/cellProcessor';
@@ -174,7 +176,8 @@ function processRenderedNodes(
     }
     process(content);
     const isOnlyParagraph = content.childNodes.length === 1 && isParagraph(content.childNodes[0]);
-    if (unwrapSingleParagraph && (isOnlyParagraph || content.contains(paragraph))) {
+    const isItem = content.firstElementChild?.classList.contains(CSS_CLASSES.CUSTOM_LABEL_ITEM);
+    if (unwrapSingleParagraph && !isItem && (isOnlyParagraph || content.contains(paragraph))) {
         content.firstChild?.replaceWith(...Array.from(content.firstChild.childNodes));
     }
     return Array.from(content.childNodes);

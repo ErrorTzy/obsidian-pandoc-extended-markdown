@@ -5,7 +5,7 @@ const NOTE_REFERENCE = /^\[\^([^\s^[\]]+)\](?!:)/;
 /** Characters which start a footnote reference, or an inline construct which hides one. */
 const POSSIBLE_START = /[[^`$<\\]/g;
 
-interface NoteReference {
+export interface NoteReference {
     /** The label is null for an inline note. */
     label: string | null;
     start: number;
@@ -34,7 +34,8 @@ export function countNoteReferences(source: string, noteLabels: ReadonlySet<stri
     return findNoteReferences(source, noteLabels).length;
 }
 
-function findNoteReferences(source: string, noteLabels: ReadonlySet<string>): NoteReference[] {
+/** Find footnote references and inline notes, except those in other inline notes. */
+export function findNoteReferences(source: string, noteLabels: ReadonlySet<string>): NoteReference[] {
     const references: NoteReference[] = [];
     if (!source.includes('[^') && !source.includes('^[')) {
         return references;

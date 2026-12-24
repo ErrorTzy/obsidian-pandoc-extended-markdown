@@ -167,7 +167,7 @@ export abstract class BasePanelModule implements PanelModule {
         const rawToProcessed = new Map<string, string>();
 
         if (isCustomLabelListsEnabled(this.plugin.settings)) {
-            const customLabels = extractCustomLabels(content, true);
+            const customLabels = extractCustomLabels(content, this.plugin.settings);
             customLabels.forEach(label => {
                 customLabelMap.set(label.rawLabel, label.content);
                 if (label.processedLabel !== label.rawLabel) {

@@ -4,8 +4,6 @@ import { CustomLabel, extractCustomLabels } from '../../../shared/extractors/cus
 
 import { CSS_CLASSES, ICONS, MESSAGES } from '../../../core/constants';
 
-import { isCustomLabelListsEnabled } from '../../../shared/types/settingsTypes';
-
 import { BasePanelModule } from './BasePanelModule';
 import { PanelItemSpec } from './PanelTypes';
 
@@ -21,7 +19,7 @@ export class CustomLabelPanelModule extends BasePanelModule {
     }
 
     protected extractData(content: string): void {
-        this.labels = extractCustomLabels(content, isCustomLabelListsEnabled(this.plugin.settings));
+        this.labels = extractCustomLabels(content, this.plugin.settings);
     }
 
     protected buildRenderingContext(content: string): void {

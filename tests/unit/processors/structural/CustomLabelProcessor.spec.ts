@@ -3,7 +3,11 @@ import { EditorState, Text, EditorSelection } from '@codemirror/state';
 import { CustomLabelProcessor } from '../../../../src/live-preview/pipeline/structural/CustomLabelProcessor';
 import { ProcessingContext } from '../../../../src/live-preview/pipeline/types';
 import { PandocExtendedMarkdownSettings } from '../../../../src/core/settings';
+import { createCustomLabelScanResult } from '../../../../src/live-preview/scanners/customLabelScanner';
+import { DEFAULT_SETTINGS } from '../../../../src/shared/types/settingsTypes';
+import { DocumentLabels } from '../../../../src/shared/utils/documentLabels';
 import { PlaceholderContext } from '../../../../src/shared/utils/placeholderProcessor';
+import { createTableOptions } from '../../../../src/shared/utils/tableOptions';
 
 describe('CustomLabelProcessor', () => {
     let processor: CustomLabelProcessor;
@@ -37,7 +41,8 @@ describe('CustomLabelProcessor', () => {
             duplicateExampleLabels: new Map(),
             duplicateExampleContent: new Map(),
             customLabels: new Map(),
-            rawToProcessed: new Map(),
+            rawToProcessed: createCustomLabelScanResult(
+                DocumentLabels.read(doc, createTableOptions(DEFAULT_SETTINGS))).rawToProcessed,
             duplicateCustomLabels: new Set(),
             placeholderContext,
             invalidLines: new Set(),
@@ -93,6 +98,12 @@ describe('CustomLabelProcessor', () => {
             context = createContext('Regular text');
             const line = context.document.line(1);
             expect(processor.canProcess(line, context)).toBe(false);
+        });
+        
+        it('should return false for lines which Pandoc does not read as items', () => {
+            context = createContext('$$\n{::Label} Content\n$$\n\ntext\n\n    {::P(#a)} Code');
+            expect(processor.canProcess(context.document.line(2), context)).toBe(false);
+            expect(processor.canProcess(context.document.line(7), context)).toBe(false);
         });
         
         it('should handle indented custom labels', () => {

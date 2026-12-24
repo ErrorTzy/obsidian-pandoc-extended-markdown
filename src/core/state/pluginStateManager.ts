@@ -16,9 +16,6 @@ import { ViewMode, DocumentCounters, ViewState, ModeChangeEvent } from '../../sh
 // Constants
 import { UI_CONSTANTS } from '../constants';
 
-// Utils
-import { PlaceholderContext } from '../../shared/utils/placeholderProcessor';
-
 type ModeChangeCallback = (event: ModeChangeEvent) => void;
 
 /**
@@ -27,7 +24,7 @@ type ModeChangeCallback = (event: ModeChangeEvent) => void;
  * CodeMirror state only exists while an editor is mounted, which means it cannot be used to
  * coordinate features that also run when the document is rendered in reading mode or when the
  * side panel requests metadata for inactive files. This manager keeps document counters,
- * placeholder contexts, and processed-element tracking in one place so every rendering surface
+ * custom labels, and processed-element tracking in one place so every rendering surface
  * can consume the same data without having to keep a CodeMirror editor alive.
  *
  * It also tracks mode transitions at the leaf level so we can reset counters when a file changes
@@ -70,7 +67,6 @@ export class PluginStateManager {
             counters.exampleMap.clear();
             counters.exampleContent.clear();
             counters.hashCounter = 0;
-            counters.placeholderContext.reset();
             counters.fencedDivLabels.clear();
         }
         // Mark that this document needs reprocessing
@@ -135,13 +131,9 @@ export class PluginStateManager {
      * Handle state transitions (e.g., reset counters)
      */
     private handleStateTransition(event: ModeChangeEvent): void {
-        // Don't reset placeholder context on mode transitions
-        // Let the scanner handle resets based on actual content changes
-        
-        // Reset OTHER counters (not placeholder) when exiting reading mode
+        // Reset counters when exiting reading mode
         if (event.previousMode === "reading" && event.currentMode !== "reading") {
             if (event.previousPath) {
-                // Only reset non-placeholder counters
                 if (this.documentCounters.has(event.previousPath)) {
                     const counters = this.documentCounters.get(event.previousPath)!;
                     counters.exampleCounter = 0;
@@ -149,7 +141,6 @@ export class PluginStateManager {
                     counters.exampleContent.clear();
                     counters.hashCounter = 0;
                     counters.fencedDivLabels.clear();
-                    // DON'T reset placeholderContext
                 }
                 // Mark that this document needs reprocessing
                 this.documentsNeedingReprocess.add(event.previousPath);
@@ -293,22 +284,6 @@ export class PluginStateManager {
     }
 
     /**
-     * Get placeholder context for a document (for testing compatibility)
-     */
-    getPlaceholderContext(docPath: string): PlaceholderContext {
-        return this.getDocumentCounters(docPath).placeholderContext;
-    }
-
-    /**
-     * Set custom labels for a document (for testing compatibility)
-     */
-    setCustomLabels(docPath: string, customLabels: Map<string, string>, rawToProcessed: Map<string, string>): void {
-        const counters = this.getDocumentCounters(docPath);
-        counters.customLabels = customLabels;
-        counters.rawToProcessed = rawToProcessed;
-    }
-
-    /**
      * Clear all states (for plugin unload)
      */
     clearAllStates(): void {
@@ -326,9 +301,6 @@ export class PluginStateManager {
             exampleMap: new Map(),
             exampleContent: new Map(),
             hashCounter: 0,
-            placeholderContext: new PlaceholderContext(),
-            customLabels: new Map(),
-            rawToProcessed: new Map(),
             fencedDivLabels: new Map()
         };
     }

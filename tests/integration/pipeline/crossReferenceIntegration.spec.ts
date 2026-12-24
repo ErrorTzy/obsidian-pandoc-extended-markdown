@@ -162,19 +162,6 @@ describe('Cross-references in lists (Pipeline)', () => {
     });
     
     describe('Custom label references in lists', () => {
-        beforeEach(() => {
-            // Pre-populate state with custom labels
-            const placeholderContext = stateManager.getPlaceholderContext('test-doc');
-            placeholderContext.processLabel('P(#a)');
-            placeholderContext.processLabel('P(#b)');
-            
-            // Simulate custom label scanning
-            stateManager.setCustomLabels('test-doc', 
-                new Map([['P1', 'First custom label'], ['P2', 'Second custom label']]),
-                new Map([['P(#a)', 'P1'], ['P(#b)', 'P2']])
-            );
-        });
-        
         it('should process custom label references in fancy lists', () => {
             const doc = '{::P(#a)} First custom label\nA.  crossref in fancy list {::P(#a)}';
             updateView(doc);
@@ -207,17 +194,6 @@ describe('Cross-references in lists (Pipeline)', () => {
     });
     
     describe('Mixed references', () => {
-        beforeEach(() => {
-            // Set up custom labels
-            const placeholderContext = stateManager.getPlaceholderContext('test-doc');
-            placeholderContext.processLabel('P(#a)');
-            
-            stateManager.setCustomLabels('test-doc',
-                new Map([['P1', 'Custom label content']]),
-                new Map([['P(#a)', 'P1']])
-            );
-        });
-        
         it('should handle both example and custom references in same list', () => {
             const doc = '(@ex1) Example 1\n{::P(#a)} Custom label\n#. Item with (@ex1) and {::P(#a)}';
             updateView(doc);

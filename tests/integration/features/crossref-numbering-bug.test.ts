@@ -10,6 +10,7 @@ import { ReadingModeRenderer, RenderContext } from '../../../src/reading-mode/fe
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { processReadingMode } from '../../../src/reading-mode/processor';
 import { ProcessorConfig } from '../../../src/shared/types/processorConfig';
+import { DocumentLabels } from '../../../src/shared/utils/documentLabels';
 
 describe('Cross-reference numbering bug', () => {
     const docPath = 'test.md';
@@ -135,6 +136,8 @@ describe('Cross-reference numbering bug', () => {
         // Verify the example was registered with number 1
         expect(pluginStateManager.getLabeledExampleNumber(docPath, 'a')).toBe(1);
         
+        pluginStateManager.getDocumentCounters(docPath).labels = DocumentLabels.ofItems(['P(#a)']);
+
         // Now process a line that contains both (@a) and {::P(#a)} references
         const testElement = document.createElement('div');
         testElement.innerHTML = '<p>A.  crossref in fancy list (@a) and {::P(#a)}</p>';

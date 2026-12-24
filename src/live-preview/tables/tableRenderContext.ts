@@ -11,9 +11,7 @@ import type { DocumentTable, TableDocument } from '../../shared/tables/documentT
 import { processContent } from '../../shared/rendering/ContentProcessorRegistry';
 import { createNoteCounter, getUsedLinkDefinitions } from '../../shared/tables/documentTables';
 import { getEnabledTextStyles } from '../../shared/textStyles/textStyles';
-import { PlaceholderContext } from '../../shared/utils/placeholderProcessor';
 import { DocumentScan } from '../pipeline/context/documentScan';
-import { scanCustomLabels } from '../scanners/customLabelScanner';
 
 /** Creates per-table contexts, scanning the document only when a table needs it. */
 export class TableRenderContextFactory {
@@ -63,14 +61,12 @@ export class TableRenderContextFactory {
     }
 
     private scanReferences(): ProcessingContext {
-        const { codeBlocks, examples, fencedDivLabels } = DocumentScan.of(this.doc, this.settings);
-        const { customLabels, rawToProcessed } =
-            scanCustomLabels(this.doc, this.settings, new PlaceholderContext(), codeBlocks);
+        const { customLabels, examples, fencedDivLabels } = DocumentScan.of(this.doc, this.settings);
         return {
             exampleLabels: examples.exampleLabels,
             exampleContent: examples.exampleContent,
-            customLabels,
-            rawToProcessed,
+            customLabels: customLabels.customLabels,
+            rawToProcessed: customLabels.rawToProcessed,
             fencedDivLabels
         };
     }

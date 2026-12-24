@@ -3,8 +3,10 @@ import type { ReadingModeContext, ReadingModeProcessor } from '../../pipeline/ty
 
 import { ReadingModePipeline } from '../../pipeline/ReadingModePipeline';
 import { createInlineProcessors } from '../../pipeline/inline/createInlineProcessors';
+import { CustomLabelListProcessor } from '../../pipeline/processors/customLabelListProcessor';
 import { ExtendedListBlockProcessor } from '../../pipeline/processors/extendedListBlockProcessor';
 import { InlineTextEngineProcessor } from '../../pipeline/processors/inlineTextProcessor';
+import { readDocumentLabels } from '../custom-labels/documentLabels';
 import {
     SourceNumbering,
     createExampleContext,
@@ -24,13 +26,17 @@ export function createTableCellProcessor(
 ): CellProcessor {
     return createPartProcessor(context, ownExamples, [
         new ExtendedListBlockProcessor(),
+        new CustomLabelListProcessor(),
         createInlineProcessor()
     ]);
 }
 
 /** Create a processor for text whose lists are known already, so that others are just text. */
 export function createTextProcessor(context: ReadingModeContext): CellProcessor {
-    return createPartProcessor(context, undefined, [createInlineProcessor()]);
+    return createPartProcessor(context, undefined, [
+        new CustomLabelListProcessor(),
+        createInlineProcessor()
+    ]);
 }
 
 /** Create processors for a definition list, whose terms and definitions are rendered on their own. */
@@ -44,7 +50,8 @@ export function createDefinitionProcessors(
     // The context can be that of an earlier version of the note, with other numbers.
     const listContext = fullSource === undefined ? context : {
         ...context,
-        ...createExampleContext(new SourceNumbering({ document, own }), config)
+        ...createExampleContext(new SourceNumbering({ document, own }), config),
+        labels: readDocumentLabels(fullSource, config)
     };
     return {
         processTerm: createTextProcessor(listContext),

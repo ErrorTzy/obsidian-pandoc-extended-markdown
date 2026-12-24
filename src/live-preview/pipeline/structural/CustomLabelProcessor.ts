@@ -44,7 +44,9 @@ export class CustomLabelProcessor implements StructuralProcessor {
         }
 
         const lineText = context.document.sliceString(line.from, line.to);
-        return ListPatterns.isCustomLabelList(lineText) !== null;
+        const rawLabel = ListPatterns.isCustomLabelList(lineText)?.[3];
+        // Pandoc reads no items in formulas, indented code, and the like.
+        return rawLabel !== undefined && context.rawToProcessed.has(rawLabel);
     }
 
     process(line: Line, context: ProcessingContext): StructuralResult {

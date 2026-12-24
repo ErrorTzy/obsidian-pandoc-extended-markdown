@@ -4,8 +4,10 @@ import { CSS_CLASSES, TEXT_PROCESSING } from '../../core/constants';
 import { ListPatterns } from '../../shared/patterns';
 import { CustomLabelSuggestion } from '../../shared/types/listTypes';
 import { isCustomLabelListsEnabled } from '../../shared/types/settingsTypes';
+import { DocumentLabels } from '../../shared/utils/documentLabels';
 import { PlaceholderContext } from '../../shared/utils/placeholderProcessor';
 import { withErrorBoundary } from '../../shared/utils/errorHandler';
+import { createTableOptions } from '../../shared/utils/tableOptions';
 
 /**
  * Provides auto-completion suggestions for custom label references with
@@ -55,31 +57,6 @@ export class CustomLabelReferenceSuggest extends EditorSuggest<CustomLabelSugges
     }
 
     /**
-     * Scans the document for custom label definitions.
-     * @returns Map of raw labels to their content
-     */
-    private scanDocumentForLabels(doc: string): Map<string, { text: string; rawLabel: string }> {
-        const lines = doc.split('\n');
-        const labelData = new Map<string, { text: string; rawLabel: string }>();
-        
-        for (const line of lines) {
-            const match = ListPatterns.isCustomLabelList(line);
-            if (match) {
-                const rawLabel = match[3];
-                if (rawLabel) {
-                    const markerEnd = match[0].length;
-                    const text = line.substring(markerEnd).trim();
-                    if (!labelData.has(rawLabel)) {
-                        labelData.set(rawLabel, { text, rawLabel });
-                    }
-                }
-            }
-        }
-        
-        return labelData;
-    }
-
-    /**
      * Processes a label to extract placeholder information.
      */
     private extractPlaceholderParts(
@@ -112,26 +89,21 @@ export class CustomLabelReferenceSuggest extends EditorSuggest<CustomLabelSugges
     private getSuggestionsInternal(context: EditorSuggestContext): CustomLabelSuggestion[] {
         const { query } = context;
         
-        // Scan document for custom labels
-        const doc = context.editor.getValue();
-        const labelData = this.scanDocumentForLabels(doc);
-        const placeholderContext = new PlaceholderContext();
-        
-        // First pass: process all labels to establish placeholder numbering
-        for (const [rawLabel] of labelData) {
-            if (/\(#[^)]+\)/.test(rawLabel)) {
-                placeholderContext.processLabel(rawLabel);
+        const { settings } = this.plugin;
+        const labels = DocumentLabels.read(context.editor.getValue(), createTableOptions(settings));
+        const placeholderContext = labels.placeholders;
+        const labelData = new Map<string, { text: string; label: string }>();
+        labels.all.forEach(({ rawLabel, label, content }) => {
+            if (!labelData.has(rawLabel)) {
+                labelData.set(rawLabel, { text: content, label });
             }
-        }
+        });
         
         // Filter by query and build suggestions
         const suggestions: CustomLabelSuggestion[] = [];
         for (const [rawLabel, data] of labelData) {
-            // Process the label first to get its rendered form
-            let processedLabel: string | null = null;
-            if (/\(#[^)]+\)/.test(rawLabel)) {
-                processedLabel = placeholderContext.processLabel(rawLabel);
-            }
+            // The rendered form of a label with placeholders
+            const processedLabel = /\(#[^)]+\)/.test(rawLabel) ? data.label : null;
             
             // Filter: label must start with query (case-insensitive)
             // Check both the raw label and the processed label

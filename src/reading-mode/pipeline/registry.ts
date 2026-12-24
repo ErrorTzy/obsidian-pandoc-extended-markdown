@@ -1,6 +1,8 @@
 import { pluginStateManager } from '../../core/state/pluginStateManager';
 
 import { findFragmentExamples } from '../../shared/rendering/fragmentExamples';
+import { readDocumentLabels } from '../features/custom-labels/documentLabels';
+import { readShownLabels } from '../features/custom-labels/labelItems';
 import {
     RenderedNumbering,
     SourceNumbering,
@@ -51,6 +53,7 @@ export function createReadingModeContext(
     if (sectionInfo?.text) {
         updateFencedDivLabels(counters.fencedDivLabels, readSourceDivs(sectionInfo.text, config));
         counters.examples = readDocumentExamples(sectionInfo.text, config);
+        counters.labels = readDocumentLabels(sectionInfo.text, config);
     }
     // The cells of a table in the editor are not in the source as they are rendered.
     const fragment = findFragmentExamples(element);
@@ -70,6 +73,7 @@ export function createReadingModeContext(
         app,
         counters,
         validationLines: sectionInfo?.text ? getDocumentLines(sectionInfo.text) : [],
-        ...createExampleContext(examples, config)
+        ...createExampleContext(examples, config),
+        labels: counters.labels ?? readShownLabels(element)
     };
 }

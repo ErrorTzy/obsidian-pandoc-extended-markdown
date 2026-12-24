@@ -6,10 +6,8 @@ import { App, Component } from 'obsidian';
 import { CodeRegion } from '../../../shared/types/codeTypes';
 import { PandocExtendedMarkdownSettings } from '../../../core/settings';
 import { ProcessingContext, ProcessingRange } from '../types';
-import { CustomLabelScanResult } from '../../scanners/customLabelScanner';
 
 // Utils
-import { PlaceholderContext } from '../../../shared/utils/placeholderProcessor';
 import { detectInlineCodeAndMathRegionsInRange } from '../utils/codeDetection';
 
 // Internal modules
@@ -39,13 +37,12 @@ export class ProcessingContextFactory {
             ...scan.codeBlocks,
             ...this.getRenderCodeRegions(view, processingRange)
         ]);
-        const customScanResult = scan.getCustomLabels(this.getPlaceholderContext(docPath));
 
         if (docPath) {
             const counters = this.stateManager.getDocumentCounters(docPath);
-            counters.placeholderContext = customScanResult.placeholderContext;
             // Obsidian renders the content of callouts without telling where it is.
             counters.examples = scan.documentExamples;
+            counters.labels = scan.documentLabels;
         }
 
         const context = this.buildContext({
@@ -53,7 +50,6 @@ export class ProcessingContextFactory {
             settings,
             scan,
             processingRange,
-            customScanResult,
             tableLines,
             codeRegions
         });
@@ -67,12 +63,6 @@ export class ProcessingContextFactory {
         const workspace = this.app?.workspace;
         const activeFile = workspace?.getActiveFile();
         return activeFile?.path || null;
-    }
-
-    private getPlaceholderContext(docPath: string | null): PlaceholderContext {
-        return docPath
-            ? this.stateManager.getDocumentCounters(docPath).placeholderContext
-            : new PlaceholderContext();
     }
 
     private getRenderCodeRegions(
@@ -93,11 +83,10 @@ export class ProcessingContextFactory {
         settings: PandocExtendedMarkdownSettings;
         scan: DocumentScan;
         processingRange: ProcessingRange;
-        customScanResult: CustomLabelScanResult;
         tableLines?: ReadonlySet<number>;
         codeRegions: CodeRegion[];
     }): ProcessingContext {
-        const { examples, fencedDivLabels, invalidLines, lines } = args.scan;
+        const { customLabels, examples, fencedDivLabels, invalidLines, lines } = args.scan;
         return {
             document: args.view.state.doc,
             documentLines: lines,
@@ -113,12 +102,12 @@ export class ProcessingContextFactory {
             duplicateExampleLabels: examples.duplicateLabels,
             duplicateExampleContent: examples.duplicateLabelContent,
             duplicateExampleLineNumbers: examples.duplicateLineNumbers,
-            customLabels: args.customScanResult.customLabels,
-            rawToProcessed: args.customScanResult.rawToProcessed,
-            duplicateCustomLabels: args.customScanResult.duplicateLabels,
-            duplicateCustomLineInfo: args.customScanResult.duplicateLineInfo,
+            customLabels: customLabels.customLabels,
+            rawToProcessed: customLabels.rawToProcessed,
+            duplicateCustomLabels: customLabels.duplicateLabels,
+            duplicateCustomLineInfo: customLabels.duplicateLineInfo,
             fencedDivLabels,
-            placeholderContext: args.customScanResult.placeholderContext,
+            placeholderContext: customLabels.placeholderContext,
             invalidLines,
             tableLines: args.tableLines,
             contentRegions: [],

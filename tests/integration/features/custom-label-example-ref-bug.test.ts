@@ -6,7 +6,6 @@
 import { processReadingMode } from '../../../src/reading-mode/processor';
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { ProcessorConfig } from '../../../src/shared/types/processorConfig';
-import { processCustomLabelLists } from '../../../src/reading-mode/features/custom-labels/listProcessor';
 
 describe('Custom label and example reference interaction bug', () => {
     const docPath = 'test.md';
@@ -65,7 +64,6 @@ describe('Custom label and example reference interaction bug', () => {
         // console.log('HTML before:', testEl.innerHTML);
         // console.log('Counter before:', pluginStateManager.getDocumentCounters(docPath).exampleCounter);
         
-        // Process - this calls processCustomLabelLists internally after processing other syntax
         processReadingMode(testEl, context, config);
         
         // console.log('\nHTML after:', testEl.innerHTML);

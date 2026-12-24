@@ -267,7 +267,7 @@ Custom label lists are a plugin-specific core extension. They are enabled by def
 From {::P} and {::Q}, infer {::R}.
 ```
 
-They render as custom labels such as `(P)`, `(Q)`, and `(R)`, and references resolve to the processed labels.
+They render as custom labels such as `(P)`, `(Q)`, and `(R)`, and references resolve to the processed labels. An item starts at the beginning of a line in a paragraph, also in lists, quotes, fenced divs, definitions, and table cells. It goes on until the next item or the end of the paragraph.
 
 ### Placeholder Numbering
 
@@ -279,7 +279,7 @@ They render as custom labels such as `(P)`, `(Q)`, and `(R)`, and references res
 From {::P(#first)} and {::P(#second)}, derive the result.
 ```
 
-Each unique placeholder receives a document-local number. Reusing the same placeholder reuses the same number.
+Each unique placeholder receives a document-local number, in the order of the items. Reusing the same placeholder reuses the same number. References can come before their item.
 
 Pure placeholder expressions are also supported:
 

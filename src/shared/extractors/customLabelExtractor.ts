@@ -1,9 +1,14 @@
 import { EditorPosition } from 'obsidian';
 
+import type { PandocExtendedMarkdownSettings } from '../types/settingsTypes';
+import type { TableSettings } from '../utils/tableOptions';
+
 import { ListPatterns } from '../patterns';
 
-import { PlaceholderContext } from '../utils/placeholderProcessor';
+import { isCustomLabelListsEnabled } from '../types/settingsTypes';
+import { DocumentLabels } from '../utils/documentLabels';
 import { withErrorBoundary } from '../utils/errorHandler';
+import { createTableOptions } from '../utils/tableOptions';
 
 export interface CustomLabel {
     label: string;          // Rendered label (e.g., "(P1)")
@@ -15,83 +20,28 @@ export interface CustomLabel {
     position: EditorPosition; // Position in editor
 }
 
-export function extractCustomLabels(content: string, enableCustomLabelLists: boolean): CustomLabel[] {
-    return withErrorBoundary(() => {
-        const lines = content.split('\n');
-        const labels: CustomLabel[] = [];
-        
-        // Check if plugin settings allow custom labels
-        if (!enableCustomLabelLists) {
-            return labels;
-        }
-        
-        // Process labels with placeholder context
-        const { rawToProcessed } = processLabels(lines);
-        
-        // Extract label information
-        for (let i = 0; i < lines.length; i++) {
-            const line = lines[i];
-            const match = ListPatterns.isCustomLabelList(line);
-            
-            if (match) {
-                const fullMarker = match[2];
-                const rawLabel = match[3];
-                const restOfLine = line.substring(match[0].length);
-                
-                // Get processed label
-                const processedLabel = rawToProcessed.get(rawLabel) || rawLabel;
-                
-                // Build the rendered label - just show the processed label without wrapper syntax
-                const renderedLabel = processedLabel;
-                
-                // Process content to replace references with rendered forms
-                let renderedContent = restOfLine.trim();
-                // Replace custom label references in content
-                renderedContent = ListPatterns.replaceCustomLabelReferences(
-                    renderedContent,
-                    (_match, ref) => rawToProcessed.get(ref) || ref
-                );
-                
-                labels.push({
-                    label: renderedLabel,
-                    rawLabel: fullMarker,
-                    processedLabel,
-                    content: restOfLine.trim(),
-                    renderedContent: renderedContent,
-                    lineNumber: i,
-                    position: { line: i, ch: 0 }
-                });
-            }
-        }
-        
-        return labels;
-    }, [], 'CustomLabelExtractor.extractCustomLabels');
-}
+type CustomLabelSettings = TableSettings & Pick<PandocExtendedMarkdownSettings, 'enableCustomLabelLists'>;
 
-export function processLabels(lines: string[]): {
-    processedLabels: Map<string, string>,
-    rawToProcessed: Map<string, string>
-} {
-    const placeholderContext = new PlaceholderContext();
-    const processedLabels = new Map<string, string>();
-    const rawToProcessed = new Map<string, string>();
-    
-    // Process all labels using PlaceholderContext
-    for (const line of lines) {
-        const match = ListPatterns.isCustomLabelList(line);
-        if (match) {
-            const rawLabel = match[3];
-            // Get the rest of the line after the match - this accounts for cases with or without space
-            const fullMatch = match[0];
-            const restOfLine = line.substring(fullMatch.length);
-            
-            // Use PlaceholderContext to process the label
-            const processedLabel = placeholderContext.processLabel(rawLabel);
-            
-            processedLabels.set(processedLabel, restOfLine.trim());
-            rawToProcessed.set(rawLabel, processedLabel);
+export function extractCustomLabels(content: string, settings: CustomLabelSettings): CustomLabel[] {
+    return withErrorBoundary(() => {
+        if (!isCustomLabelListsEnabled(settings)) {
+            return [];
         }
-    }
-    
-    return { processedLabels, rawToProcessed };
+        const labels = DocumentLabels.read(content, createTableOptions(settings));
+        return labels.all
+            .map(({ label, rawLabel, content: itemContent, line }) => ({
+                label,
+                rawLabel: `{::${rawLabel}}`,
+                processedLabel: label,
+                content: itemContent,
+                renderedContent: ListPatterns.replaceCustomLabelReferences(
+                    itemContent,
+                    (_match, reference) => labels.getLabel(reference) ?? reference
+                ),
+                lineNumber: line,
+                position: { line, ch: 0 }
+            }))
+            // Notes are numbered where they are referred to, but listed where they are.
+            .sort((left, right) => left.lineNumber - right.lineNumber);
+    }, [], 'CustomLabelExtractor.extractCustomLabels');
 }

@@ -5,6 +5,7 @@
 
 import { processReadingMode } from '../../../src/reading-mode/processor';
 import { ProcessorConfig } from '../../../src/shared/types/processorConfig';
+import { DocumentLabels } from '../../../src/shared/utils/documentLabels';
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 
 describe('Inline custom label reference breaks example reference', () => {
@@ -50,6 +51,7 @@ describe('Inline custom label reference breaks example reference', () => {
         expect(customLabelParagraph?.textContent).toContain('Custom label list');
         
         // Test case: Lines with inline custom label references
+        pluginStateManager.getDocumentCounters(docPath).labels = DocumentLabels.ofItems(['P(#a)']);
         const testCases = [
             {
                 name: 'Fancy list with both refs',
@@ -100,6 +102,7 @@ describe('Inline custom label reference breaks example reference', () => {
         const setup = document.createElement('div');
         setup.innerHTML = '<p>(@a) Example list</p><p>{::P(#a)} Custom label</p>';
         processReadingMode(setup, context, config);
+        pluginStateManager.getDocumentCounters(docPath).labels = DocumentLabels.ofItems(['P(#a)']);
         
         const testCases = [
             {
