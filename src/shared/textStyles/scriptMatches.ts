@@ -9,6 +9,22 @@ export interface ScriptMatch {
     content: string;
 }
 
+/** The element which shows a script: a superscript, as in `x^2^`, or a subscript, as in `H~2~O`. */
+export type ScriptTag = 'sup' | 'sub';
+
+/** Obsidian has taken the backslash off all escaped characters except for spaces. */
+const RENDERED_SCRIPTS: Record<ScriptTag, RegExp> = {
+    sup: /\^([^\s^\x60]|\\[ ])+?\^/g,
+    sub: /(?<!~)~([^\s~\x60]|\\[ ])+?~(?!~)/g
+};
+/**
+ * A backslash keeps any character from being syntax. Dollars and backticks are excluded, so that
+ * math like $R^{+}_{xy}$ and code stay as they are, and brackets because of footnotes like [^1].
+ */
+const SOURCE_SCRIPTS: Record<ScriptTag, RegExp> = {
+    sup: /\^(?:\\[^\p{L}\p{N}\n]|\\(?=[\p{L}\p{N}])|[^^\s$\x5B\x5D\x60\\])+?\^/gu,
+    sub: /(?<!~)~(?:\\[^\p{L}\p{N}\n]|\\(?=[\p{L}\p{N}])|[^~\s$\x5B\x5D\x60\\])+?~(?!~)/gu
+};
 /** Stands for a delimiter, so that brackets do not end the script around them. */
 const DELIMITER_MASK = '\uFFFC';
 const UNESCAPED_SPACE = /(?<!\\)\s/;
@@ -18,15 +34,16 @@ const UNESCAPED_SPACE = /(?<!\\)\s/;
  * contain styled text, as in `H~[2]{.underline}~O`, but not a part of it.
  */
 export function findScriptMatches(
+    tag: ScriptTag,
     text: string,
-    pattern: RegExp,
     spans: InlineSpan[],
-    /** Whether a backslash before the script makes it text. */
-    isSource = false
+    /** Whether the text is a source, and not what Obsidian has rendered. */
+    isSource: boolean
 ): ScriptMatch[] {
     const masked = maskDelimiters(text, spans);
     const matches: ScriptMatch[] = [];
-    const matcher = new RegExp(pattern.source, pattern.flags);
+    const matcher = (isSource ? SOURCE_SCRIPTS : RENDERED_SCRIPTS)[tag];
+    matcher.lastIndex = 0;
     for (let match = matcher.exec(masked); match; match = matcher.exec(masked)) {
         const from = match.index;
         const to = from + match[0].length;

@@ -2,7 +2,7 @@
  * Reads the citations in one run of inline content like Pandoc, along with what is shown instead
  * of them if they refer to fenced divs.
  */
-import { EXAMPLE_LABEL } from '../patterns';
+import { EXAMPLE_LABEL } from '../lists/markerPatterns';
 import { BracketReader, MAX_BRACKET_DEPTH } from './bracketReader';
 import { getWikilinkEnd, readInlineChunk } from './inlineChunks';
 import { parseTableAttributes } from './attributes';

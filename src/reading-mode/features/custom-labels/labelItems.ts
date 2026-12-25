@@ -1,7 +1,7 @@
 import type { ReadingModeContext } from '../../pipeline/context';
 
 import { CSS_CLASSES } from '../../../core/constants';
-import { ListPatterns } from '../../../shared/patterns';
+import { matchCustomLabelItem } from '../../../shared/lists/customLabels';
 import { DocumentLabels } from '../../../shared/document/documentLabels';
 
 import { findTextCandidates } from '../../utils/domUtils';
@@ -70,7 +70,7 @@ function findMarkers(container: HTMLElement): ShownMarker[] {
             const { data } = node as Text;
             let start = 0;
             for (const line of data.split('\n')) {
-                const match = isLineStart ? ListPatterns.isCustomLabelList(line) : null;
+                const match = isLineStart ? matchCustomLabelItem(line) : null;
                 if (match) {
                     markers.push({
                         node: node as Text,

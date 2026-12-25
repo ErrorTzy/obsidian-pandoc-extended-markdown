@@ -1,4 +1,3 @@
-import { ListPatterns } from '../shared/patterns';
 import { walkPandocBlocks } from '../shared/blocks/blockWalker';
 import { createDocumentLines } from '../shared/document/documentTables';
 import { PandocExtendedMarkdownSettings } from '../shared/types/settingsTypes';
@@ -28,6 +27,7 @@ const TEXT_BEFORE_HEADING = 'Heading should have an empty line before it';
 const TEXT_AFTER_HEADING = 'Heading should have an empty line after it';
 const MARKER_SPACING = 'Capital letter list with period requires at least 2 spaces after marker';
 
+const HEADING = /^#{1,6}\s+/;
 const CAPITAL_LETTER_ITEM = /^(\s*[A-Z]\.) (?=\S)/;
 
 /** Find what Pandoc does not read in the way it looks, and headings without space around them. */
@@ -82,7 +82,7 @@ function findMissingBlankLines(
 ): Map<number, string> {
     const { text, inList, items, definitions } = readStructure(lines, settings);
     const isHeading = (index: number): boolean =>
-        text.has(index) && ListPatterns.isHeading(lines[index]);
+        text.has(index) && HEADING.test(lines[index]);
     const missing = new Map<number, string>();
 
     for (let index = 1; index < lines.length; index++) {

@@ -7,7 +7,7 @@ import type {
 } from '../../shared/blocks/blockWalker';
 import type { DocumentLabels } from '../../shared/document/documentLabels';
 
-import { ListPatterns } from '../../shared/patterns';
+import { matchCustomLabelItem } from '../../shared/lists/customLabels';
 import { walkPandocBlocks } from '../../shared/blocks/blockWalker';
 import { createDocumentLines, getRawColumn } from '../../shared/document/documentTables';
 import { parseTaskCheckboxPrefix } from '../../shared/lists/listContext';
@@ -145,7 +145,7 @@ class LineReader implements PandocBlockVisitor {
     /** Pandoc reads items with a label as the lines of a paragraph, which the filter splits. */
     private addLabel(container: PandocBlockContainer, containerLine: PandocContainerLine): void {
         const match = this.labels.getAt(containerLine.line) &&
-            ListPatterns.isCustomLabelList(containerLine.text);
+            matchCustomLabelItem(containerLine.text);
         if (match) {
             const [, indent, marker] = match;
             const { level } = this.lists.get(container) ?? NO_LIST;

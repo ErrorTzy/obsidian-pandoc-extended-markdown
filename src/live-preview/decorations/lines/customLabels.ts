@@ -5,7 +5,7 @@ import type { DecorationContext, LineDecorator } from '../types';
 
 import { Decoration } from '@codemirror/view';
 import { CSS_CLASSES } from '../../../core/constants';
-import { ListPatterns } from '../../../shared/patterns';
+import { PLACEHOLDER } from '../../../shared/lists/placeholderContext';
 import { DuplicateLabelWidget, ListMarkerWidget } from '../../widgets/listMarkerWidgets';
 import { TextWidget } from '../../widgets/textWidgets';
 import { showsSource } from '../selection';
@@ -60,7 +60,7 @@ function decorateSource(
     { scan: { labels }, view }: DecorationContext
 ): Range<Decoration>[] {
     const { end, start } = getLabelRange(line, item);
-    const placeholders = [...rawLabel.matchAll(ListPatterns.PLACEHOLDER_PATTERN)].map(match => {
+    const placeholders = [...rawLabel.matchAll(PLACEHOLDER)].map(match => {
         const [source, name] = match;
         const from = start + (match.index ?? 0);
         const to = from + source.length;

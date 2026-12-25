@@ -1,6 +1,6 @@
 import type { PandocBlockContainer, PandocBlockOptions, PandocContainerLine } from '../blocks/blockWalker';
 
-import { ListPatterns } from '../patterns';
+import { matchCustomLabelItem } from '../lists/customLabels';
 
 import { getPandocTableContents } from '../rendering/tableRenderer';
 import { MAX_CONTAINER_DEPTH, walkPandocBlocks } from '../blocks/blockWalker';
@@ -199,7 +199,7 @@ function findMarkers(text: string, offsets: readonly number[]): LabelMarker[] {
     let position = 0;
     return offsets.flatMap((start, index) => {
         const line = text.slice(start, (offsets[index + 1] ?? text.length + 1) - 1);
-        const match = ListPatterns.isCustomLabelList(line);
+        const match = matchCustomLabelItem(line);
         if (!match) {
             return [];
         }

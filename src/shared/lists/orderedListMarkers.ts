@@ -6,7 +6,7 @@ import {
     PandocExtendedMarkdownSettings,
     isSyntaxFeatureEnabled
 } from '../types/settingsTypes';
-import { ORDERED_MARKER } from '../patterns';
+import { ORDERED_MARKER } from './markerPatterns';
 import { getIndentColumns } from '../blocks/indentation';
 import { parseStandardListItem } from './listContext';
 import { letterToNumber, numberToRoman, romanToNumber } from './numerals';

@@ -1,4 +1,4 @@
-import { EXAMPLE_LABEL } from '../../../shared/patterns';
+import { EXAMPLE_LABEL } from '../../../shared/lists/markerPatterns';
 import {
     PandocExtendedMarkdownSettings,
     isCustomLabelListsEnabled,

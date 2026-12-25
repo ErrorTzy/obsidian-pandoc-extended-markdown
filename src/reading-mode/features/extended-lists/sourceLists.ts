@@ -3,10 +3,13 @@ import type { PandocBlockContainer, PandocBlockKind } from '../../../shared/bloc
 import type { OrderedListMarker } from '../../../shared/lists/pandocOrderedLists';
 import type { ExtendedListStyle, ExtendedListType } from './listElement';
 
-import { ListPatterns } from '../../../shared/patterns';
+import { EXAMPLE_LABEL } from '../../../shared/lists/markerPatterns';
 import { endsParagraph, isBlankLine } from '../../../shared/blocks/sourceLines';
 import { splitOrderedMarker } from '../../../shared/lists/orderedListMarkers';
 import { isNativeOrderedMarker, readOrderedListMarker } from '../../../shared/lists/pandocOrderedLists';
+
+const EXAMPLE_MARKER = new RegExp(String.raw`^\(@(?:${EXAMPLE_LABEL})?\)$`, 'u');
+const HASH_MARKER = /^(?:\(#\)|#[.)])$/;
 
 /** An item of a list, with the container which has its content. */
 export interface SourceListItem {
@@ -132,10 +135,10 @@ export function mayContainExtendedLists(text: string): boolean {
 }
 
 function getListType({ text, group }: OrderedListMarker): ExtendedListType | null {
-    if (ListPatterns.isExampleList(`${text} `)) {
+    if (EXAMPLE_MARKER.test(text)) {
         return 'example';
     }
-    if (ListPatterns.isHashList(`${text} `)) {
+    if (HASH_MARKER.test(text)) {
         return 'hash';
     }
     return text.includes('#') || text.includes('@')

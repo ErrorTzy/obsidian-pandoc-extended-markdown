@@ -1,4 +1,4 @@
-import { ORDERED_MARKER } from '../patterns';
+import { ORDERED_MARKER } from './markerPatterns';
 import { getIndentColumns } from '../blocks/indentation';
 
 export type StandardListMarkerKind = 'ordered' | 'unordered';

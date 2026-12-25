@@ -2,7 +2,7 @@ import type { PandocBlockOptions, PandocContainerLine } from '../blocks/blockWal
 import type { PandocTable } from '../tables/types';
 import type { FirstExample } from '../lists/pandocOrderedLists';
 
-import { EXAMPLE_LABEL } from '../patterns';
+import { EXAMPLE_LABEL } from '../lists/markerPatterns';
 import { getPandocTableContents } from '../rendering/tableRenderer';
 import { walkPandocBlocks } from '../blocks/blockWalker';
 import { createDocumentLines, createFragmentLines } from './documentTables';

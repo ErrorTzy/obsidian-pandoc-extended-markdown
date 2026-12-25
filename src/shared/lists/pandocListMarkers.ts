@@ -1,4 +1,4 @@
-import { EXAMPLE_LABEL, ORDERED_NUMERAL, PAGE_NUMBER } from '../patterns';
+import { EXAMPLE_LABEL, ORDERED_NUMERAL, PAGE_NUMBER } from './markerPatterns';
 import { letterToNumber, romanToNumber } from './numerals';
 import { getIndentColumns } from '../blocks/indentation';
 

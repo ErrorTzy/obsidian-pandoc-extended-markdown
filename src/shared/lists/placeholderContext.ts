@@ -1,4 +1,8 @@
-import { ListPatterns } from '../patterns';
+/** Stands for a number in a custom label, as in `{::P(#a)}`. */
+export const PLACEHOLDER = /\(#([^)]+)\)/g;
+/** What an expression has besides placeholders, as in `(#a)+(#b)` or `P(#a),(#b)`. */
+const EXPRESSION = /^[A-Za-z]?[\s+\-*/,()'\d]*$/;
+const PRIMES = /'+$/;
 
 /**
  * Numbers the placeholders in the custom labels of a document, like (#a) in {::P(#a)}.
@@ -21,7 +25,7 @@ export class PlaceholderContext {
                 return number;
             });
             this.processedLabels.set(rawLabel, label);
-            this.baseLabels.add(ListPatterns.removeTrailingQuotes(label));
+            this.baseLabels.add(label.replace(PRIMES, ''));
         }
         return label;
     }
@@ -37,22 +41,22 @@ export class PlaceholderContext {
      * else has to be the label of a list item, apart from its primes.
      */
     getProcessedLabel(rawLabel: string): string | null {
-        const names = Array.from(rawLabel.matchAll(ListPatterns.PLACEHOLDER_PATTERN), ([, name]) => name);
+        const names = Array.from(rawLabel.matchAll(PLACEHOLDER), ([, name]) => name);
         if (names.some(name => !this.numbers.has(name))) {
             return null;
         }
         const label = this.replacePlaceholders(rawLabel, name => this.numbers.get(name));
         const isKnown = names.length > 0 && isExpression(rawLabel) ||
-            this.baseLabels.has(ListPatterns.removeTrailingQuotes(label));
+            this.baseLabels.has(label.replace(PRIMES, ''));
         return isKnown ? label : null;
     }
 
     private replacePlaceholders(rawLabel: string, getNumber: (name: string) => number | undefined): string {
-        return rawLabel.replace(ListPatterns.PLACEHOLDER_PATTERN, (match: string, name: string) =>
+        return rawLabel.replace(PLACEHOLDER, (match: string, name: string) =>
             getNumber(name)?.toString() ?? match);
     }
 }
 
 function isExpression(label: string): boolean {
-    return ListPatterns.PURE_EXPRESSION_PATTERN.test(label.replace(ListPatterns.PLACEHOLDER_PATTERN, ''));
+    return EXPRESSION.test(label.replace(PLACEHOLDER, ''));
 }

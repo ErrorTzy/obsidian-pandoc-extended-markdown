@@ -1,4 +1,4 @@
-import { ListPatterns } from '../patterns';
+import { matchCustomLabelReferences } from '../lists/customLabels';
 
 import { readInlineChunk } from '../inline/inlineChunks';
 import { replaceCitations, replaceExampleReferences, replaceRanges } from '../inline/citations';
@@ -29,7 +29,7 @@ export function replaceReferences(source: string, references: ReferenceContext):
 /** This also replaces the markers of items, which show the same. */
 function replaceLabelReferences(source: string, getLabel: (rawLabel: string) => string | null): string {
     let position = 0;
-    const references = ListPatterns.findCustomLabelReferences(source).flatMap(match => {
+    const references = matchCustomLabelReferences(source).flatMap(match => {
         const [reference, rawLabel] = match;
         const start = match.index ?? 0;
         while (position < start) {

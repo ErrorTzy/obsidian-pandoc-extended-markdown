@@ -1,12 +1,11 @@
 import type { TextStyle } from '../../../../src/shared/textStyles/textStyles';
 
-import { ListPatterns } from '../../../../src/shared/patterns';
 import { findStyledSpans } from '../../../../src/shared/textStyles/inlineSpans';
 import { findScriptMatches } from '../../../../src/shared/textStyles/scriptMatches';
 import { TEXT_STYLES } from '../../../../src/shared/textStyles/textStyles';
 
 function findSuperscripts(text: string, styles: readonly TextStyle[] = TEXT_STYLES): string[] {
-    return findScriptMatches(text, ListPatterns.SUPERSCRIPT_INLINE, findStyledSpans(text, styles))
+    return findScriptMatches('sup', text, findStyledSpans(text, styles), true)
         .map(({ from, to, rawText }) => {
             expect(text.slice(from, to)).toBe(rawText);
             return rawText;

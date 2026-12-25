@@ -5,7 +5,7 @@ import { join, resolve } from 'path';
 import { strFromU8, unzipSync } from 'fflate';
 
 import { PlaceholderContext } from '../../../src/shared/lists/placeholderContext';
-import { ListPatterns } from '../../../src/shared/patterns';
+import { matchCustomLabelItem } from '../../../src/shared/lists/customLabels';
 import { buildPandocProfileArgs } from '../../../src/pandoc/core/args/profileArgs';
 import { ExportVariables } from '../../../src/pandoc/core/export/types';
 
@@ -90,7 +90,7 @@ pandocDescribe('CustomLabelList Pandoc filter', () => {
 
     it('does not allocate a number for an escaped definition', () => {
         const literal = '\\{::P(#a)} literal text';
-        expect(ListPatterns.isCustomLabelList(literal)).toBeNull();
+        expect(matchCustomLabelItem(literal)).toBeNull();
         const output = render(`${literal}\n{::P(#b)} actual item\n\nSee {::P(#a)}, {::P(#b)}.`);
         expect(output).toContain('<p>{::P(#a)} literal text</p>');
         expect(output).toContain('<dt>(P1)</dt>');
@@ -99,7 +99,7 @@ pandocDescribe('CustomLabelList Pandoc filter', () => {
     });
 
     it.each([' ', '  ', '\t', '   '])('registers a marker-only line followed by %j', whitespace => {
-        expect(ListPatterns.isCustomLabelList(`{::P}${whitespace}`)).not.toBeNull();
+        expect(matchCustomLabelItem(`{::P}${whitespace}`)).not.toBeNull();
         const output = render(`{::P}${whitespace}\nBody\n\nSee {::P}.`);
         const dom = new DOMParser().parseFromString(output, 'text/html');
         expect(dom.querySelector('dt')?.textContent).toBe('(P)');

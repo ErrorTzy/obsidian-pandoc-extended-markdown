@@ -1,4 +1,4 @@
-import { EXAMPLE_LABEL } from '../patterns';
+import { EXAMPLE_LABEL } from './markerPatterns';
 import { isWideMarkerSpacing, parsePandocListMarker } from './pandocListMarkers';
 
 /** The marker of an item in an ordered list. */
