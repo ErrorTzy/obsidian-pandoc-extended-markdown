@@ -1,14 +1,10 @@
 import type { PanelItemSpec } from './PanelTypes';
 
-import { CSS_CLASSES, ICONS, MESSAGES } from '../../../core/constants';
+import { CSS_CLASSES, MESSAGES } from '../../../core/constants';
 
 import { BasePanelModule, PanelNote } from './BasePanelModule';
 
 export class ExampleListPanelModule extends BasePanelModule {
-    id = 'example-lists';
-    displayName = 'Example Lists';
-    icon = ICONS.EXAMPLE_LIST_SVG;
-
     protected readonly appearance = {
         containerClassName: CSS_CLASSES.EXAMPLE_LIST_VIEW_CONTAINER,
         emptyClassName: CSS_CLASSES.EXAMPLE_LIST_VIEW_EMPTY,

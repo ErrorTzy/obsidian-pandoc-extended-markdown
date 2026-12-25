@@ -1,15 +1,11 @@
 import type { PanelItemSpec } from './PanelTypes';
 
-import { CSS_CLASSES, ICONS, MESSAGES } from '../../../core/constants';
+import { CSS_CLASSES, MESSAGES } from '../../../core/constants';
 
 import { readDefinedTerms } from '../../../shared/utils/documentDefinitions';
 import { BasePanelModule, PanelNote } from './BasePanelModule';
 
 export class DefinitionListPanelModule extends BasePanelModule {
-    id = 'definition-lists';
-    displayName = 'Definition Lists';
-    icon = ICONS.DEFINITION_LIST_SVG;
-
     protected readonly appearance = {
         containerClassName: CSS_CLASSES.DEFINITION_LIST_VIEW_CONTAINER,
         emptyClassName: CSS_CLASSES.DEFINITION_LIST_VIEW_EMPTY,

@@ -6,7 +6,7 @@ import type { BasePanelModule } from '../../../src/views/panels/modules/BasePane
 
 import { normalizeSettings } from '../../../src/shared/types/settingsTypes';
 
-export type PanelClass = new (plugin: PandocExtendedMarkdownPlugin) => BasePanelModule;
+export type PanelClass = new (plugin: PandocExtendedMarkdownPlugin, title: string) => BasePanelModule;
 
 /** Show a note in a panel, which renders Markdown as plain text and tells what it has rendered. */
 export function openPanel(
@@ -36,7 +36,7 @@ export function openPanel(
     const container = document.createElement('div');
     container.empty = () => container.replaceChildren();
 
-    const panel = new Module(plugin as never);
+    const panel = new Module(plugin as never, 'Panel');
     panel.onActivate(container, view);
     return {
         panel, container, editor, view, setCursor, components, takeRendered,

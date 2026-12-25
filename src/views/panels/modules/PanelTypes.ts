@@ -1,14 +1,5 @@
 import type { Component } from 'obsidian';
 
-import type { BasePanelModule } from './BasePanelModule';
-
-export interface PanelTabInfo {
-    id: string;
-    displayName: string;
-    icon: string;
-    module: BasePanelModule;
-}
-
 export type PanelIdentityKind = 'title' | 'token' | 'text';
 
 export interface PanelIdentityPart {

@@ -63,9 +63,8 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
             console.warn('Failed to release bundled Pandoc Lua filters.', error);
         });
         
-        // Register custom icons for views
-        this.registerViewIcons();
-        
+        addIcon(ICONS.LIST_PANEL_ID, ICONS.LIST_PANEL_SVG);
+
         // Add settings tab
         this.addSettingTab(new PandocExtendedMarkdownSettingTab(this.app, this));
         
@@ -104,11 +103,6 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
         this.app.workspace.onLayoutReady(() => {
             this.updateListPanelAvailability();
         });
-    }
-
-    private registerViewIcons(): void {
-        addIcon(ICONS.CUSTOM_LABEL_ID, ICONS.CUSTOM_LABEL_SVG);
-        addIcon(ICONS.LIST_PANEL_ID, ICONS.LIST_PANEL_SVG);
     }
 
     private registerEditorExtensions(): void {

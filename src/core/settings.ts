@@ -6,6 +6,7 @@ import {
     PandocExtendedMarkdownSettings,
     DEFAULT_SETTINGS,
     normalizeSettings,
+    getEnabledPanels,
     isCustomLabelListsEnabled,
     isFencedDivExtrasEnabled,
     isSyntaxFeatureEnabled,
@@ -14,6 +15,7 @@ import {
 } from '../shared/types/settingsTypes';
 import { OrderedListMarkerStyle } from '../shared/types/orderedListTypes';
 import { UnorderedListMarker } from '../shared/types/unorderedListTypes';
+import type { PanelId } from '../shared/types/panelTypes';
 import type { ListPanelView } from '../views/panels/ListPanelView';
 
 // Constants
@@ -63,7 +65,7 @@ export class PandocExtendedMarkdownSettingTab extends PluginSettingTab {
         saveSettings: () => Promise<void>;
         updateListPanelAvailability: () => void;
     };
-    private selectedPanelId?: string;
+    private selectedPanelId?: PanelId;
     private selectedUnorderedListMarkerId?: UnorderedListMarker;
     private selectedOrderedListStyleId?: OrderedListMarkerStyle;
 
@@ -233,9 +235,6 @@ export class PandocExtendedMarkdownSettingTab extends PluginSettingTab {
         listEl.setAttribute('role', 'listbox');
         listEl.tabIndex = 0;
 
-        // Ensure panel order is up to date
-        this.syncPanelOrder();
-
         // Render panel list
         this.renderPanelList(listEl);
 
@@ -247,28 +246,8 @@ export class PandocExtendedMarkdownSettingTab extends PluginSettingTab {
         this.setupPanelOrderEventHandlers(listEl, buttons);
     }
 
-    private syncPanelOrder(): void {
-        const currentOrder = [...this.plugin.settings.panelOrder];
-        for (const panel of PANEL_SETTINGS.AVAILABLE_PANELS) {
-            if (!currentOrder.includes(panel.id)) {
-                currentOrder.push(panel.id);
-            }
-        }
-        // Remove panels that no longer exist
-        this.plugin.settings.panelOrder = currentOrder.filter(id => 
-            PANEL_SETTINGS.AVAILABLE_PANELS.some(panel => panel.id === id)
-        );
-    }
-
     private renderPanelList(listEl: HTMLElement): void {
-        for (const panelId of this.plugin.settings.panelOrder) {
-            const panelInfo = PANEL_SETTINGS.AVAILABLE_PANELS.find(p => p.id === panelId);
-            if (!panelInfo) continue;
-
-            if (!this.isPanelVisible(panelId)) {
-                continue;
-            }
-
+        for (const { id: panelId, displayName, marker } of getEnabledPanels(this.plugin.settings)) {
             const itemEl = listEl.createDiv({
                 cls: 'pem-panel-order-item'
             });
@@ -276,22 +255,8 @@ export class PandocExtendedMarkdownSettingTab extends PluginSettingTab {
             itemEl.dataset.id = panelId;
             itemEl.tabIndex = 0;
 
-            // Add icon
-            const iconContainer = itemEl.createDiv({
-                cls: 'pem-panel-order-icon'
-            });
-            const parser = new DOMParser();
-            const svgDoc = parser.parseFromString(panelInfo.icon, 'image/svg+xml');
-            const svgElement = svgDoc.documentElement;
-            if (svgElement && svgElement.nodeName === 'svg') {
-                const clonedSvg = svgElement.cloneNode(true) as SVGElement;
-                clonedSvg.setAttribute('width', '20');
-                clonedSvg.setAttribute('height', '20');
-                iconContainer.appendChild(clonedSvg);
-            }
-
-            // Add text
-            itemEl.createSpan({ text: panelInfo.displayName });
+            itemEl.createSpan({ text: marker, cls: 'pem-panel-order-icon' });
+            itemEl.createSpan({ text: displayName });
 
             // Visual selection
             if (panelId === this.selectedPanelId) {
@@ -378,11 +343,10 @@ export class PandocExtendedMarkdownSettingTab extends PluginSettingTab {
             return;
         }
 
-        if (this.selectedPanelId && !this.isPanelVisible(this.selectedPanelId)) {
+        if (this.getCurrentPanelIndex() < 0) {
             this.selectedPanelId = undefined;
         }
 
-        this.syncPanelOrder();
         listEl.empty();
         this.renderPanelList(listEl);
 
@@ -466,31 +430,8 @@ export class PandocExtendedMarkdownSettingTab extends PluginSettingTab {
         this.display();
     }
 
-    private getVisiblePanels(): string[] {
-        return this.plugin.settings.panelOrder.filter(id => {
-            if (!this.isPanelVisible(id)) return false;
-            return PANEL_SETTINGS.AVAILABLE_PANELS.some(panel => panel.id === id);
-        });
-    }
-
-    private isPanelVisible(panelId: string): boolean {
-        if (panelId === 'custom-labels') {
-            return isCustomLabelListsEnabled(this.plugin.settings);
-        }
-
-        if (panelId === 'example-lists') {
-            return isSyntaxFeatureEnabled(this.plugin.settings, 'enableExampleLists');
-        }
-
-        if (panelId === 'definition-lists') {
-            return isSyntaxFeatureEnabled(this.plugin.settings, 'enableDefinitionLists');
-        }
-
-        if (panelId === 'fenced-divs') {
-            return isSyntaxFeatureEnabled(this.plugin.settings, 'enableFencedDivs');
-        }
-
-        return true;
+    private getVisiblePanels(): PanelId[] {
+        return getEnabledPanels(this.plugin.settings).map(({ id }) => id);
     }
 
     private getCurrentPanelIndex(): number {

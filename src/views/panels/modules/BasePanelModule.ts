@@ -38,10 +38,6 @@ interface PanelSource {
 
 /** Lists what a note has of one syntax. It is told when to show itself, and when the note changes. */
 export abstract class BasePanelModule {
-    abstract id: string;
-    abstract displayName: string;
-    abstract icon: string;
-
     protected abstract readonly appearance: Pick<PanelCollectionOptions,
         'containerClassName' | 'emptyClassName' | 'emptyMessage'>;
 
@@ -55,7 +51,10 @@ export abstract class BasePanelModule {
     private readonly expandedKeys = new Set<string>();
     private notePath: string | null = null;
 
-    constructor(protected readonly plugin: PandocExtendedMarkdownPlugin) {}
+    constructor(
+        private readonly plugin: PandocExtendedMarkdownPlugin,
+        private readonly title: string
+    ) {}
 
     /**
      * Describe the items in the order in which they are listed. Their keys may be the same, as
@@ -121,7 +120,7 @@ export abstract class BasePanelModule {
     }
 
     private showItems(containerEl: HTMLElement, items: PanelItemSpec[]): void {
-        const options = { ...this.appearance, title: this.displayName, items, expandedKeys: this.expandedKeys };
+        const options = { ...this.appearance, title: this.title, items, expandedKeys: this.expandedKeys };
         if (this.collection) {
             this.collection.update(options);
             return;

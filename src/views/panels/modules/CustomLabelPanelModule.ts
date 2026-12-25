@@ -1,14 +1,10 @@
 import type { PanelItemSpec } from './PanelTypes';
 
-import { CSS_CLASSES, ICONS, MESSAGES } from '../../../core/constants';
+import { CSS_CLASSES, MESSAGES } from '../../../core/constants';
 
 import { BasePanelModule, PanelNote } from './BasePanelModule';
 
 export class CustomLabelPanelModule extends BasePanelModule {
-    id = 'custom-labels';
-    displayName = 'Custom Labels';
-    icon = ICONS.CUSTOM_LABEL_SVG;
-
     protected readonly appearance = {
         containerClassName: CSS_CLASSES.CUSTOM_LABEL_VIEW_CONTAINER,
         emptyClassName: CSS_CLASSES.CUSTOM_LABEL_VIEW_EMPTY,

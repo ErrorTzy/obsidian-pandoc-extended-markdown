@@ -3,16 +3,12 @@ import { Notice } from 'obsidian';
 import type { DefinedNote } from '../../../shared/utils/documentNotes';
 import type { PanelItemSpec } from './PanelTypes';
 
-import { CSS_CLASSES, ICONS, MESSAGES } from '../../../core/constants';
+import { CSS_CLASSES, MESSAGES } from '../../../core/constants';
 
 import { readDefinedNotes } from '../../../shared/utils/documentNotes';
 import { BasePanelModule, PanelNote } from './BasePanelModule';
 
 export class FootnotePanelModule extends BasePanelModule {
-    id = 'footnotes';
-    displayName = 'Footnotes';
-    icon = ICONS.FOOTNOTE_SVG;
-
     protected readonly appearance = {
         containerClassName: CSS_CLASSES.FOOTNOTE_PANEL_CONTAINER,
         emptyClassName: CSS_CLASSES.FOOTNOTE_PANEL_EMPTY,

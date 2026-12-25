@@ -1,386 +1,209 @@
 // External libraries
-import { ItemView, WorkspaceLeaf, MarkdownView, HoverLinkSource } from 'obsidian';
+import { HoverLinkSource, ItemView, MarkdownView, WorkspaceLeaf } from 'obsidian';
 
 // Types
+import type { PandocExtendedMarkdownPlugin } from '../../core/main';
+import type { PanelId, PanelInfo } from '../../shared/types/panelTypes';
 import type { BasePanelModule } from './modules/BasePanelModule';
-import type { PanelTabInfo } from './modules/PanelTypes';
 
 // Constants
-import { UI_CONSTANTS, ICONS, CSS_CLASSES } from '../../core/constants';
+import { CSS_CLASSES, ICONS, UI_CONSTANTS } from '../../core/constants';
 
 // Utils
+import { getEnabledPanels } from '../../shared/types/settingsTypes';
 import { handleError } from '../../shared/utils/errorHandler';
-import {
-    isCustomLabelListsEnabled,
-    isSyntaxFeatureEnabled
-} from '../../shared/types/settingsTypes';
 
 // Internal modules
 import { CustomLabelPanelModule } from './modules/CustomLabelPanelModule';
-import { ExampleListPanelModule } from './modules/ExampleListPanelModule';
 import { DefinitionListPanelModule } from './modules/DefinitionListPanelModule';
-import { FootnotePanelModule } from './modules/FootnotePanelModule';
+import { ExampleListPanelModule } from './modules/ExampleListPanelModule';
 import { FencedDivPanelModule } from './modules/FencedDivPanelModule';
-import { PandocExtendedMarkdownPlugin } from '../../core/main';
+import { FootnotePanelModule } from './modules/FootnotePanelModule';
 
 export const VIEW_TYPE_LIST_PANEL = 'list-panel-view';
 
+const PANEL_MODULES: Record<
+    PanelId, new (plugin: PandocExtendedMarkdownPlugin, title: string) => BasePanelModule
+> = {
+    'custom-labels': CustomLabelPanelModule,
+    'example-lists': ExampleListPanelModule,
+    'definition-lists': DefinitionListPanelModule,
+    'fenced-divs': FencedDivPanelModule,
+    'footnotes': FootnotePanelModule
+};
+
+interface PanelTab {
+    id: PanelId;
+    module: BasePanelModule;
+    button: HTMLElement;
+}
+
+/** The view in the sidebar, which has a tab for each panel and shows one of them. */
 export class ListPanelView extends ItemView {
-    private plugin: PandocExtendedMarkdownPlugin;
-    private panels: PanelTabInfo[] = [];
-    private activePanel: BasePanelModule | null = null;
+    private tabs: PanelTab[] = [];
+    private activeTab: PanelTab | null = null;
     private updateTimer: number | null = null;
-    private lastActiveMarkdownView: MarkdownView | null = null;
-    private iconRowEl: HTMLElement | null = null;
-    private contentContainerEl: HTMLElement | null = null;
-    hoverLinkSource: HoverLinkSource;
-    
-    constructor(leaf: WorkspaceLeaf, plugin: PandocExtendedMarkdownPlugin) {
+    /** The note which the panel shows, also while the panel itself or another view is active. */
+    private noteView: MarkdownView | null = null;
+    private readonly hoverLinkSource: HoverLinkSource = { display: 'List panel', defaultMod: true };
+
+    constructor(leaf: WorkspaceLeaf, private readonly plugin: PandocExtendedMarkdownPlugin) {
         super(leaf);
-        this.plugin = plugin;
-        
-        this.hoverLinkSource = {
-            display: 'List panel',
-            defaultMod: true
-        };
-        
-        this.initializePanels();
     }
-    
-    private initializePanels(): void {
-        const availablePanels: PanelTabInfo[] = [];
-        
-        // Register all available panels
-        if (isCustomLabelListsEnabled(this.plugin.settings)) {
-            const customLabelModule = new CustomLabelPanelModule(this.plugin);
-            availablePanels.push({
-                id: customLabelModule.id,
-                displayName: customLabelModule.displayName,
-                icon: customLabelModule.icon,
-                module: customLabelModule
-            });
-        }
-        
-        if (isSyntaxFeatureEnabled(this.plugin.settings, 'enableExampleLists')) {
-            const exampleListModule = new ExampleListPanelModule(this.plugin);
-            availablePanels.push({
-                id: exampleListModule.id,
-                displayName: exampleListModule.displayName,
-                icon: exampleListModule.icon,
-                module: exampleListModule
-            });
-        }
-        
-        if (isSyntaxFeatureEnabled(this.plugin.settings, 'enableDefinitionLists')) {
-            const definitionListModule = new DefinitionListPanelModule(this.plugin);
-            availablePanels.push({
-                id: definitionListModule.id,
-                displayName: definitionListModule.displayName,
-                icon: definitionListModule.icon,
-                module: definitionListModule
-            });
-        }
 
-        if (isSyntaxFeatureEnabled(this.plugin.settings, 'enableFencedDivs')) {
-            const fencedDivModule = new FencedDivPanelModule(this.plugin);
-            availablePanels.push({
-                id: fencedDivModule.id,
-                displayName: fencedDivModule.displayName,
-                icon: fencedDivModule.icon,
-                module: fencedDivModule
-            });
-        }
-
-        const footnoteModule = new FootnotePanelModule(this.plugin);
-        availablePanels.push({
-            id: footnoteModule.id,
-            displayName: footnoteModule.displayName,
-            icon: footnoteModule.icon,
-            module: footnoteModule
-        });
-        
-        // Sort panels according to settings order
-        const panelOrder = this.plugin.settings.panelOrder || ['custom-labels', 'example-lists', 'definition-lists', 'fenced-divs', 'footnotes'];
-        this.panels = [];
-        
-        // First, add panels in the specified order
-        for (const panelId of panelOrder) {
-            const panel = availablePanels.find(p => p.id === panelId);
-            if (panel) {
-                this.panels.push(panel);
-            }
-        }
-        
-        // Then, add any panels that weren't in the order (for extensibility)
-        for (const panel of availablePanels) {
-            if (!this.panels.some(p => p.id === panel.id)) {
-                this.panels.push(panel);
-            }
-        }
-    }
-    
     getViewType(): string {
         return VIEW_TYPE_LIST_PANEL;
     }
-    
+
     getDisplayText(): string {
         return 'List panel';
     }
-    
+
     getIcon(): string {
-        // Return the custom icon ID that was registered in main.ts
         return ICONS.LIST_PANEL_ID;
     }
-    
-    async onOpen() {
+
+    onOpen(): Promise<void> {
         if (!this.plugin.settings.enableListPanel) {
             this.leaf.detach();
-            return;
+            return Promise.resolve();
         }
-        this.renderView();
-        await this.updateView();
-        
-        this.registerEvent(
-            this.app.workspace.on('active-leaf-change', () => {
-                this.scheduleUpdate();
-            })
-        );
-        
-        this.registerEvent(
-            this.app.workspace.on('editor-change', () => {
-                this.scheduleUpdate();
-            })
-        );
-        
-        this.registerEvent(
-            this.app.workspace.on('file-open', () => {
-                this.scheduleUpdate();
-            })
-        );
-        
-        this.registerEvent(
-            this.app.workspace.on('layout-change', () => {
-                this.scheduleUpdate();
-            })
-        );
-        
+        this.renderPanels();
+
+        const { workspace } = this.app;
+        const scheduleUpdate = (): void => this.scheduleUpdate();
+        this.registerEvent(workspace.on('active-leaf-change', scheduleUpdate));
+        this.registerEvent(workspace.on('editor-change', scheduleUpdate));
+        this.registerEvent(workspace.on('file-open', scheduleUpdate));
+        this.registerEvent(workspace.on('layout-change', scheduleUpdate));
         this.plugin.registerHoverLinkSource(VIEW_TYPE_LIST_PANEL, this.hoverLinkSource);
+        return Promise.resolve();
     }
-    
+
     onClose(): Promise<void> {
-        if (this.updateTimer) {
-            window.clearTimeout(this.updateTimer);
-        }
-        
-        this.activePanel?.onDeactivate();
+        this.cancelUpdate();
+        this.activeTab?.module.onDeactivate();
         this.contentEl.empty();
         return Promise.resolve();
     }
-    
-    private renderView(): void {
-        this.contentEl.empty();
-        
-        const viewContainer = this.contentEl.createDiv({
-            cls: CSS_CLASSES.LIST_PANEL_VIEW_CONTAINER
-        });
-        
-        this.iconRowEl = viewContainer.createDiv({
-            cls: CSS_CLASSES.LIST_PANEL_ICON_ROW,
-            attr: {
-                role: 'tablist',
-                'aria-label': 'Structured content panels'
-            }
-        });
-        
-        for (const panel of this.panels) {
-            const panelId = `pem-panel-tabpanel-${panel.id}`;
-            const iconButton = this.iconRowEl.createEl('button', {
-                cls: CSS_CLASSES.LIST_PANEL_ICON_BUTTON,
-                attr: {
-                    type: 'button',
-                    role: 'tab',
-                    'aria-label': panel.displayName,
-                    'aria-selected': 'false',
-                    'aria-controls': panelId,
-                    'data-panel-id': panel.id
-                }
-            });
-            
-            // Create icon container
-            const iconContainer = iconButton.createDiv({
-                cls: CSS_CLASSES.LIST_PANEL_ICON_CONTAINER
-            });
-            
-            // Create icon based on panel ID using CSS classes
-            // This avoids innerHTML and allows theme customization
-            if (panel.id === 'custom-labels') {
-                // Create custom label icon using text element
-                iconContainer.createSpan({
-                    cls: CSS_CLASSES.LIST_PANEL_ICON_CUSTOM_LABEL,
-                    text: '{::}'
-                });
-            } else if (panel.id === 'example-lists') {
-                // Create example list icon using text element
-                iconContainer.createSpan({
-                    cls: CSS_CLASSES.LIST_PANEL_ICON_EXAMPLE_LIST,
-                    text: '(@)'
-                });
-            } else if (panel.id === 'definition-lists') {
-                // Create definition list icon using text element
-                iconContainer.createSpan({
-                    cls: CSS_CLASSES.LIST_PANEL_ICON_DEFINITION_LIST,
-                    text: 'DL:'
-                });
-            } else if (panel.id === 'fenced-divs') {
-                iconContainer.createSpan({
-                    cls: CSS_CLASSES.LIST_PANEL_ICON_FENCED_DIV,
-                    text: ':::'
-                });
-            } else if (panel.id === 'footnotes') {
-                iconContainer.createSpan({
-                    cls: CSS_CLASSES.LIST_PANEL_ICON_FOOTNOTE,
-                    text: '[^]'
-                });
-            } else {
-                // For future panels, add a generic icon class
-                iconContainer.addClass(`pem-icon-${panel.id}`);
-            }
-            
-            iconButton.addEventListener('click', () => {
-                this.switchToPanel(panel);
-            });
-            iconButton.addEventListener('keydown', event => {
-                this.handleTabKeydown(event, panel);
-            });
-        }
-        
-        viewContainer.createEl('hr', {
-            cls: CSS_CLASSES.LIST_PANEL_SEPARATOR
-        });
-        
-        this.contentContainerEl = viewContainer.createDiv({
-            cls: CSS_CLASSES.LIST_PANEL_CONTENT_CONTAINER,
-            attr: {
-                role: 'tabpanel'
-            }
-        });
-        
-        if (this.panels.length > 0) {
-            this.switchToPanel(this.panels[0]);
-        }
+
+    /** Show the panels which the settings allow, and keep the active one if it is among them. */
+    refreshPanels(): void {
+        const activeId = this.activeTab?.id;
+        this.activeTab?.module.onDeactivate();
+        this.activeTab = null;
+        this.renderPanels(activeId);
     }
-    
-    private switchToPanel(panelInfo: PanelTabInfo): void {
-        if (this.activePanel === panelInfo.module) {
-            return;
-        }
-        
-        if (this.activePanel) {
-            this.activePanel.onDeactivate();
-        }
-        
-        const allButtons = this.iconRowEl?.querySelectorAll(`.${CSS_CLASSES.LIST_PANEL_ICON_BUTTON}`);
-        allButtons?.forEach(btn => {
-            btn.removeClass(CSS_CLASSES.LIST_PANEL_ICON_ACTIVE);
-            btn.setAttribute('aria-selected', 'false');
-            btn.setAttribute('tabindex', '-1');
+
+    private renderPanels(activeId?: PanelId): void {
+        this.contentEl.empty();
+        const container = this.contentEl.createDiv({ cls: CSS_CLASSES.LIST_PANEL_VIEW_CONTAINER });
+        const tabList = container.createDiv({
+            cls: CSS_CLASSES.LIST_PANEL_ICON_ROW,
+            attr: { role: 'tablist', 'aria-label': 'Structured content panels' }
         });
-        
-        const activeButton = this.iconRowEl?.querySelector(`[data-panel-id="${panelInfo.id}"]`);
-        activeButton?.addClass(CSS_CLASSES.LIST_PANEL_ICON_ACTIVE);
-        activeButton?.setAttribute('aria-selected', 'true');
-        activeButton?.setAttribute('tabindex', '0');
-        
-        this.activePanel = panelInfo.module;
-        
-        if (this.contentContainerEl) {
-            this.contentContainerEl.empty();
-            this.contentContainerEl.id = `pem-panel-tabpanel-${panelInfo.id}`;
-            const activeButtonId = `pem-panel-tab-${panelInfo.id}`;
-            activeButton?.setAttribute('id', activeButtonId);
-            this.contentContainerEl.setAttribute('aria-labelledby', activeButtonId);
-            
-            this.activePanel.onActivate(this.contentContainerEl, this.lastActiveMarkdownView);
+        container.createEl('hr', { cls: CSS_CLASSES.LIST_PANEL_SEPARATOR });
+        const tabPanel = container.createDiv({
+            cls: CSS_CLASSES.LIST_PANEL_CONTENT_CONTAINER,
+            attr: { role: 'tabpanel' }
+        });
+
+        this.tabs = getEnabledPanels(this.plugin.settings)
+            .map(panel => this.createTab(panel, tabList, tabPanel));
+        const activeTab = this.tabs.find(({ id }) => id === activeId) ?? this.tabs[0];
+        if (activeTab) {
+            this.switchToTab(activeTab, tabPanel);
         }
     }
 
-    private handleTabKeydown(event: KeyboardEvent, currentPanel: PanelTabInfo): void {
-        const currentIndex = this.panels.indexOf(currentPanel);
-        let targetIndex: number | null = null;
-        if (event.key === 'ArrowRight') {
-            targetIndex = (currentIndex + 1) % this.panels.length;
-        } else if (event.key === 'ArrowLeft') {
-            targetIndex = (currentIndex - 1 + this.panels.length) % this.panels.length;
-        } else if (event.key === 'Home') {
-            targetIndex = 0;
-        } else if (event.key === 'End') {
-            targetIndex = this.panels.length - 1;
-        }
-        if (targetIndex === null) {
+    private createTab(panel: PanelInfo, tabList: HTMLElement, tabPanel: HTMLElement): PanelTab {
+        const { id, displayName, marker, className } = panel;
+        const button = tabList.createEl('button', {
+            cls: CSS_CLASSES.LIST_PANEL_ICON_BUTTON,
+            attr: {
+                id: `pem-panel-tab-${id}`,
+                type: 'button',
+                role: 'tab',
+                tabindex: '-1',
+                'aria-label': displayName,
+                'aria-selected': 'false',
+                'aria-controls': getTabPanelId(id),
+                'data-panel-id': id
+            }
+        });
+        button.createDiv({ cls: CSS_CLASSES.LIST_PANEL_ICON_CONTAINER })
+            .createSpan({ cls: `${CSS_CLASSES.LIST_PANEL_ICON} ${className}`, text: marker });
+
+        const tab = { id, button, module: new PANEL_MODULES[id](this.plugin, displayName) };
+        button.addEventListener('click', () => this.switchToTab(tab, tabPanel));
+        button.addEventListener('keydown', event => {
+            const target = this.getTabForKey(event.key, tab);
+            if (target) {
+                event.preventDefault();
+                this.switchToTab(target, tabPanel);
+                target.button.focus();
+            }
+        });
+        return tab;
+    }
+
+    private switchToTab(tab: PanelTab, tabPanel: HTMLElement): void {
+        if (this.activeTab === tab) {
             return;
         }
-        event.preventDefault();
-        const targetPanel = this.panels[targetIndex];
-        this.switchToPanel(targetPanel);
-        const targetButton = this.iconRowEl?.querySelector<HTMLElement>(
-            `[data-panel-id="${targetPanel.id}"]`
-        );
-        targetButton?.focus();
+        this.activeTab?.module.onDeactivate();
+        this.activeTab = tab;
+        this.tabs.forEach(({ button }) => {
+            const isActive = button === tab.button;
+            button.classList.toggle(CSS_CLASSES.LIST_PANEL_ICON_ACTIVE, isActive);
+            button.setAttribute('aria-selected', String(isActive));
+            button.setAttribute('tabindex', isActive ? '0' : '-1');
+        });
+        tabPanel.empty();
+        tabPanel.id = getTabPanelId(tab.id);
+        tabPanel.setAttribute('aria-labelledby', tab.button.id);
+        tab.module.onActivate(tabPanel, this.findNoteView());
     }
-    
-    private scheduleUpdate(): void {
-        if (this.updateTimer) {
-            window.clearTimeout(this.updateTimer);
+
+    private getTabForKey(key: string, tab: PanelTab): PanelTab | undefined {
+        const { tabs } = this;
+        const index = tabs.indexOf(tab);
+        switch (key) {
+            case 'ArrowRight': return tabs[(index + 1) % tabs.length];
+            case 'ArrowLeft': return tabs[(index - 1 + tabs.length) % tabs.length];
+            case 'Home': return tabs[0];
+            case 'End': return tabs[tabs.length - 1];
+            default: return undefined;
         }
-        
+    }
+
+    private scheduleUpdate(): void {
+        this.cancelUpdate();
         this.updateTimer = window.setTimeout(() => {
-            void this.updateView();
+            try {
+                this.activeTab?.module.onUpdate(this.findNoteView());
+            } catch (error) {
+                handleError(error, 'Update list panel');
+            }
         }, UI_CONSTANTS.UPDATE_DEBOUNCE_MS);
     }
 
-    updateView(): Promise<void> {
-        return Promise.resolve().then(() => {
-            try {
-                // Use proper API to get active markdown view
-                let markdownView = this.app.workspace.getActiveViewOfType(MarkdownView);
-                
-                if (markdownView && markdownView.file) {
-                    this.lastActiveMarkdownView = markdownView;
-                }
-                
-                if (!markdownView || !markdownView.file) {
-                    markdownView = this.lastActiveMarkdownView;
-                }
-                
-                this.activePanel?.onUpdate(markdownView);
-            } catch (error) {
-                handleError(error, 'Update list panel view');
-            }
-        });
-    }
-    
-    refreshPanels(): void {
-        // Store current active panel id
-        const activePanelId = this.activePanel?.id;
-        
-        this.activePanel?.onDeactivate();
-
-        // Clear panels array
-        this.panels = [];
-        this.activePanel = null;
-        
-        // Re-initialize panels with current settings
-        this.initializePanels();
-        
-        // Re-render the view
-        this.renderView();
-        
-        // Try to restore previously active panel if it still exists
-        if (activePanelId) {
-            const panelToRestore = this.panels.find(p => p.id === activePanelId);
-            if (panelToRestore) {
-                this.switchToPanel(panelToRestore);
-            }
+    private cancelUpdate(): void {
+        if (this.updateTimer !== null) {
+            window.clearTimeout(this.updateTimer);
+            this.updateTimer = null;
         }
     }
+
+    private findNoteView(): MarkdownView | null {
+        const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+        if (view?.file) {
+            this.noteView = view;
+        }
+        return this.noteView;
+    }
+}
+
+function getTabPanelId(id: PanelId): string {
+    return `pem-panel-tabpanel-${id}`;
 }

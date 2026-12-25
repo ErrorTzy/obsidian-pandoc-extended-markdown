@@ -1,15 +1,11 @@
 import type { FencedDivReference } from '../../../shared/types/fencedDivTypes';
 import type { PanelIdentityPart, PanelItemSpec } from './PanelTypes';
 
-import { CSS_CLASSES, ICONS, MESSAGES } from '../../../core/constants';
+import { CSS_CLASSES, MESSAGES } from '../../../core/constants';
 
 import { BasePanelModule, PanelNote } from './BasePanelModule';
 
 export class FencedDivPanelModule extends BasePanelModule {
-    id = 'fenced-divs';
-    displayName = 'Fenced Divs';
-    icon = ICONS.FENCED_DIV_SVG;
-
     protected readonly appearance = {
         containerClassName: CSS_CLASSES.FENCED_DIV_PANEL_CONTAINER,
         emptyClassName: CSS_CLASSES.FENCED_DIV_PANEL_EMPTY,

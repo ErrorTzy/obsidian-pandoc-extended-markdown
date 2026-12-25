@@ -47,7 +47,6 @@ export const MESSAGES = {
     EXAMPLE_LISTS_VIEW_TITLE: 'Example Lists',
     DEFINITION_LISTS_VIEW_TITLE: 'Definition Lists',
     FENCED_DIVS_VIEW_TITLE: 'Fenced Divs',
-    FOOTNOTE_VIEW_TITLE: 'Footnotes',
 
     // Formatting issue messages
     FORMATTING_ISSUES: (count: number) => `Found ${count} formatting issues`,
@@ -307,56 +306,6 @@ export const MATH_SYMBOLS = {
 
 // Icon SVGs
 export const ICONS = {
-    CUSTOM_LABEL_SVG: `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
-        <text x="50" y="50"
-              text-anchor="middle"
-              dominant-baseline="central"
-              font-family="monospace"
-              font-size="48"
-              font-weight="bold"
-              fill="currentColor">
-            {::}
-        </text>
-    </svg>`,
-    EXAMPLE_LIST_SVG: `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
-        <text x="50" y="50"
-              text-anchor="middle"
-              dominant-baseline="central"
-              font-family="monospace"
-              font-size="58"
-              font-weight="bold"
-              fill="currentColor">
-            (@)
-        </text>
-    </svg>`,
-    DEFINITION_LIST_SVG: `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
-        <g fill="currentColor" font-family="monospace" font-weight="bold">
-            <text x="30" y="45" font-size="40" text-anchor="middle">DL</text>
-            <text x="70" y="65" font-size="48" text-anchor="middle">:</text>
-        </g>
-    </svg>`,
-    FOOTNOTE_SVG: `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
-        <text x="50" y="55"
-              text-anchor="middle"
-              dominant-baseline="central"
-              font-family="monospace"
-              font-size="56"
-              font-weight="bold"
-              fill="currentColor">
-            [^]
-        </text>
-    </svg>`,
-    FENCED_DIV_SVG: `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
-        <text x="50" y="55"
-              text-anchor="middle"
-              dominant-baseline="central"
-              font-family="monospace"
-              font-size="62"
-              font-weight="bold"
-              fill="currentColor">
-            :::
-        </text>
-    </svg>`,
     LIST_PANEL_SVG: `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
         <g fill="currentColor" font-family="monospace" font-weight="bold">
             <!-- 2x2 grid of Pandoc list markers for better visibility -->
@@ -373,39 +322,11 @@ export const ICONS = {
             <text x="75" y="75" font-size="48" text-anchor="middle">~</text>
         </g>
     </svg>`,
-    CUSTOM_LABEL_ID: 'custom-label-list',
     LIST_PANEL_ID: 'list-panel-view'
 } as const;
 
 // Panel settings configuration
 export const PANEL_SETTINGS = {
-    AVAILABLE_PANELS: [
-        {
-            id: 'custom-labels',
-            displayName: 'Custom Label List Panel',
-            icon: ICONS.CUSTOM_LABEL_SVG
-        },
-        {
-            id: 'example-lists',
-            displayName: 'Example List Panel',
-            icon: ICONS.EXAMPLE_LIST_SVG
-        },
-        {
-            id: 'definition-lists',
-            displayName: 'Definition Lists',
-            icon: ICONS.DEFINITION_LIST_SVG
-        },
-        {
-            id: 'fenced-divs',
-            displayName: 'Fenced Divs',
-            icon: ICONS.FENCED_DIV_SVG
-        },
-        {
-            id: 'footnotes',
-            displayName: 'Footnotes',
-            icon: ICONS.FOOTNOTE_SVG
-        }
-    ],
     UI_TEXT: {
         PANEL_ORDER_HEADING: 'Panel Order',
         PANEL_ORDER_DESC: 'Select a panel and use the buttons to change its order in the sidebar',

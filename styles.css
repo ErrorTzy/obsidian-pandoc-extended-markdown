@@ -2231,15 +2231,6 @@ button.pem-list-panel-icon-button.is-active {
     box-shadow: none;
 }
 
-.pem-list-panel-icon-button.is-active svg {
-    color: var(--text-on-accent);
-}
-
-.pem-list-panel-icon-button svg {
-    width: 20px;
-    height: 20px;
-}
-
 /* Panel icon container */
 .pem-panel-icon-container {
     display: flex;
@@ -2249,32 +2240,24 @@ button.pem-list-panel-icon-button.is-active {
     height: 20px;
 }
 
-/* Text-based icons for panels */
-.pem-icon-custom-label,
-.pem-icon-example-list,
-.pem-icon-definition-list,
-.pem-icon-fenced-div,
-.pem-icon-footnote {
+/* The marker of its syntax stands for a panel */
+.pem-panel-icon,
+.pem-panel-order-icon {
     font-family: var(--font-monospace);
     font-weight: bold;
     font-size: 10px;
     line-height: 20px;
+}
+
+.pem-panel-icon {
     color: var(--text-muted);
 }
 
-.pem-list-panel-icon-button.is-active .pem-icon-custom-label,
-.pem-list-panel-icon-button.is-active .pem-icon-example-list,
-.pem-list-panel-icon-button.is-active .pem-icon-definition-list,
-.pem-list-panel-icon-button.is-active .pem-icon-fenced-div,
-.pem-list-panel-icon-button.is-active .pem-icon-footnote {
+.pem-list-panel-icon-button.is-active .pem-panel-icon {
     color: var(--text-on-accent);
 }
 
-.pem-list-panel-icon-button:hover .pem-icon-custom-label,
-.pem-list-panel-icon-button:hover .pem-icon-example-list,
-.pem-list-panel-icon-button:hover .pem-icon-definition-list,
-.pem-list-panel-icon-button:hover .pem-icon-fenced-div,
-.pem-list-panel-icon-button:hover .pem-icon-footnote {
+.pem-list-panel-icon-button:hover .pem-panel-icon {
     color: var(--text-normal);
 }
 
@@ -2332,9 +2315,9 @@ button.pem-list-panel-icon-button.is-active {
 }
 
 .pem-panel-order-icon {
-    width: 20px;
-    height: 20px;
+    width: 24px;
     flex-shrink: 0;
+    text-align: center;
 }
 
 .pem-panel-order-buttons {

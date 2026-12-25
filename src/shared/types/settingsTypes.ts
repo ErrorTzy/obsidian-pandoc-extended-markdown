@@ -8,6 +8,7 @@ import {
     OrderedListMarkerStyle,
     normalizeOrderedListMarkerOrder
 } from './orderedListTypes';
+import { PANELS, PanelId, PanelInfo, normalizePanelOrder } from './panelTypes';
 import {
     DEFAULT_UNORDERED_LIST_MARKER_ORDER,
     UnorderedListMarker,
@@ -87,7 +88,7 @@ export interface PandocExtendedMarkdownSettings {
     enableOrderedListMarkerCycling?: boolean;
     orderedListMarkerOrder: OrderedListMarkerStyle[];
     enableListPanel: boolean;
-    panelOrder: string[];
+    panelOrder: PanelId[];
     pandocExport?: PandocExportSettings;
 }
 
@@ -125,7 +126,7 @@ export const DEFAULT_SETTINGS: PandocExtendedMarkdownSettings = {
     enableOrderedListMarkerCycling: true,
     orderedListMarkerOrder: [...DEFAULT_ORDERED_LIST_MARKER_ORDER],
     enableListPanel: true,
-    panelOrder: ['custom-labels', 'example-lists', 'definition-lists', 'fenced-divs', 'footnotes'],
+    panelOrder: normalizePanelOrder(),
     pandocExport: normalizePandocExportSettings()
 };
 
@@ -172,6 +173,12 @@ export function isFencedDivExtrasEnabled(
         isSyntaxFeatureEnabled(settings, 'enableFencedDivExtras');
 }
 
+/** Get the panels in their order, without those whose syntax is turned off. */
+export function getEnabledPanels(settings: PandocExtendedMarkdownSettings): PanelInfo[] {
+    return settings.panelOrder.flatMap(id => PANELS.filter(panel => panel.id === id))
+        .filter(({ feature }) => !feature || isSyntaxFeatureEnabled(settings, feature));
+}
+
 export function normalizeSettings(
     settings?: StoredPandocExtendedMarkdownSettings
 ): PandocExtendedMarkdownSettings {
@@ -208,7 +215,7 @@ export function normalizeSettings(
         enableOrderedListMarkerCycling: isSyntaxFeatureEnabled(sourceSettings, 'enableOrderedListMarkerCycling'),
         orderedListMarkerOrder: normalizeOrderedListMarkerOrder(sourceSettings.orderedListMarkerOrder),
         enableListPanel: sourceSettings.enableListPanel ?? DEFAULT_SETTINGS.enableListPanel,
-        panelOrder: sourceSettings.panelOrder ?? [...DEFAULT_SETTINGS.panelOrder],
+        panelOrder: normalizePanelOrder(sourceSettings.panelOrder),
         pandocExport: normalizePandocExportSettings(sourceSettings.pandocExport)
     };
 
