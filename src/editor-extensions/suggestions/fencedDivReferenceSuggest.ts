@@ -9,6 +9,7 @@ import {
 import type { PandocExtendedMarkdownPlugin } from '../../core/main';
 import { isFencedDivExtrasEnabled } from '../../shared/types/settingsTypes';
 import { DocumentDivs } from '../../shared/document/documentDivs';
+import { findCitations } from '../../shared/inline/citations';
 import {
     createPreview,
     insertReference,
@@ -17,14 +18,13 @@ import {
 } from './suggestionUtils';
 
 const CITATION_QUERY_STOP = /[\s,;)\]}]/;
-const WORD_CHARACTER = /[A-Za-z0-9_]/;
 
 interface FencedDivSuggestion {
     label: string;
     preview: string;
 }
 
-/** Suggests the ids of fenced divs after `@`, but not within citations in brackets. */
+/** Suggests the ids of fenced divs after `@`, unless other suggestions open there. */
 export class FencedDivReferenceSuggest extends EditorSuggest<FencedDivSuggestion> {
     constructor(private readonly plugin: PandocExtendedMarkdownPlugin) {
         super(plugin.app);
@@ -35,29 +35,13 @@ export class FencedDivReferenceSuggest extends EditorSuggest<FencedDivSuggestion
             return null;
         }
 
-        const line = editor.getLine(cursor.line).substring(0, cursor.ch);
-        const startIndex = line.lastIndexOf('@');
-        if (startIndex < 0) {
-            return null;
-        }
-
-        const textBeforeReference = line.substring(0, startIndex);
-        const charBeforeReference = textBeforeReference[textBeforeReference.length - 1] || '';
-        if (charBeforeReference && WORD_CHARACTER.test(charBeforeReference)) {
-            return null;
-        }
-
-        const trimmedTextBeforeReference = textBeforeReference.trimEnd();
-        if (
-            trimmedTextBeforeReference.endsWith('(') ||
-            trimmedTextBeforeReference.endsWith('[') ||
-            trimmedTextBeforeReference.endsWith(';')
-        ) {
-            return null;
-        }
-
-        const query = line.substring(startIndex + 1);
-        if (CITATION_QUERY_STOP.test(query)) {
+        const line = editor.getLine(cursor.line);
+        const startIndex = line.slice(0, cursor.ch).lastIndexOf('@');
+        const query = line.slice(startIndex + 1, cursor.ch);
+        const isOpen = startIndex >= 0 && !CITATION_QUERY_STOP.test(query) &&
+            !belongsToOthers(line.slice(0, startIndex)) &&
+            isCitation(line.slice(0, startIndex), line.slice(cursor.ch));
+        if (!isOpen) {
             return null;
         }
 
@@ -91,4 +75,21 @@ export class FencedDivReferenceSuggest extends EditorSuggest<FencedDivSuggestion
             insertReference(this.context, `@${label}`);
         }
     }
+}
+
+/**
+ * Whether other suggestions open for an `@` after a text: those for examples after `(`, and those of
+ * plugins for bibliographies where a citation in brackets starts, as in `[@` and `[@one; @`.
+ */
+function belongsToOthers(before: string): boolean {
+    const text = before.replace(/-$/, '').trimEnd();
+    const isInBrackets = text.lastIndexOf('[') > text.lastIndexOf(']');
+    return text.endsWith('(') || text.endsWith('[') || (isInBrackets && text.endsWith(';'));
+}
+
+/** Whether a key between two texts is a citation, and not a part of an address or code. */
+function isCitation(before: string, after: string): boolean {
+    return findCitations(`${before}@x${after}`, () => true).some(({ parts }) => parts.some(
+        ({ key, start, end }) => key !== undefined && start <= before.length && before.length < end
+    ));
 }

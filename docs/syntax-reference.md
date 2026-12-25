@@ -46,7 +46,7 @@ In Live Preview and Reading mode, bracketed and HTML spans with these classes re
 - Class names are case-sensitive, and there is no space between `]` and `{`.
 - The `style` attribute only works for small caps, and only without other declarations.
 - A span may contain other formatting, links, wikilinks, math, and other spans, and may continue over several lines of a paragraph.
-- It works in headings, lists, block quotes, callouts, definition lists, footnotes, fenced divs, line blocks, and in table cells and captions. The class of a fenced div, as in `::: smallcaps`, does not change its text.
+- It works in headings, lists, block quotes, callouts, definition lists, footnotes, fenced divs, and in table cells and captions. It also works in the text of line blocks (`| a`), which the plugin does not show as such: their bars stay. The class of a fenced div, as in `::: smallcaps`, does not change its text.
 - Code blocks, inline code, math, link destinations, and raw TeX keep the brackets as they are.
 - Pandoc joins underlined text without anything in between, so `[a]{.underline}[b]{.underline}` is one `<u>` element in Reading mode.
 - Within small caps, inline code is in small caps too. Math and inline notes are not.
@@ -305,6 +305,20 @@ Pure placeholder expressions are also supported:
 {::(#conclusion)} A conclusion
 {::(#premise)+(#conclusion)} Combined expression
 ```
+
+## Suggestions For References
+
+In Live Preview and Source mode, suggestions open while you type a reference. They also show the start of the content:
+
+| Typed | Suggests | Settings |
+| --- | --- | --- |
+| `(@` | Labels of examples | Example lists |
+| `{::` | Custom labels, also by the number of a placeholder: `{::P1` finds `P(#first)` | Custom label lists |
+| `@` | Ids of fenced divs, also by what the reference shows: `@Theo` finds `Theorem 1` | Fenced divs, and Fenced div titles and references |
+
+They offer what starts with the typed text, in upper or lower case. The one which you select replaces it, along with the closing `)` or `}`.
+
+Ids of fenced divs are only suggested where Pandoc reads a citation, so not in `a@b`, `见@`, or code. At the start of each citation in brackets, as in `[@`, `[-@`, and `[@one; @`, they do not open either, because plugins for bibliographies have their own suggestions there. References in brackets work nevertheless, and after text, as in `[see @`, the suggestions open.
 
 ## Footnotes In The Panel
 

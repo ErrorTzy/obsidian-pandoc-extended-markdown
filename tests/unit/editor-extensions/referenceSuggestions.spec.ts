@@ -166,8 +166,22 @@ describe('Suggestions for fenced divs', () => {
         expect(open(FencedDivReferenceSuggest, `${text}@Theo|`).labels).toEqual(['thm:pythagoras']);
     });
 
-    it.each(['See (@|', 'See [@|', 'See [@one; @|', 'mail a@exam|', 'See @thm |'])(
-        'does not open in %s', line => {
+    it.each(['See [see @|', 'See -@|', 'Here; @|', '[one]; @|', '，@|', '`code` @|', '*a* b/@|'])(
+        'opens in %s', line => {
+            expect(open(FencedDivReferenceSuggest, text + line).labels).toEqual(['thm:pythagoras', 'warn']);
+        });
+
+    it.each(['See (@|', 'See @thm |'])('does not open in %s', line => {
+        expect(open(FencedDivReferenceSuggest, text + line).query).toBeUndefined();
+    });
+
+    it.each(['See [@|', 'See [-@|', 'See [@one; @|', 'See [@one; -@th|'])(
+        'leaves the start of a citation in brackets to other plugins in %s', line => {
+            expect(open(FencedDivReferenceSuggest, text + line).query).toBeUndefined();
+        });
+
+    it.each(['mail a@exam|', '见@th|', 'é@th|', '1@th|', 'a.@th|', '*a*@th|', '\\@th|', '`@th|`'])(
+        'does not open in %s, which Pandoc reads as text', line => {
             expect(open(FencedDivReferenceSuggest, text + line).query).toBeUndefined();
         });
 
