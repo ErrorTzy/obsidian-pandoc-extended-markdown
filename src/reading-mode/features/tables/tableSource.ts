@@ -31,7 +31,7 @@ export function hasBlockSyntax(config: ProcessorConfig): boolean {
     const { pipeTables, simpleTables, multilineTables, gridTables } = createTableOptions(config);
     return Boolean(pipeTables || simpleTables || multilineTables || gridTables) ||
         config.enableFencedDivs !== false || config.enableDefinitionLists !== false ||
-        config.enableHashLists !== false || config.enableFancyLists !== false ||
+        config.enableHashAutoNumber !== false || config.enableFancyLists !== false ||
         config.enableExampleLists !== false;
 }
 

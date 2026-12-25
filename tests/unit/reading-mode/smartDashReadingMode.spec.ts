@@ -21,7 +21,7 @@ describe('smart dash processing in reading mode', () => {
         strictLineBreaks: false,
         enableListsWithoutPrecedingBlankline: true,
         enableReadableFencedDivSyntax: true,
-        enableHashLists: false,
+        enableHashAutoNumber: false,
         enableFancyLists: false,
         enableExampleLists: false,
         enableDefinitionLists: false,

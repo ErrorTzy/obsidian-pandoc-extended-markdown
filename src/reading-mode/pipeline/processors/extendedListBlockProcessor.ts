@@ -268,7 +268,7 @@ function shouldSkipElement(element: Element, sourcePath: string): boolean {
 }
 
 function containsPandocSyntax(text: string, config?: ProcessorConfig): boolean {
-    const hasBasicSyntax = (config?.enableHashLists !== false && !!ListPatterns.isHashList(text)) ||
+    const hasBasicSyntax = (config?.enableHashAutoNumber !== false && !!ListPatterns.isHashList(text)) ||
         (config?.enableFancyLists !== false && !!ListPatterns.isFancyList(text)) ||
         (config?.enableExampleLists !== false && !!ListPatterns.isExampleList(text)) ||
         (config?.enableDefinitionLists !== false && !!ListPatterns.isDefinitionMarker(text)) ||

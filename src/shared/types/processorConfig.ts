@@ -21,7 +21,7 @@ export interface ProcessorConfig {
     enableReadableFencedDivSyntax: boolean;
     
     // Optional features
-    enableHashLists?: boolean;
+    enableHashAutoNumber?: boolean;
     enableFancyLists?: boolean;
     enableExampleLists?: boolean;
     enableDefinitionLists?: boolean;
@@ -55,7 +55,7 @@ export function createProcessorConfig(
         enableListsWithoutPrecedingBlankline:
             pluginSettings.enableListsWithoutPrecedingBlankline ?? true,
         enableReadableFencedDivSyntax: pluginSettings.enableReadableFencedDivSyntax ?? true,
-        enableHashLists: isSyntaxFeatureEnabled(pluginSettings, 'enableHashAutoNumber'),
+        enableHashAutoNumber: isSyntaxFeatureEnabled(pluginSettings, 'enableHashAutoNumber'),
         enableFancyLists: isSyntaxFeatureEnabled(pluginSettings, 'enableFancyLists'),
         enableExampleLists: isSyntaxFeatureEnabled(pluginSettings, 'enableExampleLists'),
         enableDefinitionLists: isSyntaxFeatureEnabled(pluginSettings, 'enableDefinitionLists'),

@@ -128,12 +128,12 @@ export class ListFinder {
 
     private isEnabled(marker: OrderedListMarker): boolean {
         const { text } = marker;
-        const { enableExampleLists, enableFancyLists, enableHashLists } = this.config;
+        const { enableExampleLists, enableFancyLists, enableHashAutoNumber } = this.config;
         if (isNativeOrderedMarker(marker)) {
             return true;
         }
         if (text.startsWith('#')) {
-            return enableHashLists !== false;
+            return enableHashAutoNumber !== false;
         }
         return (text.includes('@') ? enableExampleLists : enableFancyLists) !== false;
     }

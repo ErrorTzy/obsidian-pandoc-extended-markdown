@@ -80,7 +80,7 @@ export class ReadingModeParser {
         },
         config?: ProcessorConfig
     ): ParsedLine {
-        const hashMatch = config?.enableHashLists !== false
+        const hashMatch = config?.enableHashAutoNumber !== false
             ? ListPatterns.isHashList(line)
             : null;
         if (hashMatch) {

@@ -1,6 +1,8 @@
-import { createTableOptions } from '../../../src/shared/utils/tableOptions';
+import type { TableSettings } from '../../../src/shared/utils/tableOptions';
+
 import { createProcessorConfig } from '../../../src/shared/types/processorConfig';
-import { normalizeSettings } from '../../../src/shared/types/settingsTypes';
+import { DEFAULT_SETTINGS, normalizeSettings } from '../../../src/shared/types/settingsTypes';
+import { createTableOptions } from '../../../src/shared/utils/tableOptions';
 
 describe('Syntax feature settings', () => {
     it('enables custom labels and list renumbering by default', () => {
@@ -31,6 +33,16 @@ describe('Syntax feature settings', () => {
         expect(normalizeSettings({})[setting]).toBe(true);
         expect(createTableOptions(normalizeSettings({}))[option]).toBe(true);
         expect(createTableOptions(normalizeSettings({ [setting]: false }))[option]).toBe(false);
+    });
+
+    it.each(
+        Object.entries(DEFAULT_SETTINGS).filter(([, value]) => value === true).map(([key]) => key)
+    )('has the same effect on blocks in all views if %s is off', key => {
+        const settings = normalizeSettings({ [key]: false });
+        const getSwitches = (source: TableSettings): unknown[] =>
+            Object.entries(createTableOptions(source)).filter(([, value]) => typeof value === 'boolean');
+
+        expect(getSwitches(createProcessorConfig({}, settings))).toEqual(getSwitches(settings));
     });
 
     it('ignores the legacy strict Pandoc mode setting', () => {

@@ -33,7 +33,7 @@ describe('reading mode pipeline', () => {
     const createConfig = (overrides: Partial<ProcessorConfig> = {}): ProcessorConfig => ({
         strictLineBreaks: false,
         enableListsWithoutPrecedingBlankline: true,
-        enableHashLists: true,
+        enableHashAutoNumber: true,
         enableFancyLists: true,
         enableExampleLists: true,
         enableDefinitionLists: true,
@@ -162,7 +162,7 @@ describe('reading mode pipeline', () => {
         const element = document.createElement('div');
         element.innerHTML = '<p>H~2~O and x^2^</p>';
         const config = createConfig({
-            enableHashLists: false,
+            enableHashAutoNumber: false,
             enableFancyLists: false,
             enableExampleLists: false,
             enableDefinitionLists: false,
