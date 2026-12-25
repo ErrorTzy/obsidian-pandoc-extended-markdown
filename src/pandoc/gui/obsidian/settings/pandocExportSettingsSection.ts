@@ -289,8 +289,8 @@ function renderProfileSettings(
     dependencies: ObsidianPandocGuiDependencies
 ): void {
     new Setting(containerEl)
-        .setName('Export profiles')
-        .setDesc('Open the structured pandoc profile editor.')
+        .setName('Export presets')
+        .setDesc('Edit the presets which the export dialog offers.')
         .addButton(button => button
             .setButtonText('Edit pandoc export')
             .onClick(() => new PandocProfileEditorModal(plugin, dependencies).open()));

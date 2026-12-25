@@ -1,7 +1,7 @@
 -- Source companion to CustomLabelList.lua and FencedDivExtendedSyntax.lua. Only
 -- normalization-sensitive pieces are shielded: Markdown still parses containers,
 -- bodies, and rich boundaries.
--- Verified with Pandoc 3.10.2; other versions may work but are untested.
+-- Tested with Pandoc 3.11.
 
 local pandoc = require 'pandoc'
 local List = require 'pandoc.List'

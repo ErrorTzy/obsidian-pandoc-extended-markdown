@@ -1,92 +1,98 @@
 # Pandoc Export
 
-The plugin includes an optional desktop-only Pandoc export backend. Mobile support and the existing Live Preview/Reading mode renderers do not depend on Pandoc.
+The plugin can export notes with [Pandoc](https://pandoc.org). The export is optional: it is off by default, works only on desktop, and nothing else in the plugin needs Pandoc.
 
-Enable **Pandoc export** in the plugin settings, optionally set a Pandoc executable path, then run **Export with pandoc** from the command palette or a file menu. **Export with previous pandoc settings** repeats the last successful profile/folder choice.
+1. Install Pandoc. PDF files also need a PDF engine such as LaTeX.
+2. Turn on **Enable pandoc export** in the settings of the plugin. If Pandoc is not in your `PATH`, enter its path, and press **Check**.
+3. Run the command **Export with pandoc**, or choose it in the menu of a file.
+4. Choose a preset, and press **Export**.
 
-Export profiles use argument arrays for built-in Pandoc formats. Advanced custom shell profiles can be added in the profile JSON, but they must use `type: "custom"` and `shell: true`.
+**Export with previous pandoc settings** exports the active note with the last preset and folder, without the dialog.
 
-## Export Preview
+There is no need to set up filters. Exports and previews of notes in Pandoc's `markdown` add the [bundled filters](#lua-filters) by themselves.
 
-The export modal preview covers every format reported by `pandoc --list-output-formats`. HTML writers, including slide formats and `chunkedhtml`, render through the HTML preview. Text, XML, JSON, TeX, roff, wiki, bibliography, and other markup writers render as text. PDF, DOCX, EPUB, and PPTX render with bundled browser-side JavaScript libraries. ODT uses the optional WebODF add-on when installed and falls back to Pandoc-generated embedded-resource HTML otherwise.
+## Output Files
 
-The **Edit pandoc export** command builder separates preset management from command editing. **Preset Options** manages the selected preset, its name, and actions such as save current, reset current, delete current, and restore built-in presets. **Command Options** contains the Pandoc argument rows or custom command fields. The final footer can cancel editor changes or **Save and close** the current preset list as shown; **Save current** persists only the selected preset immediately. In the export dialog, **Delete current** also takes effect immediately; unsaved changes of other presets stay unsaved.
+**Default output folder** in the settings says where files go. A relative **Custom output folder** is a folder in the vault. For another path, edit the option `-o` in the dialog.
 
-Markdown exports and previews automatically apply the bundled custom-label and
-fenced-div filters, even for saved or newly created profiles with no Lua filter
-rows. No filter setup is required in the Pandoc module. The Lua files are embedded
-into `main.js` at build time and released into the installed plugin folder on
-startup, so users do not need to download them separately.
+If the file exists, you can replace it or choose another file, unless **Confirm before replacing files** is off.
 
-See [Pandoc variables and Lua filters](pandoc-variables-and-filters.md) for the full variable list and filter deployment details.
+## Preview
 
-## Fenced Divs
+The dialog shows what Pandoc writes:
 
-Use `FencedDivExtendedSyntax.lua` when you want Pandoc output to match plugin fenced-div titles/references and readable shorthand behavior:
+| Format | Preview |
+| --- | --- |
+| HTML and slides in HTML | The page |
+| PDF, DOCX, EPUB, PPTX | The pages, drawn by JavaScript libraries in the plugin |
+| ODT | The pages if **ODT preview support** is installed in the settings, else an HTML version by Pandoc |
+| All others | The text |
 
-```bash
-pandoc input.md --lua-filter=lua_filter/FencedDivExtendedSyntax.lua -o output.docx
+Word and LibreOffice can break lines and pages at other places.
+
+## Presets
+
+A preset has the options for one kind of output. You can change them in the export dialog, or all of them with **Edit pandoc export** in the settings.
+
+- **Preset Options** is about the preset itself: its name, and buttons to add, save, reset, restore, or delete it. The export dialog deletes a preset immediately, and leaves unsaved changes in others unsaved.
+- **Command Options** has one row for each option of Pandoc. Relative paths start in the folder of the note.
+- **Preview command** shows the command. An export can use changes which are not saved.
+
+A preset can also run a command of your own. It can only be added in `data.json` in the folder of the plugin, in `profiles` of `pandocExport`:
+
+```json
+{
+    "id": "my-command",
+    "name": "My command",
+    "type": "custom",
+    "shell": true,
+    "extension": ".pdf",
+    "commandTemplate": "my-script \"${currentPath}\" \"${outputPath}\""
+}
 ```
 
-The filter handles:
+The command only runs with `"shell": true`. It has no preview, because it would write the real output file, and the plugin adds no filters to it.
 
-- readable fenced-div shorthand
-- visible generated titles
-- `&` placeholder numbering
-- known simple `@id` fenced-div references
-- preservation of unknown citations
+## Variables
 
-Native Pandoc fenced div syntax works without this filter, but Pandoc will not render `title` as a visible title and will not treat `@id` as a div reference by default.
+Options, commands, and environment variables can contain variables such as `${currentDir}`. A variable which does not exist stays as it is.
 
-## Custom Label Lists
+| Variable | Value |
+| --- | --- |
+| `vaultDir` | Folder of the vault |
+| `pluginDir` | Folder of the plugin |
+| `luaFilterDir` | Folder of the bundled filters |
+| `currentPath`, `currentDir` | The note, and its folder |
+| `currentFileName`, `currentFileFullName` | Name of the note without and with extension |
+| `outputPath`, `outputDir` | The output file, and its folder |
+| `outputFileName`, `outputFileFullName` | Name of the output file without and with extension |
+| `outputExtension` | Extension of the output file |
+| `attachmentFolderPath` | Folder for attachments in the settings of Obsidian |
+| `embedDirs` | Folders of all files embedded in the note, as a list for `--resource-path` |
+| `fromFormat` | `markdown+wikilinks_title_after_pipe`, or `markdown` if Obsidian is set to use Markdown links |
+| `metadata` | Properties of the note as JSON |
 
-In the plugin, enable **Pandoc export**, choose an export profile, and export the
-note. For the normal `markdown` input format, the module automatically uses
-`CustomLabelReader.lua`, `--preserve-tabs`, and `CustomLabelList.lua`. Markdown
-extension flags are retained, and export preview uses the same setup.
+All paths of folders and files are absolute.
 
-For direct Pandoc CLI use:
+**Advanced Pandoc settings** has two more things:
 
-1. Copy `CustomLabelReader.lua`, `CustomLabelList.lua`, and
-   `CustomLabelSupport.lua` from this repository's `lua_filter/` directory or the
-   installed plugin's `lua_filter/` directory. Keep all three in the same folder.
-2. Select the reader with `-f`, include `--preserve-tabs`, and pass only
-   `CustomLabelList.lua` as a Lua filter. For example, with the files in a local
-   `lua_filter/` folder:
+- **Pandoc process environment** sets environment variables for Pandoc. The values can also contain those of your system, for example `/opt/pandoc/bin:${PATH}` for `PATH`. Without a value of yours, `TEXINPUTS` includes the folder `textemplate` in the folder of the plugin, where LaTeX finds your templates.
+- **Suggest runtime environment variables** allows the variables of your system in presets too, and suggests them with their values. It is off by default, because the values can be secret.
 
-```bash
-pandoc input.md --preserve-tabs -f lua_filter/CustomLabelReader.lua \
-    --lua-filter=lua_filter/CustomLabelList.lua -o output.docx
-```
+## Lua Filters
 
-The reader preserves exact label whitespace and escaped openings before Markdown
-parsing. The filter then converts list items and known references. A marker-only
-line with following whitespace is a valid definition, including an empty item or
-one followed by continuation content. Soft and hard breaks retain their behavior.
+Pandoc does not know the syntax which this plugin adds. The plugin writes these files to the folder `lua_filter` in its own folder when it starts, and they are also in `lua_filter/` of the repository:
 
-`CustomLabelSupport.lua` loads relative to each script, so commands can run from
-any working directory. It is an internal dependency; do not pass it as a separate
-Lua filter. Append Markdown extensions to the reader path, for example
-`-f lua_filter/CustomLabelReader.lua-smart` to preserve ASCII primes in labels.
+| File | Purpose |
+| --- | --- |
+| `FencedDivExtendedSyntax.lua` | Filter for the titles, numbers, references, and shorthand of [fenced divs](fenced-divs.md) |
+| `CustomLabelList.lua` | Filter for custom label lists such as `{::P(#a)} text` and their references |
+| `CustomLabelReader.lua` | Reader which replaces `-f markdown`, and keeps what the filters need from the source |
+| `CustomLabelSupport.lua` | Part of the reader and `CustomLabelList.lua`, which has to be in the same folder |
 
-Automatic setup applies to `markdown` input with any extension suffix, including
-saved profiles whose filter lists are empty. Configured filters are retained,
-and the module adds each missing bundled filter once. Explicit custom readers,
-other input formats, and custom shell profiles use their configured filters;
-configure the CLI options above yourself in a shell profile. Reader overrides in
-extra arguments remain under your control.
+### On the Command Line
 
-The source-aware path is verified with local Pandoc 3.10.2. Other Pandoc versions
-may be compatible but have not been tested. Direct CLI use must include
-`--preserve-tabs`: Pandoc otherwise expands tabs before calling the reader.
-The reader expands ordinary tabs outside label syntax at their original columns.
-
-Filter-only CLI invocation remains available, but cannot distinguish normalized
-whitespace or escaped openings and can miss whitespace-only marker lines.
-
-## Using Both Filters
-
-If a document uses both fenced-div extensions and custom label lists, pass both filters:
+Keep the four files in one folder, and give Pandoc the reader and the filters in this order:
 
 ```bash
 pandoc input.md --preserve-tabs -f lua_filter/CustomLabelReader.lua \
@@ -95,26 +101,17 @@ pandoc input.md --preserve-tabs -f lua_filter/CustomLabelReader.lua \
     -o output.docx
 ```
 
-## Matching Plugin-Specific Syntax
+- Extensions follow the reader like a format, for example `-f lua_filter/CustomLabelReader.lua-smart`, which also keeps straight quotes in labels like `{::P'}`.
+- `--preserve-tabs` is necessary, because Pandoc converts tabs before it calls the reader.
+- For fenced divs alone, `--lua-filter=lua_filter/FencedDivExtendedSyntax.lua` with `-f markdown` is enough in most cases. Only the reader finds a list or another block directly below a shorthand opening such as `::: Theorem #thm`.
+- Without the reader, `CustomLabelList.lua` misses labels without text after them, and does not know escaped ones.
 
-Disable `Readable fenced div shorthand` in Obsidian when you want fenced div source that stays closer to native Pandoc Markdown. Native fenced div rendering, generated titles/references, and custom label lists are controlled by their own settings.
+The export of the plugin does the same for the input format `markdown` with any extensions. It adds only filters which the preset does not have, and leaves other input formats and custom commands alone.
 
-Custom label lists are plugin-specific, so export documents containing `{::LABEL}` with `CustomLabelReader.lua`, `--preserve-tabs`, and `CustomLabelList.lua`.
+### What They Do
 
-## Literal Ampersands In Fenced Div Titles
+Known references become the text which Obsidian shows, also if the div or label comes later. Unknown ones stay as they are, so `[@smith]` is still a citation.
 
-For numbered fenced-div titles, `&` is a placeholder. Use `.no-num` or `.unnumbered` when all ampersands should stay literal:
+Lists of custom labels become definition lists. In DOCX, ODT, and RTF, they are paragraphs with a bold label and a tab.
 
-```markdown
-::: {.warning #warn .no-num title="AT&T Warning"}
-Content
-:::
-```
-
-When exporting native braced attributes and you need a literal ampersand inside a numbered title, write `\\&` in Markdown source so one backslash survives Pandoc parsing:
-
-```markdown
-::: {.case #escaped title="AT\\&T-&.&"}
-Content
-:::
-```
+The plugin is tested with Pandoc 3.11.

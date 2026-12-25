@@ -86,41 +86,22 @@ Start here if you want more than the quick start:
 
 ## Modes And Settings
 
-- Live Preview is the main editing surface.
-- Reading mode renders the implemented syntax after Obsidian has produced its HTML. Tables get the same HTML structure as in Pandoc's output.
-- Source mode preserves plain Markdown.
-- Pandoc list lenient spacing maps to Pandoc's `lists_without_preceding_blankline` extension: enable it to let a list interrupt paragraph text without a blank line; disable it to keep those markers in the paragraph. The rule applies within containers such as block quotes, footnotes, and fenced divs too. It does not impose a blank line after a list; a list following a heading can still contain nested lists with either setting.
-- Readable fenced div shorthand can be disabled separately when you want source closer to native Pandoc Markdown.
+- Live Preview shows the source of a syntax only where the cursor or the selection is.
+- Reading mode shows the same syntax. Tables get the same HTML structure as in Pandoc's output.
+- Source mode shows plain Markdown.
 
-The plugin settings let you enable or disable individual syntax families, list marker cycling, auto-renumbering, distinct unordered-list marker rendering, and the sidebar list panel.
+Each syntax and each editing helper has a switch in the settings. Two of them change what is read as syntax:
+
+- **Pandoc list lenient spacing** is Pandoc's extension `lists_without_preceding_blankline`: a list can directly follow a line of text.
+- **Readable fenced div shorthand** allows `::: Theorem #thm`, which Pandoc only reads with the filter below.
+
+See the [syntax reference](docs/syntax-reference.md) for all settings and commands.
 
 ## Pandoc Export
 
-Pandoc export is an optional desktop-only module. It is disabled by default, is not loaded as a hard requirement for normal rendering, and is not available on mobile. Live Preview and Reading mode continue to work when Pandoc is missing, disabled, or unavailable.
+On desktop, the plugin can also export notes to DOCX, PDF, HTML, LaTeX, and all other formats of [Pandoc](https://pandoc.org), with a preview. This is optional: turn on **Enable pandoc export** in the settings, and run the command **Export with pandoc**.
 
-Enable **Pandoc export** in plugin settings, optionally set a Pandoc executable path, then run **Export with pandoc** or **Export with previous pandoc settings**. Built-in profiles cover common Pandoc formats such as Markdown, HTML, PDF, DOCX, ODT, RTF, EPUB, LaTeX, Typst, PPTX, and bibliography export. The export preview selector covers Pandoc's output format list: browser-renderable formats use HTML/text previews, and PDF, DOCX, EPUB, ODT, and PPTX use bundled JavaScript renderers or the ODT fallback path.
-
-Obsidian rendering does not automatically change Pandoc CLI output. The plugin bundles Lua filters for plugin-specific export behavior and writes them into the installed plugin folder on startup:
-
-```bash
-pandoc input.md --lua-filter=lua_filter/FencedDivExtendedSyntax.lua -o output.docx
-pandoc input.md --preserve-tabs -f lua_filter/CustomLabelReader.lua \
-    --lua-filter=lua_filter/CustomLabelList.lua -o output.docx
-```
-
-Custom label definitions require whitespace after the marker, as in `{::P(#step)} Body`.
-For direct CLI use, keep `CustomLabelSupport.lua` beside the custom-label reader
-and filter. The plugin deploys all three files automatically.
-The filter numbers definitions throughout nested containers and resolves known references,
-including forward references. Paragraph continuation lines retain their content and formatting;
-unknown references remain literal. Markdown export and preview profiles automatically
-apply both bundled syntax filters, the custom-label reader, and `--preserve-tabs`.
-This includes saved and new profiles with no configured Lua filters; no setup is needed.
-This preserves distinct whitespace in names, escaped markers, and marker-only lines
-with following whitespace. Verified with Pandoc 3.10.2; other versions may be
-compatible but have not been tested.
-
-See [Pandoc export](docs/pandoc-export.md) and [Pandoc variables and Lua filters](docs/pandoc-variables-and-filters.md) for details.
+Titles, references, and labels look like in Obsidian, because the export adds the Lua filters of the plugin. You can also use them on the command line. See [Pandoc export](docs/pandoc-export.md).
 
 ## Development
 
