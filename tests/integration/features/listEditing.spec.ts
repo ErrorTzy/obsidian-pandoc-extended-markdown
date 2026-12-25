@@ -51,6 +51,30 @@ describe('selections in moved lists', () => {
     });
 });
 
+describe('text of moved items', () => {
+    it.each<[string, Key, string]>([
+        ['(@a) p\n(@ab) x|', 'Tab', '(@a) p\n    (@ab) x|'],
+        ['(@a) p\n    (@ab) |', 'Shift-Tab', '(@a) p\n(@ab) |'],
+        ['{::P} p\n{::P(#b)} x|', 'Tab', '{::P} p\n    {::P(#b)} x|'],
+        ['{::P} p\n(@ab) x|', 'Tab', '{::P} p\n    (@ab) x|']
+    ])('keeps the label in %j on %s', (text, key, expected) => {
+        expect(edit(text, [key])).toBe(expected);
+    });
+
+    it.each<[string, Key, string]>([
+        ['- p\n    - a|\n\t\tmore text', 'Shift-Tab', '- p\n- a|\n    more text'],
+        ['- p\n- r\n  - a|\n\tmore text', 'Shift-Tab', '- p\n- r\n- a|\n  more text'],
+        ['1. p\n\t- a|\n        more text', 'Tab', '1. p\n        + a|\n            more text']
+    ])('keeps the text below %j on %s, whether tabs or spaces indent it', (text, key, expected) => {
+        expect(edit(text, [key])).toBe(expected);
+    });
+
+    it('puts the cursor into a new label with both keys', () => {
+        expect(edit('(@a) p\n    - |', ['Enter'])).toBe('(@a) p\n(@|) ');
+        expect(edit('(@a) p\n    - |', ['Shift-Tab'])).toBe('(@a) p\n(@|) ');
+    });
+});
+
 describe('Enter in an empty item below a Roman numeral', () => {
     it.each([true, false])('continues the list of the parent with autoRenumberLists %s', autoRenumberLists => {
         const list = 'i. a\nii. b\niii. c\niv. d\nv. e\n';

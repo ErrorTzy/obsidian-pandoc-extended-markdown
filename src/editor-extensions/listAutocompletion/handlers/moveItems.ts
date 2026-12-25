@@ -3,7 +3,7 @@ import type { EditorView } from '@codemirror/view';
 
 import { INDENTATION } from '../../../core/constants';
 import type { PandocExtendedMarkdownSettings } from '../../../shared/types/settingsTypes';
-import type { TaskState } from '../../../shared/utils/listContext';
+import { getListIndentColumns, type TaskState } from '../../../shared/utils/listContext';
 import {
     findChildBlock,
     findNodeAtLine,
@@ -15,7 +15,7 @@ import {
     SiblingGroup
 } from '../utils/listChunk';
 import { dispatchListEdit, getPosition } from '../utils/listEdit';
-import { getContentOffset, hasLabel, isEmptyItem, parseListItem } from '../utils/listItem';
+import { getContentOffset, getLineIndent, hasLabel, isEmptyItem, parseListItem } from '../utils/listItem';
 import {
     formatMarker,
     getNewItemCursorOffset,
@@ -61,7 +61,7 @@ export function moveItems(
         nextLines[node.lineIndex] =
             `${targetIndent}${marker}${lines[node.lineIndex].slice(getContentOffset(node))}`;
         for (const lineIndex of continuationLines) {
-            nextLines[lineIndex] = `${targetIndent}${lines[lineIndex].slice(node.indent.length)}`;
+            nextLines[lineIndex] = `${targetIndent}${removeIndent(lines[lineIndex], node)}`;
         }
     }
 
@@ -73,6 +73,16 @@ export function moveItems(
     }
 
     dispatchListEdit(view, nextLines, getMovedSelection(view, nextLines, moves, settings));
+}
+
+/** Remove the indentation of an item from a line below it, even if one has tabs and one has spaces. */
+function removeIndent(line: string, { indent, indentColumns }: ListNode): string {
+    if (line.startsWith(indent)) {
+        return line.slice(indent.length);
+    }
+    const lineIndent = getLineIndent(line);
+    const columns = getListIndentColumns(lineIndent) - indentColumns;
+    return `${' '.repeat(columns)}${line.slice(lineIndent.length)}`;
 }
 
 /** Decide where each item goes, by its line. */
@@ -124,10 +134,14 @@ function resolveMovedMarkerType(
     const keepsMarker = node.markerType.kind === 'ordered' &&
         !settings.enableOrderedListMarkerCycling &&
         !joinedMarkerType;
-    return keepsMarker
+    const markerType = keepsMarker
         ? node.markerType
         : resolveMarkerTypeAtDepth(
             chunk, node.lineIndex, depth, node.markerType, joinedMarkerType, settings);
+    // A label stays, as something can refer to it.
+    return hasLabel(node) && markerType.kind !== 'ordered' && markerType.kind === node.kind
+        ? { ...markerType, marker: node.marker }
+        : markerType;
 }
 
 /** Get the marker of an item whose parent moves along, if it depends on that of the parent. */
