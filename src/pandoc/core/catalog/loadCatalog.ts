@@ -1,4 +1,4 @@
-import { findPandocVersion, runPandoc } from '../pandocCall';
+import { findPandocVersion, QUERY_TIMEOUT_MS, runPandoc } from '../pandocCall';
 import { createBundledCatalog, withHighlightStyles } from './bundledCatalog';
 import { BUNDLED_EXTENSION_DESCRIPTIONS } from './extensionDescriptions';
 import { EXTENSION_LIST_SCRIPT, parseExtensionList } from './formatExtensions';
@@ -39,9 +39,11 @@ async function askForCatalog(
     system: Pick<PandocSystemPort, 'runProcess' | 'runShell'>,
     options: PandocCallOptions
 ): Promise<PandocOptionCatalog> {
-    const query: PandocQuery = async (...args) => outputOf(await runPandoc(system, args, options));
+    const timeoutMs = QUERY_TIMEOUT_MS;
+    const query: PandocQuery = async (...args) =>
+        outputOf(await runPandoc(system, args, { ...options, timeoutMs }));
     const [manPage, inputFormats, outputFormats, styles, formatExtensions] = await Promise.all([
-        system.runShell({ command: 'man pandoc | col -b', env: options.env }).then(outputOf),
+        system.runShell({ command: 'man pandoc | col -b', env: options.env, timeoutMs }).then(outputOf),
         query('--list-input-formats').then(parseListOutput),
         query('--list-output-formats').then(parseListOutput),
         query('--list-highlight-styles').then(parseListOutput),

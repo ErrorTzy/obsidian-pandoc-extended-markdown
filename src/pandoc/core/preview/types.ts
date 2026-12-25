@@ -1,4 +1,4 @@
-import type { OdtPreviewAddonSettings, PandocExportResult, PandocPreviewConversion } from '../export/types';
+import type { PandocExportResult, PandocPreviewConversion } from '../export/types';
 import type { PandocPreviewSession } from './previewSession';
 
 /** Each id has a renderer in `gui/obsidian/renderers`. */
@@ -39,7 +39,8 @@ export interface PandocPreviewStage {
 export interface PandocPreviewStageRequest {
     /** The file which Pandoc wrote for the preview. */
     outputPath: string;
-    odtAddon: OdtPreviewAddonSettings;
+    /** The script of the WebODF add-on, if it can be used. */
+    webOdfPath?: string;
     session: PandocPreviewSession;
     convertFile: (conversion: PandocPreviewConversion) => Promise<PandocExportResult>;
 }

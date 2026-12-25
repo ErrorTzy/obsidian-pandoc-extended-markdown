@@ -1,35 +1,33 @@
 import type { PandocSystemPort } from '../ports';
 
 export interface PandocPreviewRun {
-    id: number;
     outputPath: string;
+    /** Is aborted when the preview is no longer needed. */
+    signal: AbortSignal;
 }
 
 type PreviewFiles = Pick<PandocSystemPort, 'makeTempPath' | 'remove'>;
 
-/** Knows which preview is the newest one, and removes the files of all of them. */
+/** Stops a preview when the next one begins, and removes the files of all of them. */
 export class PandocPreviewSession {
     private readonly files: PreviewFiles;
     private readonly tempFiles = new Set<string>();
-    private runId = 0;
+    private cancellation = new AbortController();
 
     constructor(files: PreviewFiles) {
         this.files = files;
     }
 
     async beginRun(extension: string): Promise<PandocPreviewRun> {
-        this.runId += 1;
-        const id = this.runId;
+        this.cancellation.abort();
+        this.cancellation = new AbortController();
+        const { signal } = this.cancellation;
 
-        return { id, outputPath: await this.createTempFile(extension) };
-    }
-
-    isCurrentRun(run: PandocPreviewRun): boolean {
-        return run.id === this.runId;
+        return { signal, outputPath: await this.createTempFile(extension) };
     }
 
     async removeIfStale(run: PandocPreviewRun): Promise<boolean> {
-        if (this.isCurrentRun(run)) {
+        if (!run.signal.aborted) {
             return false;
         }
 
@@ -45,7 +43,7 @@ export class PandocPreviewSession {
     }
 
     async cleanup(): Promise<void> {
-        this.runId += 1;
+        this.cancellation.abort();
         const paths = Array.from(this.tempFiles);
         this.tempFiles.clear();
 

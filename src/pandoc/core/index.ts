@@ -7,6 +7,7 @@ export { searchOptionKeys, searchOptions } from './catalog/search';
 export { looksLikePathValue, looksLikeUrlValue, resolvePandocValueWidget } from './catalog/valueWidgets';
 export { buildPandocEnv } from './export/environment';
 export { PandocExportController } from './export/exportController';
+export { runExportWithNotices } from './export/exportNotices';
 export { resolveDefaultOutputFolder, selectExportProfile } from './export/exportPlan';
 export { PandocExportWorkflowService } from './export/exportWorkflow';
 export type {
@@ -18,12 +19,13 @@ export type {
     PandocExportResult,
     PandocExportSettings,
     PandocPreviewConversion,
+    PandocProcessOptions,
     PandocRunRequest,
     PandocRunResult
 } from './export/types';
 export { buildExportVariables } from './export/variables';
 export type { ExportVariableVault } from './export/variables';
-export { DEFAULT_PANDOC_EXECUTABLE, findPandocVersion } from './pandocCall';
+export { DEFAULT_PANDOC_EXECUTABLE, findPandocVersion, QUERY_TIMEOUT_MS } from './pandocCall';
 export type { PandocCallOptions } from './pandocCall';
 export type {
     PandocCatalogCachePort,

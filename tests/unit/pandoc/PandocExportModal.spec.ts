@@ -72,13 +72,39 @@ describe('PandocExportModal', () => {
 
         expect(runExport).toHaveBeenCalledTimes(1);
     });
+
+    it.each([
+        ['closes the dialog', (modal: PandocExportModal) => modal.close()],
+        ['stops it', (modal: PandocExportModal) => button(modal, 'Stop').click()]
+    ])('ends the process of a preview when the user %s', async (_name, end) => {
+        const { modal, runExport } = await openModal(() => new Promise(() => undefined));
+        const [{ signal }] = runExport.mock.calls[0];
+        expect(signal?.aborted).toBe(false);
+
+        end(modal);
+
+        expect(signal?.aborted).toBe(true);
+    });
+
+    it('cancels a running export with the dialog', async () => {
+        const { modal, runExport } = await openModal();
+        runExport.mockImplementation(() => new Promise(() => undefined));
+        button(modal, 'Export').click();
+        await jest.advanceTimersByTimeAsync(0);
+        const [{ signal }] = runExport.mock.lastCall!;
+        expect(signal?.aborted).toBe(false);
+
+        button(modal, 'Cancel').click();
+
+        expect(signal?.aborted).toBe(true);
+    });
 });
 
 /** `run` stands for the calls of Pandoc which write a file, unlike those for the list of options. */
-async function openModal(run: () => Promise<PandocRunResult> = async () => createRunResult()) {
+async function openModal(run: (request: PandocRunRequest) => Promise<PandocRunResult> = async () => createRunResult()) {
     const runExport = jest.fn(run);
-    const runProcess = async ({ args }: PandocRunRequest) =>
-        args.includes('-o') ? runExport() : createRunResult();
+    const runProcess = async (request: PandocRunRequest) =>
+        request.args.includes('-o') ? runExport(request) : createRunResult();
     const plugin = {
         app: createApp(),
         manifest: { id: 'pandoc-extended-markdown' },

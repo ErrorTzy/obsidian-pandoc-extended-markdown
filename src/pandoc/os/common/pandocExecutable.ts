@@ -1,4 +1,4 @@
-import { DEFAULT_PANDOC_EXECUTABLE } from '../../core';
+import { DEFAULT_PANDOC_EXECUTABLE, QUERY_TIMEOUT_MS } from '../../core';
 import { importChildProcess } from './processes';
 import type { PandocPlatformInfo } from '../../core';
 
@@ -17,7 +17,7 @@ async function findPandocWithWhere(): Promise<string | undefined> {
     const { execFile } = await importChildProcess();
 
     return new Promise(resolve => {
-        execFile('where.exe', ['pandoc'], { windowsHide: true }, (error, stdout) => {
+        execFile('where.exe', ['pandoc'], { windowsHide: true, timeout: QUERY_TIMEOUT_MS }, (error, stdout) => {
             resolve(error ? undefined : firstLine(stdout));
         });
     });

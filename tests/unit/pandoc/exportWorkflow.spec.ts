@@ -114,6 +114,28 @@ describe('PandocExportWorkflowService', () => {
         expect(requests).toEqual([]);
     });
 
+    it('does not count a cancelled export as one, although it may have written a part of the file', async () => {
+        const cancellation = new AbortController();
+        const openOutput = jest.fn(async () => undefined);
+        const saveSettings = jest.fn(async () => undefined);
+        const service = createWorkflow({
+            settings: createSettings({ openOutputFile: true }),
+            saveSettings,
+            desktop: { openOutput },
+            system: {
+                runProcess: async ({ signal }) => {
+                    cancellation.abort();
+                    return createRunResult({ ok: !signal?.aborted, error: 'Cancelled.' });
+                }
+            }
+        });
+
+        await expect(service.exportFile(createRequest(), cancellation.signal))
+            .resolves.toMatchObject({ ok: false, error: 'Export cancelled.' });
+        expect(openOutput).not.toHaveBeenCalled();
+        expect(saveSettings).not.toHaveBeenCalled();
+    });
+
     it('persists last export settings and schedules post-export actions', async () => {
         const saved: Array<Partial<PandocExportSettings>> = [];
         const opened: string[] = [];
@@ -235,7 +257,7 @@ describe('PandocExportWorkflowService', () => {
 
             await expect(service.exportFile(request)).resolves.toMatchObject({
                 ok: false,
-                error: 'Custom shell profile is not explicitly enabled.'
+                error: 'The shell command of this preset is not enabled.'
             });
             expect(runShell).not.toHaveBeenCalled();
         });
@@ -245,7 +267,7 @@ describe('PandocExportWorkflowService', () => {
             const service = createWorkflow({ system: { runShell } });
 
             await expect(service.previewFile(createRequest(CUSTOM_PROFILE), '/tmp/preview.txt'))
-                .resolves.toMatchObject({ ok: false });
+                .resolves.toEqual({ ok: false, error: 'Presets with a shell command have no preview.' });
             expect(runShell).not.toHaveBeenCalled();
         });
     });

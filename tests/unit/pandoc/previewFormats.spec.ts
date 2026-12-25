@@ -3,16 +3,10 @@ import { describe, expect, it } from '@jest/globals';
 import { inferOutputExtension } from '../../../src/pandoc/core/export/outputExtension';
 import { selectPreviewFormat } from '../../../src/pandoc/core/preview/previewFormats';
 import { PandocPreviewSession } from '../../../src/pandoc/core/preview/previewSession';
-import type { OdtPreviewAddonSettings } from '../../../src/pandoc/core/export/types';
 import type { PandocPreviewArtifact } from '../../../src/pandoc/core/preview/types';
 import { BUNDLED_CATALOG } from './catalogFixture';
 
-const INSTALLED_ADDON: OdtPreviewAddonSettings = {
-    enabled: true,
-    status: 'installed',
-    version: '0.5.9',
-    installPath: '/addons/webodf'
-};
+const WEBODF_PATH = '/addons/webodf.js';
 
 describe('preview formats', () => {
     it.each([
@@ -39,7 +33,7 @@ describe('preview formats', () => {
     });
 
     it.each(BUNDLED_CATALOG.outputFormats)('can show %s', async format => {
-        const artifact = await firstArtifact(format, inferOutputExtension(format), INSTALLED_ADDON);
+        const artifact = await firstArtifact(format, inferOutputExtension(format), WEBODF_PATH);
 
         expect(artifact?.rendererId).not.toBe('unsupported');
     });
@@ -52,25 +46,24 @@ describe('preview formats', () => {
         });
     });
 
-    it('uses the ODT add-on only if it is installed and enabled', async () => {
-        expect(await firstArtifact('odt', '.odt', INSTALLED_ADDON)).toEqual({
+    it('uses the ODT add-on only if there is one', async () => {
+        expect(await firstArtifact('odt', '.odt', WEBODF_PATH)).toEqual({
             rendererId: 'odt-webodf',
             filePath: '/tmp/preview',
-            webOdfPath: '/addons/webodf/webodf.js-0.5.9/webodf.js'
+            webOdfPath: WEBODF_PATH
         });
-        expect(await firstArtifact('odt', '.odt', { ...INSTALLED_ADDON, enabled: false })).toBeUndefined();
-        expect(await firstArtifact('odt', '.odt', { ...INSTALLED_ADDON, status: 'failed' })).toBeUndefined();
+        expect(await firstArtifact('odt', '.odt')).toBeUndefined();
     });
 });
 
 function firstArtifact(
     to: string,
     extension: string,
-    odtAddon: OdtPreviewAddonSettings = { enabled: false, status: 'not-installed' }
+    webOdfPath?: string
 ): Promise<PandocPreviewArtifact | undefined> {
     return selectPreviewFormat(to, extension).stages[0].createArtifact({
         outputPath: '/tmp/preview',
-        odtAddon,
+        webOdfPath,
         session: new PandocPreviewSession({ makeTempPath: async () => '', remove: async () => undefined }),
         convertFile: async () => ({ ok: false })
     });

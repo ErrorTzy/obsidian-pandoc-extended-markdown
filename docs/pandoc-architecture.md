@@ -26,7 +26,7 @@ ESLint checks the imports between the layers. Core reaches the outside through t
 | `PandocPreviewRendererPort` | showing a preview | `gui/obsidian/renderers/rendererPort.ts` |
 
 `createPandocDependencies()` in `obsidianDependencies.ts` is the only code which knows both `gui/` and
-`os/`. The plugin calls it and passes the result to the commands and the settings.
+`os/`. The plugin calls it when a command or the settings first need the result.
 
 ## Profiles
 
@@ -56,7 +56,8 @@ PandocExportModal            the dialog
       PandocExportWorkflowService   decides the path, runs Pandoc, opens the file
 ```
 
-The command "Export with previous pandoc settings" starts at `PandocExportManager`.
+The command "Export with previous pandoc settings" starts at `PandocExportManager`. Both show their
+notices with `runExportWithNotices()`.
 
 1. The *requested* path is the output folder with the name of the note: `${outputPath}`.
 2. `buildExportVariables()` makes all variables, and `buildPandocEnv()` the environment. Previews,
@@ -68,6 +69,11 @@ The command "Export with previous pandoc settings" starts at `PandocExportManage
 5. `buildPandocProfileArgs()` makes the arguments. For `markdown` input, `bundledSyntax.ts` adds the
    bundled reader and filters here, so that stored profiles do not change.
 6. After Pandoc succeeded, problems such as a file which cannot be opened do not make the export fail.
+
+An export can take minutes, so it has no time limit. Instead, the user can cancel it. An `AbortSignal`
+goes down to `PandocSystemPort`, and `processes.ts` ends Pandoc together with the programs which it has
+started, such as LaTeX. A cancelled run has always failed, whatever the process says. Calls which only
+ask Pandoc something have the limit `QUERY_TIMEOUT_MS`.
 
 ## Preview
 
@@ -83,11 +89,14 @@ file extension. An entry has *stages*. Each makes an *artifact*, which is a file
 renderer, and the next one is used if it fails. ODT has two: with the WebODF add-on, and as HTML
 which Pandoc makes of the ODT file.
 
-`PandocPreviewSession` knows the newest run, so that older ones stop, and removes the temporary files.
+`PandocPreviewSession` ends the process of a run when the next one begins or the dialog closes, and
+removes the temporary files.
 
 DOCX and ODT files have no pages until something lays them out. `docxPagination.ts` cuts what
-docx-preview draws. The script in `odtFrameSource.ts` does the same in the frame of the ODT preview.
-It has its own copy of the rules, because it cannot import anything.
+docx-preview draws, and `odtPagination.ts` what WebODF draws. `shared/pageSlices.ts` has the rules for
+both. WebODF runs in a frame, with the script in `odtFrameSource.ts`, which says when the document is
+painted. The pagination then works on the document of the frame from outside, so the frame needs
+`allow-same-origin`.
 
 ## How To Add
 

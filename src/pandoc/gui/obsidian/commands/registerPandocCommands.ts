@@ -8,8 +8,9 @@ import {
 } from 'obsidian';
 
 import { COMMANDS, MESSAGES } from '../../../../core/constants';
-import { selectExportProfile } from '../../../core';
+import { runExportWithNotices, selectExportProfile } from '../../../core';
 import { PandocExportModal } from '../modals/PandocExportModal';
+import { obsidianPandocNotices } from '../notices';
 import { PandocExportManager } from '../PandocExportManager';
 import type { ObsidianPandocGuiDependencies } from '../dependencies';
 import type { PandocExportPlugin } from '../exportPlugin';
@@ -69,13 +70,9 @@ async function exportActiveFileWithPreviousSettings(
         return;
     }
 
-    const result = await new PandocExportManager(plugin, getDependencies()).exportFile({
-        currentFile: file,
-        profile,
-        outputFolder: settings.lastOutputFolder
-    });
-
-    new Notice(result.ok ? `Exported ${result.outputPath}` : result.error ?? 'Pandoc export failed.', 8000);
+    const request = { currentFile: file, profile, outputFolder: settings.lastOutputFolder };
+    const manager = new PandocExportManager(plugin, getDependencies());
+    await runExportWithNotices(obsidianPandocNotices, signal => manager.exportFile(request, signal));
 }
 
 /** The active file, or nothing after telling the user why there cannot be an export. */

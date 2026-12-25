@@ -4,7 +4,9 @@ import { PandocPresetManager } from '../presetManager';
 import { compileProfileDraft } from '../profileDraft';
 import { extname } from '../utils/pathUtils';
 import { templateVariableNames } from '../templates/templateVariables';
+import { runExportWithNotices } from './exportNotices';
 import { resolveRequestedOutputPath } from './exportPlan';
+import { NO_SHELL_PREVIEW } from './exportWorkflow';
 import type { PandocNoticePort, PandocPlatformInfo } from '../ports';
 import type { PandocPreviewRequest, PandocPreviewResult } from '../preview/previewWorkflow';
 import type { TemplateVariableContext } from '../templates/templateVariables';
@@ -28,13 +30,14 @@ export interface PandocExportControllerConfig {
     createTemplateContext: (outputPath: string) => TemplateVariableContext;
     renderPreview: (request: PandocPreviewRequest) => Promise<PandocPreviewResult>;
     stopPreview: () => Promise<void>;
-    runExport: (request: PandocExportRequest) => Promise<PandocExportResult>;
+    runExport: (request: PandocExportRequest, signal: AbortSignal) => Promise<PandocExportResult>;
 }
 
 /** The state and the actions of the export dialog, without its UI. */
 export class PandocExportController {
     readonly presets: PandocPresetManager;
     private readonly config: PandocExportControllerConfig;
+    private cancellation?: AbortController;
 
     constructor(config: PandocExportControllerConfig) {
         this.config = config;
@@ -67,7 +70,7 @@ export class PandocExportController {
         const request = this.request();
         const { profile } = request;
         if (profile.type !== 'pandoc') {
-            return { status: 'unavailable', error: 'Preview is available for Pandoc profiles only.' };
+            return { status: 'unavailable', error: NO_SHELL_PREVIEW };
         }
 
         const outputPath = resolveProfileOutputPath(profile, this.templateContext().variables);
@@ -78,8 +81,12 @@ export class PandocExportController {
         });
     }
 
+    stopPreview(): Promise<void> {
+        return this.config.stopPreview();
+    }
+
     async export(): Promise<PandocExportResult> {
-        const { notices, runExport, stopPreview } = this.config;
+        const { notices, runExport } = this.config;
         const errors = this.validationIssues().filter(isError);
         if (errors.length > 0) {
             const error = `Fix ${errors.length} Pandoc export error(s) before exporting.`;
@@ -87,19 +94,14 @@ export class PandocExportController {
             return { ok: false, error };
         }
 
-        await stopPreview();
-        const closeProgress = notices.showProgress('Exporting with Pandoc...');
-        try {
-            const result = await runExport(this.request());
-            if (result.ok) {
-                notices.showSuccess(`Exported ${result.outputPath}`);
-            } else {
-                notices.showError(result.error ?? 'Pandoc export failed.');
-            }
-            return result;
-        } finally {
-            closeProgress();
-        }
+        await this.stopPreview();
+        this.cancellation = new AbortController();
+        return runExportWithNotices(notices, signal => runExport(this.request(), signal), this.cancellation);
+    }
+
+    /** Does nothing if no export runs. */
+    cancelExport(): void {
+        this.cancellation?.abort();
     }
 }
 

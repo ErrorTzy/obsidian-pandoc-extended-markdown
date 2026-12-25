@@ -87,6 +87,49 @@ describe('DesktopPandocSystem', () => {
     });
 });
 
+describe('processes which take too long', () => {
+    const system = new DesktopPandocSystem();
+    const neverEnds = { executable: process.execPath, args: ['-e', 'setInterval(() => undefined, 1000)'] };
+
+    it('ends a process which is cancelled', async () => {
+        const cancellation = new AbortController();
+        const run = system.runProcess({ ...neverEnds, signal: cancellation.signal });
+        setTimeout(() => cancellation.abort(), 50);
+
+        await expect(run).resolves.toEqual({ ok: false, stdout: '', stderr: '', error: 'Cancelled.' });
+    });
+
+    it('does not start a process which was cancelled before', async () => {
+        const run = system.runProcess({
+            executable: process.execPath,
+            args: ['-e', 'console.log("started")'],
+            signal: AbortSignal.abort()
+        });
+
+        await expect(run).resolves.toEqual({ ok: false, stdout: '', stderr: '', error: 'Cancelled.' });
+    });
+
+    it('ends a process after its time limit', async () => {
+        await expect(system.runProcess({ ...neverEnds, timeoutMs: 50 }))
+            .resolves.toMatchObject({ ok: false, error: 'Stopped after 0.05 seconds.' });
+    });
+
+    // The run would only end with the program, as that holds its output open.
+    it('also ends the programs which a process has started', async () => {
+        const cancellation = new AbortController();
+        const started = Date.now();
+        const run = system.runShell({ command: 'sleep 4; echo two', signal: cancellation.signal });
+        setTimeout(() => cancellation.abort(), 50);
+
+        await expect(run).resolves.toMatchObject({ ok: false, stdout: '' });
+        expect(Date.now() - started).toBeLessThan(3000);
+    });
+
+    it('reports a shell command which fails without a message', async () => {
+        await expect(system.runShell({ command: 'exit 3' })).resolves.toMatchObject({ ok: false });
+    });
+});
+
 describe('platform rules', () => {
     it('gives Pandoc the variables which only one platform needs', () => {
         expect(getPandocPlatformEnvDefaults({ os: 'mac' }).PATH).toContain('/opt/homebrew/bin');

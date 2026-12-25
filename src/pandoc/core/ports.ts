@@ -1,11 +1,9 @@
-import type { PandocRunRequest, PandocRunResult } from './export/types';
+import type { PandocProcessOptions, PandocRunRequest, PandocRunResult } from './export/types';
 import type { PandocPreviewArtifact } from './preview/types';
 import type { PandocOptionCatalog } from './types';
 
-export interface PandocShellRequest {
+export interface PandocShellRequest extends PandocProcessOptions {
     command: string;
-    cwd?: string;
-    env?: Record<string, string>;
 }
 
 export interface PandocPlatformInfo {
@@ -42,8 +40,8 @@ export interface PandocDesktopPort {
 
 /** Messages to the user during an export. Implemented in `gui`. */
 export interface PandocNoticePort {
-    /** Shows `message` until the returned function is called. */
-    showProgress(message: string): () => void;
+    /** Shows `message` and a way to cancel until the returned function is called. */
+    showProgress(message: string, onCancel: () => void): () => void;
     showError(message: string): void;
     showSuccess(message: string): void;
 }

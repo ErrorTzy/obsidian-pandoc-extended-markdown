@@ -15,16 +15,21 @@ export class PandocExportManager {
         this.dependencies = dependencies;
     }
 
-    exportFile(request: PandocExportRequest): Promise<PandocExportResult> {
-        return this.createWorkflow().exportFile(request);
+    exportFile(request: PandocExportRequest, signal?: AbortSignal): Promise<PandocExportResult> {
+        return this.createWorkflow().exportFile(request, signal);
     }
 
-    previewFile(request: PandocExportRequest, previewOutputPath: string): Promise<PandocExportResult> {
-        return this.createWorkflow().previewFile(request, previewOutputPath);
+    previewFile(
+        request: PandocExportRequest,
+        previewOutputPath: string,
+        signal?: AbortSignal
+    ): Promise<PandocExportResult> {
+        return this.createWorkflow().previewFile(request, previewOutputPath, signal);
     }
 
-    convertPreviewFile(request: PandocPreviewConversion): Promise<PandocExportResult> {
-        return this.createWorkflow().convertPreviewFile(request, getPandocEnv(this.plugin, this.dependencies));
+    convertPreviewFile(request: PandocPreviewConversion, signal?: AbortSignal): Promise<PandocExportResult> {
+        const env = getPandocEnv(this.plugin, this.dependencies);
+        return this.createWorkflow().convertPreviewFile(request, env, signal);
     }
 
     private createWorkflow(): PandocExportWorkflowService {

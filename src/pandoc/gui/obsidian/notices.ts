@@ -5,8 +5,13 @@ import type { PandocNoticePort } from '../../core';
 const ERROR_DURATION_MS = 8000;
 
 export const obsidianPandocNotices: PandocNoticePort = {
-    showProgress: message => {
-        const notice = new Notice(message, 0);
+    showProgress: (message, onCancel) => {
+        const content = document.createDocumentFragment();
+        const button = document.createElement('button');
+        button.textContent = 'Cancel';
+        button.onclick = onCancel;
+        content.append(`${message} `, button);
+        const notice = new Notice(content, 0);
         return () => notice.hide();
     },
     showError: message => {

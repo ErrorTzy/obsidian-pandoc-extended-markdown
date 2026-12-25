@@ -1,6 +1,5 @@
 import { selectPreviewFormat } from './previewFormats';
 import type {
-    OdtPreviewAddonSettings,
     PandocExportRequest,
     PandocExportResult,
     PandocPreviewConversion
@@ -9,13 +8,18 @@ import type { PandocPreviewRendererPort } from '../ports';
 import type { PandocPreviewRun, PandocPreviewSession } from './previewSession';
 
 export interface PandocPreviewExportPort {
-    previewFile(request: PandocExportRequest, outputPath: string): Promise<PandocExportResult>;
-    convertPreviewFile(request: PandocPreviewConversion): Promise<PandocExportResult>;
+    previewFile(
+        request: PandocExportRequest,
+        outputPath: string,
+        signal: AbortSignal
+    ): Promise<PandocExportResult>;
+    convertPreviewFile(request: PandocPreviewConversion, signal: AbortSignal): Promise<PandocExportResult>;
 }
 
 export interface PandocPreviewWorkflowConfig {
     exportManager: PandocPreviewExportPort;
-    odtAddon: OdtPreviewAddonSettings;
+    /** The script of the WebODF add-on, if it can be used. */
+    webOdfPath?: string;
     renderer: PandocPreviewRendererPort;
     session: PandocPreviewSession;
 }
@@ -36,7 +40,7 @@ export interface PandocPreviewResult {
         /** There is no preview for this kind of preset. */
         'unavailable' |
         'failed' |
-        /** Another preview or the end of the dialog came in between. */
+        /** The user, another preview or the end of the dialog has stopped it. */
         'superseded';
     error?: string;
 }
@@ -52,14 +56,21 @@ export class PandocPreviewWorkflowService {
     async refresh(request: PandocPreviewRequest): Promise<PandocPreviewResult> {
         const { exportManager, session } = this.config;
         const run = await session.beginRun(request.extension);
-        const result = await exportManager.previewFile(request.request, run.outputPath);
+        const result = await exportManager.previewFile(request.request, run.outputPath, run.signal);
 
         if (await session.removeIfStale(run)) return { status: 'superseded' };
         if (!result.ok) return { status: 'failed', error: result.error };
 
-        return this.showOutput(request, run);
+        try {
+            return await this.showOutput(request, run);
+        } catch (error) {
+            // The end of a preview also makes its conversion fail.
+            if (run.signal.aborted) return { status: 'superseded' };
+            throw error;
+        }
     }
 
+    /** Stops the preview which runs, and removes the files of all. */
     cleanup(): Promise<void> {
         return this.config.session.cleanup();
     }
@@ -68,17 +79,17 @@ export class PandocPreviewWorkflowService {
         { to, extension }: PandocPreviewRequest,
         run: PandocPreviewRun
     ): Promise<PandocPreviewResult> {
-        const { exportManager, odtAddon, renderer, session } = this.config;
+        const { exportManager, renderer, session, webOdfPath } = this.config;
 
         for (const stage of selectPreviewFormat(to, extension).stages) {
-            if (!session.isCurrentRun(run)) break;
+            if (run.signal.aborted) break;
             const artifact = await stage.createArtifact({
                 outputPath: run.outputPath,
-                odtAddon,
+                webOdfPath,
                 session,
-                convertFile: conversion => exportManager.convertPreviewFile(conversion)
+                convertFile: conversion => exportManager.convertPreviewFile(conversion, run.signal)
             });
-            if (!session.isCurrentRun(run)) break;
+            if (run.signal.aborted) break;
             if (!artifact) continue;
 
             try {

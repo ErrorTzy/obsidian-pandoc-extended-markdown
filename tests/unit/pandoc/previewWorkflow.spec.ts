@@ -3,18 +3,11 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { PandocPreviewSession } from '../../../src/pandoc/core/preview/previewSession';
 import { PandocPreviewWorkflowService } from '../../../src/pandoc/core/preview/previewWorkflow';
 import type {
-    OdtPreviewAddonSettings,
     PandocExportResult,
     PandocPreviewConversion
 } from '../../../src/pandoc/core/export/types';
 import type { PandocPreviewRequest } from '../../../src/pandoc/core/preview/previewWorkflow';
 import type { PandocPreviewArtifact } from '../../../src/pandoc/core/preview/types';
-
-const INSTALLED_ADDON: OdtPreviewAddonSettings = {
-    enabled: true,
-    status: 'installed',
-    installPath: '/addons/webodf'
-};
 
 describe('PandocPreviewWorkflowService', () => {
     it('exports to a temporary file, shows it, and removes it in the end', async () => {
@@ -61,6 +54,18 @@ describe('PandocPreviewWorkflowService', () => {
         expect(removed).toEqual(['/tmp/preview-1.html']);
     });
 
+    it('ends a conversion whose preview is no longer needed', async () => {
+        const { workflow, renderer } = createWorkflow({
+            convertPreviewFile: (_, signal) => new Promise(resolve => {
+                signal.addEventListener('abort', () => resolve({ ok: false, error: 'Cancelled.' }));
+                void workflow.cleanup();
+            })
+        });
+
+        await expect(workflow.refresh(requestFor('odt', '.odt'))).resolves.toEqual({ status: 'superseded' });
+        expect(renderer.render).not.toHaveBeenCalled();
+    });
+
     it('shows ODT as HTML without the add-on', async () => {
         const conversions: PandocPreviewConversion[] = [];
         const { workflow, renderer } = createWorkflow({
@@ -86,7 +91,7 @@ describe('PandocPreviewWorkflowService', () => {
     });
 
     it('shows ODT as HTML if the add-on fails', async () => {
-        const { workflow, renderer } = createWorkflow({ odtAddon: INSTALLED_ADDON });
+        const { workflow, renderer } = createWorkflow({ webOdfPath: '/addons/webodf.js' });
         renderer.render.mockRejectedValueOnce(new Error('WebODF failed'));
 
         await workflow.refresh(requestFor('odt', '.odt'));
@@ -118,9 +123,9 @@ function requestFor(to: string, extension: string): PandocPreviewRequest {
 }
 
 function createWorkflow({
-    odtAddon = { enabled: false, status: 'not-installed' } as OdtPreviewAddonSettings,
-    previewFile = async (_: unknown, outputPath: string): Promise<PandocExportResult> => ({ ok: true, outputPath }),
-    convertPreviewFile = async ({ outputPath }: PandocPreviewConversion): Promise<PandocExportResult> =>
+    webOdfPath = undefined as string | undefined,
+    previewFile = async (_: unknown, outputPath: string, _signal: AbortSignal): Promise<PandocExportResult> => ({ ok: true, outputPath }),
+    convertPreviewFile = async ({ outputPath }: PandocPreviewConversion, _signal: AbortSignal): Promise<PandocExportResult> =>
         ({ ok: true, outputPath })
 } = {}) {
     const removed: string[] = [];
@@ -128,7 +133,7 @@ function createWorkflow({
     const renderer = { render: jest.fn(async (_artifact: PandocPreviewArtifact) => undefined as void) };
     const workflow = new PandocPreviewWorkflowService({
         exportManager: { previewFile, convertPreviewFile },
-        odtAddon,
+        webOdfPath,
         renderer,
         session: new PandocPreviewSession({
             makeTempPath: async extension => {

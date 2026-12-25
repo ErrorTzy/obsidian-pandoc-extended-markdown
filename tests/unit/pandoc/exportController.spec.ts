@@ -80,7 +80,10 @@ describe('PandocExportController', () => {
             const { controller, renderPreview } = createPreviewController();
             controller.presets.select('custom');
 
-            await expect(controller.refreshPreview()).resolves.toMatchObject({ status: 'unavailable' });
+            await expect(controller.refreshPreview()).resolves.toEqual({
+                status: 'unavailable',
+                error: 'Presets with a shell command have no preview.'
+            });
             expect(renderPreview).not.toHaveBeenCalled();
         });
     });
@@ -106,6 +109,35 @@ describe('PandocExportController', () => {
 
             await expect(createController({ ...config, runExport }).export()).resolves.toMatchObject({ ok: false });
             expect(events.slice(2)).toEqual(['error: Unknown option --x.', 'progress closed']);
+        });
+
+        it.each([
+            ['the message', (_: PandocExportController, cancel: () => void) => cancel()],
+            ['the dialog', (controller: PandocExportController) => controller.cancelExport()]
+        ])('can be cancelled in %s', async (_name, cancelIn) => {
+            const { events, config } = recordEvents();
+            let cancel: () => void = () => undefined;
+            const controller = createController({
+                ...config,
+                notices: {
+                    ...config.notices!,
+                    showProgress: (_message, onCancel) => {
+                        cancel = onCancel;
+                        return () => events.push('progress closed');
+                    }
+                },
+                runExport: (_request, signal) => new Promise(resolve => {
+                    signal.addEventListener('abort', () => resolve({ ok: false, error: 'Export cancelled.' }));
+                })
+            });
+
+            const run = controller.export();
+            await Promise.resolve();
+            await Promise.resolve();
+            cancelIn(controller, cancel);
+
+            await expect(run).resolves.toMatchObject({ ok: false });
+            expect(events).toEqual(['stop preview', 'error: Export cancelled.', 'progress closed']);
         });
 
         it('does not start while the command has errors', async () => {

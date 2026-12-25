@@ -3,6 +3,7 @@ import type { PandocPlatformInfo } from '../../core';
 interface ProcessHost {
     process?: {
         env?: Record<string, string | undefined>;
+        kill?: (pid: number, signal: string) => boolean;
         platform?: string;
     };
 }
@@ -32,6 +33,15 @@ export function getProcessEnv(): Record<string, string> {
     const entries = Object.entries(getProcess()?.env ?? {})
         .filter((entry): entry is [string, string] => entry[1] !== undefined);
     return Object.fromEntries(entries);
+}
+
+/** Ends all processes of a group. Windows has no such groups. */
+export function killProcessGroup(groupId: number): void {
+    try {
+        getProcess()?.kill?.(-groupId, 'SIGTERM');
+    } catch {
+        // They have ended by themselves.
+    }
 }
 
 function getProcess(): ProcessHost['process'] {

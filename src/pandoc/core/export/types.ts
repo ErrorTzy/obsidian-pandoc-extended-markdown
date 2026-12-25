@@ -1,16 +1,23 @@
-export interface PandocRunRequest {
-    executable: string;
-    args: string[];
+export interface PandocProcessOptions {
     cwd?: string;
     /** Added to the environment of the process. */
     env?: Record<string, string>;
+    /** Ends the process, and the programs which it has started. The run has failed then. */
+    signal?: AbortSignal;
+    /** Ends the process like `signal`. Only for calls which are always quick, unlike exports. */
+    timeoutMs?: number;
+}
+
+export interface PandocRunRequest extends PandocProcessOptions {
+    executable: string;
+    args: string[];
 }
 
 export interface PandocRunResult {
     ok: boolean;
     stdout: string;
     stderr: string;
-    /** Why the process could not run, unlike `stderr`, which it writes itself. */
+    /** Why the process could not run or was ended, unlike `stderr`, which it writes itself. */
     error?: string;
 }
 

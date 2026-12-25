@@ -14,6 +14,9 @@ import type {
     PandocRunResult
 } from './types';
 
+export const NO_SHELL_PREVIEW = 'Presets with a shell command have no preview.';
+const EXPORT_CANCELLED = 'Export cancelled.';
+
 export interface PandocExportVariableContext {
     variables: ExportVariables;
     env: Record<string, string>;
@@ -38,14 +41,14 @@ export class PandocExportWorkflowService {
         this.config = config;
     }
 
-    async exportFile(request: PandocExportRequest): Promise<PandocExportResult> {
+    async exportFile(request: PandocExportRequest, signal?: AbortSignal): Promise<PandocExportResult> {
         const { currentFile, profile } = request;
         const requestedPath = resolveRequestedOutputPath(request);
         let context = this.config.createVariableContext(currentFile, requestedPath);
         const profilePath = resolveProfileOutputPath(profile, context.variables);
         const outputPath = await this.confirmOutputPath(profilePath);
         if (!outputPath) {
-            return { ok: false, error: 'Export cancelled.' };
+            return { ok: false, error: EXPORT_CANCELLED };
         }
         if (outputPath !== profilePath && profilePath === requestedPath) {
             // The user now asks for this file, so `${outputPath}` and its parts follow.
@@ -53,8 +56,9 @@ export class PandocExportWorkflowService {
         }
 
         await this.config.system.ensureParentDir(outputPath);
-        const result = toExportResult(await this.runProfile(profile, context, outputPath), outputPath);
-        if (!result.ok) return result;
+        const result = toExportResult(await this.runProfile(profile, context, outputPath, signal), outputPath);
+        // Pandoc may have written a part of the file.
+        if (!result.ok) return signal?.aborted ? { ...result, error: EXPORT_CANCELLED } : result;
 
         await this.rememberExport(profile, outputFolderToRemember(profile, {
             requested: requestedPath,
@@ -68,11 +72,12 @@ export class PandocExportWorkflowService {
 
     async previewFile(
         request: PandocExportRequest,
-        previewOutputPath: string
+        previewOutputPath: string,
+        signal?: AbortSignal
     ): Promise<PandocExportResult> {
         if (request.profile.type !== 'pandoc') {
             // Its command would write to the real output file.
-            return { ok: false, error: 'Preview is available for Pandoc profiles only.' };
+            return { ok: false, error: NO_SHELL_PREVIEW };
         }
 
         const context = this.config.createVariableContext(
@@ -82,42 +87,46 @@ export class PandocExportWorkflowService {
         await this.config.system.ensureParentDir(previewOutputPath);
 
         return toExportResult(
-            await this.runProfile(request.profile, context, previewOutputPath),
+            await this.runProfile(request.profile, context, previewOutputPath, signal),
             previewOutputPath
         );
     }
 
     async convertPreviewFile(
         { inputPath, outputPath, to, extraArgs = [] }: PandocPreviewConversion,
-        env: Record<string, string>
+        env: Record<string, string>,
+        signal?: AbortSignal
     ): Promise<PandocExportResult> {
         const { settings, system } = this.config;
         const args = [inputPath, '-t', to, '-o', outputPath, ...extraArgs];
+        const result = await runPandoc(system, args, { pandocPath: settings.pandocPath, env, signal });
 
-        return toExportResult(await runPandoc(system, args, { pandocPath: settings.pandocPath, env }), outputPath);
+        return toExportResult(result, outputPath);
     }
 
     private runProfile(
         profile: ExportProfile,
         { variables, env }: PandocExportVariableContext,
-        outputPath: string
+        outputPath: string,
+        signal?: AbortSignal
     ): Promise<PandocRunResult> {
         const { settings, system } = this.config;
         // Relative paths in a profile start in the folder of the note.
         const cwd = variables.currentDir;
         if (profile.type === 'pandoc') {
             const args = buildPandocProfileArgs({ profile, variables, outputPath });
-            return runPandoc(system, args, { pandocPath: settings.pandocPath, env, cwd });
+            return runPandoc(system, args, { pandocPath: settings.pandocPath, env, cwd, signal });
         }
         if (profile.shell !== true) {
-            const error = 'Custom shell profile is not explicitly enabled.';
+            const error = 'The shell command of this preset is not enabled.';
             return Promise.resolve({ ok: false, stdout: '', stderr: '', error });
         }
 
         return system.runShell({
             command: renderExportTemplate(profile.commandTemplate, variables),
             cwd,
-            env
+            env,
+            signal
         });
     }
 

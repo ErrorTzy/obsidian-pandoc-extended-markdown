@@ -5,6 +5,8 @@ import type { PreviewArea } from '../renderers/types';
 export interface ExportPreviewPaneConfig {
     /** Shows a new preview in the area of the pane. */
     refresh(): Promise<PandocPreviewResult>;
+    /** Ends the preview which runs, so that `refresh` returns soon. */
+    stop(): void;
     /** How long to wait after a change of the command. */
     debounceMs(): number;
 }
@@ -14,7 +16,7 @@ const STATUS_TEXTS: Record<PandocPreviewResult['status'], string> = {
     blocked: 'Preview blocked',
     unavailable: 'Preview unavailable',
     failed: 'Preview failed',
-    superseded: 'Preview pending'
+    superseded: 'Preview stopped'
 };
 
 /** The left side of the export dialog. It runs one preview at a time. */
@@ -68,17 +70,20 @@ export class ExportPreviewPane implements PreviewArea {
         if (this.isRunning) {
             this.isQueued = true;
             this.showStatus('Preview pending', true);
+            this.config.stop();
             return;
         }
 
         this.isRunning = true;
         this.showStatus('Refreshing...', true);
         this.showMessage('Rendering preview...');
+        createButton(this.container, 'Stop', () => this.config.stop());
         const { status, error } = await this.runRefresh();
         this.isRunning = false;
 
         this.showStatus(STATUS_TEXTS[status]);
         if (error) this.showMessage(error);
+        if (status === 'superseded') this.showMessage('The preview was stopped.');
         if (this.isQueued) {
             this.isQueued = false;
             this.refreshAfter(0);

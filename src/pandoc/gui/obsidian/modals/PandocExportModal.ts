@@ -18,6 +18,7 @@ import { loadPandocCatalog } from '../pandocCalls';
 import { PandocExportManager } from '../PandocExportManager';
 import { ObsidianPandocPreviewRendererPort } from '../renderers/rendererPort';
 import { buildFileVariables, getDefaultOutputFolder } from '../workspace/exportVariables';
+import { findWebOdfScript } from '../workspace/odtPreviewAddon';
 import type {
     PandocExportSettings,
     PandocOptionCatalog,
@@ -81,6 +82,7 @@ export class PandocExportModal extends Modal {
         const layout = this.contentEl.createDiv({ cls: 'pem-pandoc-export-preview-layout' });
         const pane = new ExportPreviewPane(layout, {
             refresh: () => controller.refreshPreview(),
+            stop: () => void controller.stopPreview(),
             debounceMs: () => this.settings.preview.debounceMs
         });
         const controller = this.createController(catalog, pane);
@@ -96,7 +98,7 @@ export class PandocExportModal extends Modal {
         const renderer = new ObsidianPandocPreviewRendererPort(pane, system);
         const previews = new PandocPreviewWorkflowService({
             exportManager: this.manager,
-            odtAddon: this.settings.preview.odtAddon,
+            webOdfPath: findWebOdfScript(this.settings.preview.odtAddon),
             renderer,
             session: new PandocPreviewSession(system)
         });
@@ -121,7 +123,7 @@ export class PandocExportModal extends Modal {
             createTemplateContext: outputPath => this.createTemplateContext(outputPath),
             renderPreview: request => previews.refresh(request),
             stopPreview,
-            runExport: request => this.manager.exportFile(request)
+            runExport: (request, signal) => this.manager.exportFile(request, signal)
         });
     }
 
@@ -201,7 +203,10 @@ export class PandocExportModal extends Modal {
         new Setting(this.contentEl.createDiv({ cls: 'pem-pandoc-command-footer' }))
             .addButton(button => button
                 .setButtonText('Cancel')
-                .onClick(() => this.close()))
+                .onClick(() => {
+                    controller.cancelExport();
+                    this.close();
+                }))
             .addButton(button => button
                 .setButtonText('Export')
                 .setCta()

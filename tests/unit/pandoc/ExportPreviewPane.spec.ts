@@ -32,7 +32,7 @@ describe('ExportPreviewPane', () => {
         await jest.advanceTimersByTimeAsync(0);
 
         expect(statusOf(root)).toBe('Refreshing...');
-        expect(pane.container.textContent).toBe('Rendering preview...');
+        expect(pane.container.querySelector('p')?.textContent).toBe('Rendering preview...');
         expect(button.disabled).toBe(true);
 
         await finish({ status: 'ready' });
@@ -42,8 +42,8 @@ describe('ExportPreviewPane', () => {
         expect(button.textContent).toBe('Refresh');
     });
 
-    it('runs the latest of the previews which were asked for meanwhile', async () => {
-        const { finish, pane, refresh, root } = createPaneWithPendingRun();
+    it('stops a preview for the latest of those which were asked for meanwhile', async () => {
+        const { finish, pane, refresh, root, stop } = createPaneWithPendingRun();
         pane.refreshAfter(0);
         await jest.advanceTimersByTimeAsync(0);
         pane.refreshAfter(0);
@@ -52,8 +52,9 @@ describe('ExportPreviewPane', () => {
         await jest.advanceTimersByTimeAsync(0);
         expect(statusOf(root)).toBe('Preview pending');
         expect(refresh).toHaveBeenCalledTimes(1);
+        expect(stop).toHaveBeenCalled();
 
-        await finish({ status: 'ready' });
+        await finish({ status: 'superseded' });
         await jest.advanceTimersByTimeAsync(0);
 
         expect(refresh).toHaveBeenCalledTimes(2);
@@ -74,11 +75,17 @@ describe('ExportPreviewPane', () => {
         expect(pane.toolbar.left.textContent).toBe('');
     });
 
-    it('can be refreshed again after a preview which was stopped', async () => {
-        const { pane, button, refresh } = createPane(async () => ({ status: 'superseded' }));
+    it('can be stopped, and refreshed again', async () => {
+        const { finish, pane, button, refresh, root, stop } = createPaneWithPendingRun();
 
         pane.refreshAfter(0);
         await jest.advanceTimersByTimeAsync(0);
+        pane.container.querySelector('button')!.click();
+        expect(stop).toHaveBeenCalledTimes(1);
+        await finish({ status: 'superseded' });
+
+        expect(statusOf(root)).toBe('Preview stopped');
+        expect(pane.container.textContent).toBe('The preview was stopped.');
         expect(button.disabled).toBe(false);
         button.click();
         await jest.advanceTimersByTimeAsync(0);
@@ -103,9 +110,10 @@ describe('ExportPreviewPane', () => {
 function createPane(run: () => Promise<PandocPreviewResult>) {
     const root = createContainer();
     const refresh = jest.fn(run);
-    const pane = new ExportPreviewPane(root, { refresh, debounceMs: () => 100 });
+    const stop = jest.fn();
+    const pane = new ExportPreviewPane(root, { refresh, stop, debounceMs: () => 100 });
 
-    return { root, refresh, pane, button: root.querySelector('button')! };
+    return { root, refresh, stop, pane, button: root.querySelector('button')! };
 }
 
 function createPaneWithPendingRun() {

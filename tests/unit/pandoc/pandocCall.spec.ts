@@ -36,6 +36,16 @@ describe('calls of Pandoc', () => {
         }]);
     });
 
+    it('only limits the time of calls which ask Pandoc something', async () => {
+        const { requests, runProcess } = recordRuns();
+        const system = createSystem({ runProcess });
+
+        await runPandoc(system, ['note.md'], {});
+        await findPandocVersion(system, {});
+
+        expect(requests.map(({ timeoutMs }) => timeoutMs)).toEqual([undefined, expect.any(Number)]);
+    });
+
     it('parses pandoc versions from standard version output', () => {
         expect(parsePandocVersion('pandoc 3.1.12\nFeatures:')).toBe('3.1.12');
         expect(parsePandocVersion('\n\npandoc.exe 3.1.9.1\n')).toBe('3.1.9.1');

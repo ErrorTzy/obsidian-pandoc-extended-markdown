@@ -1,6 +1,6 @@
 import { browser, expect } from '@wdio/globals';
 import { execFileSync } from 'child_process';
-import { mkdir, rm } from 'fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'fs/promises';
 import { resolve } from 'path';
 
 import {
@@ -100,7 +100,53 @@ describe('Pandoc export modal', () => {
         expect(preview).toContain(customFolder);
         expect(preview).not.toContain(staleLastFolder);
     });
+
+    it('ends Pandoc with the button of the progress message', async () => {
+        const slowPandoc = resolve(outputDir, 'slow-pandoc');
+        const pidPath = resolve(outputDir, `pid-${Date.now()}`);
+        await mkdir(outputDir, { recursive: true });
+        await writeFile(slowPandoc, [
+            '#!/bin/sh',
+            'case "$*" in',
+            `    *${vaultNotePath}*) echo $$ > '${pidPath}'; sleep 50 ;;`,
+            '    *) echo "pandoc 3.14" ;;',
+            'esac',
+            ''
+        ].join('\n'), { mode: 0o755 });
+
+        await closeOpenModals();
+        await createOrReplaceFile(vaultNotePath, '# Export\n');
+        await openFileInActiveLeaf(vaultNotePath);
+        await waitForActiveFile(vaultNotePath);
+        await configurePandocExport(slowPandoc);
+        await executeCommandBySuffix('pandoc-export');
+        await waitForExportModal(true);
+        await clickExportButton();
+
+        const cancelButton = browser.$('.notice button');
+        await cancelButton.waitForClickable();
+        const readPid = async () => Number(await readFile(pidPath, 'utf8').catch(() => ''));
+        await browser.waitUntil(async () => await readPid() > 0);
+        const pid = await readPid();
+        expect(isRunning(pid)).toBe(true);
+
+        await cancelButton.click();
+        await browser.waitUntil(() => !isRunning(pid), { timeout: 5000, timeoutMsg: 'Expected Pandoc to end' });
+        await cancelButton.waitForExist({ reverse: true });
+        const notices = await browser.execute(() =>
+            Array.from(document.querySelectorAll('.notice'), notice => notice.textContent));
+        expect(notices.join('\n')).toMatch(/cancelled/i);
+        await closeOpenModals();
+    });
 });
+
+function isRunning(pid: number): boolean {
+    try {
+        return process.kill(pid, 0);
+    } catch {
+        return false;
+    }
+}
 
 function getPandocPath(): string | undefined {
     try {

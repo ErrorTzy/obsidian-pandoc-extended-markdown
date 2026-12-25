@@ -17,6 +17,8 @@ There is no need to set up filters. Exports and previews of notes in Pandoc's `m
 
 If the file exists, you can replace it or choose another file, unless **Confirm before replacing files** is off.
 
+A long export can be stopped with **Cancel** in its message or in the dialog. The output file can then be missing or incomplete.
+
 ## Preview
 
 The dialog shows what Pandoc writes:
@@ -29,6 +31,8 @@ The dialog shows what Pandoc writes:
 | All others | The text |
 
 Word and LibreOffice can break lines and pages at other places.
+
+A change of the command stops a preview which is not finished, and starts a new one. **Stop** only stops it.
 
 ## Presets
 
@@ -104,7 +108,7 @@ pandoc input.md --preserve-tabs -f lua_filter/CustomLabelReader.lua \
 - Extensions follow the reader like a format, for example `-f lua_filter/CustomLabelReader.lua-smart`, which also keeps straight quotes in labels like `{::P'}`.
 - `--preserve-tabs` is necessary, because Pandoc converts tabs before it calls the reader.
 - For fenced divs alone, `--lua-filter=lua_filter/FencedDivExtendedSyntax.lua` with `-f markdown` is enough in most cases. Only the reader finds a list or another block directly below a shorthand opening such as `::: Theorem #thm`.
-- Without the reader, `CustomLabelList.lua` misses labels without text after them, and does not know escaped ones.
+- Without the reader, `CustomLabelList.lua` misses labels without text after them, does not know escaped ones, and takes labels such as `{::A B}` and `{::A  B}`, which only differ in the number of spaces, for the same.
 
 The export of the plugin does the same for the input format `markdown` with any extensions. It adds only filters which the preset does not have, and leaves other input formats and custom commands alone.
 
@@ -113,5 +117,10 @@ The export of the plugin does the same for the input format `markdown` with any 
 Known references become the text which Obsidian shows, also if the div or label comes later. Unknown ones stay as they are, so `[@smith]` is still a citation.
 
 Lists of custom labels become definition lists. In DOCX, ODT, and RTF, they are paragraphs with a bold label and a tab.
+
+A reference to a custom label is known in one of two cases:
+
+- It has the label of an item, apart from primes at the end. With the item `{::Theorem10} text`, `{::Theorem10'}` is a reference, but `{::Theorem1}` is not.
+- It is an expression with placeholders which all have a number. Apart from these, it can have one letter at the start, digits, spaces, `+`, `-`, `*`, `/`, commas, parentheses, and primes. So `{::P(#a),(#b)}` becomes `(P1,2)` without an item with this label, but `{::UNDEFINED+(#a)}` stays as it is.
 
 The plugin is tested with Pandoc 3.14.

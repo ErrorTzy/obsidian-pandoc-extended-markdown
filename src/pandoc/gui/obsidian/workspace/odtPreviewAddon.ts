@@ -53,6 +53,15 @@ export async function installOdtPreviewAddon({
     }
 }
 
+/** The script of the add-on, if it is installed and enabled. */
+export function findWebOdfScript(
+    { enabled, installPath, status, version }: OdtPreviewAddonSettings
+): string | undefined {
+    if (!enabled || status !== 'installed' || !installPath) return undefined;
+    // The archive of WebODF has one folder with this name.
+    return joinPath(installPath, `webodf.js-${version}`, 'webodf.js');
+}
+
 export async function removeOdtPreviewAddon(
     settings: OdtPreviewAddonSettings,
     files: Pick<OdtPreviewAddonFiles, 'remove'>

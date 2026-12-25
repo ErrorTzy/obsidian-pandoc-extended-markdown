@@ -3,6 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { zipSync } from 'fflate';
 
 import {
+    findWebOdfScript,
     installOdtPreviewAddon,
     removeOdtPreviewAddon,
     WEBODF_ADDON_VERSION
@@ -15,7 +16,7 @@ function sha256(data: Uint8Array): string {
 describe('ODT preview add-on installer', () => {
     it('installs a verified archive into add-on storage', async () => {
         const archive = zipSync({
-            'webodf.js': Buffer.from('window.webodf = {};')
+            [`webodf.js-${WEBODF_ADDON_VERSION}/webodf.js`]: Buffer.from('window.webodf = {};')
         });
         const installPath = `/addons/webodf-${WEBODF_ADDON_VERSION}`;
         const written = new Map<string, string>();
@@ -39,7 +40,9 @@ describe('ODT preview add-on installer', () => {
             version: WEBODF_ADDON_VERSION,
             installPath
         });
-        expect(written.get(`${installPath}/webodf.js`)).toBe('window.webodf = {};');
+        expect(written.get(findWebOdfScript(result)!)).toBe('window.webodf = {};');
+        expect(findWebOdfScript({ ...result, enabled: false })).toBeUndefined();
+        expect(findWebOdfScript({ ...result, status: 'failed' })).toBeUndefined();
     });
 
     it('records a failed state when checksum verification fails', async () => {
