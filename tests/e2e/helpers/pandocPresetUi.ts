@@ -365,12 +365,16 @@ export async function waitForNoticeContaining(text: string): Promise<void> {
     });
 }
 
-export async function waitForNewNoticeContaining(text: string, previousCount: number): Promise<void> {
-    await browser.waitUntil(async () => {
-        const notices = await getNoticeTexts();
-        return notices.length > previousCount &&
-            notices.slice(previousCount).some(notice => notice.includes(text));
-    }, {
+/** Mark the notices which are shown now, as they can disappear before new ones are shown. */
+export async function markNoticesAsOld(): Promise<void> {
+    await browser.execute(() => document.querySelectorAll<HTMLElement>('.notice')
+        .forEach(notice => { notice.dataset.isOld = 'true'; }));
+}
+
+export async function waitForNewNoticeContaining(text: string): Promise<void> {
+    await browser.waitUntil(async () => browser.execute((expected: string) =>
+        Array.from(document.querySelectorAll('.notice:not([data-is-old])'))
+            .some(notice => notice.textContent?.includes(expected)), text), {
         timeout: 5000,
         timeoutMsg: `Expected new notice containing ${text}`
     });

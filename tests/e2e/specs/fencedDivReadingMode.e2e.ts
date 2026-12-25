@@ -264,7 +264,8 @@ describe('Fenced div reading mode', () => {
             previewEl.scrollTop = 0;
             app.commands.executeCommandById('markdown:toggle-preview');
             await pause();
-            done({ afterLink: afterLink < 5, flashing, editorLine, afterSwitch: getDistance() < 10 });
+            // The editor rounds the position by some pixels, which depend on the scale of the screen.
+            done({ afterLink: afterLink < 5, flashing, editorLine, afterSwitch: getDistance() < 20 });
         });
 
         expect(result).toEqual({ afterLink: true, flashing: 'Heading 20', editorLine: 84, afterSwitch: true });

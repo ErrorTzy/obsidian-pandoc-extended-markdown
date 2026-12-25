@@ -10,11 +10,11 @@ import {
     editResourcePath,
     editToFormat,
     getHarnessPersistedProfiles,
-    getNoticeTexts,
     getPersistedProfiles,
     getPresetPanelState,
     getSavedDataProfiles,
     installSettingsSaveHarness,
+    markNoticesAsOld,
     openCommandPresetPanel,
     openExportPresetPanel,
     renamePreset,
@@ -386,9 +386,9 @@ async function runValidationWorkflow(
     await expectSaveBlocked(title, 'Save current', 'Preset name is required.');
     expect(JSON.stringify(await getPersistedProfiles())).toBe(originalProfiles);
     if (title === commandTitle) {
-        const noticeCount = (await getNoticeTexts()).length;
+        await markNoticesAsOld();
         await clickSaveAndClose();
-        await waitForNewNoticeContaining('Pandoc preset error(s) before saving.', noticeCount);
+        await waitForNewNoticeContaining('Pandoc preset error(s) before saving.');
         expect(await hasModal(commandTitle)).toBe(true);
         await waitForValidationContaining(title, 'Preset name is required.');
     }
@@ -414,9 +414,9 @@ async function expectSaveBlocked(
     action: string,
     validationText: string
 ): Promise<void> {
-    const noticeCount = (await getNoticeTexts()).length;
+    await markNoticesAsOld();
     await clickPresetAction(title, action);
-    await waitForNewNoticeContaining('Pandoc preset error(s) before saving.', noticeCount);
+    await waitForNewNoticeContaining('Pandoc preset error(s) before saving.');
     await waitForValidationContaining(title, validationText);
 }
 
