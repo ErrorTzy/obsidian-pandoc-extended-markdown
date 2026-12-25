@@ -47,9 +47,6 @@ import { releaseBundledPandocLuaFilters } from '../pandoc/gui/obsidian/workspace
 import { createObsidianPandocOsDependencies } from '../pandoc/obsidianDependencies';
 
 export class PandocExtendedMarkdownPlugin extends Plugin {
-    private suggester: ExampleReferenceSuggest;
-    private customLabelSuggester: CustomLabelReferenceSuggest;
-    private fencedDivSuggester: FencedDivReferenceSuggest;
     private listPanelRibbonIcon: HTMLElement | null = null;
     private settingsSavePending = false;
     private settingsSaveRunning = false;
@@ -62,57 +59,33 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
         await releaseBundledPandocLuaFilters(this).catch(error => {
             console.warn('Failed to release bundled Pandoc Lua filters.', error);
         });
-        
+
         addIcon(ICONS.LIST_PANEL_ID, ICONS.LIST_PANEL_SVG);
 
-        // Add settings tab
         this.addSettingTab(new PandocExtendedMarkdownSettingTab(this.app, this));
-        
-        // Register all extensions and processors
+
         this.registerEditorExtensions();
         this.registerReadingMode();
-        
-        // Set up mode change detection
-        this.setupModeChangeDetection();
-        
-        // Register example reference suggester
-        this.suggester = new ExampleReferenceSuggest(this);
-        this.registerEditorSuggest(this.suggester);
-        
-        // Register custom label reference suggester
-        this.customLabelSuggester = new CustomLabelReferenceSuggest(this);
-        this.registerEditorSuggest(this.customLabelSuggester);
+        this.registerViewStates();
+        this.registerEditorSuggest(new ExampleReferenceSuggest(this));
+        this.registerEditorSuggest(new CustomLabelReferenceSuggest(this));
+        this.registerEditorSuggest(new FencedDivReferenceSuggest(this));
+        this.registerView(VIEW_TYPE_LIST_PANEL, leaf => new ListPanelView(leaf, this));
 
-        // Register fenced div citation suggester
-        this.fencedDivSuggester = new FencedDivReferenceSuggest(this);
-        this.registerEditorSuggest(this.fencedDivSuggester);
-        
-        // Register list panel view
-        this.registerView(
-            VIEW_TYPE_LIST_PANEL,
-            (leaf) => new ListPanelView(leaf, this)
-        );
-        
-        // Register all commands
         this.registerCommands();
         registerPandocExportCommands(this, createObsidianPandocOsDependencies().gui);
 
         this.updateListPanelAvailability();
-
-        // Apply list panel availability once layout is ready
-        this.app.workspace.onLayoutReady(() => {
-            this.updateListPanelAvailability();
-        });
+        // Only then are the panels there which were open before.
+        this.app.workspace.onLayoutReady(() => this.updateListPanelAvailability());
     }
 
     private registerEditorExtensions(): void {
-        // Register CodeMirror extension for live preview with settings
         this.registerEditorExtension(pandocExtendedMarkdownExtension(
             () => this.settings,
             { app: this.app, component: this }
         ));
-        
-        // Register list autocompletion keymap with highest priority
+
         this.registerEditorExtension(Prec.highest(keymap.of(createListAutocompletionKeymap(
             () => this.settings
         ))));
@@ -120,13 +93,11 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
     }
 
     private registerReadingMode(): void {
-        // Register markdown post-processor for reading mode
         this.registerMarkdownPostProcessor((element, context) => {
             if (isInternalMarkdownFragment(element)) {
                 return;
             }
 
-            // Create processor config from current settings
             const vault = this.app.vault as typeof this.app.vault & {
                 getConfig(key: 'strictLineBreaks'): boolean;
             };
@@ -151,57 +122,48 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
         }));
     }
 
-    private setupModeChangeDetection(): void {
-        const updateStates = () => {
-            const leaves = this.app.workspace.getLeavesOfType("markdown");
-            const hadChanges = pluginStateManager.scanAllLeaves(leaves);
-            
-            // Only force CodeMirror refresh if there were actual mode changes
-            if (hadChanges) {
-                // Small delay to ensure mode switch side effects settle before refreshing editors
-                window.setTimeout(() => {
-                    this.app.workspace.updateOptions();
-                }, UI_CONSTANTS.MODE_REFRESH_DELAY_MS);
+    /** Keep track of the notes and modes of all views, whose content depends on them. */
+    private registerViewStates(): void {
+        const { workspace } = this.app;
+        const updateStates = (): void => {
+            if (pluginStateManager.scanAllLeaves(workspace.getLeavesOfType('markdown'))) {
+                // Obsidian first has to finish the change.
+                window.setTimeout(() => workspace.updateOptions(), UI_CONSTANTS.MODE_REFRESH_DELAY_MS);
             }
         };
-        
-        // Initial scan
+
         updateStates();
-        
-        // Register workspace events for mode change detection
-        this.registerEvent(this.app.workspace.on("layout-change", updateStates));
-        this.registerEvent(this.app.workspace.on("active-leaf-change", updateStates));
-        this.registerEvent(this.app.workspace.on("file-open", updateStates));
+        this.registerEvent(workspace.on('layout-change', updateStates));
+        this.registerEvent(workspace.on('active-leaf-change', updateStates));
+        this.registerEvent(workspace.on('file-open', updateStates));
     }
 
     private registerCommands(): void {
-        // Add command to check Pandoc formatting
         this.addCommand({
             id: COMMANDS.CHECK_PANDOC,
             name: 'Check pandoc formatting',
             editorCallback: (editor: Editor) => {
                 const content = editor.getValue();
                 const issues = checkPandocFormatting(content, this.settings);
-                
+
                 if (issues.length === 0) {
                     new Notice(MESSAGES.PANDOC_COMPLIANT);
                 } else {
-                    const issueList = issues.map(issue => 
+                    const issueList = issues.map(issue =>
                         `Line ${issue.line}: ${issue.message}`
                     ).join('\n');
                     new Notice(`${MESSAGES.FORMATTING_ISSUES(issues.length)}:\n${issueList}`, UI_CONSTANTS.NOTICE_DURATION_MS);
                 }
             }
         });
-        
-        // Add command to auto-format to pandoc standard
+
         this.addCommand({
             id: COMMANDS.FORMAT_PANDOC,
             name: 'Format document to pandoc standard',
             editorCallback: (editor: Editor) => {
                 const content = editor.getValue();
                 const formatted = formatToPandocStandard(content, this.settings);
-                
+
                 if (content !== formatted) {
                     editor.setValue(formatted);
                     new Notice(MESSAGES.FORMAT_SUCCESS);
@@ -210,18 +172,16 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
                 }
             }
         });
-        
+
         this.addTermStyleCommand(COMMANDS.TOGGLE_DEFINITION_BOLD, 'bold', BOLD_TERM);
         this.addTermStyleCommand(COMMANDS.TOGGLE_DEFINITION_UNDERLINE, 'underline', UNDERLINED_TERM);
 
-        // Add command to show the source of a table whose cells are edited in place
         this.addCommand({
             id: COMMANDS.EDIT_TABLE_SOURCE,
             name: MESSAGES.EDIT_TABLE_SOURCE,
             editorCheckCallback: (checking, editor) => editTableSource(editor, checking)
         });
 
-        // Add command to open list panel view
         this.addCommand({
             id: COMMANDS.OPEN_LIST_PANEL,
             name: 'Open list panel',
@@ -250,37 +210,22 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
     }
 
     onunload() {
-        // Clear all states on unload
         pluginStateManager.clearAllStates();
         restoreScrollMethods(this.app);
-        
-        // List panel views will auto-reinitialize when plugin reloads
-        // Other cleanup is handled automatically by Obsidian
     }
-    
+
     async activateListPanelView() {
         if (!this.settings.enableListPanel) {
             new Notice(MESSAGES.LIST_PANEL_DISABLED);
             return;
         }
         const { workspace } = this.app;
-        
-        let leaf: WorkspaceLeaf | null = null;
-        const leaves = workspace.getLeavesOfType(VIEW_TYPE_LIST_PANEL);
-        
-        if (leaves.length > 0) {
-            // A leaf with our view already exists, use that
-            leaf = leaves[0];
-        } else {
-            // Our view could not be found in the workspace, create a new leaf
-            // in the right sidebar for it
+        let leaf: WorkspaceLeaf | null = workspace.getLeavesOfType(VIEW_TYPE_LIST_PANEL)[0] ?? null;
+        if (!leaf) {
             leaf = workspace.getRightLeaf(false);
-            if (leaf) {
-                await leaf.setViewState({ type: VIEW_TYPE_LIST_PANEL, active: true });
-            }
+            await leaf?.setViewState({ type: VIEW_TYPE_LIST_PANEL, active: true });
         }
-        
-        // "Reveal" the leaf in case it is in a collapsed sidebar
+        // It can be in a sidebar which is collapsed.
         if (leaf) {
             await workspace.revealLeaf(leaf);
         }
