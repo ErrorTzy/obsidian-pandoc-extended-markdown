@@ -134,12 +134,6 @@ export class DocumentDivs {
         return this.hidden ?? this.documentLines;
     }
 
-    /** Get the div which starts on a line, unless it is in a table. */
-    getAt(line: number): DocumentDiv | null {
-        const div = this.fences.get(line) ?? this.contained.get(line);
-        return div?.startLine === line ? div : null;
-    }
-
     /** Get the innermost one of `divs` around a line, which its fences are part of. */
     getInnermost(line: number): DocumentDiv | null {
         this.innermost ??= this.findInnermost();

@@ -127,10 +127,6 @@ export function getFencedDivTypeLabel(title: string, classes: string[]): string 
     return humanizeClassName(firstClass) || DEFAULT_TYPE_LABEL;
 }
 
-export function getFencedDivTitleClass(classes: string[]): string | undefined {
-    return classes.find(className => !isFencedDivControlClass(className));
-}
-
 export function isFencedDivControlClass(className: string): boolean {
     return isNumberingEscapeClass(className) || isPlaceholderOnlyTitle(humanizeClassName(className));
 }

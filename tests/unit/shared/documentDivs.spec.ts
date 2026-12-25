@@ -300,9 +300,7 @@ describe('DocumentDivs', () => {
         ]);
         expect(divs.divs.map(({ startLine }) => startLine)).toEqual([22]);
         expect(divs.getInTable(16).map(({ reference }) => reference.label)).toEqual(['cell']);
-        expect([6, 7, 16, 22].map(line => divs.getAt(line)?.reference.label)).toEqual([
-            'list', undefined, undefined, 'last'
-        ]);
+        expect(Array.from(divs.contained.keys())).toEqual([0, 6, 12]);
     });
 
     it('reads no divs where Pandoc has code or indented text', () => {
