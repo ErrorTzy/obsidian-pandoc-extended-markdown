@@ -12,6 +12,7 @@ import { processFragmentMarkers } from '../unordered-lists/markerPreviews';
 
 import type { DefinitionNotes } from './definitionNotes';
 import { PandocDefinitionListBlock } from '../../../shared/utils/definitionListParser';
+import { markLineBreaks, restoreLineBreaks } from './lineBreaks';
 import { renderPandocDefinitionListBlock } from './sourceRenderer';
 
 interface PendingInlineFragment {
@@ -19,24 +20,12 @@ interface PendingInlineFragment {
     extractListItem: boolean;
     /** Processes the syntax of this plugin, before line breaks are removed. */
     process: CellProcessor;
-    hardBreakToken?: string;
-    normalizeLineBreaks: boolean;
+    /** Marks the line breaks which are kept, if others are removed. */
+    lineBreakMark?: string;
     source: string;
     tables?: FragmentTables;
     unwrapSingleParagraph: boolean;
 }
-
-interface PreparedLineBreakSource {
-    source: string;
-    token: string;
-}
-
-interface FenceState {
-    marker: '`' | '~';
-    length: number;
-}
-
-let nextHardBreakToken = 0;
 
 /** Build definition-list structure while delegating every inline fragment to Obsidian. */
 export async function renderDefinitionBlockWithHost(
@@ -93,7 +82,6 @@ function queueFragment(
     pending.push({
         anchor,
         extractListItem: false,
-        normalizeLineBreaks: false,
         process,
         source,
         unwrapSingleParagraph
@@ -112,8 +100,8 @@ function queueDefinitionBodyFragment(
     const tables = prepareFragmentTables(part, context, definitions =>
         renderDefinitionBlockWithHost(definitions, context, notes));
     const surroundings = tables?.source ?? part.text;
-    const prepared = preparePandocLineBreaks(notes?.prepare(surroundings) ?? surroundings);
-    const lines = prepared.source.split('\n');
+    const { source, mark } = markLineBreaks(notes?.prepare(surroundings) ?? surroundings);
+    const lines = source.split('\n');
     const wrappedSource = [
         `- ${keepLeadingRule(lines[0])}`,
         ...lines.slice(1).map(line => `  ${line}`)
@@ -123,8 +111,7 @@ function queueDefinitionBodyFragment(
     pending.push({
         anchor,
         extractListItem: true,
-        hardBreakToken: prepared.token,
-        normalizeLineBreaks: true,
+        lineBreakMark: mark,
         process,
         source: wrappedSource,
         tables,
@@ -146,8 +133,8 @@ async function renderInlineFragment(
     await renderMarkdownFragment(fragment.source, target, context, child);
     processFragmentMarkers(target, fragment.source, context.config);
     const renderedNodes = processRenderedNodes(fragment, target);
-    const nodes = fragment.normalizeLineBreaks
-        ? normalizeRenderedLineBreaks(renderedNodes, fragment.hardBreakToken as string)
+    const nodes = fragment.lineBreakMark
+        ? finishRenderedNodes(renderedNodes, fragment.lineBreakMark)
         : renderedNodes;
     if (nodes.length === 0 && fragment.source.trim()) {
         throw new Error('MarkdownRenderer returned no inline definition content');
@@ -184,152 +171,11 @@ function processRenderedNodes(
     return Array.from(content.childNodes);
 }
 
-/**
- * Obsidian emits every inline newline as `<br>`, while Pandoc's default
- * writer treats a soft break as collapsible whitespace. Replace explicit
- * Markdown/HTML hard breaks with an inert token before host rendering so the
- * resulting DOM can distinguish the two without guessing from its shape.
- */
-function preparePandocLineBreaks(source: string): PreparedLineBreakSource {
-    const token = createHardBreakToken(source);
-    const lines = source.split('\n');
-    const output: string[] = [];
-    let fence: FenceState | null = null;
-    let inlineCodeDelimiter = 0;
-
-    lines.forEach((sourceLine, index) => {
-        const boundary = parseFenceBoundary(sourceLine);
-        if (fence) {
-            output.push(sourceLine);
-            if (boundary?.marker === fence.marker &&
-                boundary.length >= fence.length &&
-                boundary.closing) {
-                fence = null;
-            }
-            return;
-        }
-        if (boundary) {
-            fence = { marker: boundary.marker, length: boundary.length };
-            output.push(sourceLine);
-            return;
-        }
-
-        const rawBreaks = replaceRawHtmlBreaks(
-            sourceLine,
-            token,
-            inlineCodeDelimiter
-        );
-        inlineCodeDelimiter = rawBreaks.inlineCodeDelimiter;
-        const hardBreak = index < lines.length - 1 && inlineCodeDelimiter === 0
-            ? stripMarkdownHardBreak(rawBreaks.line)
-            : null;
-        output.push(hardBreak ? `${hardBreak}${token}` : rawBreaks.line);
-    });
-
-    return {
-        source: output.join('\n').split(`${token}\n`).join(token),
-        token
-    };
-}
-
-function createHardBreakToken(source: string): string {
-    let token: string;
-    do {
-        token = `\uE000pem-hard-break-${nextHardBreakToken++}\uE001`;
-    } while (source.includes(token));
-    return token;
-}
-
-function parseFenceBoundary(line: string): {
-    closing: boolean;
-    length: number;
-    marker: '`' | '~';
-} | null {
-    const match = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
-    if (!match) {
-        return null;
-    }
-    return {
-        closing: match[2].trim().length === 0,
-        length: match[1].length,
-        marker: match[1][0] as '`' | '~'
-    };
-}
-
-function replaceRawHtmlBreaks(
-    line: string,
-    token: string,
-    startingCodeDelimiter: number
-): { inlineCodeDelimiter: number, line: string } {
-    let inlineCodeDelimiter = startingCodeDelimiter;
-    let result = '';
-    let index = 0;
-
-    while (index < line.length) {
-        if (line[index] === '`') {
-            let end = index + 1;
-            while (line[end] === '`') {
-                end++;
-            }
-            const length = end - index;
-            if (inlineCodeDelimiter === 0) {
-                inlineCodeDelimiter = length;
-            } else if (length === inlineCodeDelimiter) {
-                inlineCodeDelimiter = 0;
-            }
-            result += line.slice(index, end);
-            index = end;
-            continue;
-        }
-
-        const rawBreak = inlineCodeDelimiter === 0 && !isEscaped(line, index)
-            ? line.slice(index).match(/^<br\b[^>]*>/i)?.[0]
-            : undefined;
-        if (rawBreak) {
-            result += token;
-            index += rawBreak.length;
-            continue;
-        }
-
-        result += line[index];
-        index++;
-    }
-
-    return { inlineCodeDelimiter, line: result };
-}
-
-function isEscaped(source: string, index: number): boolean {
-    let backslashes = 0;
-    for (let offset = index - 1; offset >= 0 && source[offset] === '\\'; offset--) {
-        backslashes++;
-    }
-    return backslashes % 2 === 1;
-}
-
-function stripMarkdownHardBreak(line: string): string | null {
-    if (/ {2,}$/.test(line)) {
-        return line.replace(/ +$/, '');
-    }
-
-    const trailingBackslashes = line.match(/\\+$/)?.[0].length ?? 0;
-    return trailingBackslashes % 2 === 1 ? line.slice(0, -1) : null;
-}
-
-function normalizeRenderedLineBreaks(nodes: Node[], hardBreakToken: string): Node[] {
+/** Make what Obsidian rendered the same as what Pandoc writes. */
+function finishRenderedNodes(nodes: Node[], lineBreakMark: string): Node[] {
     const fragment = document.createDocumentFragment();
     fragment.append(...nodes);
-    fragment.querySelectorAll('br').forEach(br => br.replaceWith(' '));
-    fragment.normalize();
-
-    const walker = document.createTreeWalker(fragment, NodeFilter.SHOW_TEXT);
-    const textNodes: Text[] = [];
-    while (walker.nextNode()) {
-        const node = walker.currentNode as Text;
-        if (node.data.includes(hardBreakToken)) {
-            textNodes.push(node);
-        }
-    }
-    textNodes.forEach(node => replaceHardBreakTokens(node, hardBreakToken));
+    restoreLineBreaks(fragment, lineBreakMark);
     normalizePandocListStructure(fragment);
     return Array.from(fragment.childNodes);
 }
@@ -380,24 +226,6 @@ function wrapTaskItemContentInLabel(item: HTMLLIElement): void {
         label.appendChild(node);
         node = nextNode;
     }
-}
-
-function replaceHardBreakTokens(node: Text, token: string): void {
-    const parts = node.data.split(token);
-    if (parts.length === 1) {
-        return;
-    }
-
-    const replacement = document.createDocumentFragment();
-    parts.forEach((part, index) => {
-        if (index > 0) {
-            replacement.appendChild(document.createElement('br'));
-        }
-        if (part) {
-            replacement.appendChild(document.createTextNode(part));
-        }
-    });
-    node.replaceWith(replacement);
 }
 
 function getRenderedListItemNodes(target: HTMLElement): Node[] {

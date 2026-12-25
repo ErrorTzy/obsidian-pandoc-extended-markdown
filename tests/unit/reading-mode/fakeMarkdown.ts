@@ -67,9 +67,9 @@ function readBlock(lines: Line[], hasLines: boolean): { html: string; length: nu
     if (RULE.test(text)) {
         return { html: '<hr>', length: 1 };
     }
-    const fence = text.match(/^(?:`{3}|~{3})/)?.[0];
-    if (fence) {
-        const closing = lines.findIndex((line, index) => index > 0 && line.text.startsWith(fence));
+    const fence = text.match(/^(?:`{3}|~{3})(?!.*`)/)?.[0];
+    const closing = lines.findIndex((line, index) => index > 0 && fence !== undefined && line.text.startsWith(fence));
+    if (closing > 0) {
         const code = lines.slice(1, closing).map(line => line.text).join('\n');
         return { html: `<pre><code>${code}\n</code></pre>`, length: closing + 1 };
     }
@@ -99,7 +99,8 @@ function readParagraph(lines: Line[]): { html: string; length: number } {
     const length = countWhile(lines, (line, index) =>
         !isBlank(line) && (index === 0 || !ENDS_PARAGRAPH.test(line.text)));
     const content = lines.slice(0, length).map(line => line.text.trim()).join('<br>\n')
-        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/(?<![\\`])(`+)(?!`)(.+?)(?<!`)\1(?!`)/gs, (_, _ticks, code: string) =>
+            `<code>${code.replace(/<br>\n/g, ' ').replace(/</g, '&lt;').trim()}</code>`)
         .replace(/(?<!\\)\*([^*\n]+)\*/g, '<em>$1</em>')
         .replace(/\\([-+*>.)])/g, '$1');
     return { html: `<p>${content}</p>`, length };

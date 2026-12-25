@@ -2,6 +2,7 @@ import { App, MarkdownRenderer } from 'obsidian';
 
 import { CSS_CLASSES } from '../../../src/core/constants';
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
+import { renderMarkdown } from './fakeMarkdown';
 import { FakePreview, SectionInput, parseHtml } from './tables/fakePreview';
 
 const renderMock = MarkdownRenderer.render as jest.Mock;
@@ -57,6 +58,26 @@ describe('content of definition lists', () => {
         expect(getDefinition().querySelector('sub')?.textContent).toBe('2');
         expect(getDefinition().textContent).toBe('H2O a–b');
         expect(getDefinition().querySelector('p')).toBeNull();
+    });
+
+    // All expected HTML is what Pandoc makes of the definition, except for the backslash.
+    it.each([
+        ['one  \ntwo\nthree', 'one<br>two three'],
+        ['one\\\ntwo <br> three', 'one<br>two<br>three'],
+        ['a ` tick  \nnext', 'a ` tick<br>next'],
+        ['a \\` tick  \nnext` x', 'a \\` tick<br>next` x'],
+        ['`a  \n<br>b` c', '<code>a &lt;br&gt;b</code> c'],
+        ['``` x ``` one  \ntwo', '<code>x</code> one<br>two'],
+        ['one  \n\ntwo', '<p>one</p><p>two</p>'],
+        ['one  \n- two', 'one<ul><li>two</li></ul>'],
+        ['```\none  \ntwo', '``` one<br>two']
+    ])('keeps the line breaks of %j', async (definition, html) => {
+        renderMock.mockImplementation(renderMarkdown);
+        const note = `Term\n:   ${definition.replace(/\n(?=.)/g, '\n    ')}`;
+        await show(note, [[`<p>${note.replace(/</g, '&lt;').replace(/\n+/g, '<br>')}</p>`, 0, note.split('\n').length - 1]]);
+
+        expect(getDefinition().innerHTML.replace(/ class="[^"]*"/g, '').replace(/\s+/g, ' ')
+            .replace(/ ?(<br>|<\/?(?:p|ul|li)>) ?/g, '$1')).toBe(html);
     });
 
     it('shows the current numbers of examples', async () => {
