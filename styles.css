@@ -2142,9 +2142,11 @@ sub.pem-subscript {
 
 /*
  * The editor styles all text in brackets as a link. Its elements are outside those
- * of styled text, or inside them for text with several formats.
+ * of styled text, or inside them for text with several formats. The text of citations
+ * is also styled text, but without a style of its own.
  */
 .markdown-source-view.mod-cm6 span.cm-link:not(.cm-hmd-internal-link, .cm-footref):has(> .pem-styled-text:not(.pem-styled-in-link)),
+.markdown-source-view.mod-cm6 span.cm-link:not(.cm-hmd-internal-link, .cm-footref):has(> .cm-pem-definition-term > .pem-styled-text:not(.pem-styled-in-link)),
 .markdown-source-view.mod-cm6 .pem-styled-text:not(.pem-styled-in-link) span.cm-link:not(.cm-hmd-internal-link, .cm-footref) {
     color: inherit;
     cursor: text;

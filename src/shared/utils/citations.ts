@@ -1,67 +1,51 @@
 /**
- * Finds the citations which refer to something in the note. Pandoc replaces those of examples,
- * as in `(@good)`, and the Lua filter for fenced divs others, such as `@thm` and `[@thm]`.
- * All others are only recognized to leave them alone.
+ * Finds and replaces the citations which refer to something in the note. Pandoc replaces those of
+ * examples, as in `(@good)`, and the Lua filter for fenced divs others, such as `@thm` and
+ * `[see @thm]`. All others are left alone.
  */
-import { EXAMPLE_LABEL } from '../patterns';
-import { BracketReader } from '../tables/bracketReader';
-import { getWikilinkEnd, readInlineChunk } from '../tables/inlineChunks';
-import { parseTableAttributes } from '../tables/tableAttributes';
-import { isEscaped } from './smartDash';
+import {
+    Citation,
+    CitationReader,
+    ExampleReference,
+    IsKnownKey,
+    RenderedText
+} from './citationReader';
 
-export interface Citation {
-    start: number;
-    end: number;
-    key: string;
-}
-
-export interface ExampleReference {
-    start: number;
-    end: number;
-    label: string;
-    /** Whether it includes the parentheses around the label. */
-    hasParentheses: boolean;
-}
-
-/** Punctuation only belongs to a key if there is more of the key after it. */
-const KEY = /-?@(?:\{([^\s{}]+)\}|((?:[\p{L}\p{N}_*])(?:[\p{L}\p{N}_]|[:.#$%&\-+?<>~/](?=[\p{L}\p{N}_])|[:/](?=\/))*))/uy;
-const LABEL = new RegExp(`@(${EXAMPLE_LABEL})`, 'uy');
-const LABEL_ONLY = new RegExp(`^${EXAMPLE_LABEL}$`, 'u');
-const WORD_END = /[\p{L}\p{N}]$/u;
-const ELLIPSIS = '...';
-/** At most one line break can precede the brackets which belong to a citation. */
-const LOCATOR_SPACING = /[ \t]*(?:\n[ \t]*)?(?=\[(?!\^))/y;
-
-/**
- * Find citations without any text of their own, like that in `[see @thm]` or `@thm [p. 3]`,
- * in one run of inline content.
- */
-export function findCitations(text: string, isSource = true): Citation[] {
-    return text.includes('@') ? new CitationReader(text, isSource).read().citations : [];
+/** Find the citations in one run of inline content whose keys are all known. */
+export function findCitations(text: string, isKnown: IsKnownKey, rendered?: RenderedText): Citation[] {
+    return text.includes('@') ? new CitationReader(text, isKnown, rendered).read().citations : [];
 }
 
 /**
  * Find what refers to an example if one has the label. Brackets make it a citation, as in
  * `[see (@good)]`, but it can be directly after a word.
+ * @param isKnown Tells for which other keys citations are replaced, whose text can have references
  */
-export function findExampleReferences(text: string, isSource = true): ExampleReference[] {
-    return text.includes('@') ? new CitationReader(text, isSource).read().references : [];
+export function findExampleReferences(
+    text: string,
+    isKnown: IsKnownKey = () => false,
+    rendered?: RenderedText
+): ExampleReference[] {
+    return text.includes('@') ? new CitationReader(text, isKnown, rendered).read().references : [];
 }
 
-/** Replace the citations in source text for which there is a reference. */
+/** Replace the citations in source text for whose keys there are references. */
 export function replaceCitations(
     source: string,
     getReference: (key: string) => string | undefined
 ): string {
-    return replaceRanges(source, findCitations(source), ({ key }) => getReference(key));
+    const citations = findCitations(source, key => getReference(key) !== undefined);
+    return replaceRanges(source, citations.flatMap(({ parts }) => parts),
+        ({ key, text }) => key === undefined ? text : getReference(key));
 }
 
 /** Replace the references in source text whose label has a number. */
 export function replaceExampleReferences(
     source: string,
-    getNumber: (label: string) => number | undefined
+    getNumber: (label: string) => number | undefined,
+    isKnown?: IsKnownKey
 ): string {
-    return replaceRanges(source, findExampleReferences(source), ({ label, hasParentheses }) => {
+    return replaceRanges(source, findExampleReferences(source, isKnown), ({ label, hasParentheses }) => {
         const number = getNumber(label);
         return number === undefined ? undefined : formatExampleNumber(number, hasParentheses);
     });
@@ -87,162 +71,4 @@ function replaceRanges<T extends { start: number; end: number }>(
         return [before, text];
     });
     return parts.join('') + source.slice(end);
-}
-
-class CitationReader {
-    readonly citations: Citation[] = [];
-    readonly references: ExampleReference[] = [];
-    private readonly brackets: BracketReader;
-    /** The offsets after the destinations of links, by those before them. */
-    private readonly linkEnds = new Map<number, number>();
-    private keyEnd = -1;
-
-    constructor(
-        private readonly text: string,
-        /** Whether the text still has code, links, and escapes, and not what they show. */
-        private readonly isSource: boolean
-    ) {
-        this.brackets = new BracketReader(text, isSource);
-    }
-
-    read(): this {
-        for (let offset = 0; offset < this.text.length;) {
-            offset = this.readInline(offset);
-        }
-        return this;
-    }
-
-    /** Return the offset after the construct at an offset. */
-    private readInline(offset: number): number {
-        const end = this.getHiddenEnd(offset) ?? this.linkEnds.get(offset);
-        if (end !== undefined) {
-            return end;
-        }
-        if (this.text[offset] === '[') {
-            return this.readBrackets(offset);
-        }
-        const citation = this.readKey(offset);
-        if (!citation) {
-            return this.readExampleLabel(offset) ?? offset + 1;
-        }
-        this.keyEnd = citation.end;
-        if (LABEL_ONLY.test(citation.key)) {
-            this.readExampleLabel(citation.end - citation.key.length - 1);
-        }
-        const locatorEnd = this.getLocatorEnd(citation.end);
-        const locator = this.text.slice(citation.end, locatorEnd ?? citation.end);
-        if (!/[^[\]\s]/.test(locator)) {
-            this.citations.push({ ...citation, end: citation.end + locator.length });
-        }
-        return citation.end + locator.length;
-    }
-
-    /** Skip what only looks like a citation, such as code. */
-    private getHiddenEnd(offset: number): number | undefined {
-        return this.isSource
-            ? readInlineChunk(this.text, offset)?.end ?? getWikilinkEnd(this.text, offset) ?? undefined
-            : undefined;
-    }
-
-    private readBrackets(offset: number): number {
-        const end = this.brackets.getBracketEnd(offset);
-        if (end === null || this.text[offset - 1] === '^') {
-            return offset + 1;
-        }
-        const linkEnd = this.brackets.readLinkTarget(end)?.end;
-        if (linkEnd !== undefined) {
-            this.linkEnds.set(end, linkEnd);
-        }
-        if (linkEnd !== undefined || this.isReferenceOrSpan(end)) {
-            return offset + 1;
-        }
-        const list = this.readCitationList(offset + 1, end - 1);
-        if (!list) {
-            return offset + 1;
-        }
-        if (list.only) {
-            this.citations.push({ start: offset, end, key: list.only });
-        }
-        return end;
-    }
-
-    private isReferenceOrSpan(end: number): boolean {
-        return (this.text[end] === '[' && this.brackets.getBracketEnd(end) !== null) ||
-            (this.text[end] === '{' && parseTableAttributes(this.text, end) !== null);
-    }
-
-    /** Read brackets where every part has a key, and tell the key if there is nothing else. */
-    private readCitationList(from: number, to: number): { only?: string } | null {
-        let citation: Citation | null = null;
-        let partCount = 1;
-        for (let offset = from; offset < to;) {
-            if (this.text[offset] === ';') {
-                if (!citation) {
-                    return null;
-                }
-                citation = null;
-                partCount++;
-            }
-            const found: Citation | null = citation ? null : this.readKey(offset);
-            citation = found ?? citation;
-            offset = found?.end ?? this.getHiddenEnd(offset) ??
-                (this.text[offset] === '[' ? this.brackets.getBracketEnd(offset, to) : null) ?? offset + 1;
-        }
-        if (!citation) {
-            return null;
-        }
-        const affixes = this.text.slice(from, citation.start) + this.text.slice(citation.end, to);
-        return partCount === 1 && affixes.trim() === '' ? { only: citation.key } : {};
-    }
-
-    private readKey(start: number): Citation | null {
-        const { text } = this;
-        if ((text[start] !== '@' && !text.startsWith('-@', start)) || !this.canStartAt(start)) {
-            return null;
-        }
-        KEY.lastIndex = start;
-        const match = KEY.exec(text);
-        return match && { start, end: KEY.lastIndex, key: match[1] ?? match[2] };
-    }
-
-    /** Return the offset after a label, which does not need a space before it. */
-    private readExampleLabel(at: number): number | null {
-        const { text } = this;
-        LABEL.lastIndex = at;
-        const label = LABEL.exec(text)?.[1];
-        if (label === undefined) {
-            return null;
-        }
-        const end = LABEL.lastIndex;
-        const hasParentheses = text[at - 1] === '(' && text[end] === ')' &&
-            !(this.isSource && isEscaped(text, at - 1));
-        this.references.push({
-            start: hasParentheses ? at - 1 : at,
-            end: hasParentheses ? end + 1 : end,
-            label,
-            hasParentheses
-        });
-        return end;
-    }
-
-    /** An address like `a@b` is text. */
-    private canStartAt(start: number): boolean {
-        const before = this.text.slice(Math.max(0, start - ELLIPSIS.length), start);
-        return start === this.keyEnd || !(
-            WORD_END.test(before) ||
-            (before.endsWith('.') && before !== ELLIPSIS) ||
-            (before.endsWith('-') && this.text[start] === '-')
-        );
-    }
-
-    /** Return the offset after brackets such as ` [p. 3]`, which are a part of the citation. */
-    private getLocatorEnd(keyEnd: number): number | null {
-        LOCATOR_SPACING.lastIndex = keyEnd;
-        if (!LOCATOR_SPACING.test(this.text)) {
-            return null;
-        }
-        const start = LOCATOR_SPACING.lastIndex;
-        const end = this.brackets.getBracketEnd(start);
-        return '([{'.includes(this.text[end ?? start] ?? ' ') ? null : end;
-    }
 }

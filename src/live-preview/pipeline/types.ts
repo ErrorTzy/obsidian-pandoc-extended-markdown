@@ -128,6 +128,10 @@ export interface InlineMatch {
     from: number; // Relative to region start
     to: number;
     type: string;
+    /** Whether the match only styles the text, so that other matches can be in it. */
+    isStyle?: boolean;
+    /** Whether the match can include code, which is not rendered otherwise. */
+    canIncludeCode?: boolean;
     data: {
         text?: string;
         label?: string;

@@ -1,9 +1,16 @@
 import { CSS_CLASSES } from '../../../core/constants';
 import { changeManyNodes } from '../../../shared/utils/documentChanges';
-import { getInlineContent, isText } from '../../../shared/utils/inlineContent';
+import { ContentPiece, getInlineContent, isElement, isText } from '../../../shared/utils/inlineContent';
+import { findFirstIndex } from '../../../shared/utils/textSearch';
 
 import { getPrintedTitle } from '../shownSource';
-import { InlineTextMatch, InlineTextPiece, InlineTextProcessor, ReadingModeContext } from '../types';
+import {
+    InlineTextMatch,
+    InlineTextPiece,
+    InlineTextProcessor,
+    InlineTextRun,
+    ReadingModeContext
+} from '../types';
 
 interface ProcessorMatch extends InlineTextMatch {
     processor: InlineTextProcessor;
@@ -21,6 +28,7 @@ const SKIP_SELECTOR = [
     `.${CSS_CLASSES.PANDOC_LIST_MARKER}`,
     `.${CSS_CLASSES.CUSTOM_LABEL_REFERENCE_PROCESSED}`,
     `.${CSS_CLASSES.FENCED_DIV_REFERENCE}`,
+    `.${CSS_CLASSES.FENCED_DIV_CITATION_TEXT}`,
     `.${CSS_CLASSES.FENCED_DIV_HEADER}`,
     `.${CSS_CLASSES.FENCED_DIV_TITLE}`,
     `.${CSS_CLASSES.PANDOC_INVALID_NATIVE_LIST}`,
@@ -62,15 +70,37 @@ function collectText(element: HTMLElement): InlineTextPiece[] {
         // An embedded note is processed on its own, with its own labels.
         isOpaque: child => child === title || child.matches(SKIP_SELECTOR) ||
             child.matches('.internal-embed') || isWikilink(child)
-    }).flatMap(pieces => {
-        const run = { text: pieces.map(({ text }) => text).join('') };
-        let start = 0;
-        return pieces.flatMap(({ node, text }) => {
-            const piece = { node, text, run, start };
-            start += text.length;
-            return isTextPiece(piece) ? [piece] : [];
-        });
+    }).flatMap(createPieces);
+}
+
+function createPieces(contents: readonly ContentPiece[]): InlineTextPiece[] {
+    const starts: number[] = [];
+    const getIndex = (offset: number): number => findFirstIndex(starts, offset + 1) - 1;
+    const run: InlineTextRun = {
+        text: contents.map(({ text }) => text).join(''),
+        getParent: offset => contents[getIndex(offset)]?.node.parentNode,
+        isAfterEmphasis: offset => {
+            const index = getIndex(offset);
+            return index > 0 && starts[index] === offset &&
+                isEmphasisBefore(contents[index - 1].node, contents[index].node);
+        }
+    };
+    let start = 0;
+    return contents.flatMap(({ node, text }) => {
+        const piece = { node, text, run, start };
+        starts.push(start);
+        start += text.length;
+        return isTextPiece(piece) ? [piece] : [];
     });
+}
+
+/** Whether what ends between two nodes is emphasis, and not something else around it. */
+function isEmphasisBefore(previous: Node, node: Node): boolean {
+    let ended = previous;
+    while (ended.parentNode && !ended.parentNode.contains(node)) {
+        ended = ended.parentNode;
+    }
+    return isElement(ended) && ended.matches('em, strong');
 }
 
 function isTextPiece(piece: InlineTextPiece<Node>): piece is InlineTextPiece {

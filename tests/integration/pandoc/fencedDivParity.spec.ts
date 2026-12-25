@@ -2,6 +2,7 @@ import { execFileSync } from 'child_process';
 import { resolve } from 'path';
 
 import { DEFAULT_SETTINGS } from '../../../src/core/settings';
+import { replaceCitations } from '../../../src/shared/utils/citations';
 import { DocumentDivs } from '../../../src/shared/utils/documentDivs';
 
 const FILTERS = resolve(__dirname, '../../../lua_filter');
@@ -86,6 +87,26 @@ pandocDescribe('fenced divs in the views and in exports', () => {
         const source = lines.join('\n');
 
         expect(describeExport(exportNote(source))).toEqual(describeViews(source));
+    });
+
+    it.each([
+        '见@thm 见 @thm 见[@thm] 见，@thm （@thm） a@thm',
+        '[see @thm] [@thm, p. 3] [-@thm] -@thm [p. 3] [参见，@thm，第 3 页]',
+        '[@thm; @lem] [@thm;@lem] [see @thm, a; also @lem b] [@thm; @doe] [@doe; @thm]',
+        '@thm [p. 3] @thm [p. 3; @lem] @thm [@lem] @thm [@doe] @doe [@thm] @thm [（三）]',
+        '[@thm and @lem [p]] [@thm and @doe] [@doe and @thm] [see [@lem] @thm]',
+        '[see *x* @thm **y**] [**@thm**] [*see @thm*] ["@thm"] [@thm *] **x**@thm [^@thm]',
+        '[see @thm](u) [@thm]{.underline} @thm [x](u) `[@thm]` \\[@thm] [\\@thm; @lem]'
+    ])('agree on the citations in %s', source => {
+        const divs = '::: {.theorem #thm title="Theorem &"}\nA\n:::\n\n::: Lemma #lem title="Lemma &"\nB\n:::\n\n';
+        const { labels } = DocumentDivs.read(divs.split('\n'), DEFAULT_SETTINGS);
+        const shown = replaceCitations(source, key => labels.get(key)?.referenceText);
+        const getText = (text: string): string | undefined => {
+            const note = exportNote(divs + text);
+            return Array.from(note.querySelectorAll('p')).pop()?.innerHTML.replace(/<\/?span[^>]*>/g, '');
+        };
+
+        expect(getText(source)).toBe(getText(shown));
     });
 
     it('keeps the blocks after a shorthand opening', () => {

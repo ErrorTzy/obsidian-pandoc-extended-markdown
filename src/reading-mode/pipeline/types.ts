@@ -3,6 +3,7 @@ import { MarkdownPostProcessorContext } from 'obsidian';
 import { ProcessorConfig } from '../../shared/types/processorConfig';
 import { DocumentCounters } from '../../shared/types/settingsTypes';
 import { SectionInfo } from '../../shared/types/obsidian-extended';
+import type { RenderedText } from '../../shared/utils/citationReader';
 import type { DocumentLabels } from '../../shared/utils/documentLabels';
 
 import type { ExampleNumbering } from '../features/example-lists/exampleNumbering';
@@ -47,12 +48,17 @@ export interface InlineTextMatch {
     data?: Record<string, unknown>;
 }
 
+/** The text of a paragraph or another run of inline content. */
+export interface InlineTextRun extends RenderedText {
+    text: string;
+}
+
 /** A text node in a paragraph or another run of inline content. */
 export interface InlineTextPiece<T extends Node = Text> {
     node: T;
     text: string;
     /** The same object for all pieces of the run. */
-    run: { text: string };
+    run: InlineTextRun;
     /** The position in the text of the run. */
     start: number;
 }

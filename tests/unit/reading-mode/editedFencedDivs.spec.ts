@@ -194,6 +194,20 @@ describe.each([
         );
     });
 
+    it('update citations which refer to more than one', async () => {
+        const div = (id: string): string => `::: {.x #${id} title="${id.toUpperCase()}"}\n${id}\n:::`;
+        const citations = '[see @a;@b, p. 3] [@a and @b] @a [@b]';
+        const preview = openNote();
+        const showCitations = async (...ids: string[]): Promise<string | null | undefined> => {
+            await show(preview, join(...ids.map(div), citations));
+            return Array.from(preview.container.querySelectorAll('p')).pop()?.textContent;
+        };
+        expect(await showCitations('a', 'b')).toBe('see A; B, p. 3 A and B A; B');
+        expect(await showCitations('b')).toBe(citations);
+        expect(await showCitations('a')).toBe('[see @a;@b, p. 3] A and @b @a [@b]');
+        expect(await showCitations('b', 'a')).toBe('see A; B, p. 3 A and B A; B');
+    });
+
     it('do not change the references of notes which are embedded in theirs', async () => {
         const preview = openNote();
         const embed = '<p><span class="internal-embed"><span class="pem-fenced-div-reference" ' +

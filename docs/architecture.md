@@ -235,7 +235,7 @@ text is not ordinary Markdown. Only processors with `decoratesTableLines`, such 
 | Processor | Priority | Processes | Regions |
 |-----------|----------|-----------|---------|
 | **ExampleReferenceProcessor** | 10 | `(@ref)` → `(number)`, `@ref` → `number` | list-content, definition-content |
-| **FencedDivReferenceProcessor** | 12 | `@id` → fenced-div `referenceText` such as `Proposition 1` or `Warning` | normal, fenced-div-content, list-content, definition-content |
+| **FencedDivReferenceProcessor** | 12 | `@id` → fenced-div `referenceText` such as `Proposition 1` or `Warning`, also in citations with other text such as `[see @a; @b, p. 3]`, whose source is shown as a whole at the cursor. Obsidian styles their text like that of links, as it is in brackets, so it gets the class of styled text and its formatting marks are hidden | normal, fenced-div-content, list-content, definition-content |
 | **SuperscriptProcessor** | 20 | `^text^` → superscript | list-content, definition-content |
 | **SubscriptProcessor** | 20 | `~text~` → subscript | list-content, definition-content |
 | **SmartDashProcessor** | 35 | Pandoc smart dash runs: `--` → en dash and `---` → em dash; longer runs are consumed greedily as triples, then doubles, with a final single hyphen preserved | normal, fenced-div-content, list-content, definition-content |
@@ -309,6 +309,7 @@ widget, and event handlers have to use `getPosition()` instead of a stored posit
 | **FencedDivHeaderWidget** | BaseWidget | Fenced div opener placeholder with generated theorem-style title text and optional id tooltip |
 | **FencedDivClosingWidget** | BaseWidget | Hidden closing fence placeholder |
 | **FencedDivReferenceWidget** | BaseWidget | `@id` → rendered fenced-div reference with hover preview |
+| **FencedDivCitationTextWidget** | BaseWidget | Text between references which differs from its source, such as the comma of `@id [p. 3]` |
 | **ExampleReferenceWidget** | BaseWidget | `(@ref)` → `(n)` with hover |
 | **SuperscriptWidget** | BaseWidget | Superscript formatting |
 | **SubscriptWidget** | BaseWidget | Subscript formatting |
@@ -689,7 +690,7 @@ Inline processors report text-node matches and create replacement nodes. They do
 | Processor | Purpose |
 |-----------|---------|
 | **ExampleReferenceInlineProcessor** | `(@ref)`, `@ref` → resolved example number with tooltip |
-| **FencedDivReferenceInlineProcessor** | `@id`, `[@id]` → numbered fenced-div reference with tooltip |
+| **FencedDivReferenceInlineProcessor** | `@id`, `[see @a; @b]` → numbered fenced-div references with tooltips. A citation can be in several text nodes, and each replaced part keeps its source and the keys it needs, so that it can be restored when a div is removed |
 | **SuperscriptInlineProcessor** | `^text^` → `<sup class="pem-superscript">` |
 | **SubscriptInlineProcessor** | `~text~` → `<sub class="pem-subscript">` |
 | **SmartDashInlineProcessor** | Pandoc smart dash runs: `--` → en dash and `---` → em dash; longer runs use the same greedy conversion as Live Preview |
@@ -1059,7 +1060,8 @@ contains. `tests/unit/shared/textStyles/longDocuments.spec.ts` checks that this 
 | **texEnvironments** | Last `\end` of each TeX environment in a text | Block scanners |
 | **blockContent** | Lines of nested blocks, which are kept once and only joined to read them | Fenced divs |
 | **documentChanges** | `changeManyNodes()` changes many nodes of an element without a layout for each | Reading mode inline processors, text styles |
-| **citations** | Finds the references to examples and the citations which the Lua filter for fenced divs replaces, and leaves other citations alone | References to fenced divs and examples in both modes, hover previews |
+| **citations** | Finds and replaces the references to examples and the citations which the Lua filter for fenced divs replaces | References to fenced divs and examples in both modes, hover previews |
+| **citationReader** | Reads citations like Pandoc, with the text around their keys and the citations in it. A citation is only replaced if all of its keys are ids of divs. The rules for the shown text are the same as in `show_citation` of `FencedDivExtendedSyntax.lua` | citations |
 | **inlineContent** | Reads the text of rendered paragraphs, which can be in many nodes | Reading mode inline processors, text styles |
 | **placeholderProcessor** | Process `#a`, `#b` | Custom labels |
 | **cursorUtils** | Cursor position calculations | Inline processors |

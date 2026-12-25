@@ -28,6 +28,7 @@ export const CSS_CLASSES = {
     FENCED_DIV_TITLE: 'pem-fenced-div-title',
     FENCED_DIV_CLOSING: 'pem-fenced-div-closing',
     FENCED_DIV_REFERENCE: 'pem-fenced-div-reference',
+    FENCED_DIV_CITATION_TEXT: 'pem-fenced-div-citation-text',
     FENCED_DIV_PANEL_CONTAINER: 'pem-fenced-div-panel-container',
     FENCED_DIV_PANEL_ROW: 'pem-fenced-div-panel-row',
     FENCED_DIV_PANEL_TITLE: 'pem-fenced-div-panel-title',

@@ -1,5 +1,5 @@
 import { EditorView } from '@codemirror/view';
-import { EditorState } from '@codemirror/state';
+import { EditorSelection, EditorState } from '@codemirror/state';
 import { FencedDivReferenceProcessor } from '../../../../src/live-preview/pipeline/inline/FencedDivReferenceProcessor';
 import { ProcessingContext, ContentRegion } from '../../../../src/live-preview/pipeline/types';
 import { PlaceholderContext } from '../../../../src/shared/utils/placeholderProcessor';
@@ -85,6 +85,41 @@ describe('FencedDivReferenceProcessor', () => {
             type: 'fenced-div-ref',
             data: { label: 'thm:label' }
         });
+    });
+
+    it('replaces what is not shown of a citation with other text', () => {
+        const region: ContentRegion = { from: 0, to: 100, type: 'normal' };
+        const matches = processor.findMatches('[see @thm:label] @thm:label [p]', region, context);
+
+        expect(matches.map(({ from, to, type, isStyle, data }) => [from, to, type, isStyle, data.label, data.text]))
+            .toEqual([
+                [0, 16, 'fenced-div-citation', true, undefined, undefined],
+                [0, 1, 'fenced-div-ref', undefined, undefined, ''],
+                [5, 16, 'fenced-div-ref', undefined, 'thm:label', ''],
+                [17, 31, 'fenced-div-citation', true, undefined, undefined],
+                [17, 27, 'fenced-div-ref', undefined, 'thm:label', ''],
+                [27, 29, 'fenced-div-ref', undefined, undefined, ', '],
+                [30, 31, 'fenced-div-ref', undefined, undefined, '']
+            ]);
+        expect(processor.createDecoration(matches[0], context).spec).toMatchObject({ class: 'pem-styled-text' });
+        expect(processor.createDecoration(matches[1], context).spec.widget).toBeUndefined();
+        expect(processor.createDecoration(matches[5], context).spec.widget.toDOM().textContent).toBe(', ');
+    });
+
+    it('shows the source of a whole citation at the cursor', () => {
+        const text = '[see @thm:label] and @thm:label';
+        const at = (anchor: number): number[] => {
+            context.view = new EditorView({
+                state: EditorState.create({ doc: text, selection: EditorSelection.cursor(anchor) }),
+                parent: document.createElement('div')
+            });
+            return processor.findMatches(text, { from: 0, to: text.length, type: 'normal' }, context)
+                .map(({ from }) => from);
+        };
+
+        expect(at(2)).toEqual([21]);
+        expect(at(16)).toEqual([21]);
+        expect(at(18)).toEqual([0, 0, 5, 21]);
     });
 
     it('ignores unknown citation labels', () => {

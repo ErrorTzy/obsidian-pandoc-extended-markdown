@@ -331,7 +331,7 @@ export class ProcessingPipeline {
         // Check if this specific match is in a code region
         const absoluteFrom = region.from + match.from;
         const absoluteTo = region.from + match.to;
-        return !isRangeInCodeRegion(absoluteFrom, absoluteTo, codeRegions);
+        return match.canIncludeCode || !isRangeInCodeRegion(absoluteFrom, absoluteTo, codeRegions);
     }
     
     /**
@@ -349,12 +349,12 @@ export class ProcessingPipeline {
         
         for (const { match, processor } of allMatches) {
             // Skip overlapping matches
-            if (match.from < lastEnd) continue;
+            if (match.from < lastEnd && !match.isStyle) continue;
 
             // The browser needs long for lines with thousands of elements, so their rest is source.
             if (isCrowded) {
                 if (!this.isVisible(region.from + match.from, region.from + match.to, context)) {
-                    lastEnd = match.to;
+                    lastEnd = match.isStyle ? lastEnd : match.to;
                     continue;
                 }
                 if (++renderedCount > MAX_INLINE_MATCHES_PER_LINE) break;
@@ -373,7 +373,7 @@ export class ProcessingPipeline {
                 });
             }
             
-            lastEnd = match.to;
+            lastEnd = match.isStyle ? lastEnd : match.to;
         }
     }
     

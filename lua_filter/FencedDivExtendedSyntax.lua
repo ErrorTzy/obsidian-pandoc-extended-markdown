@@ -1030,27 +1030,97 @@ local function scan_notes(doc, state)
     })
 end
 
-local function has_affixes(citation)
-    return (citation.prefix and #citation.prefix > 0) or
-        (citation.suffix and #citation.suffix > 0)
+-- These follow a reference directly, as in `@thm [, p. 3]`.
+local JOINED_MARKS = {}
+for _, mark in ipairs({ ',', ';', ':', '.', '!', '?', '，', '；', '：', '。', '、', '！', '？', '（' }) do
+    JOINED_MARKS[mark] = true
 end
 
-local function cross_reference_filter(state)
+local function find_key(text, id, position)
+    local start, finish = text:find('@' .. id, position, true)
+    local braced_start, braced_finish = text:find('@{' .. id .. '}', position, true)
+    if braced_start and (not start or braced_start < start) then
+        return braced_start, braced_finish
+    end
+    return start, finish
+end
+
+-- Pandoc drops the space between a prefix and the key, so this looks for it in the source, which
+-- is the content of the citation. The text before the key can also have the key, as in code.
+local function has_space_before_key(source, position, text_before, id)
+    local start, finish = find_key(source, id, position)
+    local _, passed = find_key(text_before, id, 1)
+    while passed and start do
+        start, finish = find_key(source, id, finish + 1)
+        _, passed = find_key(text_before, id, passed + 1)
+    end
+    if not start then
+        return true, position
+    end
+    return source:sub(1, start - 1):match('%s%-?$') ~= nil, finish + 1
+end
+
+-- The brackets after a key are not shown, as in `@thm [p. 3]`, so their text needs a comma.
+local function separate_locator(suffix)
+    if #suffix > 0 and suffix[1].t == 'Space' then
+        suffix:remove(1)
+    end
+    local text = pandoc.utils.stringify(suffix)
+    if text ~= '' and not JOINED_MARKS[pandoc.text.sub(text, 1, 1)] then
+        suffix:insert(1, pandoc.Space())
+        suffix:insert(1, pandoc.Str(','))
+    end
+    return suffix
+end
+
+-- Shows the references of a citation with the text around them, or returns nil if it is
+-- one for citeproc, because not all of its keys are ids of divs.
+local function show_citation(cite_node, references)
+    for _, citation in ipairs(cite_node.citations) do
+        if not references[citation.id] then
+            return nil
+        end
+    end
+
+    local stringify = pandoc.utils.stringify
+    local source, position, text_before = stringify(cite_node.content), 1, ''
+    local starts_with_key = source:sub(1, 1) ~= '['
+    local shown = pandoc.Inlines({})
+    for index, citation in ipairs(cite_node.citations) do
+        local prefix, suffix = citation.prefix, citation.suffix
+        local has_space
+        has_space, position =
+            has_space_before_key(source, position, text_before .. stringify(prefix), citation.id)
+        text_before = stringify(suffix)
+
+        if index > 1 then
+            shown:extend({ pandoc.Str(';'), pandoc.Space() })
+        end
+        shown:extend(prefix)
+        if #prefix > 0 and has_space then
+            shown:insert(pandoc.Space())
+        end
+        shown:insert(pandoc.Str(references[citation.id].reference_text))
+        shown:extend(index == 1 and starts_with_key and separate_locator(suffix) or suffix)
+    end
+    return shown
+end
+
+local function citation_filter(references)
+    local filter = { traverse = 'topdown' }
+    filter.Cite = function(cite_node)
+        local shown = show_citation(cite_node, references)
+        if shown then
+            -- The text around a key can have citations of its own.
+            return shown:walk(filter), false
+        end
+        return nil
+    end
+    return filter
+end
+
+local function title_filter(state)
     return {
-        Cite = function(cite_node)
-            if #cite_node.citations ~= 1 then
-                return nil
-            end
-
-            local citation = cite_node.citations[1]
-            if has_affixes(citation) then
-                return nil
-            end
-
-            local reference = state.references[citation.id]
-            return reference and pandoc.Str(reference.reference_text) or nil
-        end,
-
         Div = function(div_node)
             local index = tonumber(div_node.attributes[TEMP_INDEX_ATTRIBUTE] or '')
             div_node.attributes[TEMP_INDEX_ATTRIBUTE] = nil
@@ -1093,7 +1163,8 @@ local function process_doc(doc)
     }
     scan_blocks(doc.blocks, state)
     doc = scan_notes(doc, state)
-    doc = doc:walk(cross_reference_filter(state))
+    doc = doc:walk(citation_filter(state.references))
+    doc = doc:walk(title_filter(state))
 
     if #state.div_metadata > 0 then
         if is_html_output() then

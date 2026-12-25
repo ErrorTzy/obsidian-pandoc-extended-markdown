@@ -4,6 +4,7 @@ import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 
 const filterPath = resolve(__dirname, 'FencedDivExtendedSyntax.lua');
+const CITED_DIVS = '::: {.theorem #thm title="Theorem &"}\nA\n:::\n\n::: {.lemma #lem title="Lemma &"}\nB\n:::';
 
 interface PandocBlock {
     t: string;
@@ -428,6 +429,35 @@ describe('FencedDivExtendedSyntax.lua', () => {
         expect(JSON.stringify(bareDivContent[0])).not.toContain('pem-fenced-div-title');
         expect(inlineText(lastPara.c as PandocInline[])).toBe('See Div.');
     });
+
+    it.each([
+        ['[see @thm] [@thm, p. 3] [@thm p. 3] [-@thm, x]', 'see Theorem 1 Theorem 1, p. 3 Theorem 1 p. 3 Theorem 1, x'],
+        ['[@thm; @lem] [@thm ;@lem ] [see @thm, a; also @{lem} b]', 'Theorem 1; Lemma 1 Theorem 1; Lemma 1 see Theorem 1, a; also Lemma 1 b'],
+        ['@thm [p. 3] @thm[ p. 3 ] @thm [, p. 3] @thm [: a]', 'Theorem 1, p. 3 Theorem 1, p. 3 Theorem 1, p. 3 Theorem 1: a'],
+        ['@thm [p. 3; @lem] @thm [@lem] @thm [see @lem]', 'Theorem 1, p. 3; Lemma 1 Theorem 1; Lemma 1 Theorem 1; see Lemma 1'],
+        ['[(@thm)] [见，@thm，三] @thm [（三）]', '(Theorem 1) 见，Theorem 1，三 Theorem 1（三）'],
+        ['[@thm and @lem [a]] [see [@lem] @thm] [see [@thm] @thm]', 'Theorem 1 and Lemma 1, a see Lemma 1 Theorem 1 see Theorem 1 Theorem 1']
+    ])('shows the text around the references in %s', (source, expected) => {
+        const blocks = renderBlocks(`${CITED_DIVS}\n\n${source}`);
+
+        expect(inlineText(blocks[blocks.length - 1].c as PandocInline[]).replace(/\u00a0/g, ' ')).toBe(expected);
+    });
+
+    it('keeps the markup around references', () => {
+        const html = renderFormat(`${CITED_DIVS}\n\n[see *x* @thm **y**] [\`@thm\` @thm] [**@thm**]`, 'html', ['--wrap=none']);
+
+        expect(html).toContain(
+            '<p>see <em>x</em> Theorem 1 <strong>y</strong> <code>@thm</code> Theorem 1 ' +
+            '[<strong>Theorem 1</strong>]</p>'
+        );
+    });
+
+    it.each(['[@thm; @doe]', '[@doe; @thm]', '@thm [@doe]', '@doe [see @thm]', '[@doe and @thm]'])(
+        'leaves %s to citeproc, which has other citations', source => {
+            const html = renderFormat(`${CITED_DIVS}\n\n${source}`, 'html', ['--wrap=none']);
+
+            expect(html.replace(/<\/?span[^>]*>/g, '')).toContain(`<p>${source}</p>`);
+        });
 
     it('preserves unknown citations for citeproc or other filters', () => {
         const blocks = renderBlocks([

@@ -31,7 +31,7 @@
 
 ## Fenced Div Cross-Reference Notes
 - Pandoc fenced divs render ids/classes on the div but do not render class names as titles by default.
-- Live Preview and Reading mode resolve known fenced-div citations such as `@id` into generated reference text; unknown citations remain raw/preserved for other citation processors.
+- Live Preview and Reading mode resolve known fenced-div citations such as `@id` and `[see @a; @b, p. 3]` into generated reference text; citations with any unknown key remain raw/preserved for other citation processors.
 - Fenced-div block titles render when a `title` attribute is present or when at least one class is present. If neither `title` nor class is present, the block has no visible title, though an id-only reference still uses `Div` as its reference type.
 - `lua_filter/FencedDivExtendedSyntax.lua` normalizes readable fenced-div shorthand for Pandoc export, and wires fenced-div titles and cross-references in exported output.
 - Keep fenced-div citation/autocomplete support aligned across `FencedDivReferenceSuggest`, `FencedDivReferenceProcessor`, `FencedDivReferenceInlineProcessor`, `FencedDivReferenceWidget`, and `fencedDivReferenceContentProcessor`.

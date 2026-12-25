@@ -106,9 +106,10 @@ export class ContentProcessorRegistry {
         this.registerProcessor({
             id: 'example-references',
             process: (content: string, context: ProcessingContext): string => {
-                const { exampleLabels } = context;
+                const { exampleLabels, fencedDivLabels } = context;
                 return exampleLabels
-                    ? replaceExampleReferences(content, label => exampleLabels.get(label))
+                    ? replaceExampleReferences(
+                        content, label => exampleLabels.get(label), key => fencedDivLabels?.has(key) ?? false)
                     : content;
             }
         });

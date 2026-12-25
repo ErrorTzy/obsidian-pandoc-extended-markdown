@@ -1,4 +1,5 @@
-import { ExampleReference, findExampleReferences } from '../../../shared/utils/citations';
+import type { ExampleReference } from '../../../shared/utils/citationReader';
+import { findExampleReferences } from '../../../shared/utils/citations';
 import { createExampleReference } from '../../features/example-lists/exampleReferences';
 import { InlineTextMatch, InlineTextPiece, InlineTextProcessor, ReadingModeContext } from '../types';
 import { getRangesInPiece } from './textRanges';
@@ -17,7 +18,9 @@ export class ExampleReferenceInlineProcessor implements InlineTextProcessor {
         if (!text.includes('@')) {
             return [];
         }
-        const references = this.references.get(run) ?? findExampleReferences(run.text, false);
+        const { fencedDivLabels } = context.counters;
+        const references = this.references.get(run) ??
+            findExampleReferences(run.text, key => fencedDivLabels.has(key), run);
         this.references.set(run, references);
         return getRangesInPiece(references, start, text.length)
             .filter(({ label }) => context.renderContext.getExampleNumber?.(label) !== undefined)

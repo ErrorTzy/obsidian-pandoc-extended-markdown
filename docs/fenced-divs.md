@@ -217,15 +217,27 @@ Only `@thm` is replaced if `thm` is a known fenced div id. Unknown citations
 remain raw Pandoc citation syntax.
 
 Live Preview, Reading mode, and the Lua filter replace the same citations, which
-are those that Pandoc reads (`src/shared/utils/citations.ts`):
+are those that Pandoc reads (`src/shared/utils/citationReader.ts`):
 
 - Punctuation at the end is not a part of the key, so `@thm.` and `@thm:` refer to
   `thm`. `@{thm}` marks the key explicitly.
-- `[@thm]`, `-@thm`, and `[-@thm]` are replaced as a whole.
-- Citations with text of their own stay as they are, such as `[see @thm]`,
-  `@thm [p. 3]`, and `[@thm; @lem]`.
-- `@` directly after a letter, a number, or a period does not start a citation. This
-  includes Chinese characters: write `见 @thm` or `见[@thm]`, and not `见@thm`.
+- `@` directly after a letter, a number, a period, or emphasis does not start a citation.
+  This includes Chinese characters: write `见 @thm` or `见[@thm]`, and not `见@thm` or
+  `**见**@thm`. Other punctuation can precede it, as in `见，@thm`.
+- The brackets of citations are not shown, and all text and markup in them is:
+
+  | Source | Shown |
+  |---|---|
+  | `[@thm]`, `-@thm`, `[-@thm]` | Theorem 1 |
+  | `[see @thm]` | see Theorem 1 |
+  | `[@thm, p. 3]`, `@thm [p. 3]` | Theorem 1, p. 3 |
+  | `[@thm; @lem]`, `@thm [@lem]` | Theorem 1; Lemma 1 |
+  | `[see @thm, p. 3; also @lem]` | see Theorem 1, p. 3; also Lemma 1 |
+
+- If a citation also has keys that are not ids of fenced divs, as in `[@thm; @doe2020]` and
+  `@thm [@doe2020]`, all of it stays as it is, so that citeproc can process it. Write
+  `@thm and [@doe2020]` to refer to both. Keys in the text of a citation are citations of
+  their own, so only `@doe2020` stays as it is in `[@thm and @doe2020]`.
 
 ## Title Synthesis
 

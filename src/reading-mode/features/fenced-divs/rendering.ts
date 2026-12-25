@@ -17,6 +17,11 @@ import {
     createFencedDivTypeCounters
 } from '../../../shared/utils/fencedDivReferenceMetadata';
 
+/** The references of citations, and other text which replaces a part of them. */
+const CITATION_SELECTOR = [CSS_CLASSES.FENCED_DIV_REFERENCE, CSS_CLASSES.FENCED_DIV_CITATION_TEXT]
+    .map(name => `.${name}`)
+    .join(', ');
+
 export function hydrateRenderedFencedDivLabels(
     element: HTMLElement,
     labels: Map<string, FencedDivReference>
@@ -63,17 +68,17 @@ export function updateFencedDivReferences(
     element: HTMLElement,
     labels: ReadonlyMap<string, FencedDivReference>
 ): void {
-    element.querySelectorAll<HTMLElement>(`.${CSS_CLASSES.FENCED_DIV_REFERENCE}`).forEach(span => {
+    element.querySelectorAll<HTMLElement>(CITATION_SELECTOR).forEach(span => {
         // An embedded note has its own labels.
         if (isInEmbed(span, element)) {
             return;
         }
-        const label = span.dataset.pandocDivRef;
-        const reference = label ? labels.get(label) : undefined;
-        if (reference) {
-            showFencedDivReference(span, reference);
-        } else {
-            span.replaceWith(span.dataset.source ?? `@${label ?? ''}`);
+        const label = span.dataset.pandocDivRef ?? '';
+        const keys = span.dataset.pandocDivKeys?.split(' ') ?? [label];
+        if (!keys.every(key => labels.has(key))) {
+            span.replaceWith(span.dataset.source ?? `@${label}`);
+        } else if (label) {
+            showFencedDivReference(span, labels.get(label));
         }
     });
 }

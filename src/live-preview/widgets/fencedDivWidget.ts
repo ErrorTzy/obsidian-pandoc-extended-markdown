@@ -104,3 +104,22 @@ export class FencedDivReferenceWidget extends BaseWidget {
                other.content === this.content;
     }
 }
+
+/** What is shown between references instead of its source, such as the comma of `@thm [p. 3]`. */
+export class FencedDivCitationTextWidget extends BaseWidget {
+    constructor(private readonly text: string, view?: EditorView, pos?: number) {
+        super(view, pos);
+    }
+
+    protected applyStyles(element: HTMLElement): void {
+        element.className = CSS_CLASSES.FENCED_DIV_CITATION_TEXT;
+    }
+
+    protected setContent(element: HTMLElement): void {
+        element.textContent = this.text;
+    }
+
+    eq(other: FencedDivCitationTextWidget): boolean {
+        return other.text === this.text;
+    }
+}

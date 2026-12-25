@@ -7,6 +7,9 @@ import {
 
 const LABELS: Record<string, string> = { thm: 'T', 'a.b': 'AB', 'a:b': 'ACB' };
 const show = (source: string): string => replaceCitations(source, key => LABELS[key]);
+const isKnown = (key: string): boolean => key in LABELS;
+/** Text without any elements. */
+const RENDERED = { getParent: () => null, isAfterEmphasis: () => false };
 
 /** All of this is what Pandoc shows with the Lua filter for fenced divs. */
 describe('citations', () => {
@@ -25,7 +28,7 @@ describe('citations', () => {
 
     it.each(['a@thm', '1@thm', '.@thm', '..@thm', 'é@thm', '中@thm', 'x@thm.com', '\\@thm'])(
         'takes %s for text', source => {
-            expect(findCitations(source)).toEqual([]);
+            expect(findCitations(source, isKnown)).toEqual([]);
         });
 
     it.each([
@@ -46,11 +49,52 @@ describe('citations', () => {
     });
 
     it.each([
-        '[@thm; @a.b]', '[see @thm]', '[@thm p. 3]', '[@thm, p. 3]', '[see *x* @thm]', '[(@thm)]',
-        '[a [b] @thm]', '[a @thm [b] c]', '[a `]` @thm]', '[a \\] @thm]', '[a\n@thm]', '[see @thm]: y',
-        '[a @thm. @thm]', '@thm [p. 3]', '@thm[p]', '@thm\n[p]', '@thm [@a.b]'
-    ])('keeps the citation %s, which has text of its own', source => {
+        ['[see @thm] [@thm p. 3] [@thm, p. 3] [see *x* @thm] [-@thm, a]', 'see T T p. 3 T, p. 3 see *x* T T, a'],
+        ['[(@thm)] [a [b] @thm] [a @thm [b] c] [见，@thm，三]', '(T) a [b] T a T [b] c 见，T，三'],
+        ['[a `]` @thm] [a \\] @thm] [a\n@thm] [see @thm]: y', 'a `]` T a \\] T a\nT see T: y'],
+        ['[@thm; @a.b] [@thm;@a.b ] [@thm ; @a.b] [@thm;\n@a.b] [a @thm, b; c @a.b d]', 'T; AB T; AB T; AB T;\nAB a T, b; c AB d'],
+        ['[@thm "a; b"; @a.b &amp; c] [@thm *a; b*; @a.b]', 'T "a; b"; AB &amp; c T *a; b*; AB']
+    ])('shows the text around the keys in %s', (source, expected) => {
+        expect(show(source)).toBe(expected);
+    });
+
+    it.each([
+        ['@thm [p. 3] @thm[p] @thm\n[ p ] -@thm [p]', 'T, p. 3 T, p T, p T, p'],
+        ['@thm [, p. 3] @thm [: a] @thm [（三）] @thm [*a*]', 'T, p. 3 T: a T（三） T, *a*'],
+        ['@thm [@a.b] @thm [see @a.b, p] @thm [p; @a.b] @thm [;@a.b]', 'T; AB T; see AB, p T, p; AB T; AB'],
+        ['@thm [p;] @thm [@a.b; p] @thm [p *]', 'T [p;] T [AB; p] T [p *]']
+    ])('shows the text after the keys in %s', (source, expected) => {
+        expect(show(source)).toBe(expected);
+    });
+
+    it.each([
+        ['[@thm and @a.b] [@thm and @x] [a @thm. @thm]', 'T and AB T and @x a T. T'],
+        ['[see [@a.b] @thm] [@thm, see @a.b [p]] [a *@a.b* @thm]', 'see AB T T, see AB, p a *AB* T'],
+        ['[a [b [c @thm] @thm] @thm]', 'a b c T T T']
+    ])('shows the citations in the text of others in %s', (source, expected) => {
+        expect(show(source)).toBe(expected);
+    });
+
+    it.each([
+        '[@thm; @x]', '[@x; @thm]', '[see @x and @thm]', '@thm [@x]', '@thm [p; @x]', '@x [see @thm]', '[@x [@thm]]'
+    ])('keeps the citation %s, which has another key', source => {
         expect(show(source)).toBe(source);
+    });
+
+    it.each([
+        ['[**@thm**] [*see @thm*] ["@thm"] [a **b @thm**]', '[**T**] [*see T*] ["T"] [a **b T**]'],
+        ['[@thm *] [@thm *a] [_a @thm] [@thm; *a @a.b]', '[T *] [T *a] [_a T] [T; *a AB]'],
+        ['[@thm * a] [@thm a_b] [@thm `*`] [@{a]b}]', 'T * a T a_b T `*` [@{a]b}]']
+    ])('takes brackets around emphasis with a key or unclosed emphasis for text in %s', (source, expected) => {
+        expect(show(source)).toBe(expected);
+    });
+
+    it.each([
+        ['*x*@thm **定理**@thm _x_@{thm} [*x*@thm]', '*x*@thm **定理**@thm _x_@{thm} [*x*@thm]'],
+        ['*x* @thm *x*[@thm] *x*-@thm ~~x~~@thm `x`@thm', '*x* T *x*T *x*-T ~~x~~T `x`T'],
+        ['*@thm* x*@thm* **a *@thm***', '*T* x*T* **a *T***']
+    ])('takes keys directly after emphasis for text in %s', (source, expected) => {
+        expect(show(source)).toBe(expected);
     });
 
     it.each([
@@ -59,6 +103,7 @@ describe('citations', () => {
         ['@thm *x* [p] @thm: [p]', 'T *x* [p] T: [p]'],
         ['@thm [x](u) @thm [a]{.underline} @thm [^1]', 'T [x](u) T [a]{.underline} T [^1]'],
         ['[see @thm](u) [@thm](u) [see @thm][x]', '[see T](u) [T](u) [see T][x]'],
+        ['@thm [@a.b](u) @thm [@a.b] (u) [^@thm] [^a @thm]', 'T [AB](u) T; AB (u) [^@thm] ^a T'],
         ['[@thm]{.underline} x^[see @thm]', '[T]{.underline} x^[see T]']
     ])('reads other brackets as text in %s', (source, expected) => {
         expect(show(source)).toBe(expected);
@@ -70,8 +115,22 @@ describe('citations', () => {
         });
 
     it('reads rendered text as it is', () => {
-        expect(findCitations('`@thm` $ @thm $ [see @thm]', false)).toEqual([
-            { start: 1, end: 5, key: 'thm' }, { start: 9, end: 13, key: 'thm' }
+        expect(findCitations('`@thm` $ @x $ [see @thm; @a.b]', isKnown, RENDERED)).toEqual([
+            { start: 1, end: 5, parts: [{ start: 1, end: 5, key: 'thm', text: '', keys: ['thm'] }] },
+            { start: 14, end: 30, parts: [
+                { start: 14, end: 15, text: '', keys: ['thm', 'a.b'] },
+                { start: 19, end: 23, key: 'thm', text: '', keys: ['thm', 'a.b'] },
+                { start: 25, end: 30, key: 'a.b', text: '', keys: ['thm', 'a.b'] }
+            ] }
+        ]);
+    });
+
+    it('tells which keys a citation in another one needs', () => {
+        const [citation, ...others] = findCitations('[@thm and @a.b]', isKnown);
+
+        expect(others).toEqual([]);
+        expect(citation.parts.map(({ start, end, keys }) => [start, end, keys])).toEqual([
+            [0, 5, ['thm']], [10, 14, ['thm', 'a.b']], [14, 15, ['thm']]
         ]);
     });
 
@@ -81,10 +140,15 @@ describe('citations', () => {
         ['citations with an open bracket', '@a ['.repeat(50_000)],
         ['citations', '@a.b '.repeat(50_000)],
         ['parts', `[${'@a;'.repeat(50_000)}]`],
-        ['long keys', `@${'a.'.repeat(100_000)}`]
+        ['long keys', `@${'a.'.repeat(100_000)}`],
+        ['nested citations', '[x '.repeat(50_000) + '@a]'.repeat(50_000)],
+        ['citations in the text of one', `[@a ${'[@a; @a] @a [x] '.repeat(20_000)}]`],
+        ['unclosed emphasis', '[*x @a] _y "z '.repeat(20_000)],
+        ['emphasis', '[*x* **y** @a] '.repeat(20_000)]
     ])('reads thousands of %s in linear time', (_name, text) => {
         const start = performance.now();
-        findCitations(text);
+        findCitations(text, () => true);
+        findCitations(text, () => false);
         expect(performance.now() - start).toBeLessThan(2000);
     });
 });
@@ -111,9 +175,16 @@ describe('references to examples', () => {
     });
 
     it('reads rendered text as it is', () => {
-        expect(findExampleReferences('`(@x) @x', false)).toEqual([
+        expect(findExampleReferences('`(@x) @x', undefined, RENDERED)).toEqual([
             { start: 1, end: 5, label: 'x', hasParentheses: true },
             { start: 6, end: 8, label: 'x', hasParentheses: false }
         ]);
+    });
+
+    it('reads those in the text of citations which are shown', () => {
+        const source = '[@thm, (@x)] [see (@x), @thm] @thm [(@x)] [@thm; [@thm] @x]';
+
+        expect(replaceExampleReferences(source, label => NUMBERS[label], isKnown))
+            .toBe('[@thm, (1)] [see (@x), @thm] @thm [(@x)] [@thm; [@thm] @x]');
     });
 });

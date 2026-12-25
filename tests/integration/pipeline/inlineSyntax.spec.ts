@@ -18,7 +18,7 @@ const DEFINITIONS = '\n\n::: {.theorem #thm title="T"}\nx\n:::\n\n(@a) x\n\n(@b-
 interface Shown {
     from: number;
     to: number;
-    decoration: { spec: { widget?: { toDOM(): HTMLElement } } };
+    decoration: { spec: { widget?: { toDOM(): HTMLElement }; inclusive?: boolean } };
 }
 
 /** Show the first paragraph of a note in Live Preview, with rendered syntax in guillemets. */
@@ -37,10 +37,10 @@ function show(text: string): string {
     const { decorations } = pipeline.process(view, DEFAULT_SETTINGS) as unknown as { decorations: Shown[] };
     let shown = '';
     let end = 0;
-    decorations.filter(({ to, decoration }) => decoration.spec.widget && to <= text.length &&
+    decorations.filter(({ to, decoration }) => decoration.spec.inclusive === false && to <= text.length &&
         !(decoration.spec.widget instanceof DefinitionBulletWidget))
         .forEach(({ from, to, decoration }) => {
-            shown += `${text.slice(end, from)}«${decoration.spec.widget?.toDOM().textContent}»`;
+            shown += `${text.slice(end, from)}«${decoration.spec.widget?.toDOM().textContent ?? ''}»`;
             end = to;
         });
     return shown + text.slice(end);
@@ -49,7 +49,9 @@ function show(text: string): string {
 describe('inline syntax in Live Preview', () => {
     it.each([
         ['see @thm, [@thm], and @{thm}.', 'see «T», «T», and «T».'],
-        ['a@thm [see @thm] @thm [p. 3] \\@thm @thm.x', 'a@thm [see @thm] @thm [p. 3] \\@thm @thm.x'],
+        ['a@thm [see @x] @thm [@x] \\@thm @thm.x', 'a@thm [see @x] @thm [@x] \\@thm @thm.x'],
+        ['[see @thm, *p*. 3] [@thm;@thm]', '«»see «T», *p*. 3«» «T»«; »«T»'],
+        ['@thm [p. 3; @thm] [@thm, (@a)] **x**@thm', '«T»«, »p. 3; «T» «T», «(1)»«» **x**@thm'],
         ['[see @thm](u) # @thm: -@thm', '[see «T»](u) # «T»: «T»']
     ])('reads the citations in %s like Pandoc', (text, expected) => {
         expect(show(text)).toBe(expected);

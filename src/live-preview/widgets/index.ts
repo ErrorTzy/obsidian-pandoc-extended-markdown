@@ -9,7 +9,12 @@ export {
 } from './listWidgets';
 
 export { DefinitionBulletWidget } from './definitionWidget';
-export { FencedDivHeaderWidget, FencedDivClosingWidget, FencedDivReferenceWidget } from './fencedDivWidget';
+export {
+    FencedDivCitationTextWidget,
+    FencedDivClosingWidget,
+    FencedDivHeaderWidget,
+    FencedDivReferenceWidget
+} from './fencedDivWidget';
 export { ExampleReferenceWidget } from './referenceWidget';
 export { SuperscriptWidget, SubscriptWidget, SmartDashWidget } from './formatWidgets';
 export { InlineMathWidget } from './inlineMathWidget';

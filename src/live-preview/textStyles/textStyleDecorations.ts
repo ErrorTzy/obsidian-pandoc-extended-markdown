@@ -15,6 +15,7 @@ import { TEXT_STYLE_DEFINITIONS } from '../../shared/textStyles/textStyles';
 import { getProcessingRange } from '../pipeline/context/processingRange';
 import { scanStyledText } from '../scanners/textStyleScanner';
 import { InlineMathWidget } from '../widgets';
+import { findBracketedFormatting } from './bracketedFormatting';
 
 /** Holds the destination of a link which this plugin opens. */
 export const LINK_TARGET_ATTRIBUTE = 'data-pem-href';
@@ -22,9 +23,6 @@ export const LINK_TARGET_ATTRIBUTE = 'data-pem-href';
 const PARSE_TIMEOUT_MS = 20;
 /** Obsidian gives every token in brackets this name, unless it reads them as a link. */
 const BRACKETED_TOKEN = /hmd-barelink/;
-/** Obsidian hides these characters, except in brackets. */
-const FORMATTING_TOKEN =
-    /^(?=.*hmd-barelink).*formatting-(?:strong|em|strikethrough|highlight|code|escape)(?![a-z])/;
 
 export function createTextStyleDecorations(
     view: EditorView,
@@ -129,19 +127,9 @@ class TextStyleDecorationBuilder {
     }
 
     private hideFormatting({ content }: DocumentSpan): Range<Decoration>[] {
-        const hidden: Range<Decoration>[] = [];
-        for (const { from, to } of content) {
-            this.tree.iterate({
-                from,
-                to,
-                enter: node => {
-                    if (FORMATTING_TOKEN.test(node.type.name) && node.from >= from && node.to <= to) {
-                        hidden.push(Decoration.replace({}).range(node.from, node.to));
-                    }
-                }
-            });
-        }
-        return hidden;
+        return content
+            .flatMap(({ from, to }) => findBracketedFormatting(this.tree, from, to))
+            .map(({ from, to }) => Decoration.replace({}).range(from, to));
     }
 
     /** Whether Obsidian's own parser gives the character at a position a matching token. */

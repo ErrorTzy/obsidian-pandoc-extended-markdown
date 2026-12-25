@@ -24,7 +24,8 @@ export class ExampleReferenceProcessor implements InlineProcessor {
         // Get cursor position relative to region
         const regionCursorPos = getRegionCursorPosition(context, region);
         
-        for (const { label, start, end, hasParentheses } of findExampleReferences(text)) {
+        const isKnown = (key: string): boolean => context.fencedDivLabels?.has(key) ?? false;
+        for (const { label, start, end, hasParentheses } of findExampleReferences(text, isKnown)) {
             const cursorInRef = regionCursorPos >= start && regionCursorPos <= end;
             
             // Only create match if label exists and cursor is not within it
