@@ -314,8 +314,7 @@ handle them.
    quick check `mayContainBlocks()` know its first characters, and render it in `SourceBlockRenderer.renderBlock()`. This also shows it in
    quotes, lists, footnotes, embeds, and PDFs.
 6. Cells of grid tables: `shared/tables/cellSource.ts` finds the blocks in them, and `renderNestedBlock()` in
-   `TableContentRenderer` creates
-   their elements, for both modes.
+   `TableContentRenderer` creates their elements, for both modes.
 7. Add it to the [syntax reference](syntax-reference.md), and if exports should have it, to `lua_filter/`.
 
 ### Add a setting
