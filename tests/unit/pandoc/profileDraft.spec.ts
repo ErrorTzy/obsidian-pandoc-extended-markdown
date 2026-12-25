@@ -31,6 +31,14 @@ describe('drafts of profiles', () => {
         expect(profileArgs(compiled).sort()).toEqual(profileArgs(profile).sort());
     });
 
+    it('makes a fragment of a profile which does not say more, like Pandoc', () => {
+        const profile: ExportProfile = { id: 'a', name: 'A', type: 'pandoc', extension: '.html', to: 'html' };
+        const compiled = compileProfileDraft(createProfileDraft(profile), BUNDLED_CATALOG);
+
+        expect(buildPandocProfileArgs({ profile, variables: VARIABLES })).not.toContain('--standalone');
+        expect(compiled).toMatchObject({ standalone: false });
+    });
+
     it('reads both ways to write a metadata value', () => {
         expect(compileProfileDraft(createDraft([
             ['--metadata', 'title:My note'],

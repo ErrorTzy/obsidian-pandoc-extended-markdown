@@ -121,7 +121,7 @@ function createPandocProfileRows(profile: PandocExportProfile): ProfileOptionRow
         { key: '-f', value: profile.from ?? '${fromFormat}' },
         { key: '-t', value: profile.to },
         { key: '-o', value: profile.outputPath ?? outputRow?.value ?? defaultOutputPathTemplate() },
-        ...(profile.standalone === false ? [] : [{ key: '-s', value: '' }]),
+        ...(profile.standalone ? [{ key: '-s', value: '' }] : []),
         ...(profile.resourcePaths ?? []).map(value => ({ key: '--resource-path', value })),
         ...(profile.luaFilters ?? []).map(value => ({ key: '-L', value })),
         ...Object.entries(profile.metadata ?? {}).map(([key, value]) => ({ key: '-M', value: `${key}=${value}` })),
