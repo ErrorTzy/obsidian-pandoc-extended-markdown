@@ -26,6 +26,7 @@ export type { ExportVariableVault } from './export/variables';
 export { DEFAULT_PANDOC_EXECUTABLE, findPandocVersion } from './pandocCall';
 export type { PandocCallOptions } from './pandocCall';
 export type {
+    PandocCatalogCachePort,
     PandocDesktopPort,
     PandocNoticePort,
     PandocPlatformInfo,

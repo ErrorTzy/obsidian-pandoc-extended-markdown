@@ -1,4 +1,5 @@
 import { buildPandocEnv, loadPandocOptionCatalog } from '../../core';
+import { createCatalogCache } from './workspace/catalogCache';
 import { getPluginVariables } from './workspace/exportVariables';
 import type { ExportVariables, PandocCallOptions, PandocOptionCatalog } from '../../core';
 import type { ObsidianPandocGuiDependencies } from './dependencies';
@@ -28,5 +29,9 @@ export function loadPandocCatalog(
     plugin: PandocExportPlugin,
     dependencies: ObsidianPandocGuiDependencies
 ): Promise<PandocOptionCatalog> {
-    return loadPandocOptionCatalog(dependencies.system, getPandocCallOptions(plugin, dependencies));
+    return loadPandocOptionCatalog(
+        dependencies.system,
+        getPandocCallOptions(plugin, dependencies),
+        createCatalogCache(plugin)
+    );
 }

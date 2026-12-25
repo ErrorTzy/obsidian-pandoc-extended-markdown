@@ -5,6 +5,9 @@ node_modules/
 main.js
 *.js.map
 
+# Written by the plugin when this folder is the one in a vault
+pandoc-options-cache.json
+
 # IDE files
 .vscode/
 .idea/

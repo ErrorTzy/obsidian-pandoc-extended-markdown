@@ -22,6 +22,7 @@ ESLint checks the imports between the layers. Core reaches the outside through t
 | `PandocSystemPort` | processes, files, platform | `os/common/desktopSystem.ts` |
 | `PandocDesktopPort` | choosing files, asking before one is replaced, opening the result | `os/common/electronDesktop.ts` |
 | `PandocNoticePort` | progress and errors | `gui/obsidian/notices.ts` |
+| `PandocCatalogCachePort` | keeping the options which Pandoc has listed | `gui/obsidian/workspace/catalogCache.ts` |
 | `PandocPreviewRendererPort` | showing a preview | `gui/obsidian/renderers/rendererPort.ts` |
 
 `createPandocDependencies()` in `obsidianDependencies.ts` is the only code which knows both `gui/` and
@@ -98,8 +99,11 @@ and its file extension to `core/export/outputExtension.ts`.
 `stage` of a `PreviewPager`, and call `setPageCount()` and `setPageSize()`. For other documents, use
 `createFlowPreview()`. Register with `onDispose()` what must be freed.
 
-**An option of Pandoc.** Usually there is nothing to do: the dialogs read the options from
-`man pandoc`, and formats and extensions from the `--list-…` options.
+**An option of Pandoc.** Usually there is nothing to do: `loadPandocOptionCatalog()` reads the
+options from `man pandoc`, and asks Pandoc for its formats and extensions. The answers are kept in
+the `CACHE_FILE` of `catalogCache.ts`, in the folder of the plugin, until the version of Pandoc or of
+the plugin changes. So opening a dialog only starts `pandoc --version`. Delete this file after
+changes of the parsers in `core/catalog/`.
 `metadata/pandoc-options.man.txt` fills gaps, and replaces the manual where there is none, as on
 Windows. For a new version of Pandoc:
 

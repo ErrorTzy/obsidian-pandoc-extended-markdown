@@ -9,7 +9,7 @@ import customLabelReader from '../../../../../lua_filter/CustomLabelReader.lua';
 import customLabelSupport from '../../../../../lua_filter/CustomLabelSupport.lua';
 import fencedDivExtendedSyntaxFilter from '../../../../../lua_filter/FencedDivExtendedSyntax.lua';
 
-interface ResourcePlugin {
+export interface ResourcePlugin {
     app: App;
     manifest: PluginManifest;
 }
@@ -32,7 +32,7 @@ export async function releaseBundledPandocLuaFilters(plugin: ResourcePlugin): Pr
 }
 
 /** The vault adapter takes paths inside the vault, unlike Pandoc. */
-function getVaultRelativePluginDir(plugin: ResourcePlugin): string {
+export function getVaultRelativePluginDir(plugin: ResourcePlugin): string {
     return plugin.manifest.dir ?? `${plugin.app.vault.configDir}/plugins/${plugin.manifest.id}`;
 }
 

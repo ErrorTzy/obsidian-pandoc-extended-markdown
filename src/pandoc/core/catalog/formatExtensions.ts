@@ -23,12 +23,25 @@ export interface FormatExtensionChoice {
     description?: string;
 }
 
-/** Reads the output of `pandoc --list-extensions=FORMAT`: `+footnotes` or `-alerts` on each line. */
-export function parseExtensionListOutput(text: string): FormatExtensionSpec[] {
-    return Array.from(text.matchAll(/^\s*([+-])(\S+)\s*$/gm), ([, operator, name]) => ({
-        name,
-        defaultEnabled: operator === '+'
-    }));
+/** Lists the extensions of all formats at once. `pandoc --list-extensions` knows only one format. */
+export const EXTENSION_LIST_SCRIPT = `
+for _, formats in ipairs { pandoc.readers, pandoc.writers } do
+    for format in pairs(formats) do
+        local defaults = pandoc.format.extensions(format)
+        for _, name in ipairs(pandoc.format.all_extensions(format)) do
+            print(format .. ' ' .. (defaults[name] and '+' or '-') .. name)
+        end
+    end
+end`;
+
+/** Reads the output of `EXTENSION_LIST_SCRIPT`: `gfm +footnotes` or `gfm -smart` on each line. */
+export function parseExtensionList(text: string): Record<string, FormatExtensionSpec[]> {
+    const formats: Record<string, Map<string, FormatExtensionSpec>> = {};
+    for (const [, format, operator, name] of text.matchAll(/^(\S+) ([+-])(\S+)\s*$/gm)) {
+        // Many formats can be read and written, and are in the list twice.
+        (formats[format] ??= new Map()).set(name, { name, defaultEnabled: operator === '+' });
+    }
+    return Object.fromEntries(Object.entries(formats).map(([format, specs]) => [format, [...specs.values()]]));
 }
 
 export function parsePandocFormatValue(value: string): ParsedPandocFormat {

@@ -1,35 +1,54 @@
 import { findPandocVersion, runPandoc } from '../pandocCall';
 import { createBundledCatalog, withHighlightStyles } from './bundledCatalog';
 import { BUNDLED_EXTENSION_DESCRIPTIONS } from './extensionDescriptions';
-import { parseExtensionListOutput } from './formatExtensions';
+import { EXTENSION_LIST_SCRIPT, parseExtensionList } from './formatExtensions';
 import { parsePandocHelp } from './helpOptions';
 import { parsePandocExtensionDescriptions } from './manPageExtensions';
 import { parsePandocManPage } from './manPageOptions';
 import { addMissingOptions } from './optionSpecs';
 import type { PandocRunResult } from '../export/types';
 import type { PandocCallOptions } from '../pandocCall';
-import type { PandocSystemPort } from '../ports';
-import type { FormatExtensionSpec, OptionSpec, PandocOptionCatalog } from '../types';
+import type { PandocCatalogCachePort, PandocSystemPort } from '../ports';
+import type { OptionSpec, PandocOptionCatalog } from '../types';
 
 type PandocQuery = (...args: string[]) => Promise<string>;
 
-/** Asks the installed Pandoc for its options, formats and extensions. Without one, the bundled catalog is all. */
+/**
+ * The options, formats and extensions of the installed Pandoc, which is only asked for them if its
+ * version is not in the cache. Without Pandoc, the bundled catalog is all.
+ */
 export async function loadPandocOptionCatalog(
     system: Pick<PandocSystemPort, 'runProcess' | 'runShell'>,
-    options: PandocCallOptions = {}
+    options: PandocCallOptions,
+    cache: PandocCatalogCachePort
 ): Promise<PandocOptionCatalog> {
-    const bundled = createBundledCatalog();
-    if (!await findPandocVersion(system, options)) return bundled;
+    const version = await findPandocVersion(system, options);
+    if (!version) return createBundledCatalog();
 
+    const cached = await cache.read(version);
+    if (cached) return cached;
+
+    const catalog = await askForCatalog(system, options);
+    const hasAnswers = catalog.inputFormats.length > 0 && catalog.outputFormats.length > 0 &&
+        Object.keys(catalog.formatExtensions).length > 0;
+    if (hasAnswers) await cache.write(version, catalog);
+    return catalog;
+}
+
+async function askForCatalog(
+    system: Pick<PandocSystemPort, 'runProcess' | 'runShell'>,
+    options: PandocCallOptions
+): Promise<PandocOptionCatalog> {
     const query: PandocQuery = async (...args) => outputOf(await runPandoc(system, args, options));
-    const [manPage, inputFormats, outputFormats, styles] = await Promise.all([
+    const [manPage, inputFormats, outputFormats, styles, formatExtensions] = await Promise.all([
         system.runShell({ command: 'man pandoc | col -b', env: options.env }).then(outputOf),
         query('--list-input-formats').then(parseListOutput),
         query('--list-output-formats').then(parseListOutput),
-        query('--list-highlight-styles').then(parseListOutput)
+        query('--list-highlight-styles').then(parseListOutput),
+        query('lua', '-e', EXTENSION_LIST_SCRIPT).then(parseExtensionList)
     ]);
 
-    const pandocOptions = await loadOptions(manPage, query, bundled.options);
+    const pandocOptions = await loadOptions(manPage, query);
     return {
         options: styles.length > 0 ? withHighlightStyles(pandocOptions, styles) : pandocOptions,
         inputFormats,
@@ -38,7 +57,7 @@ export async function loadPandocOptionCatalog(
             ...BUNDLED_EXTENSION_DESCRIPTIONS,
             ...parsePandocExtensionDescriptions(manPage)
         },
-        formatExtensions: await loadFormatExtensions([...inputFormats, ...outputFormats], query)
+        formatExtensions
     };
 }
 
@@ -46,23 +65,12 @@ export async function loadPandocOptionCatalog(
  * The manual describes the options best, but it is missing on Windows, and it is the one of the
  * system even if the settings name another Pandoc. `--help` knows less than the bundled options.
  */
-async function loadOptions(
-    manPage: string,
-    query: PandocQuery,
-    bundledOptions: OptionSpec[]
-): Promise<OptionSpec[]> {
+async function loadOptions(manPage: string, query: PandocQuery): Promise<OptionSpec[]> {
+    const bundledOptions = createBundledCatalog().options;
     const manOptions = parsePandocManPage(manPage);
     return manOptions.length > 0 ?
         addMissingOptions(manOptions, bundledOptions) :
         addMissingOptions(bundledOptions, parsePandocHelp(await query('--help')));
-}
-
-async function loadFormatExtensions(
-    formats: string[],
-    query: PandocQuery
-): Promise<Record<string, FormatExtensionSpec[]>> {
-    return Object.fromEntries(await Promise.all(Array.from(new Set(formats), async format =>
-        [format, parseExtensionListOutput(await query(`--list-extensions=${format}`))] as const)));
 }
 
 function parseListOutput(text: string): string[] {

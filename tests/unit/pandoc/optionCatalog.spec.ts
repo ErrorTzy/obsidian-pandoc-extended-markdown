@@ -7,7 +7,7 @@ import { findOptionSpec, optionLabel, optionValueTypeText } from '../../../src/p
 import { searchOptionKeys, searchOptions } from '../../../src/pandoc/core/catalog/search';
 import { resolvePandocValueWidget } from '../../../src/pandoc/core/catalog/valueWidgets';
 import type { OptionSpec, PandocOptionCatalog } from '../../../src/pandoc/core/types';
-import { parseExtensionListOutput } from '../../../src/pandoc/core/catalog/formatExtensions';
+import { parseExtensionList } from '../../../src/pandoc/core/catalog/formatExtensions';
 import { parsePandocHelp } from '../../../src/pandoc/core/catalog/helpOptions';
 import { parsePandocExtensionDescriptions } from '../../../src/pandoc/core/catalog/manPageExtensions';
 import { parsePandocManPage } from '../../../src/pandoc/core/catalog/manPageOptions';
@@ -215,9 +215,35 @@ describe('bundled catalog', () => {
 
 describe('catalog of the installed Pandoc', () => {
     it('is the bundled one without Pandoc', async () => {
-        const catalog = await loadCatalog({ version: false });
+        const cache = createCache();
+        const catalog = await loadCatalog({ version: '', cache });
 
         expect(catalog).toEqual(BUNDLED_CATALOG);
+        expect(cache.stored.size).toBe(0);
+    });
+
+    it('is asked for once for each version of Pandoc', async () => {
+        const cache = createCache();
+        const calls: string[] = [];
+        const load = (version: string) => {
+            calls.length = 0;
+            return loadCatalog({ version, manPage: HIGHLIGHTING_MAN_PAGE, cache, calls });
+        };
+
+        const catalog = await load('3.14');
+        expect(calls.length).toBeLessThanOrEqual(6);
+        expect(await load('3.14')).toEqual(catalog);
+        expect(calls).toEqual(['--version']);
+
+        await load('3.15');
+        expect(calls).toContain('man');
+    });
+
+    it('is asked for again if Pandoc did not answer', async () => {
+        const cache = createCache();
+        await loadCatalog({ formats: '', cache });
+
+        expect(cache.stored.size).toBe(0);
     });
 
     it('prefers the man page and adds the options which it lacks', async () => {
@@ -237,7 +263,6 @@ describe('catalog of the installed Pandoc', () => {
             inputFormats: ['markdown'],
             outputFormats: ['html', 'markdown'],
             formatExtensions: {
-                html: [],
                 markdown: [{ name: 'footnotes', defaultEnabled: true }, { name: 'alerts', defaultEnabled: false }]
             }
         });
@@ -284,11 +309,11 @@ describe('option search', () => {
 });
 
 describe('format extensions', () => {
-    it('reads the list of a format', () => {
-        expect(parseExtensionListOutput('+footnotes\r\n-wikilinks_title_after_pipe\nignored\n')).toEqual([
-            { name: 'footnotes', defaultEnabled: true },
-            { name: 'wikilinks_title_after_pipe', defaultEnabled: false }
-        ]);
+    it('reads the extensions of all formats', () => {
+        expect(parseExtensionList('gfm +footnotes\r\ngfm -smart\nignored\nhtml -smart\n')).toEqual({
+            gfm: [{ name: 'footnotes', defaultEnabled: true }, { name: 'smart', defaultEnabled: false }],
+            html: [{ name: 'smart', defaultEnabled: false }]
+        });
     });
 
     it('splits a format into its base and modifiers', () => {
@@ -321,20 +346,43 @@ describe('format extensions', () => {
     });
 });
 
-function loadCatalog({ version = true, manPage = '' }): Promise<PandocOptionCatalog> {
+function createCache() {
+    const stored = new Map<string, string>();
+    return {
+        stored,
+        read: async (version: string) => JSON.parse(stored.get(version) ?? 'null') ?? undefined,
+        write: async (version: string, catalog: PandocOptionCatalog) => {
+            stored.set(version, JSON.stringify(catalog));
+        }
+    };
+}
+
+function loadCatalog({
+    version = '3.14',
+    manPage = '',
+    formats = 'markdown\n',
+    cache = createCache(),
+    calls = [] as string[]
+}): Promise<PandocOptionCatalog> {
     const outputs: Record<string, string> = {
-        '--version': version ? 'pandoc 3.14\n' : '',
+        '--version': version && `pandoc ${version}\n`,
         '--help': HELP_TEXT,
-        '--list-input-formats': 'markdown\n',
-        '--list-output-formats': 'html\nmarkdown\n',
-        '--list-extensions=markdown': '+footnotes\n-alerts\n',
+        '--list-input-formats': formats,
+        '--list-output-formats': formats && 'html\nmarkdown\n',
+        lua: 'markdown +footnotes\nmarkdown -alerts\n',
         '--list-highlight-styles': 'pygments\nsolarized\n'
     };
 
     return loadPandocOptionCatalog({
-        runProcess: async ({ args: [arg] }) => createRunResult({ stdout: outputs[arg] ?? '' }),
-        runShell: async () => createRunResult({ ok: manPage !== '', stdout: manPage })
-    });
+        runProcess: async ({ args: [arg] }) => {
+            calls.push(arg);
+            return createRunResult({ stdout: outputs[arg] ?? '' });
+        },
+        runShell: async () => {
+            calls.push('man');
+            return createRunResult({ ok: manPage !== '', stdout: manPage });
+        }
+    }, {}, cache);
 }
 
 function repeatedNames(options: OptionSpec[]): string[] {

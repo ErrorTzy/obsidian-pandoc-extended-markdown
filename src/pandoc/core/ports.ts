@@ -1,5 +1,6 @@
 import type { PandocRunRequest, PandocRunResult } from './export/types';
 import type { PandocPreviewArtifact } from './preview/types';
+import type { PandocOptionCatalog } from './types';
 
 export interface PandocShellRequest {
     command: string;
@@ -45,6 +46,15 @@ export interface PandocNoticePort {
     showProgress(message: string): () => void;
     showError(message: string): void;
     showSuccess(message: string): void;
+}
+
+/**
+ * Keeps what a version of Pandoc has said about itself, also after Obsidian was closed. It never
+ * fails: what cannot be read is not in the cache. Implemented in `gui`.
+ */
+export interface PandocCatalogCachePort {
+    read(pandocVersion: string): Promise<PandocOptionCatalog | undefined>;
+    write(pandocVersion: string, catalog: PandocOptionCatalog): Promise<void>;
 }
 
 /** Shows a preview. Implemented in `gui`. */
