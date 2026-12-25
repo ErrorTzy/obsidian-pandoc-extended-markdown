@@ -31,7 +31,8 @@ Use `npm run dev` for local esbuild development and `npm run build` for producti
 ## Testing
 
 - Jest runs unit and integration tests through `npm test`.
-- WebdriverIO runs Obsidian E2E tests through `npm run test:e2e`.
+- WebdriverIO runs Obsidian E2E tests through `npm run test:e2e`, or without visible
+  windows through `npm run test:e2e:hidden` (`tests/e2e/hidden-desktop.sh`, needs KWin and Bubblewrap).
 - See [tests/README.md](../tests/README.md) for the test directory structure.
 
 Run `npm run lint` before committing. The repository uses short imperative commit summaries, such as `Fix fenced div reference rendering`.

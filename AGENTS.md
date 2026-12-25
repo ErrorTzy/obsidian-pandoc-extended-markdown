@@ -13,7 +13,7 @@
 - `npm run build` produces the production build.
 - `npm run lint` runs ESLint across the configured repository lint target.
 - `npm test` runs Jest unit/integration tests.
-- `npm run test:e2e` runs WebdriverIO E2E tests; `npm run test:e2e:dev` increases WDIO logging.
+- `npm run test:e2e` runs WebdriverIO E2E tests; `npm run test:e2e:dev` increases WDIO logging, and `npm run test:e2e:hidden` runs them in an invisible desktop.
 - `npm run test:all` runs unit/integration + E2E.
 
 ## Coding Style & Naming Conventions
@@ -28,15 +28,7 @@
 - Place tests under `tests/unit/`, `tests/integration/`, and `tests/e2e/specs/`.
 - Naming: most tests use `.spec.ts`; some feature tests use `.test.ts`—match the local folder pattern. E2E uses `.e2e.ts`.
 - Reuse mocks in `__mocks__/` where possible.
-- By default, run E2E tests in an invisible desktop with its own D-Bus and configuration folder, so that their windows neither take the focus nor receive keys, and nothing uses the GPU. With KWin (add `-- --spec <file>` after `test:e2e` for a single spec, and run `npm run build` first, as the tests load `main.js`):
-
-  ```sh
-  dir=$(mktemp -d)
-  XDG_CONFIG_HOME=$dir XDG_STATE_HOME=$dir KWIN_COMPOSE=Q LIBGL_ALWAYS_SOFTWARE=1 \
-  __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json \
-  dbus-run-session -- kwin_wayland --virtual --xwayland --no-lockscreen --no-global-shortcuts \
-      --socket hidden-e2e --exit-with-session "env -u WAYLAND_DISPLAY npm run test:e2e"
-  ```
+- By default, run E2E tests with `npm run test:e2e:hidden`, which takes the same arguments as `test:e2e` (`-- --spec <file>`). It needs KWin and Bubblewrap, and runs them in an invisible desktop with its own D-Bus and configuration folder, so that their windows neither take the focus nor receive keys. It renders on the NVIDIA card if that is idle, else on the Intel card if that is idle, and else on the CPU; `E2E_GPU=nvidia|intel|cpu` overrides this. Run `npm run build` first, as the tests load `main.js`.
 
 ## Fenced Div Cross-Reference Notes
 - Pandoc fenced divs render ids/classes on the div but do not render class names as titles by default.
