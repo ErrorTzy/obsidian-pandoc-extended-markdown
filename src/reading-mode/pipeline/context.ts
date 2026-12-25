@@ -2,7 +2,7 @@ import type { App, MarkdownPostProcessorContext } from 'obsidian';
 
 import type { DocumentState } from '../../core/state/pluginStateManager';
 import type { FencedDivReference } from '../../shared/types/fencedDivTypes';
-import type { SectionInfo } from '../../shared/types/obsidian-extended';
+import type { ExtendedPostProcessorContext, SectionInfo } from '../../shared/types/obsidian-extended';
 import type { ProcessorConfig } from '../../shared/types/processorConfig';
 import type { DocumentLabels } from '../../shared/document/documentLabels';
 import type { ExampleNumbering } from '../features/example-lists/exampleNumbering';
@@ -23,6 +23,8 @@ export interface ReadingModeContext {
     element: HTMLElement;
     postProcessorContext: MarkdownPostProcessorContext;
     sourcePath: string;
+    /** Holds all sections of the preview, which only Obsidian itself tells. */
+    container: HTMLElement | null;
     /**
      * The lines of the element in its note, as long as it is a section of a preview. The text is the
      * one which Obsidian rendered. The file can still be older.
@@ -57,6 +59,7 @@ export function createReadingModeContext(
         element,
         postProcessorContext,
         sourcePath,
+        container: (postProcessorContext as ExtendedPostProcessorContext).containerEl ?? null,
         sectionInfo,
         examples: createNumbering(element, sourcePath, documentState),
         labels: documentState.labels ?? readShownLabels(element),

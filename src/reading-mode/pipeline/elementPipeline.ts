@@ -42,6 +42,7 @@ const ELEMENT_STEPS: readonly ElementStep[] = [
     // The others do not read characters after a backslash as syntax.
     processEscapedText,
     processListMarkers,
+    // Those of a section only take its content after all steps, once Obsidian's pass is over.
     showFencedDivs,
     showRenderedLists,
     // The labels which are left are references.

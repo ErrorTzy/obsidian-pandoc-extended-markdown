@@ -4,7 +4,7 @@ import type { ReadingModeContext } from '../pipeline/context';
 
 import { processElement } from '../pipeline/elementPipeline';
 import { getPrintedTitle, isPrintedDocument, readShownSource, wrapPrintedBlock } from '../pipeline/shownSource';
-import { getElementNodes } from '../utils/domUtils';
+import { FOOTNOTES_SELECTOR, getElementNodes } from '../utils/domUtils';
 import { createDocumentRenderer } from './documentRenderer';
 import { renderNoteBlocks } from './noteBlocks';
 import { RenderedNotes, getNoteReferences } from './renderedNotes';
@@ -29,7 +29,7 @@ export async function processStaticDocument(unreadContext: ReadingModeContext): 
     const originals = getElementNodes(Array.from(element.childNodes));
     const title = getPrintedTitle(element);
     const footnotes = originals.find(node =>
-        node.matches('section.footnotes') || node.querySelector(':scope > section.footnotes'));
+        node.matches(FOOTNOTES_SELECTOR) || node.querySelector(`:scope > ${FOOTNOTES_SELECTOR}`));
     const references = getNoteReferences(element);
     const component = new MarkdownRenderChild(element);
     postProcessorContext.addChild(component);
@@ -45,7 +45,7 @@ export async function processStaticDocument(unreadContext: ReadingModeContext): 
     if (!content.hasChildNodes()) {
         await loaded;
     }
-    content.querySelector('section.footnotes')?.remove();
+    content.querySelector(FOOTNOTES_SELECTOR)?.remove();
     const blocks = getElementNodes(Array.from(content.childNodes));
     element.replaceChildren(
         ...title ? [title] : [],

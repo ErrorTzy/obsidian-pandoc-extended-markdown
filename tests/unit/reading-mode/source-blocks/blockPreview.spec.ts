@@ -1,5 +1,6 @@
 import { MarkdownRenderer, TFile } from 'obsidian';
 
+import { refreshReadingPreviews } from '../../../../src/reading-mode/processor';
 import { refreshBlockPreviews } from '../../../../src/reading-mode/source-blocks/processor';
 import { FakePreview, SectionInput, mockHtmlRendering, settle } from '../fakePreview';
 
@@ -153,6 +154,29 @@ describe.each([
         expect(getTables()).toEqual([HTML_TABLE.replace('2<', '9<')]);
         expect(preview.container.querySelectorAll('table')).toHaveLength(1);
         preview.container.remove();
+    });
+
+    it('keeps a table in the div which the fence in a comment before it starts', async () => {
+        const getText = (url: string): string =>
+            `%%\n\n::: note\n\n%%\n\n| [l] |\n|---|\n| 1 |\n\n:::\n\n[l]: ${url}`;
+        const sections: SectionInput[] = [['<table></table>', 6, 8], ['<p>:::</p>', 10]];
+        const wait = () => new Promise(resolve => window.setTimeout(resolve, 100));
+        document.body.append(preview.container.parentElement as HTMLElement);
+        const getTables = (): HTMLElement[] => Array.from(preview.container.querySelectorAll('table'));
+        const isInDiv = (table: HTMLElement): boolean => table.closest('.pem-fenced-div-content') !== null;
+        preview.render(getText('u'), sections);
+        await wait();
+        const before = getTables();
+        expect(before.map(isInDiv)).toEqual([true]);
+
+        // Obsidian renders nothing, as the HTML of all sections is the same.
+        preview.render(getText('v'), sections);
+        refreshReadingPreviews(preview.app);
+        await wait();
+
+        expect(getTables().map(isInDiv)).toEqual([true]);
+        expect(getTables()).not.toEqual(before);
+        preview.container.parentElement?.remove();
     });
 
     it('renders the table of a footnote, followed by the way back', () => {

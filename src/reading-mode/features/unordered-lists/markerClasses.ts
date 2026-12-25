@@ -12,9 +12,8 @@ import {
     getUnorderedMarkerClass
 } from '../../../shared/lists/unorderedListMarkers';
 import { getDocumentLines } from '../../utils/documentLines';
-import { isInEmbed } from '../../utils/sectionContent';
+import { LINE_ATTRIBUTE, isInEmbed } from '../../utils/sectionContent';
 
-const LINE_ATTRIBUTE = 'data-line';
 /** What starts an item, or a footnote, whose element is an item too. */
 const ITEM_START = /[\s>]*(?:(?:([-+*])|\d+[.)])(?=\s|$)|\[\^[^\s\]]+\]:)/y;
 const UNORDERED_ITEM = /^ {0,3}([-+*])(?=\s|$)/;

@@ -127,7 +127,6 @@ export class BlockPreview {
                 }
             });
             const loading = regions.map(region => this.regionRenderer.show(region, source));
-            this.regionRenderer.removeDisplacedBlocks();
             const changed = this.ordered.filter((section, index) => getContentState(section) !== contents[index]);
             if (changed.length > 0) {
                 void Promise.all(loading.map(promise => promise ?? Promise.resolve()))
@@ -196,7 +195,7 @@ export class BlockPreview {
 
     /** Show a section as Obsidian rendered it, now that it is no longer part of a block. */
     private release(section: PreviewSection): void {
-        this.regionRenderer.discard(section);
+        section.clear();
         section.restore();
         if (!section.isProcessed) {
             this.processSection(section);
@@ -209,9 +208,6 @@ export class BlockPreview {
         this.sections.delete(element);
         if (section && !section.isFootnotes) {
             this.ordered.splice(this.ordered.indexOf(section), 1);
-        }
-        if (section && this.regionRenderer.keepMovedBlock(section)) {
-            this.requestUpdate();
         }
         section?.abandon();
     }

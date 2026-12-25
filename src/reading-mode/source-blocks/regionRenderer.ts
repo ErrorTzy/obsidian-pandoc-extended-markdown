@@ -1,6 +1,6 @@
 import { MarkdownRenderChild } from 'obsidian';
 
-import type { PreviewSection, RenderedRegion } from './previewSection';
+import type { PreviewSection } from './previewSection';
 import type { SourceBlockRenderer } from './sourceBlockRenderer';
 import type { BlockRegion } from './blockRegions';
 import type { ParsedSource } from './parsedSource';
@@ -22,29 +22,27 @@ type PreviewRegion = BlockRegion<PreviewSection>;
 
 /** Renders regions into the last of their sections, and empties the others. */
 export class RegionRenderer {
-    /** Blocks in a fenced div whose section is gone, until their successor is known. */
-    private displaced: RenderedRegion[] = [];
-
     constructor(
         private readonly findNoteReference: (label: string) => HTMLElement | null
     ) {}
 
     show(region: PreviewRegion, source: ParsedSource): Loading {
-        const { sections, sharedSection, blocks, lineStart } = region;
+        const { sections, sharedSection, blocks } = region;
         const host = sections[sections.length - 1];
         const key = getRegionKey(region, source, host);
         if (host.rendered && isUpToDate(region, host, key)) {
-            host.rendered.startLine = lineStart;
             return;
         }
 
         const claims = sections.map(section => section.claim());
         sections.forEach(section => {
-            this.discard(section);
             section.isFresh = false;
+            if (section !== host) {
+                section.clear();
+            }
         });
-        const component = claims[claims.length - 1].lifetime
-            .addChild(new MarkdownRenderChild(host.element));
+        const { lifetime } = claims[claims.length - 1];
+        const component = lifetime.addChild(new MarkdownRenderChild(host.element));
         const renderer = createDocumentRenderer(
             host.context,
             source,
@@ -55,36 +53,25 @@ export class RegionRenderer {
             ),
             host.lineStart
         );
-        host.rendered = { key, component, startLine: lineStart, block: null };
         const [block] = blocks;
         if (!isStandaloneBlock(region, source.lines) || !isPlaced(block)) {
+            host.clear();
+            host.rendered = { key, component, block: null };
             host.setLayoutClass(claims[0].layoutClass);
             return this.showWithSurroundings(region, source, host, renderer);
         }
         const element = renderer.renderBlock(block);
-        host.rendered.block = element;
-        this.placeBlock(host, element, lineStart);
-        return renderer.whenLateContentRendered(element, blocks);
-    }
-
-    /** Remove what a section shows. */
-    discard(section: PreviewSection): void {
-        this.keepMovedBlock(section);
-        section.clear();
-    }
-
-    /** Leave a block where a fenced div put it, so that the next version can replace it. */
-    keepMovedBlock({ movedRegion }: PreviewSection): boolean {
-        if (movedRegion) {
-            this.displaced.push(movedRegion);
+        const previous = host.rendered;
+        if (previous?.block && isPresent(host, previous.block)) {
+            // A fence which a comment hides can have put it into a div without the rest of the section.
+            previous.block.replaceWith(element);
+            lifetime.removeChild(previous.component);
+        } else {
+            host.clear();
+            replaceSectionContent(host.element, [element]);
         }
-        return movedRegion !== null;
-    }
-
-    /** Remove blocks which have no successor, once all regions are shown. */
-    removeDisplacedBlocks(): void {
-        this.displaced.forEach(({ block }) => block?.remove());
-        this.displaced = [];
+        host.rendered = { key, component, block: element };
+        return renderer.whenLateContentRendered(element, blocks);
     }
 
     /** Render the list, quote, or text around blocks again along with them. */
@@ -111,17 +98,6 @@ export class RegionRenderer {
         return content.hasChildNodes()
             ? showContent()
             : loaded.then(showContent, () => region.sections.forEach(section => section.restore()));
-    }
-
-    /** Put a block where its previous version is, which may be in a fenced div. */
-    private placeBlock(host: PreviewSection, block: HTMLElement, startLine: number): void {
-        const previous = this.displaced.find(rendered => rendered.startLine === startLine);
-        if (previous?.block && isPresent(host, previous.block)) {
-            previous.block.replaceWith(block);
-            this.displaced = this.displaced.filter(rendered => rendered !== previous);
-        } else {
-            replaceSectionContent(host.element, [block]);
-        }
     }
 }
 

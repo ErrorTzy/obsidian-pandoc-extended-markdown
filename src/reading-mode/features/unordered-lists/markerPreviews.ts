@@ -1,6 +1,5 @@
 import type { App, TFile } from 'obsidian';
 
-import type { ExtendedPostProcessorContext } from '../../../shared/types/obsidian-extended';
 import type { ProcessorConfig } from '../../../shared/types/processorConfig';
 import type { ReadingModeContext } from '../../pipeline/context';
 
@@ -18,12 +17,11 @@ const previews = new WeakMap<HTMLElement, MarkerPreview>();
 
 /** Style the list items of an element, and remember its preview for edits. */
 export function processListMarkers(context: ReadingModeContext): void {
-    const { config, element, postProcessorContext, sectionInfo, shownSource } = context;
-    const { containerEl } = postProcessorContext as ExtendedPostProcessorContext;
+    const { config, container, element, sectionInfo, shownSource } = context;
     if (!config.enableUnorderedListMarkerStyles) {
         clearUnorderedListMarkerClasses(element);
-        if (containerEl) {
-            previews.delete(containerEl);
+        if (container) {
+            previews.delete(container);
         }
         return;
     }
@@ -34,8 +32,8 @@ export function processListMarkers(context: ReadingModeContext): void {
         return;
     }
     applyMarkersOfSection(element, sectionInfo, config);
-    if (containerEl && !previews.has(containerEl)) {
-        previews.set(containerEl, new MarkerPreview(containerEl, context, sectionInfo.text));
+    if (container && !previews.has(container)) {
+        previews.set(container, new MarkerPreview(container, context, sectionInfo.text));
     }
 }
 

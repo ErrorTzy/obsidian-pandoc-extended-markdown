@@ -6,8 +6,8 @@ import { findInlineSources } from '../../../shared/document/inlineSources';
 import { createBlockOptions } from '../../../shared/blocks/blockOptions';
 import { getDocumentLines } from '../../utils/documentLines';
 import { createDocumentCache } from '../../utils/documentCache';
+import { FOOTNOTES_SELECTOR } from '../../utils/domUtils';
 
-const FOOTNOTES = ':scope > section.footnotes';
 const INLINE_NOTE_START = '^[';
 
 /** Get the text of all footnotes, which Obsidian shows in one section. */
@@ -25,7 +25,7 @@ export function processEscapedText({ element, sectionInfo, shownSource, config }
         return;
     }
     const { text, lineStart, lineEnd } = sectionInfo;
-    if (element.querySelector(FOOTNOTES)) {
+    if (element.querySelector(`:scope > ${FOOTNOTES_SELECTOR}`)) {
         if (mayContainEscapedSyntax(text)) {
             markEscapedText(element, getNoteSources(text, config));
         }

@@ -1,12 +1,10 @@
 import { App, TFile } from 'obsidian';
 
-import type { ExtendedPostProcessorContext } from '../../shared/types/obsidian-extended';
 import type { ReadingModeContext } from '../pipeline/context';
 
 import { processElement } from '../pipeline/elementPipeline';
 import { isStaticDocument } from '../pipeline/shownSource';
 import { refreshPreviews } from '../utils/previewRefresh';
-import { processDivSection } from '../features/fenced-divs/divPreviews';
 import { processStaticDocument } from './staticDocument';
 import { BlockPreview } from './blockPreview';
 
@@ -18,8 +16,6 @@ const previews = new WeakMap<HTMLElement, BlockPreview>();
  */
 export function processWithBlocks(context: ReadingModeContext): Promise<void> | void {
     if (context.sectionInfo) {
-        // A block replaces the pipeline for its sections, which can be in a fenced div too.
-        processDivSection(context);
         return getPreview(context).process(context);
     }
     if (isStaticDocument(context)) {
@@ -38,8 +34,8 @@ export function refreshBlockPreviews(app: App, changedFile?: TFile): void {
 }
 
 /** Sections share a preview through their container, which they join after this call. */
-function getPreview({ element, postProcessorContext }: ReadingModeContext): BlockPreview {
-    const container = (postProcessorContext as ExtendedPostProcessorContext).containerEl ?? element;
+function getPreview({ element, container: knownContainer }: ReadingModeContext): BlockPreview {
+    const container = knownContainer ?? element;
     let preview = previews.get(container);
     if (!preview) {
         preview = new BlockPreview(container);

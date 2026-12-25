@@ -10,6 +10,7 @@ import { createDocumentLines } from '../../../shared/blocks/sourceLines';
 import { createBlockOptions } from '../../../shared/blocks/blockOptions';
 import { replaceInlineSyntax } from '../../pipeline/inline/inlineReplacement';
 import { isPrintWrapper, isPrintedDocument, wrapPrintedBlock } from '../../pipeline/shownSource';
+import { FOOTNOTES_SELECTOR } from '../../utils/domUtils';
 import { getLineSource, readRenderedLines } from '../../utils/renderedLines';
 import { isInEmbed } from '../../utils/sectionContent';
 import { divReferences } from './divReferences';
@@ -17,7 +18,6 @@ import { SectionLines } from './sectionLines';
 import { SectionSplitter, getOwnNodes, getTextContainers } from './sectionSplitter';
 import { readSourceDivs } from './sourceDivs';
 
-const FOOTNOTES = 'section.footnotes';
 /** What decides which lines are fences that Obsidian shows. */
 const FENCE_OR_COMMENT = /:::|%%/;
 
@@ -32,7 +32,8 @@ export function showStaticDivs(element: HTMLElement, text: string, config: Proce
     }
     const isPrinted = isPrintedDocument(element);
     const footnotes = Array.from(element.children)
-        .filter(child => child.matches(FOOTNOTES) || child.querySelector(`:scope > ${FOOTNOTES}`));
+        .filter(child => child.matches(FOOTNOTES_SELECTOR) ||
+            child.querySelector(`:scope > ${FOOTNOTES_SELECTOR}`));
     const nodes = Array.from(element.childNodes)
         .filter(node => !footnotes.includes(node as Element))
         .flatMap(node =>

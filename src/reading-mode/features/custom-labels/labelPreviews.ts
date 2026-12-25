@@ -1,6 +1,5 @@
 import type { App, TFile } from 'obsidian';
 
-import type { ExtendedPostProcessorContext } from '../../../shared/types/obsidian-extended';
 import type { DocumentLabels } from '../../../shared/document/documentLabels';
 import type { ReadingModeContext } from '../../pipeline/context';
 
@@ -11,6 +10,7 @@ import { LABEL_SELECTOR, updateLabelElement } from './labelElements';
 import { labelReferences } from './labelReferences';
 
 const previews = new NumberedPreviews<DocumentLabels>({
+    isEnabled: config => config.enableCustomLabelLists,
     canBeIn: text => text.includes('{::'),
     read: readDocumentLabels,
     isSame: (labels, others) => labels.all.length === others.all.length &&
@@ -26,10 +26,7 @@ const previews = new NumberedPreviews<DocumentLabels>({
 
 /** Keep the custom labels of a preview up to date, now that Obsidian renders one of its sections. */
 export function processLabelSection(context: ReadingModeContext): void {
-    const { containerEl } = context.postProcessorContext as ExtendedPostProcessorContext;
-    if (containerEl && context.sectionInfo && context.config.enableCustomLabelLists) {
-        previews.process(context, containerEl);
-    }
+    previews.process(context);
 }
 
 /** Update custom labels after edits for which Obsidian renders nothing, such as removing an item. */

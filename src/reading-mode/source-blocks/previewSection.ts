@@ -3,10 +3,11 @@ import { MarkdownRenderChild } from 'obsidian';
 import type { ReadingModeContext } from '../pipeline/context';
 import type { SourceRange } from './sourceBlocks';
 
-import { getSectionContent, isMoved, replaceSectionContent } from '../utils/sectionContent';
+import { FOOTNOTES_SELECTOR } from '../utils/domUtils';
+import { getSectionContent, replaceSectionContent } from '../utils/sectionContent';
 
 /** What Obsidian made of a section whose lines belong to a block of the plugin. */
-export interface SectionClaim {
+interface SectionClaim {
     nodes: Node[];
     layoutClass: string | null;
     lifetime: MarkdownRenderChild;
@@ -15,7 +16,6 @@ export interface SectionClaim {
 /** What a section shows in place of the lines of a region. */
 export interface RenderedRegion {
     key: string;
-    startLine: number;
     /** Set if the region is a single block, which a fenced div may have moved. */
     block: HTMLElement | null;
     component: MarkdownRenderChild;
@@ -57,7 +57,7 @@ export class PreviewSection implements SourceRange {
         this.element = context.element;
         this.lineStart = lineStart;
         this.lineEnd = lineEnd;
-        this.isFootnotes = this.element.querySelector(':scope > section.footnotes') !== null;
+        this.isFootnotes = this.element.querySelector(`:scope > ${FOOTNOTES_SELECTOR}`) !== null;
     }
 
     get isClaimed(): boolean {
@@ -67,13 +67,6 @@ export class PreviewSection implements SourceRange {
     /** The nodes which Obsidian rendered, if a region has taken their place. */
     get originalNodes(): readonly Node[] {
         return this.currentClaim?.nodes ?? [];
-    }
-
-    /** What the section shows, if a fenced div has moved it out of the section. */
-    get movedRegion(): RenderedRegion | null {
-        return this.rendered?.block && !this.element.contains(this.rendered.block) && !isMoved(this.element)
-            ? this.rendered
-            : null;
     }
 
     /** Take the place of what Obsidian made of the section, which is kept for later. */
@@ -99,6 +92,7 @@ export class PreviewSection implements SourceRange {
     /** Remove what was rendered for a region, but keep the claim. */
     clear(): void {
         if (this.rendered) {
+            this.rendered.block?.remove();
             replaceSectionContent(this.element, []);
             this.currentClaim?.lifetime.removeChild(this.rendered.component);
             this.rendered = null;

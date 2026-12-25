@@ -1,6 +1,5 @@
 import type { App, TFile } from 'obsidian';
 
-import type { ExtendedPostProcessorContext } from '../../../shared/types/obsidian-extended';
 import type { DocumentDiv, DocumentDivs } from '../../../shared/document/documentDivs';
 import type { ReadingModeContext } from '../../pipeline/context';
 import type { DivSection } from './shownDiv';
@@ -23,14 +22,14 @@ const previews = new WeakMap<HTMLElement, DivPreview>();
  * false if the element is not a section.
  */
 export function processDivSection(context: ReadingModeContext): boolean {
-    const { containerEl } = context.postProcessorContext as ExtendedPostProcessorContext;
-    if (!containerEl || !context.sectionInfo || !context.config.enableFencedDivs) {
+    const { config, container, sectionInfo } = context;
+    if (!container || !sectionInfo || !config.enableFencedDivs) {
         return false;
     }
-    let preview = previews.get(containerEl);
+    let preview = previews.get(container);
     if (!preview) {
-        preview = new DivPreview(containerEl, context);
-        previews.set(containerEl, preview);
+        preview = new DivPreview(container, context);
+        previews.set(container, preview);
     }
     preview.process(context);
     return true;

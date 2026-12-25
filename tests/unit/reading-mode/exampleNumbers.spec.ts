@@ -62,6 +62,13 @@ describe.each([
             .toEqual(['see (2)', '{1} x', '{2} y']);
     });
 
+    it('shows examples without parentheses', async () => {
+        expect(await show(join('see @a and (@b)', '@a. x\n@. y', '@b) z')))
+            .toEqual(['see 1 and (3)', '{1} x{2} y', '{3} z']);
+        expect(await show(join('see @a and (@b)', '@b) z', '@a. x\n@. y')))
+            .toEqual(['see 2 and (1)', '{1} z', '{2} x{3} y']);
+    });
+
     it('gives an edited example the same number', async () => {
         await show(join('(@a) x', '(@b) y', '(@c) z', 'see (@b)'));
         expect(await show(join('(@a) x', '(@b) changed', '(@c) z', 'see (@b)')))

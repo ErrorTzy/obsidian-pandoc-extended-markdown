@@ -6,10 +6,9 @@ import { ProcessorConfig } from '../../../shared/types/processorConfig';
 import { styleRenderedContent } from '../../../shared/textStyles/renderedTextStyles';
 import { getEnabledTextStyles } from '../../../shared/textStyles/textStyles';
 import { createBlockOptions } from '../../../shared/blocks/blockOptions';
+import { FOOTNOTES_SELECTOR } from '../../utils/domUtils';
 import { findSourceSpans, getSourceSpans, matchSourceSpans } from './sourceSpans';
 import { joinUnderlinedText, styleHtmlSpans } from './styledElements';
-
-const FOOTNOTES = ':scope > section.footnotes';
 
 /** Style the text of a section, or of a whole note which is shown at once. */
 export function processTextStyles(context: ReadingModeContext): void {
@@ -19,7 +18,7 @@ export function processTextStyles(context: ReadingModeContext): void {
     }
     if (sectionInfo) {
         const { text, lineStart, lineEnd } = sectionInfo;
-        const isFootnotes = element.querySelector(FOOTNOTES) !== null;
+        const isFootnotes = element.querySelector(`:scope > ${FOOTNOTES_SELECTOR}`) !== null;
         styleContent(element, config, () => getSourceSpans(text, config).filter(({ line, isNote }) =>
             isNote === isFootnotes && (isNote || (line >= lineStart && line <= lineEnd))));
     } else {

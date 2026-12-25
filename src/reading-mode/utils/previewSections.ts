@@ -107,7 +107,6 @@ export class PreviewSections {
     private sectionsByLine: Map<number, HTMLElement[]> | null = null;
     private missingSections: Set<HTMLElement> | null = null;
     private sectionElements: HTMLElement[] | null = null;
-    private indices: ReadonlyMap<HTMLElement, number> | null = null;
     private readonly changedSections = new Set<HTMLElement>();
 
     private constructor(
@@ -149,22 +148,6 @@ export class PreviewSections {
         return { sections, elements: sections.filter(section => this.isShown(section)) };
     }
 
-    /** Whether a section has no other lines than the given ones. */
-    isWithin(section: HTMLElement, startLine: number, endLine: number): boolean {
-        const position = this.positions.get(section);
-        return position !== undefined &&
-            position.lineStart >= startLine && position.lineEnd <= endLine;
-    }
-
-    /**
-     * Get the lines of the section which an element comes from. Returns null if they are not known,
-     * as for footnotes, whose section has the position of the last line.
-     */
-    getSourcePosition(element: HTMLElement): SectionInfo | null {
-        const section = this.getSection(element);
-        return section && !section.matches('.el-section') ? this.getPosition(section) : null;
-    }
-
     /** The elements of all sections. */
     get sections(): readonly HTMLElement[] {
         this.sectionElements ??= Array.from(this.positions.keys());
@@ -195,41 +178,6 @@ export class PreviewSections {
             section = section.parentElement;
         }
         return section;
-    }
-
-    /** Get the element before another one, which can be in the section before. */
-    getPrevious(element: HTMLElement): HTMLElement | null {
-        return this.getNeighbour(element, 'previousElementSibling', 'lastElementChild', -1);
-    }
-
-    /** Get the element after another one, which can be in the next section. */
-    getNext(element: HTMLElement): HTMLElement | null {
-        return this.getNeighbour(element, 'nextElementSibling', 'firstElementChild', 1);
-    }
-
-    private getNeighbour(
-        element: HTMLElement,
-        sibling: 'previousElementSibling' | 'nextElementSibling',
-        child: 'firstElementChild' | 'lastElementChild',
-        step: number
-    ): HTMLElement | null {
-        const section = element.parentElement;
-        if (element[sibling] || !section || !this.positions.has(section)) {
-            return element[sibling] as HTMLElement | null;
-        }
-        const { sections } = this;
-        this.indices ??= new Map(sections.map((current, index) => [current, index]));
-        for (let index = (this.indices.get(section) ?? 0) + step; sections[index]; index += step) {
-            const neighbour = sections[index];
-            if (!this.isRendered(neighbour) || neighbour.classList.contains('mod-ui')) {
-                return null;
-            }
-            // The content of a section without elements is shown by another one.
-            if (neighbour[child]) {
-                return neighbour[child] as HTMLElement;
-            }
-        }
-        return null;
     }
 
     /** Remember that a section got other content than Obsidian rendered. */

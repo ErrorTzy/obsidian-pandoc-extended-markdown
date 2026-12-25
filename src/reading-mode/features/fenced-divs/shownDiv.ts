@@ -26,7 +26,7 @@ export interface DivSection {
     key: string;
 }
 
-export interface DivDocument {
+interface DivDocument {
     lines: readonly string[];
     /** The divs by the lines of their fences. */
     fences: ReadonlyMap<number, DocumentDiv>;

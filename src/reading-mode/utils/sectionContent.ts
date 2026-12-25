@@ -3,7 +3,9 @@
  * back in its place whenever it updates a note, and only renders sections whose HTML has changed.
  * So a fenced div takes what is in a section, but neither its element nor its connection to it.
  */
-const LINE_ATTRIBUTE = 'data-line';
+
+/** Obsidian's attribute for the line of a list item or checkbox, from the start of its section. */
+export const LINE_ATTRIBUTE = 'data-line';
 
 /** Comments in front of the content of a section, which ends with the next one or their parent. */
 const markedSections = new WeakMap<Node, HTMLElement>();

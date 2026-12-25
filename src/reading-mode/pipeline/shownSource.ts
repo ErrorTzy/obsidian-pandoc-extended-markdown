@@ -15,7 +15,7 @@ export function isStaticDocument(context: ReadingModeContext): boolean {
         isShownFromFile(context);
 }
 
-/** Read the source of an element which shows a note at once, as in an embed or a PDF. */
+/** Read the source of an element which shows a note at once, as in a PDF or an embed in one. */
 export async function readShownSource(context: ReadingModeContext): Promise<string | undefined> {
     const { element, app, sourcePath } = context;
     if (!isShownFromFile(context)) {

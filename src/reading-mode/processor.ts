@@ -8,7 +8,7 @@ import { readDocumentLabels } from './features/custom-labels/documentLabels';
 import { processLabelSection, refreshLabelPreviews } from './features/custom-labels/labelPreviews';
 import { SourceNumbering, readDocumentExamples } from './features/example-lists/exampleNumbering';
 import { processExampleSection, refreshExamplePreviews } from './features/example-lists/examplePreviews';
-import { refreshFencedDivPreviews } from './features/fenced-divs/divPreviews';
+import { processDivSection, refreshFencedDivPreviews } from './features/fenced-divs/divPreviews';
 import { readSourceDivs } from './features/fenced-divs/sourceDivs';
 import { processWithBlocks, refreshBlockPreviews } from './source-blocks/processor';
 import { refreshListMarkerPreviews } from './features/unordered-lists/markerPreviews';
@@ -26,6 +26,8 @@ export function processReadingMode(
     const context = createReadingModeContext(app, element, postProcessorContext, config);
     processExampleSection(context);
     processLabelSection(context);
+    // Also for sections with blocks, which do not go through the steps for an element.
+    processDivSection(context);
     return needsSource(context)
         ? addSource(context).then(processWithBlocks)
         : processWithBlocks(context);

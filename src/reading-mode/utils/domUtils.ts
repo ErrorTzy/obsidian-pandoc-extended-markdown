@@ -1,3 +1,6 @@
+/** The element with all footnotes, which Obsidian adds after the last block of a note. */
+export const FOOTNOTES_SELECTOR = 'section.footnotes';
+
 /** A corrupted text can have thousands of lists in each other. */
 const MAX_NESTED_CANDIDATES = 100;
 

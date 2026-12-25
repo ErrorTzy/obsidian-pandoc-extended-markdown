@@ -12,7 +12,7 @@ import type {
 } from '../../shared/types/obsidian-extended';
 
 import { getPreviewViews } from './previewSections';
-import { getMovedContentStart } from './sectionContent';
+import { LINE_ATTRIBUTE, getMovedContentStart } from './sectionContent';
 
 /** An element which shows a line of the source at its top. */
 interface LineElement {
@@ -142,8 +142,8 @@ function addListItems({ host, starts, endLine }: SectionGroup, index: number): L
     const nextLine = starts[index + 1]?.line ?? endLine;
     // The lines of items count from the start of the section which shows them.
     const items = Array.from((index === 0 ? host : parentElement ?? host)
-        .querySelectorAll<HTMLElement>('li[data-line]'))
-        .map(element => ({ element, line: starts[0].line + Number(element.dataset.line) }))
+        .querySelectorAll<HTMLElement>(`li[${LINE_ATTRIBUTE}]`))
+        .map(element => ({ element, line: starts[0].line + Number(element.getAttribute(LINE_ATTRIBUTE)) }))
         .filter(({ line }) => line > startLine && line < nextLine);
     return [...starts.slice(0, index + 1), ...items, ...starts.slice(index + 1)];
 }

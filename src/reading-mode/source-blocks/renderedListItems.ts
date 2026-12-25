@@ -5,9 +5,9 @@ import type { ParsedSource } from './parsedSource';
 
 import { walkPandocBlocks } from '../../shared/blocks/blockWalker';
 import { getElementNodes } from '../utils/domUtils';
+import { LINE_ATTRIBUTE } from '../utils/sectionContent';
 import { createSourceLines, getPlacedBlocks } from './sourceBlocks';
 
-const LINE_ATTRIBUTE = 'data-line';
 /** An item of a list which Obsidian knows too. */
 const NATIVE_ITEM = /^ {0,3}(?:[-+*]|\d+[.)])(?=\s|$)/;
 

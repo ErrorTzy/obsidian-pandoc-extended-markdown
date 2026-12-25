@@ -9,6 +9,7 @@ import { isInEmbed } from './sectionContent';
 
 /** Something whose numbers depend on the whole note, such as examples. */
 export interface NumberedFeature<Numbers> {
+    isEnabled(config: ProcessorConfig): boolean;
     /** Whether a note can have something which is numbered. Others are not looked at again. */
     canBeIn(text: string): boolean;
     /** Read the numbers, which are the same object as long as the text stays the same. */
@@ -28,12 +29,15 @@ export class NumberedPreviews<Numbers> {
 
     constructor(private readonly feature: NumberedFeature<Numbers>) {}
 
-    /** Update the preview of a section which Obsidian renders now. */
-    process(context: ReadingModeContext, container: HTMLElement): void {
-        const { config, sectionInfo } = context;
+    /** Update the preview of an element which Obsidian renders now, if that is a section of one. */
+    process(context: ReadingModeContext): void {
+        const { config, container, sectionInfo } = context;
+        if (!container || !sectionInfo || !this.feature.isEnabled(config)) {
+            return;
+        }
         let preview = this.previews.get(container);
         if (!preview) {
-            if (!sectionInfo || !this.feature.canBeIn(sectionInfo.text)) {
+            if (!this.feature.canBeIn(sectionInfo.text)) {
                 return;
             }
             preview = new NumberedPreview(

@@ -1,6 +1,5 @@
 import type { App, TFile } from 'obsidian';
 
-import type { ExtendedPostProcessorContext } from '../../../shared/types/obsidian-extended';
 import type { DocumentExamples } from '../../../shared/document/documentExamples';
 import type { ReadingModeContext } from '../../pipeline/context';
 import type { PreviewSections } from '../../utils/previewSections';
@@ -8,6 +7,7 @@ import type { ExampleItem } from './exampleNumbering';
 
 import { CSS_CLASSES } from '../../../core/constants';
 
+import { mayContainExamples } from '../../../shared/document/documentExamples';
 import { replaceInlineSyntax } from '../../pipeline/inline/inlineReplacement';
 import { NumberedPreviews, queryOwn } from '../../utils/numberedPreview';
 import { getShownExample, showExampleNumber } from './exampleItems';
@@ -15,7 +15,8 @@ import { SourceNumbering, readDocumentExamples } from './exampleNumbering';
 import { exampleReferences, updateExampleReferences } from './exampleReferences';
 
 const previews = new NumberedPreviews<DocumentExamples>({
-    canBeIn: text => text.includes('(@'),
+    isEnabled: config => config.enableExampleLists,
+    canBeIn: mayContainExamples,
     read: readDocumentExamples,
     isSame: hasSameExamples,
     update: updateSection
@@ -23,10 +24,7 @@ const previews = new NumberedPreviews<DocumentExamples>({
 
 /** Keep the examples of a preview up to date, now that Obsidian renders one of its sections. */
 export function processExampleSection(context: ReadingModeContext): void {
-    const { containerEl } = context.postProcessorContext as ExtendedPostProcessorContext;
-    if (containerEl && context.sectionInfo && context.config.enableExampleLists) {
-        previews.process(context, containerEl);
-    }
+    previews.process(context);
 }
 
 /** Update examples after edits for which Obsidian renders nothing, such as removing one. */
