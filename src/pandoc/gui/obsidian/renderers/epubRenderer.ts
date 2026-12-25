@@ -24,10 +24,11 @@ interface EpubBook {
         length(): number;
     };
     renderTo(element: HTMLElement, options: {
-        height: string;
+        height: number;
         spread: string;
-        width: string;
+        width: number;
     }): EpubRendition;
+    destroy(): void;
 }
 
 interface EpubRendition {
@@ -41,7 +42,8 @@ export function createEpubPreviewRenderer(): ObsidianPandocPreviewRendererModule
         render: async request => {
             const epub = (await import('epubjs')).default as EpubFactory;
             const data = await request.readBinary(request.artifact.filePath);
-            const book = epub(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength));
+            const book = epub(new Uint8Array(data).buffer);
+            request.onDispose(() => book.destroy());
             let locationCount = 1;
             let rendition: EpubRendition | undefined;
             const pager = new PreviewPager(request.container, {
@@ -54,8 +56,8 @@ export function createEpubPreviewRenderer(): ObsidianPandocPreviewRendererModule
             });
             const viewport = createScrollablePage(pager, DEFAULT_DOCX_PAGE_SIZE, 'pem-pandoc-epub-viewport');
             rendition = book.renderTo(viewport, {
-                width: '100%',
-                height: '100%',
+                width: DEFAULT_DOCX_PAGE_SIZE.widthPx,
+                height: DEFAULT_DOCX_PAGE_SIZE.heightPx,
                 spread: 'none'
             });
             await rendition.display();

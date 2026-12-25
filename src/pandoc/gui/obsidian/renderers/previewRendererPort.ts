@@ -17,6 +17,7 @@ import {
 export class ObsidianPandocPreviewRendererPort implements PandocPreviewRendererPort {
     private readonly container: HTMLElement;
     private readonly registry: ObsidianPandocPreviewRendererRegistry;
+    private disposers: Array<() => void> = [];
 
     constructor(
         container: HTMLElement,
@@ -27,6 +28,7 @@ export class ObsidianPandocPreviewRendererPort implements PandocPreviewRendererP
     }
 
     async render(request: Parameters<PandocPreviewRendererPort['render']>[0]): Promise<void> {
+        this.dispose();
         resetPreviewContainer(this.container);
         const rendererId = request.artifact.rendererId ?? request.artifact.kind;
         const renderer = this.registry.get(rendererId);
@@ -39,8 +41,15 @@ export class ObsidianPandocPreviewRendererPort implements PandocPreviewRendererP
             container: this.container,
             artifact: request.artifact,
             readText: request.readText,
-            readBinary: request.readBinary
+            readBinary: request.readBinary,
+            onDispose: dispose => this.disposers.push(dispose)
         });
+    }
+
+    /** Frees what the last preview holds outside its container. */
+    dispose(): void {
+        this.disposers.forEach(dispose => dispose());
+        this.disposers = [];
     }
 }
 

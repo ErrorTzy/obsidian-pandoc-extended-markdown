@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 import { zipSync } from 'fflate';
 
 import {
@@ -13,6 +13,18 @@ import {
     ObsidianPandocPreviewRendererPort,
     ObsidianPandocPreviewRendererRegistry
 } from '../../../src/pandoc/gui/obsidian/renderers';
+
+const mockEpubBook = {
+    ready: Promise.resolve(),
+    locations: {
+        cfiFromLocation: () => undefined,
+        generate: async () => undefined,
+        length: () => 4
+    },
+    renderTo: jest.fn(() => ({ display: async () => undefined })),
+    destroy: jest.fn()
+};
+jest.mock('epubjs', () => ({ __esModule: true, default: () => mockEpubBook }));
 
 describe('selectPreviewRenderer', () => {
     it('uses HTML preview for HTML and slide formats', () => {
@@ -299,6 +311,27 @@ describe('ObsidianPandocPreviewRendererPort', () => {
             'custom-html:/tmp/custom.html',
             'text:/tmp/preview.txt'
         ]);
+    });
+
+    it('frees an EPUB book when another file is shown and when the preview ends', async () => {
+        const port = new ObsidianPandocPreviewRendererPort(withObsidianDomHelpers(document.createElement('div')));
+        const render = () => port.render({
+            artifact: { kind: 'epub', rendererId: 'epub', label: 'EPUB preview', filePath: '/tmp/preview.epub' },
+            readText: async () => '',
+            readBinary: async () => new Uint8Array()
+        });
+
+        await render();
+        expect(mockEpubBook.destroy).toHaveBeenCalledTimes(0);
+        await render();
+        expect(mockEpubBook.destroy).toHaveBeenCalledTimes(1);
+        port.dispose();
+        expect(mockEpubBook.destroy).toHaveBeenCalledTimes(2);
+        // With a size in percent epub.js would listen to the resizing of the window.
+        expect(mockEpubBook.renderTo).toHaveBeenLastCalledWith(
+            expect.anything(),
+            { width: 816, height: 1056, spread: 'none' }
+        );
     });
 
     it('renders unsupported output for unknown renderer ids', async () => {

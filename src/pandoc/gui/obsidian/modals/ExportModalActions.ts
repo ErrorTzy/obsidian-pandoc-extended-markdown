@@ -27,6 +27,7 @@ interface ExportModalActionsConfig {
 export class PandocExportModalActions {
     private readonly config: ExportModalActionsConfig;
     private previewManager?: PandocPreviewManager;
+    private previewRenderer?: ObsidianPandocPreviewRendererPort;
     private refreshTimer?: number;
     private previewInFlight = false;
     private previewQueued = false;
@@ -39,6 +40,7 @@ export class PandocExportModalActions {
     /** Unlike `cleanup`, which also runs before an export, this ends the preview for good. */
     dispose(): void {
         this.disposed = true;
+        this.previewRenderer?.dispose();
         void this.cleanup();
     }
 
@@ -115,9 +117,11 @@ export class PandocExportModalActions {
             return { error: 'Pandoc preview container is not ready.' };
         }
 
+        this.previewRenderer?.dispose();
+        this.previewRenderer = new ObsidianPandocPreviewRendererPort(container);
         return await this.getPreviewManager().refresh({
             ...request,
-            renderer: new ObsidianPandocPreviewRendererPort(container)
+            renderer: this.previewRenderer
         }) ?? {};
     }
 

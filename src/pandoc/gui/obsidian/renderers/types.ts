@@ -7,6 +7,8 @@ export interface ObsidianPandocPreviewRenderRequest {
     artifact: PandocPreviewArtifact;
     readText: (path: string) => Promise<string>;
     readBinary: (path: string) => Promise<Uint8Array>;
+    /** Registers what has to be freed when the preview is replaced or closed. */
+    onDispose: (dispose: () => void) => void;
 }
 
 export interface ObsidianPandocPreviewRendererModule {

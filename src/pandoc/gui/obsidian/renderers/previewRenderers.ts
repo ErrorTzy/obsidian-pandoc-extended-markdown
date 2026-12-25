@@ -77,7 +77,8 @@ export async function renderPreviewFile(request: PandocPreviewRenderRequest): Pr
         container: request.container,
         artifact,
         readText: request.readText,
-        readBinary: request.readBinary
+        readBinary: request.readBinary,
+        onDispose: () => undefined
     });
 }
 
