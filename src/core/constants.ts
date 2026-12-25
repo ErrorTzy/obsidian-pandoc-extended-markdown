@@ -269,53 +269,6 @@ export const DOM_ATTRIBUTES = {
     OVERFLOW_AUTO: 'auto',
 } as const;
 
-// Math symbol mappings
-export const MATH_SYMBOLS = {
-    // LaTeX to Unicode mappings for math rendering
-    LATEX_TO_UNICODE: {
-        '\\therefore': '∴',
-        '\\because': '∵',
-        '\\alpha': 'α',
-        '\\beta': 'β',
-        '\\gamma': 'γ',
-        '\\delta': 'δ',
-        '\\epsilon': 'ε',
-        '\\theta': 'θ',
-        '\\lambda': 'λ',
-        '\\mu': 'μ',
-        '\\pi': 'π',
-        '\\sigma': 'σ',
-        '\\phi': 'φ',
-        '\\psi': 'ψ',
-        '\\omega': 'ω',
-        '\\infty': '∞',
-        '\\pm': '±',
-        '\\times': '×',
-        '\\div': '÷',
-        '\\neq': '≠',
-        '\\leq': '≤',
-        '\\geq': '≥',
-        '\\approx': '≈',
-        '\\subset': '⊂',
-        '\\supset': '⊃',
-        '\\cup': '∪',
-        '\\cap': '∩',
-        '\\in': '∈',
-        '\\notin': '∉',
-        '\\exists': '∃',
-        '\\forall': '∀',
-        '\\land': '∧',
-        '\\lor': '∨',
-        '\\neg': '¬',
-        '\\rightarrow': '→',
-        '\\leftarrow': '←',
-        '\\leftrightarrow': '↔',
-        '\\Rightarrow': '⇒',
-        '\\Leftarrow': '⇐',
-        '\\Leftrightarrow': '⇔'
-    } as const
-} as const;
-
 // Icon SVGs
 export const ICONS = {
     LIST_PANEL_SVG: `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">

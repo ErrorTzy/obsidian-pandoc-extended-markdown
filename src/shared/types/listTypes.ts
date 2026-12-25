@@ -12,44 +12,6 @@ export interface IndentMetrics {
     textLength: number;
 }
 
-/**
- * List item for renumbering operations
- */
-export interface ListItem {
-    lineNum: number;
-    marker: string;
-    punctuation: string;
-    spaces: string;
-    content: string;
-    isRoman: boolean;
-    isAlpha: boolean;
-}
-
-/**
- * Definition list structure
- */
-export interface DefinitionList {
-    terms: DefinitionTerm[];
-}
-
-/**
- * Definition term with associated definitions
- */
-export interface DefinitionTerm {
-    text: string;
-    lineNumber: number;
-    definitions: DefinitionItem[];
-}
-
-/**
- * Individual definition item
- */
-export interface DefinitionItem {
-    text: string;
-    lineNumber: number;
-    marker: string;
-}
-
 export interface FancyListMarker {
     indent: string;
     marker: string;

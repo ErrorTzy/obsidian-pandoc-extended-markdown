@@ -264,11 +264,6 @@ describe('CustomLabelReferenceProcessor', () => {
         
         it('should process placeholders when not in rawToProcessed map', () => {
             const placeholderContext = new PlaceholderContext();
-            placeholderContext.getPlaceholderValue = (letter: string) => {
-                if (letter === 'a') return 1;
-                if (letter === 'b') return 2;
-                return undefined;
-            };
             context.placeholderContext = placeholderContext;
             context.customLabels.set('P(1)', 'Content for P(1)');
             

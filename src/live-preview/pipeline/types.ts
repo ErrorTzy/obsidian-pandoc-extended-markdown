@@ -76,8 +76,8 @@ export interface ProcessingContext {
     
     // Processing metadata
     contentRegions: ContentRegion[];
-    structuralDecorations: Array<{from: number, to: number, decoration: Decoration}>;
-    inlineDecorations: Array<{from: number, to: number, decoration: Decoration}>;
+    structuralDecorations: DecorationInfo[];
+    inlineDecorations: DecorationInfo[];
     
     // State tracking
     /** The numbers of items like `#. x`, by the indexes of their lines. */
@@ -93,11 +93,17 @@ export interface ProcessingContext {
     codeRegions?: Array<{from: number, to: number, type: string}>;
 }
 
+export interface DecorationInfo {
+    from: number;
+    to: number;
+    decoration: Decoration;
+}
+
 /**
  * Result from structural processing
  */
 export interface StructuralResult {
-    decorations: Array<{from: number, to: number, decoration: Decoration}>;
+    decorations: DecorationInfo[];
     contentRegion?: ContentRegion;
     skipFurtherProcessing?: boolean;
 }

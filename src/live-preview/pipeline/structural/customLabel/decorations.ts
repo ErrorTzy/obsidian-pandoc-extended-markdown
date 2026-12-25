@@ -5,8 +5,7 @@
 import { Line } from '@codemirror/state';
 import { Decoration } from '@codemirror/view';
 
-import { ProcessingContext, ContentRegion } from '../../types';
-import { DecorationInfo } from '../../../../shared/types/decorationTypes';
+import { ContentRegion, DecorationInfo, ProcessingContext } from '../../types';
 import { ParsedCustomLabel, PlaceholderRange, CursorPosition, DisplayLevel } from './types';
 
 import { CSS_CLASSES, DECORATION_STYLES } from '../../../../core/constants';

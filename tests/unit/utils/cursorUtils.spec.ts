@@ -1,4 +1,4 @@
-import { getRegionCursorPosition, isCursorInRange } from '../../../src/shared/utils/cursorUtils';
+import { getRegionCursorPosition } from '../../../src/shared/utils/cursorUtils';
 import { ProcessingContext, ContentRegion } from '../../../src/live-preview/pipeline/types';
 
 describe('Cursor Utilities', () => {
@@ -63,74 +63,6 @@ describe('Cursor Utilities', () => {
 
             const position = getRegionCursorPosition(context, region);
             expect(position).toBe(-1);
-        });
-    });
-
-    describe('isCursorInRange', () => {
-        it('should return true when cursor is within range', () => {
-            const context: ProcessingContext = {
-                view: {
-                    state: {
-                        selection: {
-                            main: {
-                                head: 150
-                            }
-                        }
-                    }
-                } as any
-            } as ProcessingContext;
-
-            const result = isCursorInRange(context, 100, 200);
-            expect(result).toBe(true);
-        });
-
-        it('should return false when cursor is before range', () => {
-            const context: ProcessingContext = {
-                view: {
-                    state: {
-                        selection: {
-                            main: {
-                                head: 50
-                            }
-                        }
-                    }
-                } as any
-            } as ProcessingContext;
-
-            const result = isCursorInRange(context, 100, 200);
-            expect(result).toBe(false);
-        });
-
-        it('should return false when cursor is after range', () => {
-            const context: ProcessingContext = {
-                view: {
-                    state: {
-                        selection: {
-                            main: {
-                                head: 250
-                            }
-                        }
-                    }
-                } as any
-            } as ProcessingContext;
-
-            const result = isCursorInRange(context, 100, 200);
-            expect(result).toBe(false);
-        });
-
-        it('should return false when cursor position is undefined', () => {
-            const context: ProcessingContext = {
-                view: {
-                    state: {
-                        selection: {
-                            main: {}
-                        }
-                    }
-                } as any
-            } as ProcessingContext;
-
-            const result = isCursorInRange(context, 100, 200);
-            expect(result).toBe(false);
         });
     });
 });
