@@ -1,11 +1,5 @@
 import { ListPatterns } from '../patterns';
 
-export interface PlaceholderRange {
-    start: number;
-    end: number;
-    name: string;
-}
-
 /**
  * Numbers the placeholders in the custom labels of a document, like (#a) in {::P(#a)}.
  *
