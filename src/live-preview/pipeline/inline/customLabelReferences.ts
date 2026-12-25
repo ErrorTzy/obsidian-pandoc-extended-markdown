@@ -3,7 +3,7 @@ import type { InlineMatcher } from '../types';
 import { CSS_CLASSES } from '../../../core/constants';
 import { ListPatterns } from '../../../shared/patterns';
 import { isCustomLabelListsEnabled } from '../../../shared/types/settingsTypes';
-import { isEscaped } from '../../../shared/utils/smartDash';
+import { isEscaped } from '../../../shared/utils/escapes';
 import { ReferenceWidget } from '../../widgets/ReferenceWidget';
 import { replaceText } from './replaceText';
 

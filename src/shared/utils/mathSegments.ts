@@ -1,3 +1,5 @@
+import { isEscaped } from './escapes';
+
 export type MathDelimiter = '$' | '$$';
 
 export interface TextMathSegment {
@@ -88,13 +90,4 @@ function isSingleDollarDelimiter(content: string, index: number): boolean {
     return content[index] === '$' &&
         content[index - 1] !== '$' &&
         content[index + 1] !== '$';
-}
-
-function isEscaped(content: string, index: number): boolean {
-    let slashCount = 0;
-    for (let current = index - 1; current >= 0 && content[current] === '\\'; current--) {
-        slashCount++;
-    }
-
-    return slashCount % 2 === 1;
 }

@@ -60,7 +60,10 @@ function createOverlay(className: string, left: number, width: number): HTMLElem
     return overlay;
 }
 
-/** Only the lines of nested divs have a class with their depth. */
+/**
+ * Only the lines of nested divs have a class with their depth. It stops at `MAX_DEPTH_CLASS`, so that
+ * deeper divs only move along with the ones around them.
+ */
 function getLineDepth(line: HTMLElement): number {
     const depths = Array.from(line.classList, name => Number(DEPTH_CLASS.exec(name)?.[1] ?? 1));
     return Math.max(1, ...depths);

@@ -1,6 +1,6 @@
 import type { InlineSpan } from './inlineSpans';
 
-import { isEscaped } from '../utils/smartDash';
+import { isEscaped } from '../utils/escapes';
 
 export interface ScriptMatch {
     from: number;

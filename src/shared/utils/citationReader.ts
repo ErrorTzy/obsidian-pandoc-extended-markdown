@@ -6,7 +6,7 @@ import { EXAMPLE_LABEL } from '../patterns';
 import { BracketReader, MAX_BRACKET_DEPTH } from '../tables/bracketReader';
 import { getWikilinkEnd, readInlineChunk } from '../tables/inlineChunks';
 import { parseTableAttributes } from '../tables/tableAttributes';
-import { isEscaped } from './smartDash';
+import { isEscaped } from './escapes';
 import { TextSearch } from './textSearch';
 
 /** Whether a div has the key as its id. Citations with any other key are left alone. */

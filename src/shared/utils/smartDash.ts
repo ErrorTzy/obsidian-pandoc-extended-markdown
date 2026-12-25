@@ -1,3 +1,5 @@
+import { isEscaped } from './escapes';
+
 const DASH_RUN_PATTERN = /-{2,}/g;
 
 export interface SmartDashMatch {
@@ -48,12 +50,4 @@ export function renderPandocDashRun(dashRun: string): string {
     }
 
     return rendered;
-}
-
-export function isEscaped(text: string, index: number): boolean {
-    let slashCount = 0;
-    for (let cursor = index - 1; cursor >= 0 && text[cursor] === '\\'; cursor--) {
-        slashCount++;
-    }
-    return slashCount % 2 === 1;
 }
