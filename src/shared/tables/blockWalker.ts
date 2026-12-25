@@ -93,6 +93,8 @@ const METADATA_MAPPING = /^(?:#.*|[^\s:#][^:]*:(?: .*)?)$/;
 const QUOTE_PREFIX = /^ {0,3}> ?/;
 const NOTE_PREFIX = /^ {0,3}\[\^[^\s^[\]]+\]:/;
 const HTML_DIV = /^ {0,3}<\/?div\b/i;
+/** Tags after which Pandoc also reads the spaces on the next line. */
+const SPACE_AFTER = /^ {0,3}<(?:\?|(?!div\b)[a-z])/i;
 const LINE_BLOCK = /^\|(?: |$)/;
 const INDENTED_CODE = /^ {4}/;
 const EXAMPLE_MARKER = /^ {0,3}\(?@/;
@@ -140,7 +142,7 @@ export function walkPandocBlocks(
     visitor: PandocBlockVisitor,
     { firstExample, ...context }: Partial<PandocContainerContext> = {}
 ): void {
-    new PandocBlockWalker(options, visitor, firstExample).walk({ ...createContainer(lines), ...context });
+    new PandocBlockWalker(options, visitor, firstExample).walk({ ...createContainer([...lines]), ...context });
 }
 
 class PandocBlockWalker {
@@ -297,7 +299,7 @@ class PandocBlockWalker {
         }
         const rawEnd = getRawHtmlBlockEndIndex(texts, index, line);
         if (rawEnd !== null) {
-            return rawEnd + 1;
+            return SPACE_AFTER.test(line) ? this.removeIndentation(container, rawEnd + 1) : rawEnd + 1;
         }
         if (!isHtmlBlockBoundary(line)) {
             return null;
@@ -309,7 +311,16 @@ class PandocBlockWalker {
             return null;
         }
         this.visitor.onHtml?.(container, index, end);
-        return end + 1;
+        return SPACE_AFTER.test(line) ? this.removeIndentation(container, end + 1) : end + 1;
+    }
+
+    /** Remove the indentation of a line, which is part of the block before it. */
+    private removeIndentation({ lines, texts }: PandocBlockContainer, index: number): number {
+        if (!isBlankLine(texts[index])) {
+            lines[index] = stripColumns(lines[index], getIndentation(texts[index]));
+            texts[index] = lines[index].text;
+        }
+        return index;
     }
 
     private readIndentedCode(container: PandocBlockContainer, index: number): number | null {
@@ -335,9 +346,12 @@ class PandocBlockWalker {
         if (!/^ {0,3}\\/.test(texts[index])) {
             return null;
         }
-        const end = getRawTexEnvironmentEndIndex(texts, index, texts[index]) ??
-            getRawTexCommandBlockEndIndex(texts, index);
-        return end === null ? null : end + 1;
+        const environmentEnd = getRawTexEnvironmentEndIndex(texts, index, texts[index]);
+        if (environmentEnd !== null) {
+            return environmentEnd + 1;
+        }
+        const commandEnd = getRawTexCommandBlockEndIndex(texts, index);
+        return commandEnd === null ? null : this.removeIndentation(container, commandEnd + 1);
     }
 
     private readLineBlock(container: PandocBlockContainer, index: number): number | null {

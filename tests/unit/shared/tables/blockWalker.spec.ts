@@ -106,4 +106,9 @@ describe('walkPandocBlocks', () => {
         });
         expect(terms).toEqual(expected);
     });
+
+    it.each(['\\foo{x}', '<?x?>', '<section>'])('finds a paragraph in an indented line after %s', start => {
+        expect(describeBlocks(`${start}\n    a\n- b`)).toBe('a | - | >b');
+        expect(describeBlocks(`${start}\n\n    a`)).toBe('');
+    });
 });
