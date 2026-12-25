@@ -168,8 +168,8 @@ export class PandocExportDraftController {
         return profiles;
     }
 
-    saveAllPresets(): ExportProfile[] {
-        const profiles = this.presets.saveAll(this.catalog);
+    savePresetDeletions(): ExportProfile[] {
+        const profiles = this.presets.saveDeletions(this.catalog);
         this.refreshSelectedDraft();
         return profiles;
     }

@@ -63,6 +63,35 @@ describe('Pandoc preset manager', () => {
             .toEqual(['docx']);
     });
 
+    it('saves a deletion without the unsaved changes of other presets', () => {
+        const manager = new PandocPresetManager([
+            profile('html', 'HTML'),
+            profile('docx', 'DOCX'),
+            profile('pdf', 'PDF')
+        ]);
+        manager.visibleDrafts()[0].name = '';
+        manager.addPreset();
+        manager.select('docx');
+        manager.deleteSelected();
+
+        expect(manager.saveDeletions(FALLBACK_PANDOC_CATALOG).map(item => item.name)).toEqual(['HTML', 'PDF']);
+        expect(manager.visibleDrafts()[0].name).toBe('');
+        manager.select('html');
+        expect(manager.canResetSelected()).toBe(true);
+    });
+
+    it('does not bring back a saved deletion with a later save', () => {
+        const manager = new PandocPresetManager([
+            profile('html', 'HTML'),
+            profile('docx', 'DOCX')
+        ]);
+        manager.select('docx');
+        manager.deleteSelected();
+        manager.saveDeletions(FALLBACK_PANDOC_CATALOG);
+
+        expect(manager.saveSelected(FALLBACK_PANDOC_CATALOG).map(item => item.id)).toEqual(['html']);
+    });
+
     it('resets a saved preset to the last saved snapshot', () => {
         const manager = new PandocPresetManager([
             profile('html', 'HTML')

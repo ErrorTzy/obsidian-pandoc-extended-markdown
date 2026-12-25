@@ -20,7 +20,7 @@ interface PresetEntry {
 }
 
 export class PandocPresetManager {
-    private readonly entries: PresetEntry[];
+    private entries: PresetEntry[];
     private selectedId: string;
 
     constructor(
@@ -138,6 +138,12 @@ export class PandocPresetManager {
         entry.draft = cloneDraft(entry.savedDraft);
         entry.deleted = false;
 
+        return this.compileSavedProfiles(catalog);
+    }
+
+    /** Returns the saved presets without the deleted ones; other unsaved changes stay unsaved. */
+    saveDeletions(catalog: PandocOptionCatalog): ExportProfile[] {
+        this.entries = this.entries.filter(entry => !entry.deleted);
         return this.compileSavedProfiles(catalog);
     }
 

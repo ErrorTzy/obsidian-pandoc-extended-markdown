@@ -95,7 +95,7 @@ async function deleteCurrentPreset(context: ExportModalPresetActionsContext): Pr
 
     const settings = context.plugin.settings.pandocExport;
     if (!settings) return;
-    settings.profiles = context.controller.saveAllPresets();
+    settings.profiles = context.controller.savePresetDeletions();
     await context.plugin.saveSettings();
     rerenderAndRefresh(context);
 }

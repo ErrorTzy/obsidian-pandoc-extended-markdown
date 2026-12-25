@@ -223,8 +223,8 @@ export class PandocCoreExportController implements PandocExportController {
         return this.draftController.saveSelectedPreset();
     }
 
-    saveAllPresets(): ExportProfile[] {
-        return this.draftController.saveAllPresets();
+    savePresetDeletions(): ExportProfile[] {
+        return this.draftController.savePresetDeletions();
     }
 
     currentOutputFileName(): string {

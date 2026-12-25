@@ -88,7 +88,7 @@ describe('PandocCoreExportController', () => {
 
         await controller.selectProfile('docx');
         expect(controller.deleteSelectedPreset()).toBe(true);
-        expect(controller.saveAllPresets().map(item => item.id)).toEqual(['html', draft.id]);
+        expect(controller.savePresetDeletions().map(item => item.id)).toEqual(['html', draft.id]);
         expect(controller.currentProfile().id).toBe('html');
     });
 
