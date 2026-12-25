@@ -6,7 +6,7 @@ import { EXAMPLE_LABEL } from '../lists/markerPatterns';
 import { getPandocTableContents } from '../rendering/tableRenderer';
 import { walkPandocBlocks } from '../blocks/blockWalker';
 import { createDocumentLines, createFragmentLines } from './documentTables';
-import { parseTaskCheckboxPrefix, stripTaskCheckboxFromContent } from '../lists/listContext';
+import { parseTaskCheckboxPrefix, stripTaskCheckboxFromContent } from '../lists/taskCheckbox';
 
 /** An item of an example list, with the number which Pandoc gives it. */
 export interface NumberedExample {

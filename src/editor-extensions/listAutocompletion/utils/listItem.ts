@@ -1,21 +1,23 @@
-import { EXAMPLE_LABEL } from '../../../shared/lists/markerPatterns';
+import { EXAMPLE_LABEL, ORDERED_MARKER } from '../../../shared/lists/markerPatterns';
 import {
     PandocExtendedMarkdownSettings,
     isCustomLabelListsEnabled,
     isSyntaxFeatureEnabled
 } from '../../../shared/types/settingsTypes';
 import { getIndentColumns } from '../../../shared/blocks/indentation';
-import {
-    parseStandardListItem,
-    ParsedStandardListItem,
-    parseTaskCheckboxPrefix
-} from '../../../shared/lists/listContext';
+import { TaskState, parseTaskCheckboxPrefix } from '../../../shared/lists/taskCheckbox';
 
 type ExtendedItemKind = 'hash' | 'example' | 'custom-label' | 'definition';
 
 /** A line which starts a list item of any kind. Its spaces include the checkbox of a task. */
-export interface ListItem extends Omit<ParsedStandardListItem, 'kind'> {
-    kind: ParsedStandardListItem['kind'] | ExtendedItemKind;
+export interface ListItem {
+    kind: 'ordered' | 'unordered' | ExtendedItemKind;
+    indent: string;
+    indentColumns: number;
+    marker: string;
+    spaces: string;
+    content: string;
+    taskState: TaskState;
 }
 
 interface ExtendedItemSyntax {
@@ -53,6 +55,8 @@ const EXTENDED_ITEMS: readonly ExtendedItemSyntax[] = [
     }
 ];
 
+const STANDARD_ITEM = new RegExp(String.raw`^(\s*)(${ORDERED_MARKER}|[-+*])(\s*)(.*)$`);
+const UNORDERED_MARKER = /^[-+*]$/;
 const DECIMAL_MARKER = /^\d+[.)]$/;
 
 /** Read a line as a list item, unless the syntax of its marker is disabled. */
@@ -60,7 +64,7 @@ export function parseListItem(
     line: string,
     settings: PandocExtendedMarkdownSettings
 ): ListItem | null {
-    const standardItem = parseStandardListItem(line);
+    const standardItem = parseStandardItem(line);
     if (standardItem) {
         const isFancy = standardItem.kind === 'ordered' && !DECIMAL_MARKER.test(standardItem.marker);
         return !isFancy || isSyntaxFeatureEnabled(settings, 'enableFancyLists') ? standardItem : null;
@@ -73,20 +77,39 @@ export function parseListItem(
         }
 
         const [prefix, indent, marker, spaces] = match;
-        const content = line.slice(prefix.length);
-        const task = canBeTask ? parseTaskCheckboxPrefix(spaces, content) : null;
-        return {
-            kind,
-            indent,
-            indentColumns: getIndentColumns(indent),
-            marker,
-            spaces: task?.spaces ?? spaces,
-            content: task?.content ?? content,
-            taskState: task?.taskState ?? null
-        };
+        return createItem({ kind, indent, marker, spaces, content: line.slice(prefix.length) }, canBeTask);
     }
 
     return null;
+}
+
+/** Read an item with a bullet, or with a number, letter, or Roman numeral. */
+function parseStandardItem(line: string): ListItem | null {
+    const match = line.match(STANDARD_ITEM);
+    if (!match) {
+        return null;
+    }
+
+    const [, indent, marker, spaces, content] = match;
+    if (spaces === '' && content !== '') {
+        return null;
+    }
+    const kind = UNORDERED_MARKER.test(marker) ? 'unordered' : 'ordered';
+    return createItem({ kind, indent, marker, spaces, content }, true);
+}
+
+function createItem(
+    item: Omit<ListItem, 'indentColumns' | 'taskState'>,
+    canBeTask: boolean
+): ListItem {
+    const task = canBeTask ? parseTaskCheckboxPrefix(item.spaces, item.content) : null;
+    return {
+        ...item,
+        indentColumns: getIndentColumns(item.indent),
+        spaces: task?.spaces ?? item.spaces,
+        content: task?.content ?? item.content,
+        taskState: task?.taskState ?? null
+    };
 }
 
 /** Get the offset in the line at which the text of an item starts. */

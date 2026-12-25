@@ -1,6 +1,6 @@
 import type { PandocExtendedMarkdownSettings } from '../../../shared/types/settingsTypes';
 import { getIndentColumns } from '../../../shared/blocks/indentation';
-import { ParsedMarkerCache, parseOrderedListMarker } from '../../../shared/lists/orderedListMarkers';
+import { OrderedMarkerReader } from './orderedMarker';
 import { getLineIndent, ListItem, parseListItem } from './listItem';
 import { getMarkerType, haveSameMarker, MarkerType } from './markerType';
 
@@ -60,14 +60,11 @@ export function parseListChunk(
 
     const nodes: ListNode[] = [];
     const ancestors: ListNode[] = [];
-    // A marker can depend on all markers before it, so each one is only parsed once.
-    const markers: ParsedMarkerCache = new Map();
+    const orderedMarkers = new OrderedMarkerReader(lines);
 
     for (let index = startIndex; index <= endIndex; index++) {
         const item = parseListItem(lines[index], settings);
-        const ordered = item?.kind === 'ordered'
-            ? parseOrderedListMarker(lines[index], lines, index, markers)
-            : null;
+        const ordered = item?.kind === 'ordered' ? orderedMarkers.read(index) : null;
         const markerType = item && getMarkerType(item, ordered);
         if (!markerType) {
             continue;

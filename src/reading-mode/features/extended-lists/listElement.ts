@@ -1,20 +1,18 @@
-import type { FancyListType } from '../../../shared/types/listTypes';
 import type { OrderedListMarkerDelimiter } from '../../../shared/lists/orderedListMarkers';
+import type { PandocOrderedStyle } from '../../../shared/lists/pandocListMarkers';
 
 import { CSS_CLASSES, getFancyListClass } from '../../../core/constants';
 
-export type ExtendedListType = FancyListType | 'example';
-
 /** What tells the markers of a list. */
 export interface ExtendedListStyle {
-    type: ExtendedListType;
+    type: PandocOrderedStyle;
     /** The number of the first item, which examples have on their own. */
     start: number;
     /** What is around the numbers, which are always in parentheses for examples. */
     delimiter: OrderedListMarkerDelimiter;
 }
 
-const TYPE_ATTRIBUTES: Partial<Record<ExtendedListType, string>> = {
+const TYPE_ATTRIBUTES: Partial<Record<PandocOrderedStyle, string>> = {
     'example': '1',
     'decimal': '1',
     'upper-alpha': 'A',

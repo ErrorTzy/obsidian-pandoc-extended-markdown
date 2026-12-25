@@ -24,7 +24,7 @@ import { TableContentRenderer } from '../../shared/rendering/tableContentRendere
 import { getUsedLinkDefinitions } from '../../shared/document/documentTables';
 import { replaceNoteReferences } from '../../shared/inline/noteReferences';
 import { markEscapedBlocks } from '../../shared/textStyles/escapedText';
-import { parseTaskCheckboxPrefix } from '../../shared/lists/listContext';
+import { parseTaskCheckboxPrefix } from '../../shared/lists/taskCheckbox';
 import { createCellProcessor, createTextProcessor } from '../pipeline/elementPipeline';
 import { createInternalFragmentTarget } from '../utils/internalFragment';
 import { LineBreaks } from '../features/definition-lists/lineBreaks';

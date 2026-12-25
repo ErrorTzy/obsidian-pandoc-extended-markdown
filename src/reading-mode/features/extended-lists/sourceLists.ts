@@ -1,7 +1,8 @@
 import type { ProcessorConfig } from '../../../shared/types/processorConfig';
 import type { PandocBlockContainer, PandocBlockKind } from '../../../shared/blocks/blockWalker';
 import type { OrderedListMarker } from '../../../shared/lists/pandocOrderedLists';
-import type { ExtendedListStyle, ExtendedListType } from './listElement';
+import type { PandocOrderedStyle } from '../../../shared/lists/pandocListMarkers';
+import type { ExtendedListStyle } from './listElement';
 
 import { EXAMPLE_LABEL } from '../../../shared/lists/markerPatterns';
 import { endsParagraph, isBlankLine } from '../../../shared/blocks/sourceLines';
@@ -9,7 +10,6 @@ import { splitOrderedMarker } from '../../../shared/lists/orderedListMarkers';
 import { isNativeOrderedMarker, readOrderedListMarker } from '../../../shared/lists/pandocOrderedLists';
 
 const EXAMPLE_MARKER = new RegExp(String.raw`^\(@(?:${EXAMPLE_LABEL})?\)$`, 'u');
-const HASH_MARKER = /^(?:\(#\)|#[.)])$/;
 
 /** An item of a list, with the container which has its content. */
 export interface SourceListItem {
@@ -134,16 +134,9 @@ export function mayContainExtendedLists(text: string): boolean {
         .test(text);
 }
 
-function getListType({ text, group }: OrderedListMarker): ExtendedListType | null {
-    if (EXAMPLE_MARKER.test(text)) {
-        return 'example';
-    }
-    if (HASH_MARKER.test(text)) {
-        return 'hash';
-    }
-    return text.includes('#') || text.includes('@')
-        ? null
-        : group.split(':')[0] as ExtendedListType;
+/** Get the type of a list from its first marker, unless the plugin does not show it, like `@a.`. */
+function getListType({ text, style }: OrderedListMarker): PandocOrderedStyle | null {
+    return style === 'example' && !EXAMPLE_MARKER.test(text) ? null : style;
 }
 
 /** Pandoc ignores a paragraph at the end of a list which has no other one. */

@@ -3,7 +3,7 @@ import type { EditorView } from '@codemirror/view';
 
 import type { PandocExtendedMarkdownSettings } from '../../../shared/types/settingsTypes';
 import { getIndentColumns } from '../../../shared/blocks/indentation';
-import type { TaskState } from '../../../shared/lists/listContext';
+import type { TaskState } from '../../../shared/lists/taskCheckbox';
 import {
     findChildBlock,
     findNodeAtLine,

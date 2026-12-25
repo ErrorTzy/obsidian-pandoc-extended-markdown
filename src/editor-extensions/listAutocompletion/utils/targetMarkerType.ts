@@ -1,7 +1,6 @@
 import { normalizeUnorderedListMarkerOrder } from '../../../shared/types/unorderedListTypes';
-import type { OrderedListMarkerStyle } from '../../../shared/types/orderedListTypes';
-import type { PandocExtendedMarkdownSettings } from '../../../shared/types/settingsTypes';
-import { getAvailableOrderedMarkerStyles } from '../../../shared/lists/orderedListMarkers';
+import { OrderedListMarkerStyle, normalizeOrderedListMarkerOrder } from '../../../shared/types/orderedListTypes';
+import { PandocExtendedMarkdownSettings, isSyntaxFeatureEnabled } from '../../../shared/types/settingsTypes';
 import {
     findFollowingNode,
     findPreviousNode,
@@ -84,4 +83,13 @@ function getOrderedStyleAtDepth(
         }
     }
     return order[(startIndex + depth - startDepth) % order.length];
+}
+
+/** Get the configured order, where other than decimal markers need their syntax to be enabled. */
+export function getAvailableOrderedMarkerStyles(
+    settings: Partial<PandocExtendedMarkdownSettings>
+): OrderedListMarkerStyle[] {
+    return normalizeOrderedListMarkerOrder(settings.orderedListMarkerOrder)
+        .filter(style => style.startsWith('decimal') ||
+            isSyntaxFeatureEnabled(settings, 'enableFancyLists'));
 }

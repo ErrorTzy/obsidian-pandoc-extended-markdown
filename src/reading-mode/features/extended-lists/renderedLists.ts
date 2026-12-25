@@ -17,7 +17,7 @@ import { createFragmentLines, getRawColumn } from '../../../shared/document/docu
 import { isBlankLine } from '../../../shared/blocks/sourceLines';
 import { DefinitionListFinder } from '../../../shared/document/documentDefinitions';
 import { BLOCK_ELEMENTS, OBJECT_REPLACEMENT, isElement, isText } from '../../../shared/inline/inlineContent';
-import { parseTaskCheckboxPrefix, stripTaskCheckboxFromContent } from '../../../shared/lists/listContext';
+import { parseTaskCheckboxPrefix, stripTaskCheckboxFromContent } from '../../../shared/lists/taskCheckbox';
 import { createBlockOptions } from '../../../shared/blocks/blockOptions';
 import { findTextCandidates } from '../../utils/domUtils';
 import { joinRenderedLines, readRenderedLines } from '../../utils/renderedLines';

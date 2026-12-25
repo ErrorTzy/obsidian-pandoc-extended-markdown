@@ -1,4 +1,3 @@
-export { LIST_MARKERS } from './constants/listConstants';
 export { CSS_CLASSES, DECORATION_STYLES } from './constants/cssConstants';
 
 // Messages and user-facing strings

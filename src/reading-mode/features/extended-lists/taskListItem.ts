@@ -1,4 +1,4 @@
-import { TaskState } from '../../../shared/lists/listContext';
+import { TaskState } from '../../../shared/lists/taskCheckbox';
 
 export interface RenderedTaskItem {
     taskState: TaskState;

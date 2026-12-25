@@ -45,7 +45,7 @@ export function readHashMarkers(
 }
 
 function formatMarker({ first, itemCount }: CountedList): string {
-    const [style, delimiter] = first.group.split(':');
+    const { style, delimiter } = first;
     const shownStyle = /^(?:lower|upper)-/.test(style) ? style : 'decimal';
     return formatOrderedListMarker(
         `${shownStyle}-${delimiter}` as OrderedListMarkerStyle, first.number + itemCount);

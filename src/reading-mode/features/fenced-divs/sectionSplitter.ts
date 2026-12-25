@@ -33,7 +33,7 @@ export class SectionSplitter {
     private readonly fenceLines: number[];
 
     constructor(
-        private readonly content: DivTarget,
+        private readonly target: DivTarget,
         private readonly lines: SectionLines,
         fenceLines: readonly number[]
     ) {
@@ -50,7 +50,7 @@ export class SectionSplitter {
 
     private addBlock(node: Node): void {
         if (node.nodeType !== Node.ELEMENT_NODE) {
-            this.content.add(node);
+            this.target.add(node);
             return;
         }
         const element = node as HTMLElement;
@@ -67,7 +67,7 @@ export class SectionSplitter {
         if (place) {
             this.addContainerWithFence(element, place);
         } else {
-            this.content.add(element);
+            this.target.add(element);
         }
     }
 
@@ -79,7 +79,7 @@ export class SectionSplitter {
             if (!part.every(isBlank)) {
                 const element = paragraph.cloneNode(false);
                 (element as HTMLElement).append(...joinRenderedLines(part));
-                this.content.add(element);
+                this.target.add(element);
             }
             part = [];
         };
@@ -101,7 +101,7 @@ export class SectionSplitter {
         let last: number | undefined;
         while (this.fenceLines[0] <= endLine) {
             last = this.fenceLines.shift();
-            this.content.applyFence(last as number);
+            this.target.applyFence(last as number);
         }
         return last;
     }
@@ -133,7 +133,7 @@ export class SectionSplitter {
 
         const item = block.matches(LIST) ? getRootItem(container, block) : null;
         const hasItemsAfter = Boolean(item?.nextElementSibling);
-        this.content.add(item ? splitList(block, item) : block);
+        this.target.add(item ? splitList(block, item) : block);
         this.applyFences(line);
         this.addLines(after, block.ownerDocument.createElement('p'));
         if (hasItemsAfter) {

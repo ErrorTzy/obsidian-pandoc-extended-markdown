@@ -1,10 +1,7 @@
-import { LIST_MARKERS } from '../../../core/constants/listConstants';
 import type { OrderedListMarkerStyle } from '../../../shared/types/orderedListTypes';
-import type { TaskState } from '../../../shared/lists/listContext';
-import {
-    formatOrderedListMarker,
-    type ParsedOrderedListMarker
-} from '../../../shared/lists/orderedListMarkers';
+import type { TaskState } from '../../../shared/lists/taskCheckbox';
+import type { OrderedMarker } from './orderedMarker';
+import { formatOrderedListMarker } from '../../../shared/lists/orderedListMarkers';
 import { getPandocOrderedMarkerSpacing } from '../../../shared/lists/pandocListMarkers';
 import type { ListItem } from './listItem';
 
@@ -24,15 +21,15 @@ export interface OrderedMarkerType {
 /** Get the marker type of an item, or null if the number of an ordered one cannot be read. */
 export function getMarkerType(
     { kind, marker, taskState }: ListItem,
-    ordered: ParsedOrderedListMarker | null
+    ordered: OrderedMarker | null
 ): MarkerType | null {
     switch (kind) {
         case 'ordered':
             return ordered && { kind, style: ordered.style, taskState };
         case 'example':
-            return { kind, marker: LIST_MARKERS.EXAMPLE_FULL, taskState };
+            return { kind, marker: '(@)', taskState };
         case 'custom-label':
-            return { kind, marker: LIST_MARKERS.CUSTOM_LABEL_FULL, taskState };
+            return { kind, marker: '{::}', taskState };
         default:
             return { kind, marker, taskState };
     }
@@ -67,7 +64,7 @@ export function getNewTaskState(markerType: MarkerType): TaskState {
 /** Get the offset for the cursor in the line of a new item: in its label, or else at its end. */
 export function getNewItemCursorOffset(line: string, markerType: MarkerType): number {
     const closing = markerType.taskState !== null ? -1
-        : markerType.kind === 'example' ? line.indexOf(LIST_MARKERS.EXAMPLE_END)
+        : markerType.kind === 'example' ? line.indexOf(')')
             : markerType.kind === 'custom-label' ? line.indexOf('}') : -1;
     return closing >= 0 ? closing : line.length;
 }

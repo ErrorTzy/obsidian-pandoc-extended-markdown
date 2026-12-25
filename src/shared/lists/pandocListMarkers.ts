@@ -12,14 +12,16 @@ export interface ParsedPandocListMarker {
     markerEnd: number;
     /** False for markers such as `A. x`, which need another space, as they could be initials. */
     hasValidMarkerSpacing: boolean;
-    orderedStartNumber?: number;
-    orderedGroup?: string;
+    /** What the marker of an ordered item counts as on its own. */
+    ordered?: PandocOrderedMarker;
 }
 
-interface ParsedOrderedMarker {
+export type PandocOrderedStyle = 'decimal' | 'example' | 'default' | 'lower-alpha' |
+    'lower-roman' | 'upper-alpha' | 'upper-roman';
+
+export interface PandocOrderedMarker {
     delimiter: 'period' | 'one-paren' | 'two-parens';
-    style: 'decimal' | 'example' | 'default' | 'lower-alpha' |
-        'lower-roman' | 'upper-alpha' | 'upper-roman';
+    style: PandocOrderedStyle;
     number: number;
 }
 
@@ -105,8 +107,7 @@ function parseOrderedMarker(
             spacing,
             !isAmbiguousUppercasePeriodMarker(ordered) || isWideMarkerSpacing(spacing)
         ),
-        orderedStartNumber: ordered.number,
-        orderedGroup: `${ordered.style}:${ordered.delimiter}`
+        ordered
     };
 }
 
@@ -160,7 +161,7 @@ export function getPandocOrderedMarkerSpacing(marker: string): ' ' | '  ' {
     return isAmbiguousUppercasePeriodMarker(parsePandocOrderedMarker(marker)) ? '  ' : ' ';
 }
 
-function isAmbiguousUppercasePeriodMarker(marker: ParsedOrderedMarker): boolean {
+function isAmbiguousUppercasePeriodMarker(marker: PandocOrderedMarker): boolean {
     return marker.delimiter === 'period' &&
         (marker.style === 'upper-alpha' ||
             (marker.style === 'upper-roman' &&
@@ -181,7 +182,7 @@ function getContentIndentColumns(
 }
 
 /** Read a marker with a valid numeral. */
-function parsePandocOrderedMarker(marker: string): ParsedOrderedMarker {
+function parsePandocOrderedMarker(marker: string): PandocOrderedMarker {
     const twoParens = marker.startsWith('(');
     const numeral = marker.slice(twoParens ? 1 : 0, -1);
     return {
@@ -190,7 +191,7 @@ function parsePandocOrderedMarker(marker: string): ParsedOrderedMarker {
     };
 }
 
-function parseNumeral(numeral: string): Omit<ParsedOrderedMarker, 'delimiter'> {
+function parseNumeral(numeral: string): Omit<PandocOrderedMarker, 'delimiter'> {
     if (/^\d+$/.test(numeral)) {
         return { style: 'decimal', number: Number(numeral) };
     }
