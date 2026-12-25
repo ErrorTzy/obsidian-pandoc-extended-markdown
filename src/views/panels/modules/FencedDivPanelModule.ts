@@ -14,9 +14,9 @@ export class FencedDivPanelModule extends BasePanelModule {
 
     protected createItems({ divs }: PanelNote): PanelItemSpec[] {
         return divs.all.map(div => {
-            const { label, blockTitleText, classes } = div.reference;
+            const { label, blockTitleText } = div.reference;
             return {
-                key: label || `${blockTitleText}:${classes.join('.')}`,
+                key: label || `${blockTitleText}:${div.attributes.classes.join('.')}`,
                 rowClassName: CSS_CLASSES.FENCED_DIV_PANEL_ROW,
                 contentClassName: CSS_CLASSES.FENCED_DIV_PANEL_CONTENT,
                 identityParts: this.createIdentityParts(div.reference),

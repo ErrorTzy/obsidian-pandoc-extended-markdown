@@ -74,10 +74,10 @@ export class FencedDivReferenceSuggest extends EditorSuggest<FencedDivSuggestion
     getSuggestions({ editor, query }: EditorSuggestContext): FencedDivSuggestion[] {
         const { labels } = DocumentDivs.read(editor.getValue().split('\n'), this.plugin.settings);
         return [...labels.values()]
-            .filter(({ label, displayName }) => matchesQuery(query, label, displayName))
-            .map(({ label, displayName, content }) => ({
+            .filter(({ label, referenceText }) => matchesQuery(query, label, referenceText))
+            .map(({ label, referenceText, content }) => ({
                 label,
-                preview: `${displayName} - ${createPreview(content)}`
+                preview: `${referenceText} - ${createPreview(content)}`
             }))
             .sort((left, right) => left.label.localeCompare(right.label));
     }

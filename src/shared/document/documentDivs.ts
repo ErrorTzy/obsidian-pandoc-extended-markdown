@@ -1,6 +1,6 @@
 import type { PandocBlockContainer, PandocContainerLine } from '../blocks/blockWalker';
 import type { PandocTable } from '../tables/types';
-import type { FencedDivAttributes, FencedDivReference } from '../types/fencedDivTypes';
+import type { FencedDivAttributes, FencedDivReference, FencedDivTitles } from '../types/fencedDivTypes';
 import type { SettingSwitches } from '../types/settingsTypes';
 import type { FencedDivTypeCounters } from '../fencedDivs/titles';
 
@@ -10,11 +10,7 @@ import { walkPandocBlocks } from '../blocks/blockWalker';
 import { createDocumentLines, createFragmentLines } from './documentTables';
 import { isBlankLine } from '../blocks/sourceLines';
 import { isFencedDivExtrasEnabled, isSyntaxFeatureEnabled } from '../types/settingsTypes';
-import {
-    createFencedDivReferenceFromMetadata,
-    createFencedDivReferenceMetadata,
-    getFencedDivTitle
-} from '../fencedDivs/titles';
+import { createFencedDivTitles, getFencedDivTitle } from '../fencedDivs/titles';
 import { createTableOptions } from '../blocks/blockOptions';
 
 type TablePosition = Pick<DocumentDiv, 'startLine'> & Partial<Pick<DocumentDiv, 'cell'>>;
@@ -44,7 +40,7 @@ export class DocumentDiv {
         readonly attributes: FencedDivAttributes,
         /** Its title in the source, unless titles are turned off. */
         readonly title: string,
-        createReference: (startLine: number) => FencedDivReference,
+        { blockTitleText, referenceText }: FencedDivTitles,
         /** The innermost div around it in the same container. */
         readonly parent: DocumentDiv | null,
         private readonly position?: TablePosition
@@ -54,9 +50,16 @@ export class DocumentDiv {
         this.cell = position?.cell;
         this.lastIndex = getLastIndex(container);
         this.endLine = this.getLine(this.lastIndex);
-        this.reference = createReference(this.startLine);
-        // Joining the lines of nested divs takes long, and the content of few divs is shown.
-        Object.defineProperty(this.reference, 'content', { enumerable: true, get: () => this.content });
+        const getContent = (): string => this.content;
+        this.reference = {
+            label: attributes.id ?? '',
+            blockTitleText,
+            referenceText,
+            // Joining the lines of nested divs takes long, and the content of few divs is shown.
+            get content() {
+                return getContent();
+            }
+        };
     }
 
     /** The first line with text in it, or its own one. */
@@ -186,12 +189,11 @@ export class DocumentDivs {
         const { fenceIndexes, openDivs } = this.getDivs(container);
         const hasExtras = isFencedDivExtrasEnabled(this.settings);
         const title = hasExtras ? getFencedDivTitle(attributes) : '';
-        const metadata = createFencedDivReferenceMetadata(
-            title, hasExtras ? attributes.classes : [], this.counters);
-        const div = new DocumentDiv(container, index, fenceIndexes, attributes, title, startLine =>
-            createFencedDivReferenceFromMetadata(
-                attributes.id ?? '', attributes.classes, startLine + 1, '', metadata),
-            openDivs[openDivs.length - 1] ?? null, position);
+        const div = new DocumentDiv(
+            container, index, fenceIndexes, attributes, title,
+            createFencedDivTitles(title, hasExtras ? attributes.classes : [], this.counters),
+            openDivs[openDivs.length - 1] ?? null, position
+        );
         const { reference, startLine } = div;
         fenceIndexes.add(index);
         openDivs.push(div);

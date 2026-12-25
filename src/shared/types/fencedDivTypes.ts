@@ -4,19 +4,17 @@ export interface FencedDivAttributes {
     keyValues: Map<string, string>;
 }
 
-export interface FencedDivReference {
-    label: string;
-    title: string;
-    titleTemplate?: string;
-    displayName: string;
-    typeLabel: string;
-    typeKey: string;
-    number: number;
-    numberParts?: number[];
-    numberingEnabled?: boolean;
+/** What is shown for a fenced div, in front of it and in references to it. */
+export interface FencedDivTitles {
+    /** What a reference shows, such as `Theorem 1`. */
     referenceText: string;
+    /** The title in front of the div, or an empty string if it has none. */
     blockTitleText: string;
-    lineNumber: number;
-    classes: string[];
-    content: string;
+}
+
+export interface FencedDivReference extends FencedDivTitles {
+    /** The id of the div, which can be empty. */
+    label: string;
+    /** The text in the div. */
+    readonly content: string;
 }

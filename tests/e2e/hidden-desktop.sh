@@ -63,7 +63,7 @@ echo "Invisible desktop rendered by: $gpu"
 config=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/.obsidian-cache/hidden-desktop
 mkdir -p "$config"
 # This bus starts no services, such as portals of the desktop environment.
-cat > "$config/bus.conf" <<'BUS'
+cat > "$config/bus.conf.$$" <<'BUS'
 <busconfig>
   <type>session</type>
   <listen>unix:tmpdir=/tmp</listen>
@@ -75,6 +75,8 @@ cat > "$config/bus.conf" <<'BUS'
   </policy>
 </busconfig>
 BUS
+# Other desktops can start at the same time, and must not read a part of the file.
+mv "$config/bus.conf.$$" "$config/bus.conf"
 
 HIDDEN_DESKTOP_COMMAND=$(printf '%q ' "$@")
 export HIDDEN_DESKTOP_COMMAND

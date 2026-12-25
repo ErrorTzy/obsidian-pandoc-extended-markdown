@@ -100,16 +100,8 @@ describe('DocumentDivs', () => {
         ].join('\n'));
 
         expect(labels.get('prem:a')).toMatchObject({
-            title: 'Premise &',
-            titleTemplate: 'Premise &',
-            typeLabel: 'Premise',
-            typeKey: 'premise',
-            number: 1,
-            numberParts: [1],
-            numberingEnabled: true,
             referenceText: 'Premise 1',
-            blockTitleText: 'Premise 1',
-            classes: ['logic-block']
+            blockTitleText: 'Premise 1'
         });
         expect(labels.get('pre:a')?.referenceText).toBe('Presupposition');
         expect(labels.get('misc:a')?.referenceText).toBe('Div');
@@ -172,16 +164,12 @@ describe('DocumentDivs', () => {
         ].join('\n'));
 
         expect(labels.get('c1')).toMatchObject({
-            classes: ['Case', '&'],
-            title: 'Case &',
             referenceText: 'Case 1',
             blockTitleText: 'Case 1'
         });
         expect(labels.get('c1a')?.referenceText).toBe('Case 1.1');
         expect(labels.get('n1')?.referenceText).toBe('1 Note');
         expect(labels.get('c1b')).toMatchObject({
-            classes: ['Case_&.&'],
-            title: 'Case &.&',
             referenceText: 'Case 1.2'
         });
         expect(labels.get('literal')?.referenceText).toBe('Case &');

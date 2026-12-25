@@ -1,6 +1,6 @@
-import { FencedDivAttributes, FencedDivReference } from '../types/fencedDivTypes';
+import type { FencedDivAttributes, FencedDivTitles } from '../types/fencedDivTypes';
 
-const DEFAULT_TYPE_LABEL = 'Div';
+const DEFAULT_TITLE = 'Div';
 const NUMBER_PLACEHOLDER = '&';
 const PLACEHOLDER_DOT_TOKEN = 'PEMPLACEHOLDERDOT';
 const NUMBERING_ESCAPE_CLASSES = new Set(['no-num', 'unnumbered']);
@@ -9,103 +9,38 @@ const TITLE_PUNCTUATION =
     /[\s!-/:-@[-`{-\xBF\u2000-\u206F\u3000-\u303F\uFF00-\uFF0F\uFF1A-\uFF20\uFF3B-\uFF40\uFF5B-\uFF65]+/g;
 const WORD_START = /(?<![\p{L}\p{N}'])\p{L}/gu;
 
+/** Where a number is in a title, and how many parts it has. */
 interface PlaceholderGroup {
     start: number;
     end: number;
     depth: number;
 }
 
-export interface FencedDivReferenceMetadata {
-    title: string;
-    titleTemplate: string;
-    typeLabel: string;
-    typeKey: string;
-    number: number;
-    numberParts: number[];
-    numberingEnabled: boolean;
-    referenceText: string;
-    blockTitleText: string;
-}
-
+/** The last number of each type of div. A number such as `1.2` has several parts. */
 export type FencedDivTypeCounters = Map<string, number[]>;
 
-export function createFencedDivReferenceFromMetadata(
-    label: string,
-    classes: string[],
-    lineNumber: number,
-    content: string,
-    metadata: FencedDivReferenceMetadata
-): FencedDivReference {
-    return {
-        label,
-        title: metadata.title,
-        titleTemplate: metadata.titleTemplate,
-        displayName: metadata.referenceText,
-        typeLabel: metadata.typeLabel,
-        typeKey: metadata.typeKey,
-        number: metadata.number,
-        numberParts: metadata.numberParts,
-        numberingEnabled: metadata.numberingEnabled,
-        referenceText: metadata.referenceText,
-        blockTitleText: metadata.blockTitleText,
-        lineNumber,
-        classes,
-        content
-    };
-}
-
-export function createFencedDivReferenceMetadata(
-    title: string | undefined,
+/** Create the titles of a div, and count it if its title has a placeholder such as `&` or `&.&`. */
+export function createFencedDivTitles(
+    title: string,
     classes: string[],
     counters: FencedDivTypeCounters
-): FencedDivReferenceMetadata {
-    const normalizedTitle = normalizeTitle(title);
-    const titleTemplate = normalizedTitle;
-    const numberingEnabled = shouldNumberFencedDivTitle(titleTemplate, classes);
-    const ownLabel = numberingEnabled
-        ? getTitleStem(titleTemplate)
-        : unescapeEscapedAmpersands(titleTemplate);
-    const typeLabel = getFencedDivTypeLabel(ownLabel, classes);
-    const typeKey = getFencedDivTypeKey(numberingEnabled ? ownLabel : typeLabel);
-    const numberParts = numberingEnabled
-        ? advanceFencedDivCounter(counters, typeKey, findFirstPlaceholderGroup(titleTemplate)?.depth || 1)
-        : [];
-    const number = numberParts[numberParts.length - 1] || 0;
-    const referenceText = numberingEnabled
-        ? renderNumberedTitle(titleTemplate, numberParts)
-        : typeLabel;
-    const blockTitleText = shouldRenderFencedDivBlockTitle(normalizedTitle, classes)
-        ? referenceText
-        : '';
-
-    return {
-        title: normalizedTitle,
-        titleTemplate,
-        typeLabel,
-        typeKey,
-        number,
-        numberParts,
-        numberingEnabled,
-        referenceText,
-        blockTitleText
-    };
+): FencedDivTitles {
+    const placeholder = classes.some(isNumberingEscapeClass) ? undefined : findFirstPlaceholderGroup(title);
+    const referenceText = placeholder
+        ? renderNumberedTitle(title, placeholder,
+            advanceCounter(counters, getTypeKey(getTitleStem(title, placeholder)), placeholder.depth))
+        : unescapeAmpersands(title) || getClassTitle(classes);
+    const hasBlockTitle = title !== '' || classes.some(className => !isFencedDivControlClass(className));
+    return { referenceText, blockTitleText: hasBlockTitle ? referenceText : '' };
 }
 
 export function getFencedDivTitle(attributes: FencedDivAttributes): string {
-    return normalizeTitle(attributes.keyValues.get('title'));
+    return (attributes.keyValues.get('title') ?? '').trim();
 }
 
-export function getFencedDivTypeLabel(title: string, classes: string[]): string {
-    if (title) {
-        return title;
-    }
-
+function getClassTitle(classes: string[]): string {
     const firstClass = classes.find(className => !isFencedDivControlClass(className));
-    if (!firstClass) {
-        return DEFAULT_TYPE_LABEL;
-    }
-
-    return humanizeClassName(firstClass) || DEFAULT_TYPE_LABEL;
+    return (firstClass && humanizeClassName(firstClass)) || DEFAULT_TITLE;
 }
 
 export function isFencedDivControlClass(className: string): boolean {
@@ -140,19 +75,12 @@ export function synthesizeFencedDivTitleFromClasses(classes: string[]): string {
         : `${title} ${placeholder}`;
 }
 
-export function getFencedDivTypeKey(typeLabel: string): string {
-    return typeLabel
+/** Titles with the same words are counted together. */
+function getTypeKey(titleStem: string): string {
+    return titleStem
         .toLowerCase()
         .replace(TITLE_PUNCTUATION, '-')
-        .replace(/^-+|-+$/g, '') || DEFAULT_TYPE_LABEL.toLowerCase();
-}
-
-function normalizeTitle(title: string | undefined): string {
-    return (title || '').trim();
-}
-
-function shouldRenderFencedDivBlockTitle(title: string, classes: string[]): boolean {
-    return Boolean(title || classes.some(className => !isFencedDivControlClass(className)));
+        .replace(/^-+|-+$/g, '') || DEFAULT_TITLE.toLowerCase();
 }
 
 function humanizeClassName(className: string): string {
@@ -165,57 +93,26 @@ function humanizeClassName(className: string): string {
         .replace(WORD_START, char => char.toUpperCase());
 }
 
-function shouldNumberFencedDivTitle(title: string, classes: string[]): boolean {
-    return Boolean(findFirstPlaceholderGroup(title)) &&
-        !classes.some(className => isNumberingEscapeClass(className));
-}
-
 function isNumberingEscapeClass(className: string): boolean {
     return NUMBERING_ESCAPE_CLASSES.has(className.toLowerCase());
 }
 
-function getTitleStem(title: string): string {
-    const placeholderGroup = findFirstPlaceholderGroup(title);
-    const stem = placeholderGroup
-        ? `${title.slice(0, placeholderGroup.start)}${title.slice(placeholderGroup.end)}`
-        : title;
-
-    return unescapeEscapedAmpersands(stem)
-        .replace(TITLE_PUNCTUATION, ' ')
-        .trim();
+/** Get the title without its number. */
+function getTitleStem(title: string, { start, end }: PlaceholderGroup): string {
+    return unescapeAmpersands(`${title.slice(0, start)}${title.slice(end)}`);
 }
 
-function advanceFencedDivCounter(
-    counters: FencedDivTypeCounters,
-    typeKey: string,
-    depth: number
-): number[] {
-    const currentParts = counters.get(typeKey) || [];
-    const nextParts = currentParts.slice(0, depth);
-
-    for (let index = 0; index < depth - 1; index++) {
-        nextParts[index] = nextParts[index] || 1;
-    }
-
-    nextParts[depth - 1] = (nextParts[depth - 1] || 0) + 1;
-    counters.set(typeKey, nextParts);
-
-    return [...nextParts];
+/** Count a div, whose parts below the counted one start again. */
+function advanceCounter(counters: FencedDivTypeCounters, typeKey: string, depth: number): number[] {
+    const previous = counters.get(typeKey) ?? [];
+    const parts = Array.from({ length: depth }, (_, index) =>
+        index < depth - 1 ? previous[index] || 1 : (previous[index] ?? 0) + 1);
+    counters.set(typeKey, parts);
+    return parts;
 }
 
-function renderNumberedTitle(title: string, numberParts: number[]): string {
-    const placeholderGroup = findFirstPlaceholderGroup(title);
-    if (!placeholderGroup) {
-        return unescapeEscapedAmpersands(title);
-    }
-
-    let index = 0;
-    const renderedGroup = title
-        .slice(placeholderGroup.start, placeholderGroup.end)
-        .replace(/&/g, () => String(numberParts[index++] || 0));
-    return unescapeEscapedAmpersands(
-        `${title.slice(0, placeholderGroup.start)}${renderedGroup}${title.slice(placeholderGroup.end)}`
-    );
+function renderNumberedTitle(title: string, { start, end }: PlaceholderGroup, numberParts: number[]): string {
+    return unescapeAmpersands(`${title.slice(0, start)}${numberParts.join('.')}${title.slice(end)}`);
 }
 
 function preservePlaceholderDots(value: string): string {
@@ -272,6 +169,6 @@ function findFirstPlaceholderGroup(value: string): PlaceholderGroup | undefined 
     return undefined;
 }
 
-function unescapeEscapedAmpersands(value: string): string {
+function unescapeAmpersands(value: string): string {
     return value.replace(/\\&/g, '&');
 }
