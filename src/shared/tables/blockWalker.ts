@@ -44,6 +44,8 @@ export interface PandocBlockOptions extends PandocTableOptions {
     definitionLists?: boolean;
     /** Whether list items with a `#` are shown, which are always read. */
     hashLists?: boolean;
+    /** Whether fenced divs are shown, which are always read. */
+    fencedDivs?: boolean;
     /** Recognizes fenced div openings, including any enabled shorthand. */
     isFencedDivOpening?: (line: string) => boolean;
 }

@@ -1,3 +1,5 @@
+import type { PandocBlockOptions } from '../../../../src/shared/tables/blockWalker';
+
 import {
     joinInlineLines,
     prepareBlockContent
@@ -8,8 +10,8 @@ import {
 } from '../../../../src/shared/tables/noteReferences';
 import { ALL_TABLE_OPTIONS } from '../../../fixtures/pandocTables';
 
-const prepare = (source: string) =>
-    prepareBlockContent(source, ALL_TABLE_OPTIONS, index => `<placeholder-${index}>`);
+const prepare = (source: string, options: PandocBlockOptions = {}) =>
+    prepareBlockContent(source, { ...ALL_TABLE_OPTIONS, ...options }, index => `<placeholder-${index}>`);
 
 describe('joinInlineLines', () => {
     it.each([
@@ -52,7 +54,7 @@ describe('prepareBlockContent', () => {
         ['a div without an end', 'a\n\n::: tip\nx', 'x'],
         ['the outermost div', '::: a\n::: b\nx\n:::\n:::', '::: b\nx\n:::']
     ])('replaces %s with a placeholder', (_name, source, body) => {
-        const content = prepare(source);
+        const content = prepare(source, { fencedDivs: true });
 
         expect(content.inline).toBe(false);
         expect(content.markdown).toContain('<placeholder-0>');
@@ -61,11 +63,7 @@ describe('prepareBlockContent', () => {
     });
 
     it('replaces definition lists with placeholders, also where they are loose', () => {
-        const content = prepareBlockContent(
-            'a\n\nTerm\n\n:   Def\n\nb',
-            { ...ALL_TABLE_OPTIONS, definitionLists: true },
-            index => `<placeholder-${index}>`
-        );
+        const content = prepare('a\n\nTerm\n\n:   Def\n\nb', { definitionLists: true });
 
         expect(content.markdown).toBe('a\n\n<placeholder-0>\n\nb');
         expect(content.nestedBlocks).toMatchObject([{
@@ -82,14 +80,15 @@ describe('prepareBlockContent', () => {
         ['but not where they are other text', 'a #. b\n\n`#. c`\n\n    #. d', 'a #. b\n\n`#. c`\n\n    #. d'],
         ['but not after letters', 'B.  a\n#.  b', 'B.  a\n#.  b']
     ])('numbers items with a # %s', (_name, source, markdown) => {
-        const options = { ...ALL_TABLE_OPTIONS, hashLists: true };
-
-        expect(prepareBlockContent(source, options, String).markdown).toBe(markdown);
+        expect(prepare(source, { hashLists: true }).markdown).toBe(markdown);
         expect(prepare(source).markdown).toBe(source);
     });
 
-    it('leaves definition lists alone which are not enabled', () => {
-        expect(prepare('Term\n\n:   Def').nestedBlocks).toEqual([]);
+    it.each([
+        ['definition lists', 'Term\n\n:   Def', { definitionLists: false }],
+        ['fenced divs', 'a\n\n::: {.note}\nb\n:::', { fencedDivs: false }]
+    ])('leaves %s alone which are not enabled', (_name, source, options) => {
+        expect(prepare(source, options).nestedBlocks).toEqual([]);
     });
 });
 

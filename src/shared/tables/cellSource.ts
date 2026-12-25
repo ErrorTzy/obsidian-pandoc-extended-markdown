@@ -186,6 +186,9 @@ class NestedBlockFinder implements PandocBlockVisitor {
     };
 
     readonly onFencedDiv = (container: PandocBlockContainer, index: number, isOpening: boolean): void => {
+        if (!this.options.fencedDivs) {
+            return;
+        }
         if (isOpening && container.openDivCount === 0) {
             this.openDivs.set(container, index);
         } else if (!isOpening && container.openDivCount === 1) {

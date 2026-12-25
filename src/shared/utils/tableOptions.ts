@@ -30,6 +30,7 @@ export function createTableOptions(settings: TableSettings): PandocBlockOptions 
         tableAttributes: isSyntaxFeatureEnabled(settings, 'enableTableAttributes'),
         definitionLists: isSyntaxFeatureEnabled(settings, 'enableDefinitionLists'),
         hashLists: isSyntaxFeatureEnabled(settings, 'enableHashAutoNumber'),
+        fencedDivs: isSyntaxFeatureEnabled(settings, 'enableFencedDivs'),
         listsInterruptParagraphs: settings.enableListsWithoutPrecedingBlankline,
         isFencedDivOpening: line => parseFencedDivOpening(line, settings) !== null
     };
