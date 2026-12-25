@@ -6,8 +6,8 @@ import { CSS_CLASSES } from '../../../core/constants';
 
 import { walkPandocBlocks } from '../../../shared/tables/blockWalker';
 import { createDocumentLines } from '../../../shared/tables/documentTables';
-import { DEFAULT_SETTINGS } from '../../../shared/types/settingsTypes';
-import { TableSettings, createTableOptions } from '../../../shared/utils/tableOptions';
+import { DEFAULT_SETTINGS, SettingSwitches } from '../../../shared/types/settingsTypes';
+import { createTableOptions } from '../../../shared/utils/tableOptions';
 import {
     getAllUnorderedMarkerClasses,
     getUnorderedMarkerClass
@@ -56,7 +56,7 @@ export function clearUnorderedListMarkerClasses(element: HTMLElement): void {
 export function applyUnorderedListMarkerClasses(
     element: HTMLElement,
     context: MarkdownPostProcessorContext,
-    settings: TableSettings = DEFAULT_SETTINGS
+    settings: Partial<SettingSwitches> = DEFAULT_SETTINGS
 ): void {
     if (!element.querySelector('ul')) {
         return;
@@ -104,7 +104,7 @@ export function applyMarkersOfLines(
 export function applyMarkersOfSource(
     element: HTMLElement,
     source: readonly string[],
-    settings: TableSettings
+    settings: Partial<SettingSwitches>
 ): void {
     const items = getListItems(element).filter(isUnordered);
     const isIn = (item: HTMLElement, selector: string): boolean => {
@@ -144,7 +144,7 @@ function isShownBy(source: readonly SourceItem[], items: readonly HTMLElement[])
 /** Read the items of a source, and those in each of its footnotes. */
 function readSourceItems(
     source: readonly string[],
-    settings: TableSettings
+    settings: Partial<SettingSwitches>
 ): { body: SourceItem[]; notes: SourceItem[][] } {
     const body: SourceItem[] = [];
     const notes = new Map<number, SourceItem[]>();

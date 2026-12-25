@@ -23,7 +23,7 @@ const previews = new WeakMap<HTMLElement, DivPreview>();
  */
 export function processDivSection(context: ReadingModeContext): boolean {
     const { containerEl } = context.postProcessorContext as ExtendedPostProcessorContext;
-    if (!containerEl || !context.sectionInfo || context.config.enableFencedDivs === false) {
+    if (!containerEl || !context.sectionInfo || !context.config.enableFencedDivs) {
         return false;
     }
     let preview = previews.get(containerEl);

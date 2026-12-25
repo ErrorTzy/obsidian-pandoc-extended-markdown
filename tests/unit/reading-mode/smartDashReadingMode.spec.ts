@@ -2,7 +2,7 @@ import { MarkdownPostProcessorContext } from 'obsidian';
 
 import { CSS_CLASSES } from '../../../src/core/constants';
 import { processReadingMode } from '../../../src/reading-mode/processor';
-import { ProcessorConfig } from '../../../src/shared/types/processorConfig';
+import { ProcessorConfig, createProcessorConfig } from '../../../src/shared/types/processorConfig';
 
 describe('smart dash processing in reading mode', () => {
     const createPostProcessorContext = (text: string): MarkdownPostProcessorContext => ({
@@ -17,8 +17,7 @@ describe('smart dash processing in reading mode', () => {
         }))
     } as unknown as MarkdownPostProcessorContext);
 
-    const createConfig = (overrides: Partial<ProcessorConfig> = {}): ProcessorConfig => ({
-        strictLineBreaks: false,
+    const createConfig = (overrides: Partial<ProcessorConfig> = {}): ProcessorConfig => createProcessorConfig({}, {
         enableListsWithoutPrecedingBlankline: true,
         enableReadableFencedDivSyntax: true,
         enableHashAutoNumber: false,
@@ -26,7 +25,6 @@ describe('smart dash processing in reading mode', () => {
         enableExampleLists: false,
         enableDefinitionLists: false,
         enableFencedDivs: false,
-        enableSuperSubscripts: false,
         enableSuperscript: false,
         enableSubscript: false,
         enableSmartDashes: true,

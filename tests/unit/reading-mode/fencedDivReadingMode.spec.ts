@@ -4,7 +4,7 @@ import { processReadingMode } from '../../../src/reading-mode/processor';
 import { processFencedDivs, scheduleFencedDivProcessing } from '../../../src/reading-mode/features/fenced-divs/processor';
 import { waitForFencedDivRun } from '../../../src/reading-mode/features/fenced-divs/processingCoordinator';
 import { CSS_CLASSES } from '../../../src/core/constants';
-import { ProcessorConfig } from '../../../src/shared/types/processorConfig';
+import { ProcessorConfig, createProcessorConfig } from '../../../src/shared/types/processorConfig';
 
 describe('fenced div reading mode rendering', () => {
     const docPath = 'fenced-div-reading-mode.md';
@@ -22,11 +22,11 @@ describe('fenced div reading mode rendering', () => {
     } as unknown as MarkdownPostProcessorContext);
 
     const createConfig = (
-        overrides: Partial<ProcessorConfig & { enableFencedDivs: boolean }> = {}
-    ): ProcessorConfig & { enableFencedDivs: boolean } => ({
-        strictLineBreaks: false,
+        overrides: Partial<ProcessorConfig> = {}
+    ): ProcessorConfig => createProcessorConfig({}, {
         enableListsWithoutPrecedingBlankline: true,
-        enableSuperSubscripts: false,
+        enableSuperscript: false,
+        enableSubscript: false,
         enableCustomLabelLists: false,
         enableFencedDivs: true,
         enableFencedDivExtras: true,

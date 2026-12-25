@@ -70,7 +70,7 @@ export class ReadingModeParser {
      */
     parseLine(
         line: string,
-        context?: {
+        context: {
             nextLine?: string,
             isInParagraph?: boolean,
             isAtParagraphStart?: boolean,
@@ -78,9 +78,9 @@ export class ReadingModeParser {
             orderedItem?: ResolvedOrderedListItem | null,
             dataLine?: number
         },
-        config?: ProcessorConfig
+        config: ProcessorConfig
     ): ParsedLine {
-        const hashMatch = config?.enableHashAutoNumber !== false
+        const hashMatch = config.enableHashAutoNumber
             ? ListPatterns.isHashList(line)
             : null;
         if (hashMatch) {
@@ -91,7 +91,7 @@ export class ReadingModeParser {
             return {
                 type: 'hash',
                 content: line,
-                dataLine: context?.dataLine,
+                dataLine: context.dataLine,
                 metadata: {
                     indent: hashMatch[1],
                     marker: hashMatch[2],
@@ -102,8 +102,8 @@ export class ReadingModeParser {
         }
 
         // Check for fancy list markers
-        const orderedItem = config?.enableFancyLists !== false
-            ? context?.orderedItem === undefined
+        const orderedItem = config.enableFancyLists
+            ? context.orderedItem === undefined
                 ? resolveOrderedListLine(line, undefined, undefined, config)
                 : context.orderedItem
             : null;
@@ -115,7 +115,7 @@ export class ReadingModeParser {
                 delimiter: orderedItem.delimiter,
                 value: splitOrderedMarker(orderedItem.markerText).numeral
             }
-            : config?.enableFancyLists !== false
+            : config.enableFancyLists
             ? parseFancyListMarker(line)
             : null;
         if (fancyMarker && fancyMarker.type !== 'hash') {
@@ -126,7 +126,7 @@ export class ReadingModeParser {
             return {
                 type: 'fancy',
                 content: line,
-                dataLine: context?.dataLine,
+                dataLine: context.dataLine,
                 metadata: {
                     type: fancyMarker.type,
                     marker: fancyMarker.marker,
@@ -139,9 +139,9 @@ export class ReadingModeParser {
         // Check for example list markers (only in paragraphs)
         // Example lists should only be recognized at the start of a paragraph,
         // not after inline elements like <strong> tags
-        if (config?.enableExampleLists !== false &&
-            context?.isInParagraph &&
-            context?.isAtParagraphStart !== false) {
+        if (config.enableExampleLists &&
+            context.isInParagraph &&
+            context.isAtParagraphStart !== false) {
             const exampleMarker = parseExampleListMarker(line);
             if (exampleMarker) {
                 const parsedContent = parseListContent(
@@ -151,7 +151,7 @@ export class ReadingModeParser {
                 return {
                     type: 'example',
                     content: line,
-                    dataLine: context?.dataLine,
+                    dataLine: context.dataLine,
                     metadata: {
                         indent: exampleMarker.indent,
                         originalMarker: exampleMarker.originalMarker,
@@ -163,10 +163,10 @@ export class ReadingModeParser {
         }
 
         // Check for definition list markers
-        const defMarker = config?.enableDefinitionLists !== false
+        const defMarker = config.enableDefinitionLists
             ? parseDefinitionListMarker(line)
             : null;
-        if (defMarker && defMarker.type === 'definition' && context?.isAtParagraphStart !== false) {
+        if (defMarker && defMarker.type === 'definition' && context.isAtParagraphStart !== false) {
             return {
                 type: 'definition-item',
                 content: line,
@@ -179,9 +179,9 @@ export class ReadingModeParser {
         }
 
         // Check if this is a definition term (followed by definition marker)
-        if (config?.enableDefinitionLists !== false &&
+        if (config.enableDefinitionLists &&
             line.trim().length > 0 &&
-            context?.nextLine &&
+            context.nextLine &&
             ListPatterns.isDefinitionMarker(context.nextLine)) {
             return {
                 type: 'definition-term',
@@ -205,12 +205,12 @@ export class ReadingModeParser {
      */
     parseLines(
         lines: string[],
-        isInParagraph: boolean = false,
-        isAtParagraphStart: boolean = true,
-        config?: ProcessorConfig,
+        isInParagraph: boolean,
+        isAtParagraphStart: boolean,
+        config: ProcessorConfig,
         dataLines?: Array<number | undefined>
     ): ParsedLine[] {
-        const orderedItems = new Map(config?.enableFancyLists !== false
+        const orderedItems = new Map(config.enableFancyLists
             ? resolveOrderedListItems(lines, config).map(item => [item.lineIndex, item])
             : []);
         const nextLines = this.findNextNonBlankLines(lines);

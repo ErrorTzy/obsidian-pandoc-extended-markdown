@@ -2,7 +2,7 @@ import { App, MarkdownPostProcessorContext, MarkdownRenderer } from 'obsidian';
 
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { processReadingMode } from '../../../src/reading-mode/processor';
-import { ProcessorConfig } from '../../../src/shared/types/processorConfig';
+import { createProcessorConfig } from '../../../src/shared/types/processorConfig';
 import { renderMarkdown } from './fakeMarkdown';
 import { FakePreview, SectionInput, createApp, parseHtml } from './tables/fakePreview';
 
@@ -440,7 +440,7 @@ describe('rendering of definition lists', () => {
         container.append(...parseHtml('<p>Term 0<br>:   Text 0</p><p>Term 1<br>:   Text 1</p>'));
         document.body.append(container);
         const app = makeReadable(createApp(), () => text);
-        const config = { enableListsWithoutPrecedingBlankline: true } as ProcessorConfig;
+        const config = createProcessorConfig({}, {});
         const context = {
             sourcePath: 'note.md',
             addChild: jest.fn(),

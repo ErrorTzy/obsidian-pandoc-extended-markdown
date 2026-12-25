@@ -1,9 +1,8 @@
 import type { PandocBlockContainer } from '../tables/blockWalker';
 import type { PandocTable } from '../tables/types';
 import type { FencedDivAttributes, FencedDivReference } from '../types/fencedDivTypes';
-import type { PandocExtendedMarkdownSettings } from '../types/settingsTypes';
+import type { SettingSwitches } from '../types/settingsTypes';
 import type { FencedDivTypeCounters } from './fencedDivReferenceMetadata';
-import type { TableSettings } from './tableOptions';
 
 import { parseFencedDivOpening } from '../../live-preview/pipeline/structural/fencedDiv/parser';
 import { getPandocTableContents } from '../rendering/tableRenderer';
@@ -19,7 +18,6 @@ import {
 import { createTableOptions } from './tableOptions';
 
 /** The settings which decide what divs there are, and what they show. */
-export type FencedDivSettings = TableSettings & Pick<PandocExtendedMarkdownSettings, 'enableFencedDivExtras'>;
 
 type TablePosition = Pick<DocumentDiv, 'startLine'> & Partial<Pick<DocumentDiv, 'cell'>>;
 
@@ -120,7 +118,7 @@ export class DocumentDivs {
 
     private constructor(
         private readonly documentLines: readonly string[],
-        private readonly settings: FencedDivSettings
+        private readonly settings: Partial<SettingSwitches>
     ) {
         if (isSyntaxFeatureEnabled(settings, 'enableFencedDivs') &&
             documentLines.some(line => line.includes(':::'))) {
@@ -129,7 +127,7 @@ export class DocumentDivs {
     }
 
     /** Find and number the divs, which only have an order in the source. */
-    static read(lines: readonly string[], settings: FencedDivSettings): DocumentDivs {
+    static read(lines: readonly string[], settings: Partial<SettingSwitches>): DocumentDivs {
         return new DocumentDivs(lines, settings);
     }
 

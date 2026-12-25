@@ -91,11 +91,10 @@ describe('unordered list marker reading mode styles', () => {
                 <li class="pem-unordered-list-marker pem-unordered-list-marker-star">star</li>
             </ul>
         `;
-        const config: ProcessorConfig = {
-            strictLineBreaks: false,
+        const config = createProcessorConfig({}, {
             enableListsWithoutPrecedingBlankline: true,
             enableUnorderedListMarkerStyles: false
-        };
+        });
 
         processReadingMode(
             element,

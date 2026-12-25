@@ -1,26 +1,11 @@
 import type { PandocBlockOptions } from '../tables/blockWalker';
-import type { PandocExtendedMarkdownSettings } from '../types/settingsTypes';
+import type { SettingSwitches } from '../types/settingsTypes';
 
 import { parseFencedDivOpening } from '../../live-preview/pipeline/structural/fencedDiv/parser';
 
 import { isSyntaxFeatureEnabled } from '../types/settingsTypes';
 
-/** Settings which decide what the table parsers recognize. */
-export type TableSettings = Pick<PandocExtendedMarkdownSettings,
-    | 'enableListsWithoutPrecedingBlankline'
-    | 'enableReadableFencedDivSyntax'
-    | 'enableFencedDivs'
-    | 'enableDefinitionLists'
-    | 'enableHashAutoNumber'
-    | 'enablePipeTables'
-    | 'enableSimpleTables'
-    | 'enableMultilineTables'
-    | 'enableGridTables'
-    | 'enableTableCaptions'
-    | 'enableTableAttributes'
->;
-
-export function createTableOptions(settings: TableSettings): PandocBlockOptions {
+export function createTableOptions(settings: Partial<SettingSwitches>): PandocBlockOptions {
     return {
         pipeTables: isSyntaxFeatureEnabled(settings, 'enablePipeTables'),
         simpleTables: isSyntaxFeatureEnabled(settings, 'enableSimpleTables'),
@@ -31,7 +16,7 @@ export function createTableOptions(settings: TableSettings): PandocBlockOptions 
         definitionLists: isSyntaxFeatureEnabled(settings, 'enableDefinitionLists'),
         hashLists: isSyntaxFeatureEnabled(settings, 'enableHashAutoNumber'),
         fencedDivs: isSyntaxFeatureEnabled(settings, 'enableFencedDivs'),
-        listsInterruptParagraphs: settings.enableListsWithoutPrecedingBlankline,
+        listsInterruptParagraphs: isSyntaxFeatureEnabled(settings, 'enableListsWithoutPrecedingBlankline'),
         isFencedDivOpening: line => parseFencedDivOpening(line, settings) !== null
     };
 }

@@ -111,7 +111,7 @@ export function shouldKeepSourceBackedDefinitionMarkerPlain(
     context: ReadingModeContext
 ): boolean {
     if (
-        context.config.enableDefinitionLists === false ||
+        !context.config.enableDefinitionLists ||
         element.nodeName !== 'P' ||
         !context.sectionInfo?.text
     ) {
@@ -162,7 +162,7 @@ export function applySourceDefinitionBoundaries(
     lines: string[],
     context: ReadingModeContext
 ): void {
-    if (context.config.enableDefinitionLists === false || !context.sectionInfo?.text) {
+    if (!context.config.enableDefinitionLists || !context.sectionInfo?.text) {
         return;
     }
 

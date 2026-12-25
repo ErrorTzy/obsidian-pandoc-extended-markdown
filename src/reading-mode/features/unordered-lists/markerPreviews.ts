@@ -19,7 +19,7 @@ const previews = new WeakMap<HTMLElement, MarkerPreview>();
 export function processListMarkers(context: ReadingModeContext): void {
     const { config, element, postProcessorContext, sectionInfo, shownSource } = context;
     const { containerEl } = postProcessorContext as ExtendedPostProcessorContext;
-    if (config.enableUnorderedListMarkerStyles === false) {
+    if (!config.enableUnorderedListMarkerStyles) {
         clearUnorderedListMarkerClasses(element);
         if (containerEl) {
             previews.delete(containerEl);
@@ -42,7 +42,7 @@ export function processFragmentMarkers(
     source: string,
     config: ProcessorConfig
 ): void {
-    if (config.enableUnorderedListMarkerStyles !== false) {
+    if (config.enableUnorderedListMarkerStyles) {
         applyMarkersOfSource(element, source.split('\n'), config);
     }
 }

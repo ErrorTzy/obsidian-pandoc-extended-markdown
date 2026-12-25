@@ -25,7 +25,7 @@ export class DefinitionListNormalizationProcessor implements BlockDomProcessor {
     priority = 40;
 
     isEnabled(context: ReadingModeContext): boolean {
-        return context.config.enableDefinitionLists !== false;
+        return context.config.enableDefinitionLists;
     }
 
     process(context: ReadingModeContext): void {

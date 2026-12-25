@@ -144,7 +144,7 @@ class BlockFinder implements PandocBlockVisitor {
 
     readonly onFencedDiv = (container: PandocBlockContainer, index: number, isOpening: boolean): void => {
         const isShown = container.depth === 0 && !this.scope.includesDivs;
-        if (isShown || container.inDefinition || this.config.enableFencedDivs === false) {
+        if (isShown || container.inDefinition || !this.config.enableFencedDivs) {
             return;
         }
         if (isOpening && container.openDivCount === 0) {
@@ -162,7 +162,7 @@ class BlockFinder implements PandocBlockVisitor {
     ): void => {
         this.lists.addBlock(container, start, end, kind);
         if (kind !== 'definition' || container.inDefinition ||
-            this.config.enableDefinitionLists === false) {
+            !this.config.enableDefinitionLists) {
             return;
         }
         const previous = this.definitions.get(container);

@@ -26,6 +26,19 @@ describe('toggles in the settings tab', () => {
         return { ...result, rerender };
     }
 
+    it('has a toggle for each switch', () => {
+        const { containerEl, plugin } = openSettingTab();
+        const getSwitches = (): unknown[] =>
+            Object.values(plugin.settings).filter(value => typeof value === 'boolean');
+        expect(getSwitches()).not.toContain(false);
+
+        containerEl.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach(input => {
+            input.checked = false;
+            input.dispatchEvent(new Event('change'));
+        });
+        expect(getSwitches()).not.toContain(true);
+    });
+
     it.each(SYNTAX_TOGGLES)('renders open notes again after a change of %s', async (name, key) => {
         const { app, plugin, rerender, toggle } = openWithNote();
         const value = !plugin.settings[key];

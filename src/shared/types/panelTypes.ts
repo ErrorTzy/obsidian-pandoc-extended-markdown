@@ -1,4 +1,4 @@
-import type { SyntaxFeatureSettingKey } from './settingsTypes';
+import type { SettingSwitch } from './settingsTypes';
 
 export type PanelId = 'custom-labels' | 'example-lists' | 'definition-lists' | 'fenced-divs' | 'footnotes';
 
@@ -11,7 +11,7 @@ export interface PanelInfo {
     /** The class of that text, for themes. */
     className: string;
     /** The syntax which it lists. There is no panel while that is turned off. */
-    feature?: SyntaxFeatureSettingKey;
+    feature?: SettingSwitch;
 }
 
 /** All panels in their default order. */

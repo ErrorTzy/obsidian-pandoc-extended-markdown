@@ -4,6 +4,7 @@ import { NativeListSpacingProcessor } from '../../../src/reading-mode/pipeline/p
 import { FencedDivBlockProcessor } from '../../../src/reading-mode/pipeline/processors/fencedDivBlockProcessor';
 import { createReadingModeContext } from '../../../src/reading-mode/pipeline/registry';
 import { waitForFencedDivRun } from '../../../src/reading-mode/features/fenced-divs/processingCoordinator';
+import { createProcessorConfig } from '../../../src/shared/types/processorConfig';
 import {
     isInternalMarkdownFragment,
     renderMarkdownFragment
@@ -163,10 +164,6 @@ function createContext(element: HTMLElement, source: string) {
         getSectionInfo: () => ({ text: source, lineStart: 0, lineEnd: source.split('\n').length - 1 }),
         addChild: jest.fn()
     } as unknown as MarkdownPostProcessorContext;
-    return createReadingModeContext(element, postProcessor, {
-        strictLineBreaks: false,
-        enableListsWithoutPrecedingBlankline: false,
-        enableFencedDivs: true,
-        enableReadableFencedDivSyntax: true
-    }, {} as App);
+    return createReadingModeContext(element, postProcessor, createProcessorConfig(
+        {}, { enableListsWithoutPrecedingBlankline: false }), {} as App);
 }

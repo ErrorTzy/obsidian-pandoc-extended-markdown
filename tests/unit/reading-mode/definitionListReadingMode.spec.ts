@@ -2,7 +2,7 @@ import { MarkdownPostProcessorContext, MarkdownRenderer } from 'obsidian';
 
 import { processReadingMode } from '../../../src/reading-mode/processor';
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
-import { ProcessorConfig } from '../../../src/shared/types/processorConfig';
+import { ProcessorConfig, createProcessorConfig } from '../../../src/shared/types/processorConfig';
 import { normalizeExistingDefinitionLists } from '../../../src/reading-mode/features/definition-lists/normalizer';
 import { renderDefinitionBlockWithHost } from '../../../src/reading-mode/features/definition-lists/hostRenderer';
 import { findPandocDefinitionListBlocks } from '../../../src/shared/utils/definitionListParser';
@@ -55,14 +55,14 @@ describe('definition list reading mode rendering', () => {
 
     beforeEach(() => {
         pluginStateManager.resetDocumentCounters(docPath);
-        config = {
-            strictLineBreaks: false,
+        config = createProcessorConfig({}, {
             enableListsWithoutPrecedingBlankline: true,
             enableDefinitionLists: true,
             enableFencedDivs: false,
-            enableSuperSubscripts: false,
+            enableSuperscript: false,
+            enableSubscript: false,
             enableUnorderedListMarkerStyles: false
-        };
+        });
     });
 
     afterEach(() => {

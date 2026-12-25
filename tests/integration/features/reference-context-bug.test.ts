@@ -3,7 +3,7 @@
  */
 
 import { processReadingMode } from '../../../src/reading-mode/processor';
-import { ProcessorConfig } from '../../../src/shared/types/processorConfig';
+import { ProcessorConfig, createProcessorConfig } from '../../../src/shared/types/processorConfig';
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 
 describe('Reference context preservation', () => {
@@ -14,12 +14,12 @@ describe('Reference context preservation', () => {
     beforeEach(() => {
         pluginStateManager.resetDocumentCounters(docPath);
         
-        config = {
+        config = createProcessorConfig({}, {
             enableListsWithoutPrecedingBlankline: true,
-            strictLineBreaks: false,
-            enableSuperSubscripts: false,
+            enableSuperscript: false,
+            enableSubscript: false,
             enableCustomLabelLists: true
-        };
+        });
         
         context = {
             sourcePath: docPath,

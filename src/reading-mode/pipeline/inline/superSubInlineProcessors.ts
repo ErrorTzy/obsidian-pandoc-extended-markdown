@@ -49,8 +49,7 @@ export class SuperscriptInlineProcessor extends BaseSuperSubInlineProcessor {
     className = CSS_CLASSES.SUPERSCRIPT;
 
     isEnabled(context: ReadingModeContext): boolean {
-        return Boolean(context.config.enableSuperSubscripts) &&
-            context.config.enableSuperscript !== false;
+        return context.config.enableSuperscript;
     }
 }
 
@@ -62,8 +61,7 @@ export class SubscriptInlineProcessor extends BaseSuperSubInlineProcessor {
     className = CSS_CLASSES.SUBSCRIPT;
 
     isEnabled(context: ReadingModeContext): boolean {
-        return Boolean(context.config.enableSuperSubscripts) &&
-            context.config.enableSubscript !== false;
+        return context.config.enableSubscript;
     }
 }
 

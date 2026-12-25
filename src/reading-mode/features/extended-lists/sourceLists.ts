@@ -133,9 +133,9 @@ export class ListFinder {
             return true;
         }
         if (text.startsWith('#')) {
-            return enableHashAutoNumber !== false;
+            return enableHashAutoNumber;
         }
-        return (text.includes('@') ? enableExampleLists : enableFancyLists) !== false;
+        return text.includes('@') ? enableExampleLists : enableFancyLists;
     }
 
     /** Whether the text which Obsidian renders for some items of a list is not enough. */

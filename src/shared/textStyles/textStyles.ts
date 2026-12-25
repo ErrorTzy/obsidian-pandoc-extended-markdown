@@ -1,6 +1,6 @@
 /** The text styles which Pandoc creates from the attributes of a span. */
 import type { PandocTableAttributes } from '../tables/types';
-import type { PandocExtendedMarkdownSettings, SyntaxFeatureSettingKey } from '../types/settingsTypes';
+import type { PandocExtendedMarkdownSettings, SettingSwitch } from '../types/settingsTypes';
 
 import { CSS_CLASSES } from '../../core/constants';
 
@@ -9,7 +9,7 @@ import { isSyntaxFeatureEnabled } from '../types/settingsTypes';
 export type TextStyle = 'underline' | 'smallcaps';
 
 interface TextStyleDefinition {
-    setting: SyntaxFeatureSettingKey;
+    setting: SettingSwitch;
     /** The element which Pandoc's HTML writer uses. */
     tag: 'u' | 'span';
     cssClass: string;

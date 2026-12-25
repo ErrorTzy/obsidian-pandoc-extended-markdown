@@ -5,7 +5,7 @@
 
 import { processReadingMode } from '../../../src/reading-mode/processor';
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
-import { ProcessorConfig } from '../../../src/shared/types/processorConfig';
+import { ProcessorConfig, createProcessorConfig } from '../../../src/shared/types/processorConfig';
 
 describe('Custom label and example reference interaction bug', () => {
     const docPath = 'test.md';
@@ -15,17 +15,16 @@ describe('Custom label and example reference interaction bug', () => {
     beforeEach(() => {
         pluginStateManager.clearAllStates();
         
-        config = {
+        config = createProcessorConfig({}, {
             enableListsWithoutPrecedingBlankline: true,
-            strictLineBreaks: false,
-            enableSuperSubscripts: false,
-            enableCustomLabelLists: true,
+            enableSuperscript: false,
+            enableSubscript: false,
             enableExampleLists: true,
             enableFancyLists: true,
             enableHashAutoNumber: true,
             enableDefinitionLists: true,
             enableCustomLabelLists: true
-        };
+        });
         
         context = {
             sourcePath: docPath,

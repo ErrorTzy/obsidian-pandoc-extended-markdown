@@ -25,7 +25,7 @@ const previews = new NumberedPreviews<DocumentExamples>({
 /** Keep the examples of a preview up to date, now that Obsidian renders one of its sections. */
 export function processExampleSection(context: ReadingModeContext): void {
     const { containerEl } = context.postProcessorContext as ExtendedPostProcessorContext;
-    if (containerEl && context.sectionInfo && context.config.enableExampleLists !== false) {
+    if (containerEl && context.sectionInfo && context.config.enableExampleLists) {
         previews.process(context, containerEl);
     }
 }

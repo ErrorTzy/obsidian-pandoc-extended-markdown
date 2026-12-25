@@ -1,4 +1,4 @@
-import type { TableSettings } from '../../../src/shared/utils/tableOptions';
+import type { SettingSwitches } from '../../../src/shared/types/settingsTypes';
 
 import { createProcessorConfig } from '../../../src/shared/types/processorConfig';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../../../src/shared/types/settingsTypes';
@@ -39,7 +39,7 @@ describe('Syntax feature settings', () => {
         Object.entries(DEFAULT_SETTINGS).filter(([, value]) => value === true).map(([key]) => key)
     )('has the same effect on blocks in all views if %s is off', key => {
         const settings = normalizeSettings({ [key]: false });
-        const getSwitches = (source: TableSettings): unknown[] =>
+        const getSwitches = (source: SettingSwitches): unknown[] =>
             Object.entries(createTableOptions(source)).filter(([, value]) => typeof value === 'boolean');
 
         expect(getSwitches(createProcessorConfig({}, settings))).toEqual(getSwitches(settings));
@@ -156,7 +156,6 @@ describe('Syntax feature settings', () => {
             }
         );
 
-        expect(config.enableSuperSubscripts).toBe(true);
         expect(config.enableSuperscript).toBe(false);
         expect(config.enableSubscript).toBe(true);
     });

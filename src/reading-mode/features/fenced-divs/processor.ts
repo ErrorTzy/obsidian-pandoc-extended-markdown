@@ -68,7 +68,7 @@ export function scheduleFencedDivProcessing(
     sourceText?: string,
     options: FencedDivProcessingOptions = {}
 ): Promise<void> {
-    if (config.enableFencedDivs === false) {
+    if (!config.enableFencedDivs) {
         return Promise.resolve();
     }
 
@@ -123,7 +123,7 @@ function scheduleFencedDivLabelHydration(
     docPath: string,
     config: ProcessorConfig
 ): void {
-    if (config.enableFencedDivExtras === false) {
+    if (!config.enableFencedDivExtras) {
         return;
     }
 
@@ -142,7 +142,7 @@ export function processFencedDivs(
     sourceText?: string,
     capturedListClosingSignatures?: CapturedListClosingSignatures
 ): void {
-    if (config.enableFencedDivs === false) {
+    if (!config.enableFencedDivs) {
         return;
     }
 
@@ -263,7 +263,7 @@ export function processFencedDivs(
         canOpenAtCurrentLine = nextOpeningEligibility(sourceOpeningState, lineText);
     }
 
-    if (config.enableFencedDivExtras !== false) {
+    if (config.enableFencedDivExtras) {
         hydrateRenderedFencedDivLabels(element, labels);
     }
 
@@ -624,7 +624,7 @@ function prepareFencedDivOpening(
     typeCounters: FencedDivTypeCounters,
     config: ProcessorConfig
 ): PreparedFencedDiv {
-    const renderExtendedTitle = config.enableFencedDivExtras !== false;
+    const renderExtendedTitle = config.enableFencedDivExtras;
     const title = getFencedDivTitle(opening);
     const metadata = createFencedDivReferenceMetadata(
         renderExtendedTitle ? title : '',

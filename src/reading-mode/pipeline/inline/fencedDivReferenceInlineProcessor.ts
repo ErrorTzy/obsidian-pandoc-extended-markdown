@@ -15,8 +15,8 @@ export class FencedDivReferenceInlineProcessor implements InlineTextProcessor {
     private readonly parts = new WeakMap<InlineTextPiece['run'], OrderedRanges<CitationPart>>();
 
     isEnabled(context: ReadingModeContext): boolean {
-        return context.config.enableFencedDivs !== false &&
-            context.config.enableFencedDivExtras !== false;
+        return context.config.enableFencedDivs &&
+            context.config.enableFencedDivExtras;
     }
 
     findMatches(text: string, { run, start }: InlineTextPiece, context: ReadingModeContext): InlineTextMatch[] {

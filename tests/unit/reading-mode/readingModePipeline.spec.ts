@@ -13,7 +13,7 @@ import {
 } from '../../../src/reading-mode/pipeline/types';
 import { ExtendedListBlockProcessor } from '../../../src/reading-mode/pipeline/processors/extendedListBlockProcessor';
 import { processReadingMode } from '../../../src/reading-mode/processor';
-import { ProcessorConfig } from '../../../src/shared/types/processorConfig';
+import { ProcessorConfig, createProcessorConfig } from '../../../src/shared/types/processorConfig';
 
 describe('reading mode pipeline', () => {
     const docPath = 'reading-mode-pipeline.md';
@@ -30,15 +30,13 @@ describe('reading mode pipeline', () => {
         }))
     } as unknown as MarkdownPostProcessorContext);
 
-    const createConfig = (overrides: Partial<ProcessorConfig> = {}): ProcessorConfig => ({
-        strictLineBreaks: false,
+    const createConfig = (overrides: Partial<ProcessorConfig> = {}): ProcessorConfig => createProcessorConfig({}, {
         enableListsWithoutPrecedingBlankline: true,
         enableHashAutoNumber: true,
         enableFancyLists: true,
         enableExampleLists: true,
         enableDefinitionLists: true,
         enableFencedDivs: true,
-        enableSuperSubscripts: true,
         enableSuperscript: true,
         enableSubscript: true,
         enableCustomLabelLists: false,

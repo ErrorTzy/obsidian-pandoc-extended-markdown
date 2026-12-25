@@ -33,7 +33,7 @@ export function getAllowedFencedDivOpening(
         lineText,
         sourceOpeningState,
         consumeSourceOpening,
-        allowNonStrictNestedOpening && config.enableReadableFencedDivSyntax !== false
+        allowNonStrictNestedOpening && config.enableReadableFencedDivSyntax
     )
         ? opening
         : null;
@@ -69,7 +69,7 @@ const findSourceOpenings = createDocumentCache((
             ? syntacticOpening
             : null;
         const stackOpening = allowedOpening ||
-            (config.enableReadableFencedDivSyntax !== false && stackDepth > 0 ? syntacticOpening : null);
+            (config.enableReadableFencedDivSyntax && stackDepth > 0 ? syntacticOpening : null);
 
         if (syntacticOpening) {
             openings.push({

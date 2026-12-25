@@ -11,7 +11,7 @@ import {
     isFencedDivExtrasEnabled,
     isSyntaxFeatureEnabled,
     StoredPandocExtendedMarkdownSettings,
-    SyntaxFeatureSettingKey
+    SettingSwitch
 } from '../shared/types/settingsTypes';
 import type { PanelId } from '../shared/types/panelTypes';
 import type { PandocExtendedMarkdownPlugin } from './main';
@@ -42,12 +42,6 @@ interface SettingText {
     readonly NAME: string;
     readonly DESCRIPTION: string;
 }
-
-type ToggleKey = SyntaxFeatureSettingKey |
-    'enableListsWithoutPrecedingBlankline' |
-    'enableReadableFencedDivSyntax' |
-    'autoRenumberLists' |
-    'enableListPanel';
 
 export class PandocExtendedMarkdownSettingTab extends PluginSettingTab {
     private panelOrderList: OrderList<PanelId> | null = null;
@@ -135,14 +129,14 @@ export class PandocExtendedMarkdownSettingTab extends PluginSettingTab {
     private addToggle(
         containerEl: HTMLElement,
         { NAME, DESCRIPTION }: SettingText,
-        key: ToggleKey,
+        key: SettingSwitch,
         refresh = () => this.refreshSyntax()
     ): void {
         new Setting(containerEl)
             .setName(NAME)
             .setDesc(DESCRIPTION)
             .addToggle(toggle => toggle
-                .setValue(this.plugin.settings[key] ?? false)
+                .setValue(this.plugin.settings[key])
                 .onChange(async (value) => {
                     this.plugin.settings[key] = value;
                     await this.plugin.saveSettings();

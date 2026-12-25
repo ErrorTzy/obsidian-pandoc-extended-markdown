@@ -4,6 +4,7 @@ import { NativeListSpacingProcessor } from '../../../src/reading-mode/pipeline/p
 import { ReadingModeContext } from '../../../src/reading-mode/pipeline/types';
 import { RenderedNumbering } from '../../../src/reading-mode/features/example-lists/exampleNumbering';
 import { replaceInterruptedListParagraph } from '../../../src/reading-mode/features/native-lists/interruptedParagraphRenderer';
+import { createProcessorConfig } from '../../../src/shared/types/processorConfig';
 import {
     findFootnoteListRelocations,
     relocateFootnoteListItems
@@ -1248,11 +1249,7 @@ function createContext(section: HTMLElement, sourceText: string = source): Readi
         section,
         sectionInfo: postProcessorContext.getSectionInfo(section),
         sourcePath: 'native-list-spacing.md',
-        config: {
-            strictLineBreaks: false,
-            enableListsWithoutPrecedingBlankline: false,
-            enableReadableFencedDivSyntax: true
-        },
+        config: createProcessorConfig({}, { enableListsWithoutPrecedingBlankline: false }),
         counters: {
             exampleCounter: 0,
             exampleMap: new Map(),

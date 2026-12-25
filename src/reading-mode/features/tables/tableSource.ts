@@ -30,9 +30,9 @@ export interface TableSource {
 export function hasBlockSyntax(config: ProcessorConfig): boolean {
     const { pipeTables, simpleTables, multilineTables, gridTables } = createTableOptions(config);
     return Boolean(pipeTables || simpleTables || multilineTables || gridTables) ||
-        config.enableFencedDivs !== false || config.enableDefinitionLists !== false ||
-        config.enableHashAutoNumber !== false || config.enableFancyLists !== false ||
-        config.enableExampleLists !== false;
+        config.enableFencedDivs || config.enableDefinitionLists ||
+        config.enableHashAutoNumber || config.enableFancyLists ||
+        config.enableExampleLists;
 }
 
 /** Parse a source text, which the sections of a document share. */

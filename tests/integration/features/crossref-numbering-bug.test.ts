@@ -9,7 +9,7 @@ import { ReadingModeParser } from '../../../src/reading-mode/features/extended-l
 import { ReadingModeRenderer, RenderContext } from '../../../src/reading-mode/features/extended-lists/lineRenderer';
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { processReadingMode } from '../../../src/reading-mode/processor';
-import { ProcessorConfig } from '../../../src/shared/types/processorConfig';
+import { createProcessorConfig } from '../../../src/shared/types/processorConfig';
 import { DocumentLabels } from '../../../src/shared/utils/documentLabels';
 
 describe('Cross-reference numbering bug', () => {
@@ -29,12 +29,12 @@ describe('Cross-reference numbering bug', () => {
         const setupElement = document.createElement('div');
         setupElement.innerHTML = '<p>(@a) Example list</p>';
         
-        const config: ProcessorConfig = {
+        const config = createProcessorConfig({}, {
             enableListsWithoutPrecedingBlankline: true,
-            strictLineBreaks: false,
-            enableSuperSubscripts: false,
+            enableSuperscript: false,
+            enableSubscript: false,
             enableCustomLabelLists: false
-        };
+        });
         
         const context = {
             sourcePath: docPath,
@@ -104,7 +104,7 @@ describe('Cross-reference numbering bug', () => {
         
         // In a list item (not a paragraph), (@) should not be parsed as an example list
         const listItemLine = '(@) text in list item';
-        const parsed = parser.parseLine(listItemLine, { isInParagraph: false });
+        const parsed = parser.parseLine(listItemLine, { isInParagraph: false }, createProcessorConfig({}, {}));
         
         // Should not be parsed as an example list
         expect(parsed.type).not.toBe('example');
@@ -118,12 +118,12 @@ describe('Cross-reference numbering bug', () => {
             <p>{::P(#a)} Custom Label List</p>
         `;
         
-        const config: ProcessorConfig = {
+        const config = createProcessorConfig({}, {
             enableListsWithoutPrecedingBlankline: true,
-            strictLineBreaks: false,
-            enableSuperSubscripts: false,
+            enableSuperscript: false,
+            enableSubscript: false,
             enableCustomLabelLists: true  // Enable custom labels
-        };
+        });
         
         const context = {
             sourcePath: docPath,

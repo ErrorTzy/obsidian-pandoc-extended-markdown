@@ -16,7 +16,7 @@ export class FencedDivBlockProcessor implements BlockDomProcessor {
     priority = 60;
 
     isEnabled(context: ReadingModeContext): boolean {
-        return context.config.enableFencedDivs !== false;
+        return context.config.enableFencedDivs;
     }
 
     process(context: ReadingModeContext): void {

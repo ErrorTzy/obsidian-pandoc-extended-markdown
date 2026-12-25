@@ -11,7 +11,7 @@ export class ExampleReferenceInlineProcessor implements InlineTextProcessor {
     private readonly references = new WeakMap<InlineTextPiece['run'], ExampleReference[]>();
 
     isEnabled(context: ReadingModeContext): boolean {
-        return context.config.enableExampleLists !== false;
+        return context.config.enableExampleLists;
     }
 
     findMatches(text: string, { run, start }: InlineTextPiece, context: ReadingModeContext): InlineTextMatch[] {

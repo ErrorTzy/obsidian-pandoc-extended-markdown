@@ -4,7 +4,7 @@
  */
 
 import { processReadingMode } from '../../../src/reading-mode/processor';
-import { ProcessorConfig } from '../../../src/shared/types/processorConfig';
+import { ProcessorConfig, createProcessorConfig } from '../../../src/shared/types/processorConfig';
 import { DocumentLabels } from '../../../src/shared/utils/documentLabels';
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 
@@ -16,12 +16,12 @@ describe('Inline custom label reference breaks example reference', () => {
     beforeEach(() => {
         pluginStateManager.resetDocumentCounters(docPath);
         
-        config = {
+        config = createProcessorConfig({}, {
             enableListsWithoutPrecedingBlankline: true,
-            strictLineBreaks: false,
-            enableSuperSubscripts: false,
+            enableSuperscript: false,
+            enableSubscript: false,
             enableCustomLabelLists: true
-        };
+        });
         
         context = {
             sourcePath: docPath,

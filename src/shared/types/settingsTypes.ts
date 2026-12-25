@@ -58,47 +58,10 @@ export interface ModeChangeEvent {
 }
 
 /**
- * Settings interface for the Pandoc Extended Markdown plugin.
+ * All switches with their defaults. The other types and functions follow from this table, so that a
+ * new switch only needs its text in `SETTINGS_UI` and a toggle in the settings tab.
  */
-export interface PandocExtendedMarkdownSettings {
-    enableListsWithoutPrecedingBlankline: boolean;
-    enableReadableFencedDivSyntax: boolean;
-    autoRenumberLists: boolean;
-    enableHashAutoNumber?: boolean;
-    enableFancyLists?: boolean;
-    enableExampleLists?: boolean;
-    enableDefinitionLists?: boolean;
-    enableFencedDivs?: boolean;
-    enableFencedDivExtras?: boolean;
-    enableSuperscript?: boolean;
-    enableSubscript?: boolean;
-    enableUnderline?: boolean;
-    enableSmallCaps?: boolean;
-    enableSmartDashes?: boolean;
-    enablePipeTables?: boolean;
-    enableSimpleTables?: boolean;
-    enableMultilineTables?: boolean;
-    enableGridTables?: boolean;
-    enableTableCaptions?: boolean;
-    enableTableAttributes?: boolean;
-    enableCustomLabelLists?: boolean;
-    enableUnorderedListMarkerCycling?: boolean;
-    enableUnorderedListMarkerStyles?: boolean;
-    unorderedListMarkerOrder: UnorderedListMarker[];
-    enableOrderedListMarkerCycling?: boolean;
-    orderedListMarkerOrder: OrderedListMarkerStyle[];
-    enableListPanel: boolean;
-    panelOrder: PanelId[];
-    pandocExport?: PandocExportSettings;
-}
-
-/** Persisted settings accepted while migrating from the former inverted flag. */
-export type StoredPandocExtendedMarkdownSettings =
-    Partial<PandocExtendedMarkdownSettings> & {
-        enforcePandocListSpacing?: boolean;
-    };
-
-export const DEFAULT_SETTINGS: PandocExtendedMarkdownSettings = {
+const SWITCH_DEFAULTS = {
     enableListsWithoutPrecedingBlankline: true,
     enableReadableFencedDivSyntax: true,
     autoRenumberLists: true,
@@ -122,53 +85,52 @@ export const DEFAULT_SETTINGS: PandocExtendedMarkdownSettings = {
     enableCustomLabelLists: true,
     enableUnorderedListMarkerCycling: true,
     enableUnorderedListMarkerStyles: true,
-    unorderedListMarkerOrder: [...DEFAULT_UNORDERED_LIST_MARKER_ORDER],
     enableOrderedListMarkerCycling: true,
+    enableListPanel: true
+};
+
+export type SettingSwitch = keyof typeof SWITCH_DEFAULTS;
+export type SettingSwitches = Record<SettingSwitch, boolean>;
+
+export interface PandocExtendedMarkdownSettings extends SettingSwitches {
+    unorderedListMarkerOrder: UnorderedListMarker[];
+    orderedListMarkerOrder: OrderedListMarkerStyle[];
+    panelOrder: PanelId[];
+    pandocExport?: PandocExportSettings;
+}
+
+/** Persisted settings accepted while migrating from the former inverted flag. */
+export type StoredPandocExtendedMarkdownSettings =
+    Partial<PandocExtendedMarkdownSettings> & {
+        enforcePandocListSpacing?: boolean;
+    };
+
+export const DEFAULT_SETTINGS: PandocExtendedMarkdownSettings = {
+    ...SWITCH_DEFAULTS,
+    unorderedListMarkerOrder: [...DEFAULT_UNORDERED_LIST_MARKER_ORDER],
     orderedListMarkerOrder: [...DEFAULT_ORDERED_LIST_MARKER_ORDER],
-    enableListPanel: true,
     panelOrder: normalizePanelOrder(),
     pandocExport: normalizePandocExportSettings()
 };
 
-export type SyntaxFeatureSettingKey =
-    | 'enableHashAutoNumber'
-    | 'enableFancyLists'
-    | 'enableExampleLists'
-    | 'enableDefinitionLists'
-    | 'enableFencedDivs'
-    | 'enableFencedDivExtras'
-    | 'enableSuperscript'
-    | 'enableSubscript'
-    | 'enableUnderline'
-    | 'enableSmallCaps'
-    | 'enableSmartDashes'
-    | 'enablePipeTables'
-    | 'enableSimpleTables'
-    | 'enableMultilineTables'
-    | 'enableGridTables'
-    | 'enableTableCaptions'
-    | 'enableTableAttributes'
-    | 'enableCustomLabelLists'
-    | 'enableUnorderedListMarkerCycling'
-    | 'enableUnorderedListMarkerStyles'
-    | 'enableOrderedListMarkerCycling';
-
-export function isSyntaxFeatureEnabled(
-    settings: Partial<PandocExtendedMarkdownSettings>,
-    key: SyntaxFeatureSettingKey
-): boolean {
-    return settings[key] ?? DEFAULT_SETTINGS[key] ?? false;
+export function isSyntaxFeatureEnabled(settings: Partial<SettingSwitches>, key: SettingSwitch): boolean {
+    return settings[key] ?? SWITCH_DEFAULTS[key];
 }
 
-export function isCustomLabelListsEnabled(
-    settings: Partial<PandocExtendedMarkdownSettings>
-): boolean {
+/** Get all switches, also those which the settings lack. */
+export function readSwitches(settings: Partial<SettingSwitches>): SettingSwitches {
+    const switches: SettingSwitches = { ...SWITCH_DEFAULTS };
+    (Object.keys(switches) as SettingSwitch[]).forEach(key => {
+        switches[key] = isSyntaxFeatureEnabled(settings, key);
+    });
+    return switches;
+}
+
+export function isCustomLabelListsEnabled(settings: Partial<SettingSwitches>): boolean {
     return isSyntaxFeatureEnabled(settings, 'enableCustomLabelLists');
 }
 
-export function isFencedDivExtrasEnabled(
-    settings: Partial<PandocExtendedMarkdownSettings>
-): boolean {
+export function isFencedDivExtrasEnabled(settings: Partial<SettingSwitches>): boolean {
     return isSyntaxFeatureEnabled(settings, 'enableFencedDivs') &&
         isSyntaxFeatureEnabled(settings, 'enableFencedDivExtras');
 }
@@ -179,47 +141,21 @@ export function getEnabledPanels(settings: PandocExtendedMarkdownSettings): Pane
         .filter(({ feature }) => !feature || isSyntaxFeatureEnabled(settings, feature));
 }
 
+/** Complete saved settings, and leave out those which are not known. */
 export function normalizeSettings(
-    settings?: StoredPandocExtendedMarkdownSettings
+    settings: StoredPandocExtendedMarkdownSettings = {}
 ): PandocExtendedMarkdownSettings {
-    const sourceSettings = settings ?? {};
-    const normalized: PandocExtendedMarkdownSettings = {
-        enableListsWithoutPrecedingBlankline:
-            sourceSettings.enableListsWithoutPrecedingBlankline ??
-            invertLegacyListSpacingSetting(sourceSettings.enforcePandocListSpacing) ??
-            DEFAULT_SETTINGS.enableListsWithoutPrecedingBlankline,
-        enableReadableFencedDivSyntax: sourceSettings.enableReadableFencedDivSyntax ??
-            DEFAULT_SETTINGS.enableReadableFencedDivSyntax,
-        autoRenumberLists: sourceSettings.autoRenumberLists ?? DEFAULT_SETTINGS.autoRenumberLists,
-        enableHashAutoNumber: isSyntaxFeatureEnabled(sourceSettings, 'enableHashAutoNumber'),
-        enableFancyLists: isSyntaxFeatureEnabled(sourceSettings, 'enableFancyLists'),
-        enableExampleLists: isSyntaxFeatureEnabled(sourceSettings, 'enableExampleLists'),
-        enableDefinitionLists: isSyntaxFeatureEnabled(sourceSettings, 'enableDefinitionLists'),
-        enableFencedDivs: isSyntaxFeatureEnabled(sourceSettings, 'enableFencedDivs'),
-        enableFencedDivExtras: isSyntaxFeatureEnabled(sourceSettings, 'enableFencedDivExtras'),
-        enableSuperscript: isSyntaxFeatureEnabled(sourceSettings, 'enableSuperscript'),
-        enableSubscript: isSyntaxFeatureEnabled(sourceSettings, 'enableSubscript'),
-        enableUnderline: isSyntaxFeatureEnabled(sourceSettings, 'enableUnderline'),
-        enableSmallCaps: isSyntaxFeatureEnabled(sourceSettings, 'enableSmallCaps'),
-        enableSmartDashes: isSyntaxFeatureEnabled(sourceSettings, 'enableSmartDashes'),
-        enablePipeTables: isSyntaxFeatureEnabled(sourceSettings, 'enablePipeTables'),
-        enableSimpleTables: isSyntaxFeatureEnabled(sourceSettings, 'enableSimpleTables'),
-        enableMultilineTables: isSyntaxFeatureEnabled(sourceSettings, 'enableMultilineTables'),
-        enableGridTables: isSyntaxFeatureEnabled(sourceSettings, 'enableGridTables'),
-        enableTableCaptions: isSyntaxFeatureEnabled(sourceSettings, 'enableTableCaptions'),
-        enableTableAttributes: isSyntaxFeatureEnabled(sourceSettings, 'enableTableAttributes'),
-        enableCustomLabelLists: isSyntaxFeatureEnabled(sourceSettings, 'enableCustomLabelLists'),
-        enableUnorderedListMarkerCycling: isSyntaxFeatureEnabled(sourceSettings, 'enableUnorderedListMarkerCycling'),
-        enableUnorderedListMarkerStyles: isSyntaxFeatureEnabled(sourceSettings, 'enableUnorderedListMarkerStyles'),
-        unorderedListMarkerOrder: normalizeUnorderedListMarkerOrder(sourceSettings.unorderedListMarkerOrder),
-        enableOrderedListMarkerCycling: isSyntaxFeatureEnabled(sourceSettings, 'enableOrderedListMarkerCycling'),
-        orderedListMarkerOrder: normalizeOrderedListMarkerOrder(sourceSettings.orderedListMarkerOrder),
-        enableListPanel: sourceSettings.enableListPanel ?? DEFAULT_SETTINGS.enableListPanel,
-        panelOrder: normalizePanelOrder(sourceSettings.panelOrder),
-        pandocExport: normalizePandocExportSettings(sourceSettings.pandocExport)
+    return {
+        ...readSwitches({
+            ...settings,
+            enableListsWithoutPrecedingBlankline: settings.enableListsWithoutPrecedingBlankline ??
+                invertLegacyListSpacingSetting(settings.enforcePandocListSpacing)
+        }),
+        unorderedListMarkerOrder: normalizeUnorderedListMarkerOrder(settings.unorderedListMarkerOrder),
+        orderedListMarkerOrder: normalizeOrderedListMarkerOrder(settings.orderedListMarkerOrder),
+        panelOrder: normalizePanelOrder(settings.panelOrder),
+        pandocExport: normalizePandocExportSettings(settings.pandocExport)
     };
-
-    return normalized;
 }
 
 function invertLegacyListSpacingSetting(value: boolean | undefined): boolean | undefined {

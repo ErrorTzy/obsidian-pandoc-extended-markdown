@@ -8,7 +8,7 @@ export class CustomLabelListProcessor implements BlockDomProcessor {
     priority = 130;
 
     isEnabled(context: ReadingModeContext): boolean {
-        return Boolean(context.config.enableCustomLabelLists);
+        return context.config.enableCustomLabelLists;
     }
 
     process({ element, labels }: ReadingModeContext): void {

@@ -4,7 +4,7 @@
  */
 
 import { processReadingMode } from '../../../src/reading-mode/processor';
-import { ProcessorConfig } from '../../../src/shared/types/processorConfig';
+import { ProcessorConfig, createProcessorConfig } from '../../../src/shared/types/processorConfig';
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 
 describe('Cross-references in extended lists bug', () => {
@@ -15,17 +15,16 @@ describe('Cross-references in extended lists bug', () => {
     beforeEach(() => {
         pluginStateManager.resetDocumentCounters(docPath);
         
-        config = {
+        config = createProcessorConfig({}, {
             enableListsWithoutPrecedingBlankline: true,
-            strictLineBreaks: false,
-            enableSuperSubscripts: false,
-            enableCustomLabelLists: true,
+            enableSuperscript: false,
+            enableSubscript: false,
             enableExampleLists: true,
             enableFancyLists: true,
             enableHashAutoNumber: true,
             enableDefinitionLists: true,
             enableCustomLabelLists: true
-        };
+        });
         
         context = {
             sourcePath: docPath,

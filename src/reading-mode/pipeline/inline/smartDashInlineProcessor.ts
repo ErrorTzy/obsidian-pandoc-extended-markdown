@@ -8,7 +8,7 @@ export class SmartDashInlineProcessor implements InlineTextProcessor {
     priority = 335;
 
     isEnabled(context: ReadingModeContext): boolean {
-        return context.config.enableSmartDashes !== false;
+        return context.config.enableSmartDashes;
     }
 
     findMatches(text: string): InlineTextMatch[] {

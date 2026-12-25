@@ -84,7 +84,7 @@ export class ExtendedListBlockProcessor implements BlockDomProcessor {
             return;
         }
 
-        if (context.config.enableDefinitionLists !== false &&
+        if (context.config.enableDefinitionLists &&
             elem.nodeName === 'P' &&
             this.processDefinitionListParagraph(elem, context)) {
             return;
@@ -267,14 +267,14 @@ function shouldSkipElement(element: Element, sourcePath: string): boolean {
     );
 }
 
-function containsPandocSyntax(text: string, config?: ProcessorConfig): boolean {
-    const hasBasicSyntax = (config?.enableHashAutoNumber !== false && !!ListPatterns.isHashList(text)) ||
-        (config?.enableFancyLists !== false && !!ListPatterns.isFancyList(text)) ||
-        (config?.enableExampleLists !== false && !!ListPatterns.isExampleList(text)) ||
-        (config?.enableDefinitionLists !== false && !!ListPatterns.isDefinitionMarker(text)) ||
-        (config?.enableExampleLists !== false && text.includes('(@'));
+function containsPandocSyntax(text: string, config: ProcessorConfig): boolean {
+    const hasBasicSyntax = (config.enableHashAutoNumber && !!ListPatterns.isHashList(text)) ||
+        (config.enableFancyLists && !!ListPatterns.isFancyList(text)) ||
+        (config.enableExampleLists && !!ListPatterns.isExampleList(text)) ||
+        (config.enableDefinitionLists && !!ListPatterns.isDefinitionMarker(text)) ||
+        (config.enableExampleLists && text.includes('(@'));
 
-    const hasCustomLabelSyntax = config?.enableCustomLabelLists &&
+    const hasCustomLabelSyntax = config.enableCustomLabelLists &&
         (ListPatterns.isCustomLabelList(text) ||
             ListPatterns.findCustomLabelReferences(text).length > 0);
 
