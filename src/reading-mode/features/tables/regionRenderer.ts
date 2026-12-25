@@ -7,6 +7,7 @@ import type { ReadingTableRenderer } from './readingTableRenderer';
 import type { TableRegion } from './tableRegions';
 import type { TableSource } from './tableSource';
 
+import { getUsedLinkDefinitions } from '../../../shared/tables/documentTables';
 import { replaceSectionContent } from '../../utils/sectionContent';
 import { readSourceDivs } from '../fenced-divs/sourceDivs';
 import { createDocumentRenderer } from './documentRenderer';
@@ -133,15 +134,16 @@ function getRegionKey(
     const { config } = host.context;
     const { contained } = readSourceDivs(source.text, config);
     const lines = source.lines.slice(lineStart, lineEnd + 1);
+    const { linkDefinitions } = source.document;
     return JSON.stringify([
         lines,
         // The number of a div depends on those before it.
         contained.size === 0 ? [] : lines.flatMap((_, index) =>
             contained.get(lineStart + index)?.reference.blockTitleText ?? []),
         // As does that of a list with other items before it.
-        blocks.map(({ content, startLine, endLine }) =>
-            [startLine - lineStart, endLine - lineStart, 'list' in content ? content.list.start : 0]),
-        source.document.linkDefinitions,
+        blocks.map(({ content, ...block }) =>
+            [block.lineStart - lineStart, block.lineEnd - lineStart, 'list' in content ? content.list.start : 0]),
+        getUsedLinkDefinitions(linkDefinitions, lines.join('\n')),
         config
     ]);
 }
@@ -161,6 +163,6 @@ function isPresent({ context, element }: PreviewSection, node: HTMLElement): boo
 function getRegionListItems({ sections, blocks }: PreviewRegion): SourceListItem[] {
     return sections
         .flatMap(section => getSourceListItems(section.originalNodes, section.lineStart))
-        .filter(({ line }) => !blocks.some(({ startLine, endLine }) =>
-            line > startLine && line <= endLine));
+        .filter(({ line }) => !blocks.some(({ lineStart, lineEnd }) =>
+            line > lineStart && line <= lineEnd));
 }

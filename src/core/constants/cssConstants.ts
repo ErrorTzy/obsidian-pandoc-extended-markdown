@@ -6,7 +6,6 @@ export const CSS_CLASSES = {
 
     // Definition List Classes
     DEFINITION_LIST: 'pem-definition-list',
-    DEFINITION_LIST_LAST: 'pem-definition-list-last',
     DEFINITION_TERM: 'pem-definition-term',
     DEFINITION_DESC: 'pem-list-definition-desc',
     DEFINITION_DESC_ITEM: 'pem-definition-desc-item',

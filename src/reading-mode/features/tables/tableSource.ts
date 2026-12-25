@@ -40,8 +40,7 @@ export const getTableSource = createDocumentCache((text: string, config: Process
     createTableSource({ text, firstLine: 0, inList: false }, config, 'sections'));
 
 /**
- * Parse the source of a note without sections. What Obsidian makes of its definitions does not
- * tell which text belongs to them, so that they are rendered in its place like tables.
+ * Parse the source of a note without sections, where only the source tells which text is a list.
  */
 export function getStaticSource(text: string, config: ProcessorConfig): TableSource {
     return createTableSource({ text, firstLine: 0, inList: false }, config, 'static');
@@ -76,19 +75,12 @@ function createTableSource(
     const tables = document.tables
         .filter(({ inDefinition, note }) => !inDefinition && !note)
         .map((table): SourceBlock => ({
-            startLine: table.startLine,
-            endLine: table.endLine,
+            lineStart: table.startLine,
+            lineEnd: table.endLine,
             offset: table.contained.offsets[0],
             content: { table }
         }));
-    const { blocks, notes } = findSourceBlocks(part, options, config, {
-        kind,
-        includesDivs: kind === 'part',
-        // Obsidian splits a definition with a table into sections which its processor cannot tell.
-        includesDefinitions: (startLine, endLine) => kind !== 'sections' ||
-            document.tables.some(table =>
-                table.inDefinition && table.startLine >= startLine && table.endLine <= endLine)
-    }, {
+    const { blocks, notes } = findSourceBlocks(part, options, config, kind, {
         inList,
         firstExample: readDocumentExamples(documentText, config).getFirstBefore(lines, firstLine)
     });

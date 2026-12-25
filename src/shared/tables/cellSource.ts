@@ -2,16 +2,15 @@
  * Rewrites table content so that a CommonMark-based renderer produces the blocks
  * and line breaks which Pandoc's reader would.
  */
-import type { PandocDefinitionListItem } from '../utils/definitionListParser';
+import type { DefinitionItem } from '../utils/documentDefinitions';
 import type { PandocBlockContainer, PandocBlockKind, PandocBlockOptions, PandocBlockVisitor } from './blockWalker';
 import type { PandocTable } from './types';
 
-import { findPandocDefinitionListBlocks } from '../utils/definitionListParser';
+import { DefinitionListFinder } from '../utils/documentDefinitions';
 import { readHashMarkers } from '../utils/hashListMarkers';
 import { walkPandocBlocks } from './blockWalker';
 import { createFragmentLines } from './documentTables';
 import { getWikilinkEnd, readInlineChunk } from './inlineChunks';
-import { skipBlankLines } from './sourceLines';
 
 const HARD_BREAK = '<br>';
 
@@ -28,7 +27,7 @@ export type NestedBlock =
     | { kind: 'table'; table: PandocTable }
     /** The lines between the fences of a div. */
     | { kind: 'div'; body: string }
-    | { kind: 'definitions'; items: readonly PandocDefinitionListItem[] };
+    | { kind: 'definitions'; items: readonly DefinitionItem[] };
 
 interface LocatedBlock {
     container: PandocBlockContainer;
@@ -173,8 +172,7 @@ class NestedBlockFinder implements PandocBlockVisitor {
     private readonly found: LocatedBlock[] = [];
     /** Where the outermost open div of each container starts. */
     private readonly openDivs = new Map<PandocBlockContainer, number>();
-    /** The last definitions of each container, which others may follow. */
-    private readonly definitions = new Map<PandocBlockContainer, { start: number; end: number }>();
+    private readonly definitions = new DefinitionListFinder();
 
     constructor(
         private readonly options: PandocBlockOptions,
@@ -197,28 +195,31 @@ class NestedBlockFinder implements PandocBlockVisitor {
         }
     };
 
+    readonly onListItem = (
+        container: PandocBlockContainer,
+        start: number,
+        _end: number,
+        content: PandocBlockContainer
+    ): void => this.definitions.addItem(container, start, content);
+
     readonly onBlock = (
         container: PandocBlockContainer,
         start: number,
         end: number,
         kind: PandocBlockKind
-    ): void => {
-        if (kind !== 'definition' || !this.options.definitionLists) {
-            return;
-        }
-        const previous = this.definitions.get(container);
-        if (previous && skipBlankLines(container.texts, previous.end + 1) === start) {
-            previous.end = end;
-            return;
-        }
-        this.addDefinitions(container);
-        this.definitions.set(container, { start, end });
-    };
+    ): void => this.definitions.addBlock(container, start, end, kind);
 
     /** Get the blocks which are not in another one, as that one shows all of its lines. */
     finish(): LocatedBlock[] {
         this.openDivs.forEach((_, container) => this.addDiv(container));
-        this.definitions.forEach((_, container) => this.addDefinitions(container));
+        if (this.options.definitionLists) {
+            this.definitions.lists.forEach(({ container, items }) => this.found.push({
+                container,
+                start: items[0].start,
+                end: items[items.length - 1].end,
+                block: { kind: 'definitions', items }
+            }));
+        }
         const located = this.found.map(found => {
             const { lines } = found.container;
             const { line: firstLine, offset } = lines[found.start];
@@ -245,25 +246,5 @@ class NestedBlockFinder implements PandocBlockVisitor {
             end: closing ?? bodyEnd - 1,
             block: { kind: 'div', body: container.texts.slice(start + 1, bodyEnd).join('\n') }
         });
-    }
-
-    private addDefinitions(container: PandocBlockContainer): void {
-        const range = this.definitions.get(container);
-        if (!range) {
-            return;
-        }
-        this.definitions.delete(container);
-        const { start, end } = range;
-        findPandocDefinitionListBlocks(container.texts.slice(start, end + 1).join('\n'), {
-            enableListsWithoutPrecedingBlankline: this.options.listsInterruptParagraphs ?? false
-        })
-            .filter(({ termContainerDepth, nativeListParentIndex }) =>
-                termContainerDepth === 0 && nativeListParentIndex === undefined)
-            .forEach(({ startLine, endLine, items }) => this.found.push({
-                container,
-                start: start + startLine,
-                end: Math.min(start + endLine, end),
-                block: { kind: 'definitions', items }
-            }));
     }
 }

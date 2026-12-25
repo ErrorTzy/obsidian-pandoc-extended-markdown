@@ -1,12 +1,10 @@
-import type { PandocDefinitionDescription, PandocDefinitionListItem } from '../utils/definitionListParser';
-
 import { CSS_CLASSES } from '../../core/constants';
 
 /** Create a definition list, whose terms and definitions others fill. */
-export function createDefinitionListElement(
-    items: readonly PandocDefinitionListItem[],
-    fillTerm: (element: HTMLElement, term: string) => void,
-    fillDefinition: (element: HTMLElement, definition: PandocDefinitionDescription) => void
+export function createDefinitionListElement<Term, Definition>(
+    items: readonly { term: Term; definitions: readonly Definition[] }[],
+    fillTerm: (element: HTMLElement, term: Term) => void,
+    fillDefinition: (element: HTMLElement, definition: Definition) => void
 ): HTMLElement {
     const list = document.createElement('dl');
     list.className = CSS_CLASSES.DEFINITION_LIST;

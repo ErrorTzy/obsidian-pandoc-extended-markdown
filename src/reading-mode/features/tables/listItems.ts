@@ -29,8 +29,8 @@ export function readSourceItems({ blocks, firstLine, lines, options }: TableSour
     walkPandocBlocks(createDocumentLines(lines), { ...options, listsInterruptParagraphs: true }, {
         onListItem: (container, start) => {
             const { line } = container.lines[start];
-            if (NATIVE_ITEM.test(container.texts[start]) && !blocks.some(({ startLine, endLine }) =>
-                line >= startLine && line <= endLine)) {
+            if (NATIVE_ITEM.test(container.texts[start]) && !blocks.some(({ lineStart, lineEnd }) =>
+                line >= lineStart && line <= lineEnd)) {
                 items.push({ line: firstLine + line });
             }
         }

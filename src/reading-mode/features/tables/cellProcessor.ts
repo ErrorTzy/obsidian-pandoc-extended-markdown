@@ -39,30 +39,6 @@ export function createTextProcessor(context: ReadingModeContext): CellProcessor 
     ]);
 }
 
-/** Create processors for a definition list, whose terms and definitions are rendered on their own. */
-export function createDefinitionProcessors(
-    context: ReadingModeContext,
-    { startLine, endLine }: { startLine: number; endLine: number }
-): { processTerm: CellProcessor; processBody: CellProcessor } {
-    const { config, fullSource } = context;
-    const document = readDocumentExamples(fullSource ?? '', config);
-    const own = document.getInLines(startLine, endLine);
-    // The context can be that of an earlier version of the note, with other numbers.
-    const listContext = fullSource === undefined ? context : {
-        ...context,
-        ...createExampleContext(new SourceNumbering({ document, own }), config),
-        labels: readDocumentLabels(fullSource, config)
-    };
-    return {
-        processTerm: createTextProcessor(listContext),
-        // Definitions in a definition are known already, so that others are just text.
-        processBody: createTableCellProcessor({
-            ...listContext,
-            config: { ...config, enableDefinitionLists: false }
-        })
-    };
-}
-
 function createInlineProcessor(): ReadingModeProcessor {
     return new InlineTextEngineProcessor(createInlineProcessors());
 }

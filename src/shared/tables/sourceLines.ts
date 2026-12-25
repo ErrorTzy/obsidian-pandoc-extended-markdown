@@ -1,7 +1,10 @@
+import type { PandocBlockContainer } from './blockWalker';
+
 import { parsePandocListMarker } from '../utils/pandocListMarkers';
 
 const DASH_LINE = /^( {0,3})(-[- ]*)$/;
 const FENCED_DIV_CLOSING = /^:{3,} *$/;
+const CODE_FENCE = /^ {0,3}(?:`{3}|~{3})/;
 
 export interface DashRun {
     /** Number of dashes in the run. */
@@ -46,6 +49,13 @@ export function isDashLine(line: string | undefined): boolean {
 
 export function isFencedDivEnd(line: string | undefined): boolean {
     return line !== undefined && FENCED_DIV_CLOSING.test(line);
+}
+
+/** Whether the text before a line is a paragraph, and not just text as in a tight list. */
+export function endsParagraph({ endsWithBlankLine, texts }: PandocBlockContainer, next: number): boolean {
+    return next >= texts.length
+        ? endsWithBlankLine
+        : isBlankLine(texts[next]) || CODE_FENCE.test(texts[next]) || isFencedDivEnd(texts[next]);
 }
 
 /** Whether a line starts any Pandoc list item, ignoring quoted markers. */

@@ -15,7 +15,6 @@ import { getDocumentLines } from '../utils/documentAnalysis';
 import { ReadingModePipeline } from './ReadingModePipeline';
 import { createInlineProcessors } from './inline/createInlineProcessors';
 import { CustomLabelListProcessor } from './processors/customLabelListProcessor';
-import { DefinitionListNormalizationProcessor } from './processors/definitionListNormalizationProcessor';
 import { EscapedTextProcessor } from './processors/escapedTextProcessor';
 import { ExtendedListBlockProcessor } from './processors/extendedListBlockProcessor';
 import { FencedDivBlockProcessor } from './processors/fencedDivBlockProcessor';
@@ -31,7 +30,6 @@ export function createDefaultReadingModePipeline(): ReadingModePipeline {
     pipeline.registerProcessor(new EscapedTextProcessor());
     pipeline.registerProcessor(new UnorderedListMarkerProcessor());
     pipeline.registerProcessor(new NativeListSpacingProcessor());
-    pipeline.registerProcessor(new DefinitionListNormalizationProcessor());
     pipeline.registerProcessor(new FencedDivBlockProcessor());
     pipeline.registerProcessor(new ExtendedListBlockProcessor());
     pipeline.registerProcessor(new InlineTextEngineProcessor(createInlineProcessors()));

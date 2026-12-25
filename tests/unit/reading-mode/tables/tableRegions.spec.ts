@@ -1,7 +1,6 @@
-import type { SourceBlock } from '../../../../src/reading-mode/features/tables/sourceBlocks';
-import type { SourceRange } from '../../../../src/reading-mode/features/tables/tableRegions';
+import type { SourceBlock, SourceRange } from '../../../../src/reading-mode/features/tables/sourceBlocks';
 
-import { findTableRegions, isStandaloneBlock } from '../../../../src/reading-mode/features/tables/tableRegions';
+import { findRegionOf, findTableRegions, isStandaloneBlock } from '../../../../src/reading-mode/features/tables/tableRegions';
 import { getTableSource } from '../../../../src/reading-mode/features/tables/tableSource';
 import { createProcessorConfig } from '../../../../src/shared/types/processorConfig';
 import { normalizeSettings } from '../../../../src/shared/types/settingsTypes';
@@ -23,7 +22,7 @@ describe('regions of rendered sections', () => {
         const blocks = getBlocks(['text', '', ...SIMPLE, '', ': Caption', '', 'end']);
         const sections = [section(0), section(2), section(3), section(4), section(6), section(8)];
 
-        const [region, ...others] = findTableRegions(blocks, [...sections].reverse());
+        const [region, ...others] = findTableRegions(blocks, sections);
 
         expect(others).toEqual([]);
         expect(region.sections).toEqual(sections.slice(1, 5));
@@ -47,6 +46,21 @@ describe('regions of rendered sections', () => {
 
         expect(regions).toHaveLength(1);
         expect(regions[0].blocks).toHaveLength(2);
+    });
+
+    it('finds the region of a section among those around it', () => {
+        const table = SIMPLE.map(line => `  ${line}`);
+        const blocks = getBlocks([...SIMPLE, '', '- a', '', ...table, '', '  b', '', ...table, '', ...SIMPLE]);
+        // The item has two tables, of which the last one goes on in the next section.
+        const sections = [section(0, 2), section(4, 13), section(14), section(16, 18)];
+        const regions = findTableRegions(blocks, sections);
+
+        expect(regions.map(region => region.sections)).toEqual([
+            [sections[0]], [sections[1], sections[2]], [sections[3]]
+        ]);
+        expect(sections.map(known => findRegionOf(known, blocks, sections)))
+            .toEqual([regions[0], regions[1], regions[1], regions[2]]);
+        expect(findRegionOf(sections[2], blocks, sections.slice(2))).toBeUndefined();
     });
 
     it('keeps tables in different sections apart', () => {
@@ -75,19 +89,14 @@ describe('standalone tables', () => {
 });
 
 describe('blocks of a source text', () => {
-    it('renders a definition list as a whole if a body contains a table', () => {
+    it('has the tables of a definition in its list', () => {
         const [block, ...others] = getBlocks([
             'text', '', 'term', '', ':   body', '', ...SIMPLE.map(line => `    ${line}`), '', 'end'
         ]);
 
         expect(others).toEqual([]);
-        expect(block).toMatchObject({ startLine: 2, endLine: 8 });
+        expect(block).toMatchObject({ lineStart: 2, lineEnd: 8 });
         expect(block.content).toHaveProperty('definitions');
-    });
-
-    it('leaves definition lists without tables to their own processor', () => {
-        expect(getBlocks(['term', ':   body', '', ...SIMPLE])).toHaveLength(1);
-        expect(getBlocks(['term', ':   body'])).toEqual([]);
     });
 
     it('lists the text of footnotes with tables', () => {

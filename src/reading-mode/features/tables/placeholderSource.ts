@@ -1,5 +1,4 @@
-import type { SourceRange } from './tableRegions';
-import type { SourceBlock } from './sourceBlocks';
+import type { SourceBlock, SourceRange } from './sourceBlocks';
 
 import { CSS_CLASSES } from '../../../core/constants';
 
@@ -16,24 +15,25 @@ const INDENTATION = /^\s*/;
  */
 export function createPlaceholderSource(
     documentLines: readonly string[],
-    { lineStart, lineEnd }: SourceRange,
+    range: SourceRange,
     blocks: readonly SourceBlock[]
 ): string {
-    const lines = documentLines.slice(lineStart, lineEnd + 1);
-    blocks.forEach(({ startLine, endLine, offset }, index) => {
-        const firstLine = documentLines[startLine];
+    const lines = documentLines.slice(range.lineStart, range.lineEnd + 1);
+    blocks.forEach(({ lineStart, lineEnd, offset }, index) => {
+        const firstLine = documentLines[lineStart];
         const prefix = firstLine.slice(0, getRawColumn(firstLine, offset));
         // Later lines may leave out quote markers, but a placeholder must not end lazily.
         const continuation = prefix.replace(/[^>\s]/g, ' ');
-        for (let line = startLine; line <= endLine; line++) {
-            const start = line === startLine
+        for (let line = lineStart; line <= lineEnd; line++) {
+            const start = line === lineStart
                 ? `${prefix}<pre class="${getPlaceholderClass(index)}">`
                 : continuation;
-            const content = line === startLine ? '' : FILLER;
-            lines[line - lineStart] = `${start}${line === endLine ? '</pre>' : content}`;
+            const content = line === lineStart ? '' : FILLER;
+            lines[line - range.lineStart] = `${start}${line === lineEnd ? '</pre>' : content}`;
         }
     });
-    return removeCommonIndentation(lines).join('\n');
+    const isWhole = lines.length === documentLines.length;
+    return (isWhole ? lines : removeCommonIndentation(lines)).join('\n');
 }
 
 export function findPlaceholder(root: ParentNode, index: number): Element | null {
@@ -44,7 +44,7 @@ function getPlaceholderClass(index: number): string {
     return `${CSS_CLASSES.TABLE_PLACEHOLDER}-${index}`;
 }
 
-/** Content of a list which Obsidian does not know would otherwise be indented code. */
+/** Lines from a list which Obsidian does not know would otherwise be indented code. */
 function removeCommonIndentation(lines: string[]): string[] {
     const indentation = Math.min(...lines
         .filter(line => line.trim() !== '')

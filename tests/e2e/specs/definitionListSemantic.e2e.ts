@@ -723,7 +723,15 @@ async function getPandocParity(markdown: string): Promise<{
         const normalizeTopLevelDefinitionLists = (root: ParentNode, selector: string): BrowserNormalizedNode[] =>
             Array.from(root.querySelectorAll(selector))
                 .filter(list => !list.parentElement?.closest('dl'))
-                .map(list => normalizeElement(list));
+                .map(list => normalizeElement(removeListControls(list)));
+
+        /** Leave out what only Obsidian adds to list items, and the labels which only Pandoc adds. */
+        const removeListControls = (list: Element): Element => {
+            const copy = list.cloneNode(true) as Element;
+            copy.querySelectorAll('.list-bullet, .list-collapse-indicator').forEach(control => control.remove());
+            copy.querySelectorAll('label').forEach(label => label.replaceWith(...Array.from(label.childNodes)));
+            return copy;
+        };
 
         const normalizeElement = (element: Element): BrowserNormalizedNode => {
             const tag = element.tagName.toLowerCase();
@@ -762,12 +770,9 @@ async function getPandocParity(markdown: string): Promise<{
                 attrs.checked = input.checked;
             }
 
-            if (tag === 'ol' && element.getAttribute('type')) {
-                attrs.type = element.getAttribute('type') ?? '';
-            }
-
-            if (tag === 'ul' && element.classList.contains('task-list')) {
-                attrs.class = 'task-list';
+            const listType = element.getAttribute('type') ?? '1';
+            if (tag === 'ol' && listType !== '1') {
+                attrs.type = listType;
             }
 
             return attrs;

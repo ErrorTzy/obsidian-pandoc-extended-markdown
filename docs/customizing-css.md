@@ -43,7 +43,6 @@ With these rules, `::: {.theorem .framed}` has a green rule and an orange border
 | Part | Live Preview | Reading mode |
 | --- | --- | --- |
 | List | | `pem-definition-list` |
-| List at the end of the note, without space below | | `pem-definition-list-last` |
 | Term | `cm-pem-definition-term` | `pem-definition-term` |
 | Definition | `cm-pem-definition-paragraph` | `pem-list-definition-desc` |
 | Marker | `pem-list-marker` | |

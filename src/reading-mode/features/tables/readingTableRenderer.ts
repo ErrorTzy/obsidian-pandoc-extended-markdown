@@ -1,16 +1,22 @@
 import { App, Component, MarkdownRenderer, getLinkpath } from 'obsidian';
 
 import type { DocumentTable } from '../../../shared/tables/documentTables';
-import type { PandocDefinitionListBlock } from '../../../shared/utils/definitionListParser';
 import type { NumberedExample } from '../../../shared/utils/exampleNumbers';
 import type { ReadingModeContext } from '../../pipeline/types';
 import type { RenderedNotes } from './renderedNotes';
-import type { SourceRange } from './tableRegions';
-import type { ContainedDiv, ContainedList, SourceBlock, SourcePart } from './sourceBlocks';
+import type {
+    ContainedDefinitions,
+    ContainedDiv,
+    ContainedList,
+    SourceBlock,
+    SourcePart,
+    SourceRange
+} from './sourceBlocks';
 import type { TableSource } from './tableSource';
 
 import { CSS_CLASSES } from '../../../core/constants';
 
+import { createDefinitionListElement } from '../../../shared/rendering/definitionListElement';
 import { createFencedDivElement } from '../../../shared/rendering/fencedDivElement';
 import { keepLeadingRule } from '../../../shared/rendering/fragmentStart';
 import { TableContentRenderer } from '../../../shared/rendering/tableContentRenderer';
@@ -19,6 +25,7 @@ import { replaceNoteReferences } from '../../../shared/tables/noteReferences';
 import { markEscapedBlocks } from '../../../shared/textStyles/escapedText';
 import { parseTaskCheckboxPrefix } from '../../../shared/utils/listContext';
 import { createInternalFragmentTarget } from '../../utils/internalFragment';
+import { LineBreaks } from '../definition-lists/lineBreaks';
 import { rememberExample, showExampleNumber } from '../example-lists/exampleItems';
 import { SourceNumbering, readDocumentExamples } from '../example-lists/exampleNumbering';
 import { createExtendedList } from '../extended-lists/listElement';
@@ -30,8 +37,6 @@ import { createTableCellProcessor, createTextProcessor } from './cellProcessor';
 import { completeListItems, readSourceItems } from './listItems';
 import { createPlaceholderSource, findPlaceholder } from './placeholderSource';
 import { createFragmentSource } from './tableSource';
-
-export type DefinitionRenderer = (block: PandocDefinitionListBlock) => Promise<HTMLElement | null>;
 
 /** Content which is empty at first, so that its height is only known later. */
 const LATE_CONTENT = '.internal-embed, .math, pre > code[class]';
@@ -45,8 +50,6 @@ export class ReadingTableRenderer {
         private readonly source: TableSource,
         private readonly component: Component,
         private readonly notes: RenderedNotes,
-        /** Given by definition lists, whose bodies are rendered with a renderer of this kind. */
-        private readonly renderDefinitions: DefinitionRenderer,
         /** The first line of the section which shows the blocks, if they are in one. */
         private readonly sectionStart?: number
     ) {}
@@ -60,7 +63,21 @@ export class ReadingTableRenderer {
         }
         return 'div' in content
             ? this.renderDiv(content.div)
-            : this.renderDefinitionList(content.definitions);
+            : this.renderDefinitions(content.definitions);
+    }
+
+    private renderDefinitions({ items }: ContainedDefinitions): HTMLElement {
+        return createDefinitionListElement(
+            items,
+            (element, term) => this.renderPart(term, content => {
+                unwrapPlainParagraphs(content, [true]);
+                element.append(content);
+            }),
+            (element, { body, plainParagraphs }) => this.renderPart(body, content => {
+                unwrapPlainParagraphs(content, plainParagraphs);
+                element.append(content);
+            }, new LineBreaks(body.text))
+        );
     }
 
     private renderDiv({ body, startLine }: ContainedDiv): HTMLElement {
@@ -102,34 +119,39 @@ export class ReadingTableRenderer {
     }
 
     /** Render lines which Obsidian has not rendered as they are, along with the blocks in them. */
-    private renderPart(part: SourcePart, place: (content: DocumentFragment) => void): void {
+    private renderPart(
+        part: SourcePart,
+        place: (content: DocumentFragment) => void,
+        lineBreaks?: LineBreaks
+    ): void {
         const renderer = new ReadingTableRenderer(
             this.context,
             createFragmentSource(part, this.source, this.context.config),
             this.component,
             this.notes,
-            this.renderDefinitions,
             this.sectionStart
         );
-        renderer.renderAll(place);
+        renderer.renderAll(place, lineBreaks);
         this.pending.push(() => renderer.whenRendered());
     }
 
     /**
      * Render all lines of the source with the blocks in them, and do for them what the pipeline
-     * does for a section.
+     * does for a section. Without line breaks to keep, all lines are shown as Obsidian does it.
      */
-    renderAll(place: (content: DocumentFragment) => void): void {
+    renderAll(place: (content: DocumentFragment) => void, lineBreaks?: LineBreaks): void {
         const { config } = this.context;
-        const { blocks, lines, options, text } = this.source;
+        const { blocks, lines, options } = this.source;
+        const text = lineBreaks?.markIn(this.source.text) ?? this.source.text;
         const { content, loaded } = this.renderSurroundings(
-            { lineStart: 0, lineEnd: lines.length - 1 }, blocks);
+            { lineStart: 0, lineEnd: lines.length - 1 }, blocks, lineBreaks);
         const showContent = (): void => {
             markEscapedBlocks(content, text, options);
             completeListItems(content, readSourceItems(this.source), this.sectionStart);
             createTextProcessor(this.context)(content);
             processFragmentMarkers(content, text, config);
             styleContentOfSource(content, text, config);
+            lineBreaks?.restoreIn(content);
             this.insertBlocks(content, blocks);
             const fragment = document.createDocumentFragment();
             fragment.append(...Array.from(content.childNodes));
@@ -142,27 +164,17 @@ export class ReadingTableRenderer {
         }
     }
 
-    private renderDefinitionList(definitions: PandocDefinitionListBlock): HTMLElement {
-        const target = document.createElement('div');
-        const rendered = this.renderDefinitions(definitions).then(list => {
-            if (list) {
-                target.replaceWith(list);
-            }
-        });
-        this.pending.push(() => rendered);
-        return target;
-    }
-
     /**
      * Render source lines along with the blocks around their tables. The tables are
      * inserted by `insertBlocks`, so that their cells are not processed twice.
      */
-    renderSurroundings(range: SourceRange, blocks: readonly SourceBlock[]): {
+    renderSurroundings(range: SourceRange, blocks: readonly SourceBlock[], lineBreaks?: LineBreaks): {
         content: HTMLElement;
         loaded: Promise<void>;
     } {
         const { document: { linkDefinitions, noteLabels } } = this.source;
-        const placeholders = createPlaceholderSource(this.source.lines, range, blocks);
+        const unmarked = createPlaceholderSource(this.source.lines, range, blocks);
+        const placeholders = lineBreaks?.markIn(unmarked) ?? unmarked;
         const markdown = [
             replaceNoteReferences(placeholders, noteLabels, label => this.notes.render(label, 0)),
             ...getUsedLinkDefinitions(linkDefinitions, placeholders)
@@ -282,12 +294,22 @@ function readTask(body: SourcePart, sectionStart = 0): RenderedTaskItem & { body
         : { taskState: null, body };
 }
 
-/** Obsidian renders text as a paragraph wherever it is on its own. */
+/**
+ * Obsidian renders text as a paragraph wherever it is on its own. Those next to each other stay
+ * paragraphs, as their text would become one.
+ */
 function unwrapPlainParagraphs(content: DocumentFragment, isPlain: readonly boolean[]): void {
-    const paragraphs = Array.from(content.children).filter(({ tagName }) => tagName === 'P');
+    const paragraphs = Array.from(content.children).filter(isParagraph);
     // Math and embeds are not always in a paragraph of their own.
     const isKnown = paragraphs.length === isPlain.length;
     paragraphs
         .filter((_, index) => isKnown ? isPlain[index] : isPlain.every(plain => plain))
+        .filter(({ classList, previousElementSibling, nextElementSibling }) =>
+            !classList.contains(CSS_CLASSES.CUSTOM_LABEL_ITEM) &&
+            !isParagraph(previousElementSibling) && !isParagraph(nextElementSibling))
         .forEach(paragraph => paragraph.replaceWith(...Array.from(paragraph.childNodes)));
+}
+
+function isParagraph(element: Element | null): boolean {
+    return element?.tagName === 'P';
 }

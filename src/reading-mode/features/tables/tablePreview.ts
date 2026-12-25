@@ -13,7 +13,7 @@ import { renderNoteTables } from './noteTables';
 import { PreviewSection } from './previewSection';
 import { RegionRenderer } from './regionRenderer';
 import { getNoteReferences } from './renderedNotes';
-import { findTableRegions, overlapsBlock } from './tableRegions';
+import { findRegionOf, findTableRegions, getOverlapping } from './tableRegions';
 import { getTableSource } from './tableSource';
 
 /** Removed sections are only noticed when positions are refreshed. */
@@ -26,10 +26,14 @@ const MAX_UNCHECKED_SECTIONS = 200;
  */
 export class TablePreview {
     private readonly sections = new Map<HTMLElement, PreviewSection>();
+    /** The sections with blocks of the note, in the order of their lines. */
+    private ordered: PreviewSection[] = [];
     private readonly regionRenderer: RegionRenderer;
     private latest: ReadingModeContext | null = null;
     private text: string | null = null;
     private checkedSections = 0;
+    /** Whether Obsidian has removed sections since the positions were read. */
+    private hasRemovals = false;
     private isUpdatePending = false;
     /** Whether Obsidian has rendered or removed no section since the last refresh. */
     private isRefreshed = false;
@@ -58,10 +62,11 @@ export class TablePreview {
         this.forget(element);
         const section = new PreviewSection(context, sectionInfo, this.handleRemoval);
         this.sections.set(element, section);
+        this.addInOrder(section);
         this.latest = context;
         this.text = text;
         this.isRefreshed = false;
-        if (isEdit || this.sections.size > 2 * this.checkedSections + MAX_UNCHECKED_SECTIONS) {
+        if (isEdit || this.hasRemovals || this.sections.size > 2 * this.checkedSections + MAX_UNCHECKED_SECTIONS) {
             this.refreshPositions();
         }
         if (isEdit || isKnown) {
@@ -74,12 +79,12 @@ export class TablePreview {
             this.processSection(section);
             return renderNoteTables(element, source, context, this.findNoteReference);
         }
-        if (!overlapsBlock(section, source.blocks)) {
+        if (getOverlapping(source.blocks, section).length === 0) {
             this.processSection(section);
             return;
         }
         section.claim();
-        const region = this.findRegions(source).find(({ sections }) => sections.includes(section));
+        const region = findRegionOf(section, source.blocks, this.ordered);
         if (region && region.sections[region.sections.length - 1] === section) {
             return this.regionRenderer.show(region, source);
         }
@@ -103,6 +108,9 @@ export class TablePreview {
         this.isUpdatePending = true;
         void Promise.resolve().then(() => {
             this.isUpdatePending = false;
+            if (this.hasRemovals) {
+                this.refreshPositions();
+            }
             this.update(false);
         });
     }
@@ -113,11 +121,11 @@ export class TablePreview {
                 return;
             }
             const source = getTableSource(this.text, this.latest.config);
-            const regions = this.findRegions(source);
+            const regions = findTableRegions(source.blocks, this.ordered);
             const shown = new Set(regions.flatMap(({ sections }) => sections));
             this.sections.forEach(section => {
                 if (section.isClaimed && !shown.has(section) &&
-                    (isComplete || !overlapsBlock(section, source.blocks))) {
+                    (isComplete || getOverlapping(source.blocks, section).length === 0)) {
                     this.release(section);
                 }
             });
@@ -126,11 +134,15 @@ export class TablePreview {
         }, undefined, 'Render tables in reading mode');
     }
 
-    private findRegions(source: TableSource): TableRegion<PreviewSection>[] {
-        return findTableRegions(
-            source.blocks,
-            Array.from(this.sections.values()).filter(({ isFootnotes }) => !isFootnotes)
-        );
+    private addInOrder(section: PreviewSection): void {
+        if (section.isFootnotes) {
+            return;
+        }
+        let index = this.ordered.length;
+        while (index > 0 && this.ordered[index - 1].lineStart > section.lineStart) {
+            index--;
+        }
+        this.ordered.splice(index, 0, section);
     }
 
     private getRenderer(): ExtendedPreviewRenderer | null {
@@ -148,6 +160,7 @@ export class TablePreview {
     }
 
     private refreshPositions(): void {
+        this.hasRemovals = false;
         const positions = readSectionPositions(this.getRenderer());
         for (const section of Array.from(this.sections.values())) {
             const { context, element } = section;
@@ -162,6 +175,7 @@ export class TablePreview {
                 this.forget(section.element);
             }
         }
+        this.ordered.sort((left, right) => left.lineStart - right.lineStart);
         this.checkedSections = this.sections.size;
     }
 
@@ -184,6 +198,9 @@ export class TablePreview {
     private forget(element: HTMLElement): void {
         const section = this.sections.get(element);
         this.sections.delete(element);
+        if (section && !section.isFootnotes) {
+            this.ordered.splice(this.ordered.indexOf(section), 1);
+        }
         if (section && this.regionRenderer.keepMovedTable(section)) {
             this.requestUpdate();
         }
@@ -193,7 +210,7 @@ export class TablePreview {
     private readonly handleRemoval = (section: PreviewSection): void => {
         if (this.sections.get(section.element) === section) {
             this.isRefreshed = false;
-            this.refreshPositions();
+            this.hasRemovals = true;
             this.requestUpdate();
         }
     };

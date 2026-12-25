@@ -30,16 +30,6 @@ export function replaceSectionContent(section: HTMLElement, content: readonly No
     }
 }
 
-/** Find elements in what is shown of a section. */
-export function querySectionContent(section: HTMLElement, selector: string): HTMLElement[] {
-    return isMoved(section)
-        ? getSectionContent(section).filter(isElement).flatMap(element => [
-            ...element.matches(selector) ? [element] : [],
-            ...Array.from(element.querySelectorAll<HTMLElement>(selector))
-        ])
-        : Array.from(section.querySelectorAll<HTMLElement>(selector));
-}
-
 /** Whether something else than the section shows its content. */
 export function isMoved(section: HTMLElement): boolean {
     return getMarker(section) !== null;

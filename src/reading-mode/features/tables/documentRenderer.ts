@@ -5,8 +5,6 @@ import type { RenderedNotes } from './renderedNotes';
 import type { TableSource } from './tableSource';
 
 import { readDocumentLabels } from '../custom-labels/documentLabels';
-import { DefinitionNotes } from '../definition-lists/definitionNotes';
-import { renderDefinitionBlockWithHost } from '../definition-lists/hostRenderer';
 import {
     SourceNumbering,
     createExampleContext,
@@ -24,7 +22,7 @@ export function createDocumentRenderer(
     sectionStart?: number
 ): ReadingTableRenderer {
     const { config } = context;
-    const { document: { noteLabels }, documentText } = source;
+    const { documentText } = source;
     // The context can be that of an earlier version of the note.
     const currentContext = {
         ...context,
@@ -38,11 +36,6 @@ export function createDocumentRenderer(
         source,
         component,
         notes,
-        definitions => renderDefinitionBlockWithHost(
-            definitions,
-            currentContext,
-            new DefinitionNotes(noteLabels, notes)
-        ),
         sectionStart
     );
 }

@@ -14,7 +14,6 @@ import { joinInlineLines, prepareBlockContent } from '../tables/cellSource';
 import { replaceNoteReferences } from '../tables/noteReferences';
 import { markEscapedBlocks, markEscapedText } from '../textStyles/escapedText';
 import { renderBlockTextStyles, renderInlineTextStyles } from '../textStyles/textStyleMarkup';
-import { trimOuterBlankLines } from '../utils/definitionListParser';
 import { handleError } from '../utils/errorHandler';
 import { createDefinitionListElement } from './definitionListElement';
 import { createFencedDivElement } from './fencedDivElement';
@@ -207,10 +206,10 @@ export class TableContentRenderer {
             return createDefinitionListElement(
                 block.items,
                 (element, source) => this.render(element, { source, blocks: false }),
-                (element, { lines, wrapParagraph }) => this.render(element, {
-                    source: trimOuterBlankLines(lines).join('\n'),
+                (element, { content, plainParagraphs }) => this.render(element, {
+                    source: content.texts.join('\n').trimEnd().replace(/^\s*\n/, ''),
                     blocks: true,
-                    paragraphs: wrapParagraph ? 'keep' : 'plain'
+                    paragraphs: plainParagraphs[0] ? 'plain' : 'keep'
                 })
             );
         }

@@ -18,8 +18,8 @@ interface Block {
 const ITEM = /^( {0,3})([-+*]|\d+[.)])( +|$)(.*)$/;
 const RULE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 /** What ends the text of a list item, which includes the quotes after it. */
-const ENDS_ITEM = /^ {0,3}(?:[-+*] |1[.)] |[`~]{3}|<pre|\*{3,}$|_{3,}$)/;
-const ENDS_PARAGRAPH = /^ {0,3}(?:>|[-+*] |1[.)] |[`~]{3}|<pre|\*{3,}$|_{3,}$)/;
+const ENDS_ITEM = /^ {0,3}(?:[-+*] |1[.)] |#+ |[`~]{3}|<pre|\*{3,}$|_{3,}$)/;
+const ENDS_PARAGRAPH = /^ {0,3}(?:>|[-+*] |1[.)] |#+ |[`~]{3}|<pre|\*{3,}$|_{3,}$)/;
 
 /** Render the blocks which Obsidian knows, like it does without a preview. */
 export function renderMarkdown(_app: App, markdown: string, target: HTMLElement): Promise<void> {
@@ -67,6 +67,10 @@ function readBlock(lines: Line[], hasLines: boolean): { html: string; length: nu
     if (RULE.test(text)) {
         return { html: '<hr>', length: 1 };
     }
+    const heading = text.match(/^(#+) (.*)$/);
+    if (heading) {
+        return { html: `<h${heading[1].length}>${heading[2]}</h${heading[1].length}>`, length: 1 };
+    }
     const fence = text.match(/^(?:`{3}|~{3})(?!.*`)/)?.[0];
     const closing = lines.findIndex((line, index) => index > 0 && fence !== undefined && line.text.startsWith(fence));
     if (closing > 0) {
@@ -101,8 +105,9 @@ function readParagraph(lines: Line[]): { html: string; length: number } {
     const content = lines.slice(0, length).map(line => line.text.trim()).join('<br>\n')
         .replace(/(?<![\\`])(`+)(?!`)(.+?)(?<!`)\1(?!`)/gs, (_, _ticks, code: string) =>
             `<code>${code.replace(/<br>\n/g, ' ').replace(/</g, '&lt;').trim()}</code>`)
-        .replace(/(?<!\\)\*([^*\n]+)\*/g, '<em>$1</em>')
-        .replace(/\\([-+*>.)])/g, '$1');
+        .replace(/(?<!\\)\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/(?<!\\)\*([^*]+)\*/g, '<em>$1</em>')
+        .replace(/\\([-+*>.):])/g, '$1');
     return { html: `<p>${content}</p>`, length };
 }
 
@@ -134,8 +139,8 @@ function readList(lines: Line[], hasLines: boolean): { html: string; length: num
         const line = hasLines ? ` data-line="${item[0].line}"` : '';
         return `<li${line}>${isLoose ? content : content.replace(/^<p>(.*?)<\/p>/s, '$1')}</li>`;
     }).join('');
-    const tag = isOrdered ? 'ol' : 'ul';
-    return { html: `<${tag}>${html}</${tag}>`, length };
+    const start = isOrdered ? parseInt(lines[0].text.trim(), 10) : 1;
+    return { html: isOrdered ? `<ol${start === 1 ? '' : ` start="${start}"`}>${html}</ol>` : `<ul>${html}</ul>`, length };
 }
 
 function joinBlocks(lines: Line[], hasLines: boolean): string {

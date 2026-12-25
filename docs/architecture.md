@@ -339,18 +339,18 @@ section of its own. These sections must not reach the other processors.
 |--------|---------|
 | **processor** | Entry point: chooses between sections, whole notes, and elements without a source |
 | **tableSource** | Parses and caches a text as `SourceBlock`s: its tables, and the blocks of `sourceBlocks` |
-| **sourceBlocks** | Finds the fenced divs, definition lists, and ordered lists which only their source can show: those in quotes, list items, and footnotes, definition lists which contain tables, ordered lists with further blocks in their items, and all lists of a note without sections |
+| **sourceBlocks** | Finds the definition lists, and the fenced divs and ordered lists which only their source can show: those in quotes, list items, and footnotes, ordered lists with further blocks in their items, and all lists of a note without sections |
 | **tableRegions** | Maps blocks to the sections which cover their lines, and joins blocks which share a section |
 | **tablePreview** | `TablePreview` tracks the sections of one preview, and decides which regions to show |
 | **previewSection** | `PreviewSection` keeps what Obsidian rendered while a table takes its place, and restores it |
 | **regionRenderer** | `RegionRenderer` shows a region in its last section, wherever a fenced div put the content of that |
 | **readingTableRenderer** | Renders blocks, the Markdown around them, and the blocks in that of a fenced div |
-| **documentRenderer** | Creates a `ReadingTableRenderer` for whole documents, which also renders definition lists |
+| **documentRenderer** | Creates a `ReadingTableRenderer` for a whole document |
 | **placeholderSource** | Replaces the lines of blocks with `pre` elements, keeping all line numbers |
 | **renderedNotes**, **listItems** | Carry footnote references and the source lines of list items over to new elements |
-| **noteTables**, **fragmentTables** | Blocks in footnotes, and in the definitions of the definition list processor |
+| **noteTables** | Blocks in footnotes |
 | **staticTables** | Embedded and printed notes, which Obsidian renders at once and without section info |
-| **cellProcessor** | Runs the list and inline processors on the content of a cell, or on the terms and definitions of a list |
+| **cellProcessor** | Runs the list and inline processors on the content of a cell or of a block |
 
 - The sections of a table are emptied one by one, and `RegionRenderer` shows the table in
   the last one. This is synchronous, so Obsidian measures the final height right
@@ -382,6 +382,8 @@ section of its own. These sections must not reach the other processors.
   `readSectionPositions()` in `/reading-mode/utils/previewSections` reads the same data from
   the renderer, which is not a public API. `TablePreview` falls back to `getSectionInfo()`
   if there is no such renderer.
+- `TablePreview` keeps its sections in the order of their lines, and `findRegionOf()` only looks at those
+  around one of them, as a long note has thousands.
 - Tables have the class `pem-table`. Where there are no sections, fenced div processing treats
   them, like definition lists, as blocks which it moves into the open div, and does not look
   for fences in them.
@@ -444,7 +446,6 @@ Obsidian removes the backslash from `\^a^` or `\--`, so that rendered text looks
 |-----------|----------|---------|
 | **EscapedTextProcessor** | 10 | Marks characters after a backslash, which are no syntax |
 | **UnorderedListMarkerProcessor** | 20 | Adds or clears source-marker classes on rendered unordered list items |
-| **DefinitionListNormalizationProcessor** | 40 | Schedules delayed normalization/rebuild of rendered definition lists, using full source when available |
 | **FencedDivBlockProcessor** | 60 | Tells the preview of a section that its fenced divs may have changed, or schedules the DOM-based rendering if there is none |
 | **NativeListSpacingProcessor** | 70 | Schedules the correction of lists which Obsidian reads in another way than Pandoc, see [Native Lists](#native-lists) |
 | **ExtendedListBlockProcessor** | 120 | Preserves existing rendered behavior for hash, fancy, example, and source-backed definition list paragraphs. It leaves lines alone which Pandoc does not take for list items (`getTextMarkerLines()`), and notes without sections, whose lists are rendered from their source. Cells and captions with inline content only have no lists either: their paragraphs start with an empty span (`isInlineParagraph()`) |
@@ -564,90 +565,17 @@ the application renderer is available, preserving inline-extension semantics.
 
 ##### Definition Lists
 
-Definition-list source parsing uses the same `ListBlockValidator` result and the
-current extension setting instead of assuming lenient spacing. It parses
-container-normalized source while retaining raw quote depths, which identifies
-the Pandoc case where a definition marker joins a term from a lazy container.
-Full-source Reading Mode normalization then source-matches the rendered term and
-marker candidates before moving the generated definition list into the term's
-container. For this cross-container replacement, `normalizer.ts` stores the
-original term and marker nodes together with their parents and insertion anchors
-in a `WeakMap`. When a later setting/source analysis deactivates the recorded
-lazy replacement, it restores those exact nodes rather than reconstructing their
-text. If that in-memory restoration is unavailable after a plugin reload, an
-exact source/DOM signature can demote a canonical lazy definition list instead.
-The cold fallback preflights container ownership before mutation, retains inline
-descendants and soft breaks, renders block-valued definitions back to literal
-marker text from source, and replaces only the matched list or its exclusive
-paragraph so host-wrapper siblings are not consumed. Definition lists inside
-native list items are projected relative to the parent marker's content column
-and stop at that item's source boundary. Their exact-match reconciliation keeps
-the native list and list-item nodes intact, and does not run when the outer list
-is rejected by the current `lists_without_preceding_blankline` mode. The
-standalone-root optimization is limited to root-container definitions; quoted
-definitions are reconciled in place so every blockquote and layout wrapper keeps
-its identity and unrelated wrapper children are never discarded. Definition
-description bodies are projected relative to their marker's content column.
-Definition markers in that owned indentation range become recursive block models,
-so `definitionListElement.ts` constructs the same nested `dl` topology as Pandoc for both
-root definitions and definitions owned by native list items. Non-definition body
-regions are sent to the host renderer as complete Markdown fragments, so mixed
-block sequences such as a plain paragraph followed by a nested list stay as sibling
-block nodes inside the same `dd` instead of being flattened to text. Definition
-bodies are host-rendered inside a synthetic outer list item and then unwrapped;
-this preserves the list-item-relative indentation Pandoc assigns to description
-content without retaining a synthetic list in the final DOM. At that single host
-boundary, soft breaks become collapsible spaces while explicit Markdown/HTML
-hard breaks remain `br` elements. Ordered lists and task lists are normalized to
-Pandoc's HTML shape (`ol[type]`, `ul.task-list`, and a task `label`) without
-replacing the host-rendered inline nodes. The
-definition-list reconciliation controller waits for full source when the app is
-available and uses generation checks so an older async pass cannot overwrite a
-new toggle state. Source-backed definition structures delegate term fragments
-and complete description-body fragments to Obsidian's Markdown renderer, rather
-than maintaining a partial Markdown parser. Internal fragment targets are marked so this plugin's
-own postprocessor does not recursively normalize them; the marker stays on the
-temporary wrapper and is not moved into the resulting definition list.
+Obsidian makes paragraphs, code, and lists of a definition list. Definition lists are therefore
+[blocks which are rendered from their source](#tables-reading-modefeaturestables): `BlockFinder`
+finds them with the shared `DefinitionListFinder`, and `ReadingTableRenderer.renderDefinitions()`
+renders the Markdown of each term and definition.
 
-A preview has one reconciliation controller for all of its sections. It runs after every
-change of the preview, and Obsidian adds a long note in a hundred parts or more:
-
-- `TimeBudget` lets it use a quarter of the time after the first 200 ms, and otherwise
-  delays the next pass by up to 500 ms.
-- A pass that finds all lists in place must not change anything. Otherwise its own changes
-  start the next one, and it never ends.
-- `HostDefinitionLists` renders a list only to insert it, and to learn its text the first time.
-- `RenderedDefinitions` and `ElementTexts` read the preview once for all blocks, and match
-  their text. It can differ from the source, for example because of an entity or another
-  plugin, and a term with a blank line after it has a section of its own, which looks like any
-  other paragraph. Blocks are then found by the lines of their sections. In a quote or a printed
-  note, `findSeparateBlocks()` looks at the elements next to a definition instead.
-- A list only takes sections which have lines of its block, as other text can be the same. It is
-  taken back if its section does not have the block anymore, which can be after a change of
-  another section. An embedded note has its own lists.
-- Obsidian only keeps the sections near the visible part in the document. `selectShownBlocks()`
-  shows a list as a whole if all of its sections are there, and otherwise item by item.
-- A list takes the place of its first section. `emptySection()` empties the others instead of
-  removing them, as Obsidian would add them again, and `restoreSection()` puts their content
-  back when it is needed. `measureChanged()` then lets Obsidian measure the changed sections,
-  without which it leaves room for the old ones or stops showing the rest of the note.
-  `markLastList()` marks a list which only has emptied sections after it, so that it leaves no
-  room at the end of an embed.
-- Math, code, and images have no text in a rendered paragraph. A line with nothing but a
-  definition marker is therefore left to the host renderer too, and not converted from its text.
-- In a fenced div, a list replaces its own paragraphs only, and not the section of the div. The
-  functions in `/reading-mode/utils/sectionContent` find the content of a section there.
-- The parts of a list are internal fragments, which the pipeline skips. `hostRenderer.ts` runs
-  `createDefinitionProcessors()` on each of them: only the inline processors on a term, and also
-  the list processor on a definition, before its line breaks become spaces.
-- `DefinitionNotes` puts the footnote references which Obsidian has rendered into the list.
-- An embedded or printed note without sections has all of its lists rendered from its source by
-  `staticTables`, since Obsidian takes the blocks in a definition for code. No other lines of it
-  are definitions, even if they look like some.
-- Lists in quotes, list items, and footnotes are blocks of their section, see
-  [Tables](#tables-reading-modefeaturestables). `getSectionBlockSets()` leaves them out.
-- A definition has the lines from the content column of its marker on (`: a` has those with two
-  spaces). Four more columns are those of a code block.
+- A long list is shown in parts of about 20 terms, as Obsidian renders a long note step by step, and
+  an edit renders the part again.
+- Obsidian shows every line break of a paragraph, Pandoc only the explicit ones. `LineBreaks` marks
+  these in the source, and takes out the others in the result.
+- Text without a blank line after its term is no paragraph in Pandoc. Two such texts stay
+  paragraphs, as they would run together.
 
 #### Inline Text Processors (`/reading-mode/pipeline/inline/`)
 
@@ -672,7 +600,7 @@ Pipeline processors should orchestrate work only. Feature-specific parsing, rend
 |----------------|---------|
 | **example-lists/** | Numbers examples and their references, and updates them after edits, see [Example Numbers](#example-numbers) |
 | **extended-lists/** | Parses and renders hash, fancy, example, and parsed-line definition-list content. `sourceLists` finds the lists which need their source, and `listElement` creates the elements of all |
-| **definition-lists/** | Owns source-backed Pandoc definition-list parsing, rendering, parsed-line adaptation, and DOM normalization |
+| **definition-lists/** | Keeps the line breaks of definitions, and shows the definitions of elements without a known source. See [Definition Lists](#definition-lists) for all others |
 | **fenced-divs/** | Owns fenced-div scheduling, source-opening validation, DOM candidate splitting, block rendering, label hydration, and reference hydration |
 | **custom-labels/** | Owns custom-label list parsing, marker rendering, definition paragraph rendering, and reference replacement |
 | **native-lists/** | Corrects lists which Obsidian reads in another way than Pandoc, see [Native Lists](#native-lists) |
@@ -680,26 +608,6 @@ Pipeline processors should orchestrate work only. Feature-specific parsing, rend
 | **super-sub/** | Provides the legacy whole-element superscript/subscript processor used by focused tests and compatibility paths |
 | **text-styles/** | Shows underlined text and small caps in place of their brackets, see [Text Styles](#text-styles-reading-modefeaturestext-styles) |
 | **unordered-lists/** | Styles unordered list items by their source markers, see [List Markers](#list-markers) |
-
-Definition-list file names describe their data flow:
-
-| File | Purpose |
-|------|---------|
-| **sourceRenderer.ts** | Renders the source blocks which `definitionListParser` in `/shared/utils/` finds, and surrounding paragraph content |
-| **hostRenderer.ts** | Builds definition-list structure while rendering arbitrary inline fragments through Obsidian |
-| **definitionNotes.ts** | Carries footnote references over to a list, as its parts are rendered without the footnotes |
-| **definitionSignature.ts** | Builds normalized source/DOM signatures for deterministic candidate matching without coupling matching rules to DOM mutation |
-| **definitionTextMatcher.ts** | Compares source-backed definition text with rendered DOM without owning candidate selection or mutation |
-| **definitionCandidateMatcher.ts** | Finds candidates in lazy containers, and tells whether candidates show a complete block |
-| **renderedDefinitions.ts** | Reads the lists and definition paragraphs of a preview once, and finds those of a block |
-| **elementTexts.ts** | Index of the elements in a preview by their text, for blocks in native lists and lazy containers |
-| **shownDefinitionBlocks.ts** | Selects the blocks and items whose sections are in the document, and remembers inserted lists |
-| **emptiedSections.ts** | Empties sections whose content is part of a list in another section, and restores them |
-| **definitionBlockLists.ts** | Provides the list and the signature of a block, rendered by Obsidian or from source |
-| **inactiveLazyDefinitionDom.ts** | Plans and validates the DOM moves needed to split inactive lazy-container definitions safely |
-| **inactiveLazyDefinitionNormalizer.ts** | Reconciles and restores inactive lazy-container definition lists while preserving DOM identity |
-| **parsedLineAdapter.ts** | Adapts `ParsedLine[]` blocks into the canonical source-backed renderer |
-| **normalizer.ts** | Orchestrates source-backed replacement and delegates candidate matching and lazy-container reconciliation |
 
 Extended-list source/DOM responsibilities are similarly separated:
 
@@ -1012,15 +920,15 @@ contains. `tests/unit/shared/textStyles/longDocuments.spec.ts` checks that this 
 | Utility | Purpose | Used For |
 |---------|---------|----------|
 | **domUtils** | DOM traversal helpers | Reading mode processors and feature implementations |
-| **fragmentRenderer** | Renders source fragments through Obsidian, with the link definitions of their document. `readRenderedText()` keeps their text | Definition lists, native lists, fenced divs |
-| **documentCache** | Keeps what was parsed from the last few documents | tables, text styles, definition lists |
+| **fragmentRenderer** | Renders source fragments through Obsidian, with the link definitions of their document. `readRenderedText()` keeps their text | Native lists, fenced divs |
+| **documentCache** | Keeps what was parsed from the last few documents | All parsers of whole notes |
 | **documentAnalysis** | Lines, list blocks, definition lists, and footnotes of a document, for all of its sections | Block processors |
-| **previewSections** | Finds the renderer of a note in a tab, an embed, or a card of a canvas, reads the positions of all its sections at once, and has changed ones measured again | Tables, definition lists, fenced divs |
-| **sectionContent** | Moves the content of a section into another one, and finds, replaces, or returns it | Fenced divs, tables, definition lists |
+| **previewSections** | Finds the renderer of a note in a tab, an embed, or a card of a canvas, reads the positions of all its sections at once, and has changed ones measured again | Tables, fenced divs |
+| **sectionContent** | Moves the content of a section into another one, and finds, replaces, or returns it | Fenced divs, tables |
 | **movedContentScroll** | Wraps the methods of a preview for scrolling, so that links to headings, search results, and switches of the mode find the lines whose section is empty | Fenced divs |
 | **numberedPreview** | Updates what sections show after an edit if its numbers depend on the whole note, as Obsidian only renders changed sections | Example lists, custom labels |
 | **previewRefresh** | Updates a feature in all previews of a note after edits for which Obsidian renders nothing | Tables, fenced divs |
-| **timeBudget** | Limits the time for work which is repeated after each change | Definition lists, fenced divs |
+| **timeBudget** | Limits the time for work which is repeated after each change | Native lists, fenced divs |
 | **internalFragment** | Marks elements which this plugin renders into, so that its own post-processor skips them | fragmentRenderer, tables |
 
 ## Processing Pipeline Details
@@ -1123,7 +1031,6 @@ For each content region from Phase 1:
 5. createDefaultReadingModePipeline() registers block and inline processors
 6. ReadingModePipeline runs enabled processors by priority:
    - source-aware marker classes
-   - delayed definition list normalization
    - section-scoped fenced div rendering
    - native list correction after fenced-div assembly
    - extended list paragraph rendering

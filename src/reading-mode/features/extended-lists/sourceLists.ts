@@ -6,7 +6,7 @@ import type { ExtendedListStyle, ExtendedListType } from './listElement';
 import { ListPatterns } from '../../../shared/patterns';
 import { walkPandocBlocks } from '../../../shared/tables/blockWalker';
 import { createDocumentLines } from '../../../shared/tables/documentTables';
-import { isBlankLine, isFencedDivEnd } from '../../../shared/tables/sourceLines';
+import { endsParagraph, isBlankLine, isFencedDivEnd } from '../../../shared/tables/sourceLines';
 import { splitOrderedMarker } from '../../../shared/utils/orderedListMarkers';
 import { isNativeOrderedMarker, readOrderedListMarker } from '../../../shared/utils/pandocOrderedLists';
 import { createTableOptions } from '../../../shared/utils/tableOptions';
@@ -43,8 +43,6 @@ interface FoundList {
     container: PandocBlockContainer;
     items: FoundItem[];
 }
-
-const CODE_FENCE = /^ {0,3}(?:`{3}|~{3})/;
 
 /**
  * Finds the ordered lists which Obsidian does not know, and whose text does not tell how they
@@ -192,13 +190,6 @@ function getListType({ text, group }: OrderedListMarker): ExtendedListType | nul
     return text.includes('#') || text.includes('@')
         ? null
         : group.split(':')[0] as ExtendedListType;
-}
-
-/** Whether the text before a line is a paragraph, and not just text. */
-function endsParagraph({ endsWithBlankLine, texts }: PandocBlockContainer, next: number): boolean {
-    return next >= texts.length
-        ? endsWithBlankLine
-        : isBlankLine(texts[next]) || CODE_FENCE.test(texts[next]) || isFencedDivEnd(texts[next]);
 }
 
 /** Pandoc ignores a paragraph at the end of a list which has no other one. */

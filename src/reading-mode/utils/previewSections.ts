@@ -172,11 +172,6 @@ export class PreviewSections {
         return section && !section.matches('.el-section') ? this.getPosition(section) : null;
     }
 
-    /** The elements of the sections whose content is in the document. */
-    get shownSections(): HTMLElement[] {
-        return this.sections.filter(section => this.isShown(section));
-    }
-
     /** The elements of all sections. */
     get sections(): readonly HTMLElement[] {
         this.sectionElements ??= Array.from(this.positions.keys());

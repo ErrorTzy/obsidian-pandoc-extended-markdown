@@ -73,7 +73,7 @@ describe('prepareBlockContent', () => {
         expect(content.markdown).toBe('a\n\n<placeholder-0>\n\nb');
         expect(content.nestedBlocks).toMatchObject([{
             kind: 'definitions',
-            items: [{ term: 'Term', definitions: [{ lines: ['Def'], wrapParagraph: true }] }]
+            items: [{ term: 'Term', definitions: [{ content: { texts: ['Def', ''] }, plainParagraphs: [false] }] }]
         }]);
     });
 

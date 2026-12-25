@@ -128,33 +128,8 @@ export function shouldKeepSourceBackedDefinitionMarkerPlain(
         return false;
     }
 
-    // The host renderer owns source-backed markers because rendered marker text
-    // has already lost source formatting such as emphasis.
-    if (context.app) {
-        return true;
-    }
-
-    const sourceLines = getDocumentLines(context.sectionInfo.text);
-    const matchingSourceLineIndexes = sourceLines
-        .map((line, index) => ({ line: normalizeCandidateText(line), index }))
-        .filter(item => markerTexts.includes(item.line))
-        .map(item => item.index);
-
-    if (matchingSourceLineIndexes.length === 0) {
-        return false;
-    }
-
-    const { blocks } = getDocumentDefinitionLists(context.sectionInfo.text, context.config);
-    const isInBlock = (index: number): boolean => blocks.some(block =>
-        index >= block.startLine && index <= block.endLine
-    );
-    const isInLazyContainerBlock = (index: number): boolean => blocks.some(block =>
-        block.joinsLazyContainer && index >= block.startLine && index <= block.endLine
-    );
-
-    return matchingSourceLineIndexes.some(index =>
-        !isInBlock(index) || isInLazyContainerBlock(index)
-    );
+    // Those of a section are rendered from its source.
+    return true;
 }
 
 export function applySourceDefinitionBoundaries(

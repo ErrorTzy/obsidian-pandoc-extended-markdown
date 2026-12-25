@@ -5,7 +5,6 @@
 import type { ListBlockAnalysis } from '../../shared/utils/listBlockValidator';
 
 import { ListBlockValidator } from '../../shared/utils/listBlockValidator';
-import { projectPandocFootnoteBodies } from '../../shared/utils/pandocFootnoteBodies';
 import {
     findPandocDefinitionListBlocks,
     isStandalonePandocDefinitionList
@@ -14,7 +13,7 @@ import type {
     DefinitionListSpacingSettings,
     PandocDefinitionListBlock
 } from '../../shared/utils/definitionListParser';
-import { createDocumentCache, createLinesCache } from './documentCache';
+import { createDocumentCache } from './documentCache';
 
 interface DocumentDefinitionLists {
     blocks: PandocDefinitionListBlock[];
@@ -52,8 +51,3 @@ export function getDocumentDefinitionLists(
 ): DocumentDefinitionLists {
     return readDefinitionLists(text, { enableListsWithoutPrecedingBlankline });
 }
-
-/** Get the lines of footnotes, which Obsidian shows at the end instead of in their section. */
-export const getFootnoteLines = createLinesCache((lines): ReadonlySet<number> =>
-    new Set(projectPandocFootnoteBodies(lines).footnoteBodies
-        .flatMap(({ sourceIndices }) => sourceIndices)));
