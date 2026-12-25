@@ -7,7 +7,7 @@
 import type { SpanStyle, TextStyle } from './textStyles';
 
 import { BracketReader, MAX_BRACKET_DEPTH } from '../inline/bracketReader';
-import { getVerbatimHtmlEnd, readInlineChunk } from '../inline/inlineChunks';
+import { getAutolinkEnd, getVerbatimHtmlEnd, readInlineChunk } from '../inline/inlineChunks';
 import { parseAttributes } from '../inline/attributes';
 import { getSpanStyle, mayContainStyledText } from './textStyles';
 
@@ -39,7 +39,6 @@ interface InlineContext {
     depth: number;
 }
 
-const AUTOLINK = /^<(?:https?|ftps?|file|mailto|obsidian|doi|tel|data):[^\s<>]*>/i;
 export const WIKILINK = /^\[\[[^[\]|\n]+(\|)?[^[\]\n]*\]\]/;
 const CITATION_KEY = /(?:^|[^\p{L}\p{N}\\])@(?:[\p{L}\p{N}_*]|\{[^\s{}]+\})/u;
 
@@ -203,13 +202,10 @@ class InlineSpanScanner {
 
     private getOpaqueEnd(offset: number): number | null {
         const { text } = this;
-        if (!this.isSource) {
-            return null;
-        }
-        const autolink = text[offset] === '<' ? text.slice(offset).match(AUTOLINK) : null;
-        return autolink
-            ? offset + autolink[0].length
-            : getVerbatimHtmlEnd(text, offset) ?? readInlineChunk(text, offset)?.end ?? null;
+        return this.isSource
+            ? getAutolinkEnd(text, offset) ?? getVerbatimHtmlEnd(text, offset) ??
+                readInlineChunk(text, offset)?.end ?? null
+            : null;
     }
 
     private skipAttributes(offset: number, to: number): number {

@@ -42,7 +42,10 @@ describe('inline syntax in Live Preview', () => {
         ['\\^2^ x\\^2^ \\~2~ \\-- a', '\\^2^ x\\^2^ \\~2~ \\-- a'],
         ['a[^1] x^2^[^3] ^[note] y^2^', 'a[^1] x«2»[^3] ^[note] y«2»'],
         ['x^2^3^4^', 'x«2»3«4»'],
-        ['\\{::P(#p)} {::Q}', '\\{::P(#p)} {::Q}']
+        ['\\{::P(#p)} {::Q}', '\\{::P(#p)} {::Q}'],
+        ['[a -- b](c--d) -- e', '[a «–» b](c--d) «–» e'],
+        ['\\[a](b--c) [a](b--c', '\\[a](b«–»c) [a](b«–»c'],
+        ['[a] (b--c) d](e--f)', '[a] (b«–»c) d](e«–»f)']
     ])('reads %s like Pandoc', (source, shown) => {
         expect(show(source)).toBe(shown);
     });
@@ -54,6 +57,11 @@ describe('inline syntax in Live Preview', () => {
         ['raw TeX', '\\textbf{x -- y}'],
         ['a wikilink', '[[x -- y]]'],
         ['an HTML comment', '<!-- x^2^ -->'],
+        ['the target of a link', '[a](x~1~y--z "b--c")'],
+        ['the target of an image', '![a](b--c.png)'],
+        ['the target of a link with brackets and code in its text', '[[a] `]`](b--c)'],
+        ['an address', '<https://x--y.z>'],
+        ['an email address', '<a--b@c.de>'],
         ['a rule', '---'],
         ['a citation of another file', '@unknown']
     ])('is not in %s', (_name, source) => {

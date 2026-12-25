@@ -23,6 +23,9 @@ const TEX_ENVIRONMENT = '\\begin{';
 const BLANK_LINE = /\n[ \t]*(?:\n|$)/g;
 const BLANK_LINE_BEFORE_LINE = /\n[ \t]*\n/g;
 
+/** An address, as in `<https://example.com>` and `<name@example.com>`. */
+const AUTOLINK = /^<(?:(?:https?|ftps?|file|mailto|obsidian|doi|tel|data):[^\s<>]*|[^\s<>@]+@[^\s<>@]+)>/i;
+
 /** The name of a wikilink ends before these. */
 const WIKILINK_NAME_END = /[\]\n]/g;
 
@@ -52,6 +55,12 @@ export function getVerbatimHtmlEnd(text: string, offset: number): number | null 
 export function getWikilinkEnd(text: string, offset: number): number | null {
     const start = text[offset] === '!' ? offset + 1 : offset;
     return text.startsWith('[[', start) ? getReader(text).getWikilinkEnd(start + 2) : null;
+}
+
+/** Get the offset after an address in angle brackets. */
+export function getAutolinkEnd(text: string, offset: number): number | null {
+    const autolink = text[offset] === '<' ? text.slice(offset).match(AUTOLINK) : null;
+    return autolink && offset + autolink[0].length;
 }
 
 function getReader(text: string): InlineChunkReader {

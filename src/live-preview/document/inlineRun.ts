@@ -1,7 +1,8 @@
 import type { PandocContainerLine } from '../../shared/blocks/blockWalker';
 
 import { getRawColumn } from '../../shared/blocks/sourceLines';
-import { CHUNK_START, getWikilinkEnd, readInlineChunk } from '../../shared/inline/inlineChunks';
+import { BracketReader } from '../../shared/inline/bracketReader';
+import { CHUNK_START, getAutolinkEnd, getWikilinkEnd, readInlineChunk } from '../../shared/inline/inlineChunks';
 import { findFirstIndex, getLineOffsets } from '../../shared/inline/textSearch';
 
 /** Ranges of a line in their order, which do not overlap. */
@@ -10,7 +11,8 @@ interface LiteralRanges {
     ends: number[];
 }
 
-const LITERAL_START = new RegExp(`${CHUNK_START.source}|\\[\\[`);
+/** Brackets can be those of a wikilink, or of a link before its target. */
+const LITERAL_START = new RegExp(`${CHUNK_START.source}|\\[|(?<=\\])\\(`);
 
 /** The lines of a paragraph or the like, in which code and math can go on in the next line. */
 export class InlineRun {
@@ -21,7 +23,7 @@ export class InlineRun {
         private readonly source: readonly string[]
     ) {}
 
-    /** Whether a range of a line has any code, math, wikilink, or tag, whose text is no Markdown. */
+    /** Whether a range of a line has any code, math, wikilink, link target, or tag, whose text is no Markdown. */
     hasLiteral(runLine: number, from: number, to: number): boolean {
         this.literals ??= this.readLiterals();
         const { starts, ends } = this.literals[runLine];
@@ -33,9 +35,18 @@ export class InlineRun {
         const literals = this.lines.map((): LiteralRanges => ({ starts: [], ends: [] }));
         const text = this.lines.map(line => line.text).join('\n');
         const lineOffsets = getLineOffsets(text);
+        const brackets = new BracketReader(text);
+        const targetEnds = new Map<number, number>();
         for (let offset = findLiteralStart(text, 0); offset >= 0;) {
             const chunk = readInlineChunk(text, offset);
-            const end = chunk?.end ?? getWikilinkEnd(text, offset);
+            const end = getAutolinkEnd(text, offset) ?? chunk?.end ??
+                getWikilinkEnd(text, offset) ?? targetEnds.get(offset) ?? null;
+            // The text of a link is Markdown, so that only its target is a literal.
+            const textEnd = end === null && text[offset] === '[' ? brackets.getBracketEnd(offset) : null;
+            const target = textEnd === null ? null : brackets.readLinkTarget(textEnd);
+            if (textEnd !== null && target) {
+                targetEnds.set(textEnd, target.end);
+            }
             // Each syntax reads backslashes on its own, as they can be a part of it.
             if (end !== null && chunk?.kind !== 'escape') {
                 this.addLiteral(literals, lineOffsets, offset, end);
