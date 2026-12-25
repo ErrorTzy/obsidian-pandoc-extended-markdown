@@ -1014,6 +1014,21 @@ ignored
         });
     });
 
+    it('keeps metadata rows which are not one value for one key', () => {
+        const draft = createProfileDraft(DEFAULT_EXPORT_PROFILES[0]);
+        const values = ['author=A', 'author=B', 'draft', 'subtitle=', ''];
+        draft.optionRows.push(...values.map((value, index) =>
+            ({ id: `metadata-${index}`, key: '-M', value, enabled: true })));
+
+        const compiled = compileProfileDraft(draft, FALLBACK_PANDOC_CATALOG);
+        const { tokens } = buildProfileDraftPreview(draft, FALLBACK_PANDOC_CATALOG, variables);
+
+        expect(tokens.filter((_, index) => ['-M', '--metadata'].includes(tokens[index - 1])))
+            .toEqual(['author=A', 'author=B', 'draft', 'subtitle=']);
+        expect(createProfileDraft(compiled).optionRows.filter(row => row.key === '-M').map(row => row.value))
+            .toEqual(['author=A', 'author=B', 'draft', 'subtitle=']);
+    });
+
     it('uses parsed equals syntax for long option values in command previews', () => {
         const preview = buildProfileDraftPreview({
             id: 'html',

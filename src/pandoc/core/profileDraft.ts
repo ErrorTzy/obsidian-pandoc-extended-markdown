@@ -312,8 +312,7 @@ function applyMappedRow(
         return true;
     }
     if (spec.mapsTo === 'metadata') {
-        Object.assign(result.metadata, parseSingleKeyValue(value));
-        return true;
+        return !value || addMetadata(result.metadata, value);
     }
 
     return false;
@@ -328,10 +327,18 @@ function splitEqualsOption(token: string): { key: string; value?: string } {
     };
 }
 
-function parseSingleKeyValue(text: string): Record<string, string> {
+/**
+ * Pandoc reads `-M draft` as true and makes a list of repeated keys. The record cannot hold these,
+ * so that they stay extra arguments.
+ */
+function addMetadata(metadata: Record<string, string>, text: string): boolean {
     const index = keyValueSeparatorIndex(text);
-    if (index < 1) return {};
-    return { [text.slice(0, index).trim()]: text.slice(index + 1).trim() };
+    const key = text.slice(0, Math.max(index, 0)).trim();
+    const value = text.slice(index + 1).trim();
+    if (!key || !value || key in metadata) return false;
+
+    metadata[key] = value;
+    return true;
 }
 
 function keyValueSeparatorIndex(text: string): number {
