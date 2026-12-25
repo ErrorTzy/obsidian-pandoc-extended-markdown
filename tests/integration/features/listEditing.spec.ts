@@ -1,42 +1,8 @@
-import { EditorState, type Extension } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
-import { DEFAULT_SETTINGS, type PandocExtendedMarkdownSettings } from '../../../src/shared/types/settingsTypes';
-import { createListAutocompletionKeymap } from '../../../src/editor-extensions/listAutocompletion';
+import { EditorState } from '@codemirror/state';
+
 import { createListEditFilter } from '../../../src/editor-extensions/listAutocompletion/utils/listEdit';
-
-type Key = 'Enter' | 'Shift-Enter' | 'Tab' | 'Shift-Tab';
-
-/** Open a text in which `|` is the cursor, or two are the ends of the selection. */
-function open(text: string, extensions: Extension = []): EditorView {
-    const [before, selected, after] = text.split('|');
-    const anchor = before.length;
-    return new EditorView({
-        state: EditorState.create({
-            doc: after === undefined ? before + selected : before + selected + after,
-            selection: { anchor, head: after === undefined ? anchor : anchor + selected.length },
-            extensions
-        })
-    });
-}
-
-function show({ state }: EditorView): string {
-    const { from, to } = state.selection.main;
-    const doc = state.doc.toString();
-    return doc.slice(0, from) + '|' + (from === to ? '' : `${doc.slice(from, to)}|`) + doc.slice(to);
-}
-
-function press(view: EditorView, key: Key, settings: Partial<PandocExtendedMarkdownSettings> = {}): boolean {
-    const bindings = createListAutocompletionKeymap(() => ({ ...DEFAULT_SETTINGS, ...settings }));
-    return bindings.find(binding => binding.key === key)?.run?.(view) ?? false;
-}
-
-function edit(text: string, keys: Key[], settings: Partial<PandocExtendedMarkdownSettings> = {}): string {
-    const view = open(text);
-    for (const key of keys) {
-        press(view, key, settings);
-    }
-    return show(view);
-}
+import type { PandocExtendedMarkdownSettings } from '../../../src/shared/types/settingsTypes';
+import { edit, open, press, show, type Key } from '../../helpers/listEditing';
 
 describe('selections in moved lists', () => {
     it.each<[string, Key[], string]>([
@@ -100,6 +66,7 @@ describe('keys without anything to do', () => {
         ['1. p\n    a. foo\n   text|', 'Enter', false, {}],
         ['1. p\n    a. foo\n   text|', 'Tab', false, {}],
         ['1. a|b|', 'Enter', false, {}],
+        ['a. foo|ab', 'Enter', false, {}],
         ['1. p\n    te|x|t', 'Enter', false, {}]
     ])('leaves %j as it is on %s', (text, key, isHandled, settings) => {
         const view = open(text);

@@ -113,10 +113,13 @@ As in Pandoc, an ordered list in a list item has to start with the number one: `
 
 List editing helpers:
 
-- Press Enter after a supported list item to continue the list.
-- Press Tab or Shift+Tab at the start of a list item to indent or outdent.
-- Ordered marker cycling chooses marker styles from the surrounding ordered-list context and configured order.
-- Auto-renumbering can update affected list items when inserting in the middle of a list.
+- Enter at the end of an item adds the next one, and ends the list or goes back to the parent in an empty one.
+- Shift+Enter adds a line of text to an item.
+- Tab and Shift+Tab move the item with the cursor, or all selected ones, by one depth.
+- An item which moves gets the marker of its new depth, from its new siblings or the order in the settings.
+- With auto-renumbering, the numbers after a new or moved item change as well.
+
+The [list editing rules](list-editing.md) have all cases with examples.
 
 Pandoc list lenient spacing is enabled by default and maps to Pandoc's `lists_without_preceding_blankline` extension (`markdown+lists_without_preceding_blankline` when on; `markdown-lists_without_preceding_blankline` when off). With it on, a recognized list can interrupt paragraph text. With it off, those markers remain paragraph text. This also applies inside block quotes, footnotes, and fenced divs; lazy block-quote continuation can change container placement when toggled. Neither setting requires a blank line after a list. A valid list after a heading, for example, can contain nested children in both modes.
 

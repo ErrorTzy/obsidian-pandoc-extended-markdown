@@ -960,7 +960,7 @@ describe('List Autocompletion', () => {
             mockSettings.autoRenumberLists = true;
             keybindings = createListAutocompletionKeymap(mockSettings);
             const doc = 'A.  parent\n    I.  child';
-            const view = createCommandView(doc, doc.length - 1);
+            const view = createCommandView(doc, doc.length);
 
             const enterHandler = keybindings.find(kb => kb.key === 'Enter');
             const result = enterHandler.run(view);
@@ -998,7 +998,7 @@ describe('List Autocompletion', () => {
             mockSettings.autoRenumberLists = true;
             keybindings = createListAutocompletionKeymap(mockSettings);
             const doc = 'a. parent\n    1. child';
-            const cursorPos = doc.length - 1;
+            const cursorPos = doc.length;
             const view = createCommandView(doc, cursorPos);
 
             const enterHandler = keybindings.find(kb => kb.key === 'Enter');
@@ -1016,7 +1016,7 @@ describe('List Autocompletion', () => {
             mockSettings.autoRenumberLists = true;
             keybindings = createListAutocompletionKeymap(mockSettings);
             const doc = 'I) parent\n    1. child';
-            const cursorPos = doc.length - 1;
+            const cursorPos = doc.length;
             const view = createCommandView(doc, cursorPos);
 
             const enterHandler = keybindings.find(kb => kb.key === 'Enter');

@@ -849,37 +849,19 @@ Module-specific legacy class names remain compatibility hooks, but the old
 
 ### Editor Extensions
 
-#### List Autocompletion (`/editor-extensions/listAutocompletion/`)
+[List editing](list-editing.md) has the rules of the keys in `editor-extensions/listAutocompletion/`,
+whose examples are run as tests. A key goes through these steps:
 
-**Modular architecture for keyboard handling:**
+1. `handlers/` get the lines of the document and find the item of the cursor with `utils/listChunk.ts`,
+   which parses the lines between two blank ones into a tree.
+2. They decide which lines to change. `utils/targetMarkerType.ts` chooses the marker at a new depth, and
+   `utils/renumbering.ts` numbers the siblings.
+3. `utils/listEdit.ts` dispatches the difference as one transaction, and restores the lines which Obsidian
+   renumbers in it.
 
-```
-listAutocompletion/
-├── index.ts               # Main export, combines all handlers
-├── types.ts               # All interfaces and types
-├── handlers/
-│   ├── enterHandler.ts    # Enter key logic
-│   ├── tabHandler.ts      # Tab/Shift+Tab logic
-│   ├── shiftHandlers.ts   # Shift+Enter logic
-│   ├── emptyListHandler.ts    # Empty list handling
-│   ├── listItemHandler.ts     # New list item creation
-│   └── continuationHandler.ts # Continuation lines
-└── utils/
-    ├── lineInfo.ts        # Line information utilities
-    ├── markerDetection.ts # List marker detection
-    ├── standardListStructure.ts # Structural list owner/depth parsing and marker-family resolution
-    ├── documentChanges.ts # Minimal text changes for line-oriented edits
-    ├── orderedSiblingRenumbering.ts # Ordered sibling renumbering
-    ├── listBlockReconciliation.ts # Post-transaction list repair
-    └── debugNotice.ts     # Debug notices for failed standard resolution
-```
-
-| Component | Purpose | Max Lines |
-|-----------|---------|----------|
-| **handlers/** | Event-specific keyboard handlers | 135 |
-| **utils/** | Reusable utility functions | 83 |
-| **types.ts** | All TypeScript interfaces | 52 |
-| **index.ts** | Factory function and exports | 23 |
+The commands which check and format a document are in `editor-extensions/pandocFormatting.ts`. They share one
+search for missing blank lines and spaces, which reads the blocks with `walkPandocBlocks`. The suggestions for
+references are in `editor-extensions/suggestions/`.
 
 ### Shared Components
 
@@ -1381,49 +1363,7 @@ availablePanels.push({...});
 4. Panels use context while rendering their complete item bodies
 ```
 
-### Pattern 5: Modular File Organization
-
-**Already Implemented**: listAutocompletion module, CustomLabelProcessor, reading-mode feature folders
-
-**Pattern for breaking down large files (>400 lines):**
-
-```typescript
-// Example 1: listAutocompletion refactoring
-// Original: single file with all handlers
-// Refactored:
-listAutocompletion/
-├── index.ts        # Main export
-├── types.ts        # Interfaces
-├── handlers/       # Event handlers
-│   └── *.ts
-└── utils/          # Utilities
-    └── *.ts
-
-// Example 2: CustomLabelProcessor refactoring
-// Original: one large processor
-// Refactored:
-CustomLabelProcessor.ts  # Main processor
-customLabel/
-├── types.ts        # Interfaces
-├── parser.ts       # Parsing logic
-└── decorations.ts  # Decoration creation
-
-// Example 3: reading-mode feature refactoring
-// Original: mixed parser/renderer/normalizer files
-// Refactored:
-reading-mode/
-├── pipeline/       # Orchestration and inline engine
-├── features/       # Feature-owned implementation modules
-└── utils/          # Shared DOM utilities
-```
-
-**Refactoring Techniques Applied:**
-- **Extract Method**: Break large functions into smaller focused ones
-- **Extract Module**: Move related functions to separate files
-- **Single Responsibility**: Each file has one clear purpose
-- **Preserve Behavior**: All tests pass after refactoring
-
-### Pattern 6: Error Handling
+### Pattern 5: Error Handling
 
 **Standard Pattern**: Use centralized error handling utilities
 
@@ -1504,7 +1444,7 @@ async function myAsyncFunction() {
   listConstants.ts      → List markers, types, indentation
   cssConstants.ts       → CSS classes, styles
 /editor-extensions/     → Editor enhancements
-  /listAutocompletion/  → Modular keyboard handlers
+  /listAutocompletion/  → Enter, Shift+Enter, Tab, and Shift+Tab in lists
     /handlers/          → Event-specific handlers
     /utils/             → Shared utilities
   /suggestions/         → Autocomplete suggestions

@@ -17,9 +17,6 @@ import { renumberSiblings } from '../utils/renumbering';
 import { resolveMarkerTypeAtDepth } from '../utils/targetMarkerType';
 import { moveItems } from './moveItems';
 
-/** Enter continues an item even if the cursor is this far from its end, such as in `(@a|) `. */
-const MAX_DISTANCE_FROM_END = 2;
-
 /** Where Enter was pressed. */
 interface EnterContext extends ListOwner {
     view: EditorView;
@@ -38,7 +35,7 @@ interface NewLine {
     siblings?: SiblingGroup;
 }
 
-/** Create the key binding of Enter. Its cases are in docs/ordered-list-autocompletion-logic.md. */
+/** Create the key binding of Enter. Its cases are in docs/list-editing.md. */
 export function createEnterHandler(settingsProvider: SettingsProvider): KeyBinding {
     return {
         key: 'Enter',
@@ -89,10 +86,11 @@ function isInEmptyLabel({ lines, lineIndex, offset }: EnterContext): boolean {
     return (before === '(@' && after === ')') || (before === '{::' && after === '}');
 }
 
+/** Whether no text follows the cursor. It can still be in the label, as in `(@a|) `. */
 function isAtEnd({ node, lines, lineIndex, offset }: EnterContext): boolean {
-    const distance = lines[lineIndex].length - offset;
     const markerEnd = node.indent.length + node.marker.length - (hasLabel(node) ? 1 : 0);
-    return offset >= markerEnd && distance <= (node.kind === 'unordered' ? 0 : MAX_DISTANCE_FROM_END);
+    const textAfter = lines[lineIndex].slice(Math.max(offset, getContentOffset(node)));
+    return offset >= markerEnd && !textAfter.trim();
 }
 
 function splitContinuationLine(context: EnterContext): void {
