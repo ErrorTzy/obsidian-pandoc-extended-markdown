@@ -1,10 +1,6 @@
 import { DEFAULT_DOCX_PAGE_SIZE, pageSizeAt } from './pageSizes';
+import { calculateNaturalPageSlices, collectUnbreakableBoxes } from './shared/pageSlices';
 import type { PreviewPageSize } from './pageSizes';
-
-const MAX_TEXT_LINE_BOX_HEIGHT = 120;
-const ATOMIC_PREVIEW_LOCAL_NAMES = new Set([
-    'canvas', 'embed', 'frame', 'iframe', 'image', 'img', 'object', 'pre', 'svg', 'table', 'video'
-]);
 
 export interface DocxPreviewPage {
     element: HTMLElement;
@@ -16,50 +12,6 @@ interface PageContentRect {
     top: number;
     width: number;
     height: number;
-}
-
-/** Something which should not be cut, like a line of text. */
-interface PreviewPaginationBox {
-    top: number;
-    bottom: number;
-}
-
-/** The part of a section which one page shows. */
-interface PreviewPageSlice {
-    start: number;
-    height: number;
-}
-
-/** This and its helpers are repeated in odtFrameSource.ts, whose script cannot import anything. */
-export function calculateNaturalPageSlices(
-    options: {
-        flowStart: number;
-        flowEnd: number;
-        pageHeight: number;
-        unbreakableBoxes?: PreviewPaginationBox[];
-    }
-): PreviewPageSlice[] {
-    const flowStart = Math.max(0, options.flowStart);
-    const flowEnd = Math.max(flowStart, options.flowEnd);
-    const pageHeight = Math.max(1, options.pageHeight);
-    const boxes = normalizePaginationBoxes(options.unbreakableBoxes ?? [], flowStart, flowEnd);
-    const slices: PreviewPageSlice[] = [];
-    let current = flowStart;
-
-    while (current < flowEnd - 0.5 && slices.length < 1000) {
-        const target = Math.min(current + pageHeight, flowEnd);
-        const boundary = target >= flowEnd - 0.5 ?
-            target :
-            naturalPageBoundary(current, target, pageHeight, boxes);
-        const next = boundary > current + 0.5 ? boundary : target;
-        slices.push({
-            start: current,
-            height: Math.max(1, Math.min(pageHeight, next - current))
-        });
-        current = next;
-    }
-
-    return slices.length > 0 ? slices : [{ start: flowStart, height: pageHeight }];
 }
 
 /**
@@ -171,92 +123,4 @@ function docxFlowEnd(
 ): number {
     const bottomMargin = Math.max(0, pageSize.heightPx - contentRect.top - contentRect.height);
     return Math.max(contentRect.top + contentRect.height, renderedHeight - bottomMargin);
-}
-
-function collectUnbreakableBoxes(root: HTMLElement): PreviewPaginationBox[] {
-    const rootRect = root.getBoundingClientRect();
-    return [
-        ...collectTextLineBoxes(root, rootRect),
-        ...collectAtomicElementBoxes(root, rootRect)
-    ];
-}
-
-function collectTextLineBoxes(root: HTMLElement, rootRect: DOMRect): PreviewPaginationBox[] {
-    const boxes: PreviewPaginationBox[] = [];
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    let node = walker.nextNode();
-
-    while (node) {
-        if (node.textContent?.trim()) {
-            const range = document.createRange();
-            range.selectNodeContents(node);
-            for (const rect of Array.from(range.getClientRects())) {
-                if (rect.height > MAX_TEXT_LINE_BOX_HEIGHT) continue;
-                addRectBox(boxes, rect, rootRect);
-            }
-            range.detach();
-        }
-        node = walker.nextNode();
-    }
-
-    return boxes;
-}
-
-function collectAtomicElementBoxes(root: HTMLElement, rootRect: DOMRect): PreviewPaginationBox[] {
-    return Array.from(root.querySelectorAll<HTMLElement>('*'))
-        .filter(isAtomicPreviewElement)
-        .flatMap(element => Array.from(element.getClientRects()))
-        .reduce<PreviewPaginationBox[]>((boxes, rect) => {
-            addRectBox(boxes, rect, rootRect);
-            return boxes;
-        }, []);
-}
-
-function isAtomicPreviewElement(element: HTMLElement): boolean {
-    const localName = element.localName.toLowerCase().split(':').pop() ?? '';
-    return ATOMIC_PREVIEW_LOCAL_NAMES.has(localName);
-}
-
-function addRectBox(boxes: PreviewPaginationBox[], rect: DOMRect, rootRect: DOMRect): void {
-    if (rect.height <= 0.5 || rect.width <= 0.5) return;
-    boxes.push({
-        top: rect.top - rootRect.top,
-        bottom: rect.bottom - rootRect.top
-    });
-}
-
-function normalizePaginationBoxes(
-    boxes: PreviewPaginationBox[],
-    flowStart: number,
-    flowEnd: number
-): PreviewPaginationBox[] {
-    return boxes
-        .map(box => ({
-            top: Math.max(flowStart, box.top),
-            bottom: Math.min(flowEnd, box.bottom)
-        }))
-        .filter(box => box.bottom > box.top + 0.5)
-        .sort((first, second) => first.top - second.top || first.bottom - second.bottom);
-}
-
-function naturalPageBoundary(
-    start: number,
-    target: number,
-    pageHeight: number,
-    boxes: PreviewPaginationBox[]
-): number {
-    let boundary = target;
-
-    for (let attempts = 0; attempts < boxes.length; attempts += 1) {
-        const crossing = boxes.find(box =>
-            box.bottom - box.top <= pageHeight - 0.5 &&
-            box.top > start + 0.5 &&
-            box.top < boundary - 0.5 &&
-            box.bottom > boundary + 0.5
-        );
-        if (!crossing) return boundary;
-        boundary = crossing.top;
-    }
-
-    return boundary;
 }

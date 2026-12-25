@@ -17,6 +17,9 @@ export async function renderOdtPreview(request: PreviewRenderRequest): Promise<v
     const frame = pager.stage.createEl('iframe', {
         cls: 'pem-pandoc-scrollable-page pem-pandoc-odt-preview',
         attr: {
+            // Keeps the globals and styles of WebODF away from Obsidian. `allow-same-origin` lets the
+            // pagination measure and change the document in the frame, but it also means that the sandbox
+            // does not protect from the add-on, which the installer therefore checks.
             sandbox: 'allow-scripts allow-same-origin',
             title: 'Odt preview'
         }

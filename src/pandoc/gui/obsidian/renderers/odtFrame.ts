@@ -1,4 +1,5 @@
 import { webOdfFrameSource } from './odtFrameSource';
+import { odtPageLayout, paginateOdtPreview } from './odtPagination';
 import type { WebOdfScript } from './odtFrameSource';
 import type { PreviewPageSize } from './pageSizes';
 
@@ -12,17 +13,34 @@ export interface OdtFramePages {
 
 /** What the script of the frame sends. */
 type FrameMessage =
-    | { token: string; type: 'ready'; pageCount: number }
+    | { token: string; type: 'ready' }
     | { token: string; type: 'error'; message: string };
 
-export function showOdtInFrame(
+export async function showOdtInFrame(
     frame: HTMLIFrameElement,
     webOdf: WebOdfScript,
     odt: Uint8Array,
     pageSize: PreviewPageSize
 ): Promise<OdtFramePages> {
+    const layout = odtPageLayout(pageSize);
     // Tells the messages of this frame from those of the frame which it replaces.
     const token = `pandoc-odt-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const isPainted = waitUntilPainted(frame, token);
+    frame.srcdoc = webOdfFrameSource(token, webOdf, bytesToBase64(odt), layout);
+    await isPainted;
+
+    const canvas = frame.contentDocument?.getElementById('odf-canvas');
+    if (!canvas) throw new Error('The ODT preview was closed.');
+    const pages = paginateOdtPreview(canvas, layout);
+    return {
+        count: pages.length,
+        show: pageIndex => pages.forEach((page, index) => {
+            page.hidden = index !== pageIndex;
+        })
+    };
+}
+
+function waitUntilPainted(frame: HTMLIFrameElement, token: string): Promise<void> {
     // The frame reports to the window around it, which is not `window` in a pop-out window.
     const parentWindow = frame.ownerDocument.defaultView ?? window;
 
@@ -32,12 +50,9 @@ export function showOdtInFrame(
             stopWaiting();
             if (data.type === 'error') {
                 reject(new Error(data.message));
-                return;
+            } else {
+                resolve();
             }
-            resolve({
-                count: data.pageCount,
-                show: pageIndex => frame.contentWindow?.postMessage({ token, type: 'set-page', pageIndex }, '*')
-            });
         };
         const timeout = window.setTimeout(() => {
             stopWaiting();
@@ -49,7 +64,6 @@ export function showOdtInFrame(
         };
 
         parentWindow.addEventListener('message', onMessage);
-        frame.srcdoc = webOdfFrameSource(token, webOdf, bytesToBase64(odt), pageSize);
     });
 }
 

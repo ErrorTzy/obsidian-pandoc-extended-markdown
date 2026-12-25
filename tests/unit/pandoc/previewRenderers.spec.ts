@@ -33,9 +33,31 @@ const ODT_ARTIFACT: PandocPreviewArtifact = {
     webOdfPath: '/addons/webodf.js'
 };
 
+/** Instead of WebODF: shows a text which is as high as three pages for the file of `createPort`. */
+const FAKE_WEBODF = `
+    window.runtime = { readFile: (path, encoding, callback) => callback(new Error('No file ' + path)) };
+    window.odf = {
+        OdfContainer: { DONE: 2, INVALID: 3 },
+        OdfCanvas: function (element) {
+            let onStateChange;
+            this.addListener = (name, listener) => { onStateChange = listener; };
+            this.load = url => runtime.readFile(url, 'binary', (error, data) => {
+                if (error || String(data) !== '1,2,3') {
+                    onStateChange({ state: 3 });
+                    return;
+                }
+                element.textContent = 'Text';
+                element.getBoundingClientRect = () => ({ top: 0, bottom: 1, width: 1, height: 1 });
+                Object.defineProperty(element, 'scrollHeight', { value: 3000 });
+                onStateChange({ state: 2 });
+            });
+        }
+    };`;
+
 describe('ObsidianPandocPreviewRendererPort', () => {
     beforeEach(() => {
-        answerOdtFrames({ type: 'ready', pageCount: 3 });
+        document.body.innerHTML = '';
+        runOdtFrames();
     });
 
     it('shows text as scrollable content', async () => {
@@ -133,8 +155,7 @@ describe('ObsidianPandocPreviewRendererPort', () => {
 
     it('loads WebODF and the ODT file into a sandboxed frame', async () => {
         const { container, port } = createPort({
-            readText: async path => `source of ${path}`,
-            readBinary: async () => new Uint8Array([1, 2, 3])
+            readText: async path => `${FAKE_WEBODF} // source of ${path}`
         });
 
         await port.render(ODT_ARTIFACT);
@@ -161,34 +182,55 @@ describe('ObsidianPandocPreviewRendererPort', () => {
     });
 
     it('reports the errors of WebODF', async () => {
-        answerOdtFrames({ type: 'error', message: 'WebODF rendered an empty ODT preview.' });
-        const { port } = createPort();
+        const { port } = createPort({ readBinary: async () => new Uint8Array() });
 
-        await expect(port.render(ODT_ARTIFACT)).rejects.toThrow('WebODF rendered an empty ODT preview.');
+        await expect(port.render(ODT_ARTIFACT)).rejects.toThrow('WebODF could not load the generated ODT preview.');
+    });
+
+    it('reports a file which is not WebODF', async () => {
+        const { port } = createPort({ readText: async () => '' });
+
+        await expect(port.render(ODT_ARTIFACT)).rejects.toThrow('WebODF add-on did not expose OdfCanvas.');
+    });
+
+    it('shows one page of an ODT file at a time', async () => {
+        const { container, port, toolbar } = createPort();
+        await port.render(ODT_ARTIFACT);
+        const shownPages = () => Array.from(
+            container.querySelector('iframe')!.contentDocument!.querySelectorAll<HTMLElement>('.odf-page-shell')
+        ).map(page => !page.hidden);
+
+        expect(shownPages()).toEqual([true, false, false]);
+        const input = toolbar.center.querySelector('input')!;
+        input.value = '3';
+        input.dispatchEvent(new Event('change'));
+        expect(shownPages()).toEqual([false, false, true]);
     });
 });
 
 function createPort({
-    readText = async (_path: string) => '',
-    readBinary = async (_path: string) => new Uint8Array()
+    readText = async (_path: string) => FAKE_WEBODF,
+    readBinary = async (_path: string) => new Uint8Array([1, 2, 3])
 } = {}) {
     const area = createPreviewArea();
+    // Only then have frames a document.
+    document.body.appendChild(area.container);
     return { ...area, port: new ObsidianPandocPreviewRendererPort(area, { readText, readBinary }) };
 }
 
-/** jsdom does not run frames. This answers like the script in the frame of an ODT preview. */
-function answerOdtFrames(answer: object): void {
+/** jsdom has no `srcdoc`. This writes it into the frame, and so runs its script. */
+function runOdtFrames(): void {
     let srcdoc = '';
     Object.defineProperty(HTMLIFrameElement.prototype, 'srcdoc', {
         configurable: true,
         get: () => srcdoc,
         set(this: HTMLIFrameElement, value: string) {
             srcdoc = value;
-            const token = /const token = "([^"]+)"/.exec(value)?.[1];
-            const parent = this.ownerDocument.defaultView as Window & typeof globalThis;
-            window.setTimeout(() => {
-                parent.dispatchEvent(new parent.MessageEvent('message', { data: { token, ...answer } }));
-            });
+            if (!this.getAttribute('sandbox')?.includes('allow-scripts')) return;
+            const frameDocument = this.contentDocument!;
+            frameDocument.open();
+            frameDocument.write(value);
+            frameDocument.close();
         }
     });
 }
