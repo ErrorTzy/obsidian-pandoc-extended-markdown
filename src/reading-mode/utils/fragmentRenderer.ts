@@ -1,16 +1,15 @@
 import { App, MarkdownRenderChild, MarkdownRenderer } from 'obsidian';
 
 import { keepLeadingRule } from '../../shared/rendering/fragmentStart';
-import { getPandocContainerContent } from '../../shared/utils/pandocListMarkers';
 import { getUsedLinkDefinitions } from '../../shared/tables/documentTables';
 import { createTableOptions } from '../../shared/utils/tableOptions';
 import { markEscapedBlocks } from '../../shared/textStyles/escapedText';
 import { renderBlockTextStyles } from '../../shared/textStyles/textStyleMarkup';
 import { getEnabledTextStyles } from '../../shared/textStyles/textStyles';
+import { getTableSource } from '../features/tables/tableSource';
 import { finishStyledFragment } from '../features/text-styles/textStyles';
 import { readFullSourceText } from '../pipeline/sourceText';
 import { ReadingModeContext } from '../pipeline/types';
-import { getDocumentListAnalysis } from './documentAnalysis';
 import { createDocumentCache } from './documentCache';
 import { markInternalMarkdownFragment } from './internalFragment';
 
@@ -29,15 +28,11 @@ const contextReferences = new WeakMap<ReadingModeContext, {
     references: Promise<DocumentReferences>;
 }>();
 
-const findDocumentReferences = createDocumentCache((text, config): DocumentReferences => {
-    const { referenceDefinitionRanges, sourceLines } = getDocumentListAnalysis(text, config);
-    return {
-        definitions: referenceDefinitionRanges.map(({ startIndex, endIndex }) => sourceLines
-            .slice(startIndex, endIndex + 1).map(getPandocContainerContent).join('\n')),
-        isAccepted: new Map(),
-        renderedTexts: new Map()
-    };
-});
+const findDocumentReferences = createDocumentCache((text, config): DocumentReferences => ({
+    definitions: getTableSource(text, config).document.linkDefinitions,
+    isAccepted: new Map(),
+    renderedTexts: new Map()
+}));
 
 /**
  * Read a text which was rendered from a fragment. It is only rendered once for a document,

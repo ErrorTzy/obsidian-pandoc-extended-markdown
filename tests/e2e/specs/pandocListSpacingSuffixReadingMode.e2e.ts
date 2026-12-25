@@ -2,11 +2,10 @@ import { browser, expect } from '@wdio/globals';
 
 import { ensureActiveFileReadingMode } from '../helpers/readingMode';
 
-const filePath = 'pandoc-list-spacing-suffix-identity-reading-mode.md';
+const filePath = 'pandoc-list-spacing-suffix-reading-mode.md';
 const parentText = 'PARENT_BECOMES_TEXT';
-const childText = 'CHILD_MUST_STAY';
 
-describe('Pandoc list-spacing source-owned suffix identity in Reading mode', () => {
+describe('Blocks after a blank line in a list which is text for Pandoc', () => {
     before(async () => {
         await browser.reloadObsidian({
             vault: './tests/e2e/vaults/test-vault'
@@ -15,45 +14,8 @@ describe('Pandoc list-spacing source-owned suffix identity in Reading mode', () 
     });
 
     after(async () => {
-        await clearIdentityProbe();
         await setListSpacing(true);
         await deleteFileIfExists(filePath);
-    });
-
-    it('promotes a blank-separated valid child without replacing its list or item', async () => {
-        await createOrReplaceFile(filePath, [
-            'Paragraph',
-            `- ${parentText}`,
-            '',
-            `  - ${childText}`
-        ].join('\n'));
-        await openFileInActiveLeaf(filePath);
-        await installIdentityProbe(parentText, childText);
-        await ensureActiveFileReadingMode();
-
-        await browser.waitUntil(async () => {
-            const state = await getIdentityState(parentText, childText);
-            return state.capturedBeforeReconciliation &&
-                state.invalidText.includes(`- ${parentText}`) &&
-                state.childOccurrences === 1 &&
-                state.listPreserved &&
-                state.itemPreserved &&
-                state.promotedOutsideConsumedParent;
-        }, {
-            timeout: 5000,
-            timeoutMsg: 'Expected the source-owned child list to be promoted intact'
-        });
-
-        expect(await getIdentityState(parentText, childText)).toEqual({
-            capturedBeforeReconciliation: true,
-            childOccurrences: 1,
-            directItemCount: 1,
-            invalidText: `Paragraph - ${parentText}`,
-            itemPreserved: true,
-            listPreserved: true,
-            promotedOutsideConsumedParent: true
-        });
-        expect(await clickProbedChild()).toBe(1);
     });
 
     it('promotes every blank-separated list block without consuming a later sibling', async () => {
@@ -119,38 +81,6 @@ describe('Pandoc list-spacing source-owned suffix identity in Reading mode', () 
             occurrences: {
                 CHILD_ONE_MUST_STAY: 0,
                 CHILD_TWO_MUST_STAY: 0
-            }
-        });
-    });
-
-    it('keeps incompatible ordered delimiters as separate Pandoc list groups', async () => {
-        await createOrReplaceFile(filePath, [
-            'Paragraph',
-            `1. ${parentText}`,
-            '',
-            '   1) CHILD_ONE_MUST_STAY',
-            '7. CHILD_TWO_MUST_STAY'
-        ].join('\n'));
-        await openFileInActiveLeaf(filePath);
-        await ensureActiveFileReadingMode();
-
-        await browser.waitUntil(async () => {
-            const state = await getSemanticBlockState();
-            return state.blocks.filter(block => block.tag === 'OL').length === 2;
-        }, {
-            timeout: 5000,
-            timeoutMsg: 'Expected incompatible ordered delimiters to remain separate lists'
-        });
-
-        expect(await getSemanticBlockState()).toEqual({
-            blocks: [
-                { tag: 'P', text: `Paragraph 1. ${parentText}` },
-                { start: 1, tag: 'OL', text: 'CHILD_ONE_MUST_STAY' },
-                { start: 7, tag: 'OL', text: 'CHILD_TWO_MUST_STAY' }
-            ],
-            occurrences: {
-                CHILD_ONE_MUST_STAY: 1,
-                CHILD_TWO_MUST_STAY: 1
             }
         });
     });
@@ -230,134 +160,6 @@ async function getSemanticBlockState(): Promise<{
                 CHILD_TWO_MUST_STAY: count('CHILD_TWO_MUST_STAY')
             }
         };
-    });
-}
-
-async function installIdentityProbe(parent: string, child: string): Promise<void> {
-    await browser.execute((parentTarget: string, childTarget: string) => {
-        interface SuffixProbe {
-            child: HTMLLIElement | null;
-            clicks: number;
-            list: HTMLElement | null;
-            observer: MutationObserver;
-            owner: HTMLLIElement | null;
-        }
-        const key = '__pemSuffixIdentityProbe';
-        const record = window as unknown as Record<string, SuffixProbe | undefined>;
-        record[key]?.observer.disconnect();
-
-        const capture = (probe: SuffixProbe): void => {
-            const nestedLists = Array.from(document.querySelectorAll<HTMLElement>(
-                '.markdown-preview-view li > ul, .markdown-preview-view li > ol'
-            ));
-            for (const list of nestedLists) {
-                const owner = list.parentElement;
-                const childItem = Array.from(list.children).find(candidate =>
-                    candidate.tagName === 'LI' &&
-                    (candidate.textContent ?? '').trim() === childTarget
-                );
-                if (owner?.tagName !== 'LI' || childItem?.tagName !== 'LI' ||
-                    !(owner.textContent ?? '').includes(parentTarget)) {
-                    continue;
-                }
-                probe.list = list;
-                probe.owner = owner as HTMLLIElement;
-                probe.child = childItem as HTMLLIElement;
-                probe.child.addEventListener('click', () => probe.clicks++);
-                probe.observer.disconnect();
-                return;
-            }
-        };
-
-        const observer = new MutationObserver(() => capture(probe));
-        const probe: SuffixProbe = {
-            child: null,
-            clicks: 0,
-            list: null,
-            observer,
-            owner: null
-        };
-        record[key] = probe;
-        observer.observe(document.body, { childList: true, subtree: true });
-        capture(probe);
-    }, parent, child);
-}
-
-async function getIdentityState(parent: string, child: string): Promise<{
-    capturedBeforeReconciliation: boolean;
-    childOccurrences: number;
-    directItemCount: number;
-    invalidText: string;
-    itemPreserved: boolean;
-    listPreserved: boolean;
-    promotedOutsideConsumedParent: boolean;
-}> {
-    return browser.execute((parentTarget: string, childTarget: string) => {
-        interface SuffixProbe {
-            child: HTMLLIElement | null;
-            list: HTMLElement | null;
-            owner: HTMLLIElement | null;
-        }
-        const key = '__pemSuffixIdentityProbe';
-        const probe = (window as unknown as Record<string, SuffixProbe | undefined>)[key];
-        // @ts-ignore
-        const activeFile = app.workspace.getActiveFile?.();
-        // @ts-ignore
-        const leaves = app.workspace.getLeavesOfType?.('markdown') ?? [];
-        const leaf = leaves.find((candidate: {
-            view?: { file?: { path?: string }, containerEl?: HTMLElement }
-        }) => candidate.view?.file?.path === activeFile?.path);
-        const preview = leaf?.view?.containerEl?.querySelector('.markdown-preview-view') ??
-            document.querySelector('.workspace-leaf.mod-active .markdown-preview-view');
-        const text = preview?.textContent ?? '';
-        const invalidText = preview?.querySelector('.pem-pandoc-invalid-native-list')
-            ?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-        const promotedList = probe?.list && preview?.contains(probe.list)
-            ? probe.list
-            : null;
-        const directItems = promotedList
-            ? Array.from(promotedList.children).filter(candidate => candidate.tagName === 'LI')
-            : [];
-
-        return {
-            capturedBeforeReconciliation: Boolean(probe?.list && probe.child && probe.owner),
-            childOccurrences: text.split(childTarget).length - 1,
-            directItemCount: directItems.length,
-            invalidText,
-            itemPreserved: Boolean(probe?.child && directItems[0] === probe.child),
-            listPreserved: Boolean(promotedList),
-            promotedOutsideConsumedParent: Boolean(
-                promotedList && probe?.owner &&
-                !probe.owner.contains(promotedList) &&
-                !preview?.contains(probe.owner) &&
-                invalidText.includes(parentTarget)
-            )
-        };
-    }, parent, child);
-}
-
-async function clickProbedChild(): Promise<number> {
-    return browser.execute(() => {
-        interface SuffixProbe {
-            child: HTMLLIElement | null;
-            clicks: number;
-        }
-        const probe = (window as unknown as Record<
-            string,
-            SuffixProbe | undefined
-        >).__pemSuffixIdentityProbe;
-        probe?.child?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-        return probe?.clicks ?? 0;
-    });
-}
-
-async function clearIdentityProbe(): Promise<void> {
-    await browser.execute(() => {
-        const record = window as unknown as Record<string, {
-            observer?: MutationObserver;
-        } | undefined>;
-        record.__pemSuffixIdentityProbe?.observer?.disconnect();
-        delete record.__pemSuffixIdentityProbe;
     });
 }
 

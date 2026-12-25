@@ -4,7 +4,7 @@ import { createDocumentLines } from '../../../shared/tables/documentTables';
 import { markEscapedBlocks, markEscapedText, mayContainEscapedSyntax } from '../../../shared/textStyles/escapedText';
 import { findInlineSources } from '../../../shared/textStyles/inlineSources';
 import { createTableOptions } from '../../../shared/utils/tableOptions';
-import { getDocumentLines } from '../../utils/documentAnalysis';
+import { getDocumentLines } from '../../utils/documentLines';
 import { createDocumentCache } from '../../utils/documentCache';
 
 const FOOTNOTES = ':scope > section.footnotes';

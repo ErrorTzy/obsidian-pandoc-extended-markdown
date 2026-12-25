@@ -338,7 +338,7 @@ section of its own. These sections must not reach the other processors.
 | Module | Purpose |
 |--------|---------|
 | **processor** | Entry point: chooses between sections, whole notes, and elements without a source |
-| **tableSource** | Parses and caches a text as `SourceBlock`s: its tables, and the blocks of `sourceBlocks` |
+| **tableSource** | Parses and caches a text as `SourceBlock`s: its tables, the blocks of `sourceBlocks`, and those which `rewriteForObsidian()` has changed |
 | **sourceBlocks** | Finds the blocks which Obsidian does not know: definition lists, extended ordered lists, and fenced divs in quotes, list items, and footnotes, or all of them in a note without sections |
 | **tableRegions** | Maps blocks to the sections which cover their lines, and joins blocks which share a section |
 | **tablePreview** | `TablePreview` tracks the sections of one preview, and decides which regions to show |
@@ -374,7 +374,7 @@ section of its own. These sections must not reach the other processors.
   have moved a column border or removed a caption. `refreshReadingPreviews()` runs on
   `layout-change`, and when the metadata of the shown file changes. The tables then compare all
   regions with the current text. It does nothing if the text is the same as in the
-  last refresh and no section was rendered since.
+  last refresh and no section was rendered since. Obsidian then measures the changed sections again.
 - `processWithTables()` tells the fenced divs about every section, as the sections of a table
   never reach their processor.
 - `getSectionInfo()` goes through all sections of a note to find one. Calling it for
@@ -409,9 +409,8 @@ Obsidian renders `[*a* b]{.smallcaps}` as text with brackets around other elemen
 - An error in a post-processor leaves the whole note empty. `findSourceSpans()` therefore
   reports a document which it cannot parse, whose brackets then stay in the text.
 - Footnotes are in a section of their own, whose text is anywhere in the source.
-- `renderMarkdownFragment()` renders source again for definition lists, native lists, and
-  fenced divs. It writes the elements into the source, so there is nothing to match, and
-  `finishStyledFragment()` only has to complete the rendered elements.
+- `renderMarkdownFragment()` renders source again for fenced divs. It writes the elements into the
+  source, so there is nothing to match, and `finishStyledFragment()` only has to complete them.
 - These features compare rendered text with source or with other rendered text, which may
   be styled already. `removeStyleDelimiters()` makes both the same.
 - To Pandoc, an HTML span with one of the classes is the same as a bracketed span.
@@ -447,89 +446,32 @@ Obsidian removes the backslash from `\^a^` or `\--`, so that rendered text looks
 | **EscapedTextProcessor** | 10 | Marks characters after a backslash, which are no syntax |
 | **UnorderedListMarkerProcessor** | 20 | Adds or clears source-marker classes on rendered unordered list items |
 | **FencedDivBlockProcessor** | 60 | Tells the preview of a section that its fenced divs may have changed, or schedules the DOM-based rendering if there is none |
-| **NativeListSpacingProcessor** | 70 | Schedules the correction of lists which Obsidian reads in another way than Pandoc, see [Native Lists](#native-lists) |
-| **ExtendedListBlockProcessor** | Shows the lists of elements without a source, see [Extended Lists](#extended-lists) |
+| **ExtendedListBlockProcessor** | 120 | Shows the lists of elements without a source, see [Extended Lists](#extended-lists) |
 | **CustomLabelListProcessor** | 130 | Shows the markers of custom label items, and gives each item in a paragraph its own one. Any label which is left is a reference for the inline processors |
 | **InlineTextEngineProcessor** | 300 | Runs registered inline processors through the shared text-node replacement engine |
 | **TextStyleProcessor** | 450 | Shows underlined text and small caps, after all processors which match their syntax in single text nodes |
 
-`ListBlockValidator` is the shared source-state analyzer for Live Preview and
-Reading Mode. `enableListsWithoutPrecedingBlankline` is the direct, positive
-representation of Pandoc's `lists_without_preceding_blankline` extension:
-`true` targets `markdown+lists_without_preceding_blankline`, and `false` targets
-`markdown-lists_without_preceding_blankline`. There is no separate strict-mode
-switch. The same setting is passed through native, extended, and definition-list
-recognition, including nested lists and container transitions, so disabling it
-prevents a recognized list from interrupting an open paragraph wherever Pandoc
-does. Paragraph and list state belong to their containers: a
-physical blank can end lazy quote membership, whereas a deeper bare quote marker
-within a list item can remain literal continuation text. Nested lists and text
-following a valid list follow Pandoc's list grammar, not a blanket blank-line
-rule. When the extension is enabled, a valid marker which returns from a rejected
-deeper quote to the paragraph's container closes that rejected interruption and
-is reconsidered as a new list block; when disabled, it remains part of the same
-literal paragraph. Indentation is measured in visual columns throughout list parsing,
-validation, continuation handling, and editor list structure. A tab advances to
-the next four-column tab stop (`4 - column % 4`), rather than always adding four
-columns; nested-list ownership is therefore relative to the parsed parent
-marker's content column, including wide ordered markers such as `100.`.
-The optional installed-Pandoc oracle suite checks both extension states across
-block/container prefixes and compares nested-list classification and topology,
-including wide ordered markers and mixed space/tab indentation. Pandoc remains a
-development oracle rather than a runtime dependency.
-
-The analyzer also recognizes Pandoc block boundaries such as headings, fenced code,
-tables, HTML/native divs, fenced divs, line blocks, raw TeX commands, YAML
-metadata, and definition lists so paragraph continuation text is not mistaken
-for a standalone block. Raw TeX environments and indented multiline backtick
-spans remain in paragraph state, as they do in Pandoc; list-looking text inside
-those spans is kept opaque to list matching. Fenced-div delimiters establish
-container boundaries, while each fenced-div body uses the same list-spacing
-state machine as the document root.
-Reference definitions are recognized as complete destination/title/attribute
-ranges by `pandocReferenceDefinitions`, rather than by a prefix alone.
-`pandocRawTexBlocks` uses balanced arguments and Pandoc's inline-command table
-(`pandocTexCommandNames`) to distinguish raw blocks from paragraph content.
-`PandocBlockEntryWhitespace` models reader-cursor indentation consumed after raw
-TeX and at raw HTML body block entries. It does not dedent paragraph or list
-continuations; normalized entry lines are returned in the analysis's source map.
-Pandoc footnote definitions are projected into independent body regions with
-their continuation indentation removed before that same state machine runs.
-This keeps the setting effective for both indented and lazy unindented lists in
-a note without allowing paragraph state to leak between the note and document.
-`PandocListItemContinuations` also records source-owned literal continuations as
-structured `literalListContinuations` ranges. Each range carries its parent line,
-inclusive source bounds, the exact list-looking marker lines, and whether Pandoc
-classifies the range as paragraph or code content. Footnote-body ranges are
-projected back to their original document indices before `ListBlockAnalysis` is
-returned.
+The blocks of a note are those of `walkPandocBlocks()`. Whether a list needs a blank line after text
+is `listsInterruptParagraphs` there, which is the setting `enableListsWithoutPrecedingBlankline` and
+Pandoc's extension `lists_without_preceding_blankline`. Lists in list items never need one.
 
 ##### Native Lists
 
 Obsidian makes lists of some lines which are text for Pandoc, and puts others into another
-container. `findListCorrections()` finds these lines in the source, once for each version of a
-note. Each `ListCorrection` has the lines, and `find()` returns what to change in the DOM.
+container. `rewriteForObsidian()` in `obsidianSource.ts` changes these lines, so that Obsidian
+reads them like Pandoc, and for Pandoc the text stays the same:
 
-| File | What it corrects |
-|------|------------------|
-| **literalItemQuotes.ts** | `> b` directly after `- a` is text |
-| **lazyQuoteContent.ts** | Code with `~~~`, rules, and indented lines directly after a quote belong to it |
-| **lazyListItems.ts** | So do list items, if lists need a blank line |
-| **footnoteListItems.ts** | Items without indentation after a footnote belong to it |
-| **literalContinuations.ts** | A marker between the indentation of an item and that of its text is text |
-| **interruptedParagraphs.ts** | Lists without the blank line which they need are part of the paragraph. `itemSuffix.ts` keeps their blocks after a blank line |
+| Lines | Example | For Obsidian |
+|-------|---------|--------------|
+| Lists without the blank line which they need, and quotes directly after the text of a list item | `text⏎- a` | `text⏎\- a` |
+| Lines of a quote without `>`, if Obsidian ends the quote there | `> - a⏎- b` | `> - a⏎> - b` |
+| Lines of a footnote without indentation, if they start a list | `[^a]: b⏎- c` | `[^a]: b⏎    - c` |
 
-- `ShownListItems` finds items by their source line: Obsidian sets `data-line` on them, relative
-  to the section which shows them. Never look for them by their text, which can repeat.
-- `NativeListPreview` corrects all rendered sections of a note, also those which are not in the
-  document, since Obsidian attaches sections without processing them again. It runs two frames
-  after a pass, as fenced divs come first, and lets Obsidian work in between.
-- `find()` runs again after Obsidian has rendered the new text, as the elements can have changed.
-- Items and blocks which stay valid are moved, not rendered again, and get the `data-line` of
-  their new section.
-- An edit such as a new blank line changes no HTML, so that Obsidian renders nothing. The preview
-  remembers which sections were corrected because of which lines. If those change, it lets
-  Obsidian render the sections again.
+- All lines keep their numbers. Lines are joined if a code span or formula goes on in the next one,
+  as nothing can be escaped there.
+- The whole block around changed lines is [rendered from the source](#tables-reading-modefeaturestables).
+- Quotes without a list, headings, and rules directly after text stay as Obsidian shows them, although
+  they are text for Pandoc, unless a changed line is in the same paragraph.
 
 Captured fenced-div closings use a source-checked list-prefix split: only the
 delimiter is removed, existing item subtrees move together, and a shared outside
@@ -598,7 +540,7 @@ Pipeline processors should orchestrate work only. Feature-specific parsing, rend
 | **definition-lists/** | Keeps the line breaks of definitions, see [Definition Lists](#definition-lists) |
 | **fenced-divs/** | Owns fenced-div scheduling, source-opening validation, DOM candidate splitting, block rendering, label hydration, and reference hydration |
 | **custom-labels/** | Owns custom-label list parsing, marker rendering, definition paragraph rendering, and reference replacement |
-| **native-lists/** | Corrects lists which Obsidian reads in another way than Pandoc, see [Native Lists](#native-lists) |
+| **native-lists/** | Rewrites lines which Obsidian reads in another way than Pandoc, see [Native Lists](#native-lists) |
 | **tables/** | Shows Pandoc tables in place of the sections which Obsidian made of their lines, see [Tables](#tables-reading-modefeaturestables) |
 | **super-sub/** | Provides the legacy whole-element superscript/subscript processor used by focused tests and compatibility paths |
 | **text-styles/** | Shows underlined text and small caps in place of their brackets, see [Text Styles](#text-styles-reading-modefeaturestext-styles) |

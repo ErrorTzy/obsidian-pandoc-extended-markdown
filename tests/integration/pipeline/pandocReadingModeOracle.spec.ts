@@ -112,8 +112,72 @@ Text|A.  b||C.  c
 (a) b||(b) c||<!-- -->||(a) d
 `;
 
+/** Lists and quotes which Obsidian also has, but reads by other rules. */
+const NATIVE_LISTS = `
+Intro|- a|- b||- c
+Intro|1. a|2. b||text
+Intro|- a|  - b||  - c
+Intro|- a||  text||- b
+Intro|- a||      code||- b
+Intro|- a||    text||- b
+Intro|- a||  - b|  1. c
+Intro|1. a||3. b
+Intro|1. a||   1. b|7. c
+Intro|- a|  > b||  > c
+# H|a|- b|    1. c|        a. d|- e|    - f
+Intro|- *a*|cont|  - \`b_c\`
+Intro|- a|  \`\`\`|  - code|  \`\`\`|- b
+# H|- a|  - b
+- a|text|- b
+- a|> b|> *c*|- d
+- a|>|b|- c
+- a|  > b||  > c
+- a||  > b
+- P||-    P|    - a|- b
+1. a|   > b|2. c
+- a|      - b|- c
+- a|        - b|- c
+100. a|    - b|101. c
+Intro|>|> - a
+Intro|> - a|- b
+> Intro|> - a|> - b
+> Intro|> > - a|> > b
+> Intro|- a
+> Intro|cont|    - a
+> - a|- b|  - c||- d
+> - a||  b|- c
+> - a|- b|  - c|    d
+> a|    b|    - c
+> - a|    - b|      - c
+> - a|1. b
+> > - a|> - b
+> > - a|- b
+> - a|- b||text||> - a|- b
+> - a|~~~|code|~~~|- b
+> - a|***|- b
+> - a|    - b|    - c
+> - a||- b
+> - a|\`\`\`|code|\`\`\`|- b
+> - a|> > b|> - c
+> - a|text|- b
+- > - a|  - b|- c
+::: note|Intro|- a|- b|:::
+::: note|> - a|- b|:::
+(a) Intro|    - b|(b) c
+Term|:   Intro|    - a|    - b
+Term|:   > a|    - b
+`;
+
+/** Obsidian's quotes, rules, and headings directly after text stay, unless a list there is text too. */
+const LISTS_IN_TEXT = `
+Intro|2. a|3. b
+Intro|***|- a
+Intro|- a|# H|- b
+Intro|> quote|- a
+`;
+
 function readNotes(lines: string): string[] {
-    return lines.trim().split('\n').map(line => line.replace(/\|/g, '\n'));
+    return lines.split('\n').filter(line => line !== '').map(line => line.replace(/\|/g, '\n'));
 }
 
 /** Leave out what does not tell how the note was read. */
@@ -158,7 +222,8 @@ describeWithPandoc('Reading mode against installed Pandoc', () => {
         ['with a blank line before lists', false],
         ['without a blank line before lists', true]
     ])('%s', (_name, enableListsWithoutPrecedingBlankline) => {
-        const notes = readNotes(DEFINITION_LISTS + ORDERED_LISTS);
+        const notes = readNotes(DEFINITION_LISTS + ORDERED_LISTS + NATIVE_LISTS +
+            (enableListsWithoutPrecedingBlankline ? '' : LISTS_IN_TEXT));
         let previews: FakePreview[];
         let expected: string[];
 

@@ -4,11 +4,11 @@ import type { ExtendedPostProcessorContext } from '../../../shared/types/obsidia
 import type { ReadingModeContext } from '../../pipeline/types';
 import type { SectionProcessor } from './regionRenderer';
 
-import { processDivSection } from '../fenced-divs/divPreviews';
+import { isStaticDocument } from '../../pipeline/shownSource';
 import { refreshPreviews } from '../../utils/previewRefresh';
-import { mayContainStaticTables, processStaticDocument } from './staticTables';
+import { processDivSection } from '../fenced-divs/divPreviews';
+import { processStaticDocument } from './staticTables';
 import { TablePreview } from './tablePreview';
-import { hasBlockSyntax } from './tableSource';
 
 const previews = new WeakMap<HTMLElement, TablePreview>();
 
@@ -20,16 +20,12 @@ export function processWithTables(
     context: ReadingModeContext,
     runPipeline: SectionProcessor
 ): Promise<void> | void {
-    if (!context.app || !hasBlockSyntax(context.config)) {
-        runPipeline(context);
-        return;
-    }
-    if (context.sectionInfo) {
+    if (context.app && context.sectionInfo) {
         // Tables replace the pipeline for their sections, which can be in a fenced div too.
         processDivSection(context);
         return getPreview(context, runPipeline).process(context);
     }
-    if (mayContainStaticTables(context)) {
+    if (context.app && isStaticDocument(context)) {
         return processStaticDocument(context, runPipeline);
     }
     runPipeline(context);

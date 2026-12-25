@@ -1,6 +1,6 @@
 import { MarkdownRenderChild, MarkdownRenderer } from 'obsidian';
 
-import { getDocumentLines } from '../../utils/documentAnalysis';
+import { getDocumentLines } from '../../utils/documentLines';
 import { readRenderedText, renderMarkdownFragment } from '../../utils/fragmentRenderer';
 import { ReadingModeContext } from '../../pipeline/types';
 

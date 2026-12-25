@@ -6,7 +6,7 @@ import {
     parseFencedDivOpening
 } from '../../../shared/fencedDivs/openingParser';
 
-import { getDocumentLines } from '../../utils/documentAnalysis';
+import { getDocumentLines } from '../../utils/documentLines';
 import { createDocumentCache } from '../../utils/documentCache';
 import { CapturedListClosingSignatures, SourceOpeningState, SourceOpeningEligibility } from './types';
 

@@ -200,7 +200,7 @@ describe('Pandoc native list spacing in Reading mode', () => {
             return {
                 codeBlockCount: preview?.querySelectorAll('pre code').length ?? 0,
                 codeText: preview?.querySelector('pre code')?.textContent,
-                invalidText: preview?.querySelector('.pem-pandoc-invalid-native-list')?.textContent,
+                invalidText: preview?.querySelector('p')?.textContent,
                 listItems: Array.from(preview?.querySelectorAll('li') ?? [])
                     .map(item => item.textContent?.trim())
             };
@@ -229,10 +229,10 @@ describe('Pandoc native list spacing in Reading mode', () => {
                     candidate.view?.file?.path === activeFile?.path
             );
             const preview = leaf?.view?.containerEl?.querySelector('.markdown-preview-view');
-            const paragraph = preview?.querySelector('.pem-pandoc-invalid-native-list');
+            const paragraph = preview?.querySelector('p');
             return {
-                code: preview?.querySelector('.pem-pandoc-invalid-native-list code')?.textContent,
-                link: preview?.querySelector('.pem-pandoc-invalid-native-list a')?.textContent,
+                code: preview?.querySelector('p code')?.textContent,
+                link: preview?.querySelector('p a')?.textContent,
                 listCount: preview?.querySelectorAll('ul, ol').length ?? 0,
                 text: paragraph?.textContent
             };
@@ -262,7 +262,7 @@ describe('Pandoc native list spacing in Reading mode', () => {
             const preview = leaf?.view?.containerEl?.querySelector('.markdown-preview-view');
             return {
                 blockquotes: preview?.querySelectorAll('blockquote').length ?? 0,
-                invalidText: preview?.querySelector('.pem-pandoc-invalid-native-list')?.textContent,
+                invalidText: preview?.querySelector('p')?.textContent,
                 listCount: preview?.querySelectorAll('ul, ol').length ?? 0
             };
         });
@@ -292,7 +292,7 @@ describe('Pandoc native list spacing in Reading mode', () => {
             const preview = leaf?.view?.containerEl?.querySelector('.markdown-preview-view');
             const list = preview?.querySelector('ol');
             return {
-                invalidText: preview?.querySelector('.pem-pandoc-invalid-native-list')?.textContent,
+                invalidText: preview?.querySelector('p')?.textContent,
                 itemText: list?.querySelector('li')?.textContent?.trim(),
                 start: list instanceof HTMLOListElement ? list.start : null
             };
@@ -323,7 +323,7 @@ describe('Pandoc native list spacing in Reading mode', () => {
                     candidate.view?.file?.path === activeFile?.path
             );
             const preview = leaf?.view?.containerEl?.querySelector('.markdown-preview-view');
-            const paragraph = preview?.querySelector('.pem-pandoc-invalid-native-list');
+            const paragraph = preview?.querySelector('p');
             return {
                 inlineCode: paragraph?.querySelector('code:not(pre code)')?.textContent,
                 listCount: preview?.querySelectorAll('ul, ol').length ?? 0,
@@ -409,9 +409,7 @@ describe('Pandoc native list spacing in Reading mode', () => {
                 const preview = leaf?.view?.containerEl?.querySelector(
                     '.markdown-preview-view'
                 );
-                const paragraph = preview?.querySelector(
-                    '.pem-pandoc-invalid-native-list'
-                );
+                const paragraph = preview?.querySelector('p');
                 return {
                     blockquoteCount: preview?.querySelectorAll('blockquote').length ?? 0,
                     listCount: preview?.querySelectorAll('ul, ol').length ?? 0,
@@ -441,11 +439,11 @@ async function getActivePreviewState(): Promise<{
             candidate.view?.file?.path === activeFile?.path
         );
         const preview = leaf?.view?.containerEl?.querySelector('.markdown-preview-view');
-        const invalidParagraphs = Array.from(
-            preview?.querySelectorAll('.pem-pandoc-invalid-native-list') ?? []
-        ).map(paragraph => Array.from(paragraph.childNodes)
-            .map(node => node.nodeName === 'BR' ? '\n' : node.textContent ?? '')
-            .join(''));
+        const invalidParagraphs = Array.from(preview?.querySelectorAll('p') ?? [])
+            .map(paragraph => Array.from(paragraph.childNodes)
+                .map(node => node.nodeName === 'BR' ? '\n' : node.textContent ?? '')
+                .join(''))
+            .filter(text => /\n\s*(?:[-+*]|\d+[.)])\s/.test(text));
         const listTexts = Array.from(preview?.querySelectorAll('li') ?? [])
             .map(item => (item.textContent ?? '').replace(/\s+/g, ' ').trim());
 

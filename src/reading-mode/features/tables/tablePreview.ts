@@ -6,7 +6,7 @@ import type { Loading, SectionProcessor } from './regionRenderer';
 
 import { withErrorBoundary } from '../../../shared/utils/errorHandler';
 import { getElementNodes } from '../../utils/domUtils';
-import { findPreviewRenderer, readSectionPositions } from '../../utils/previewSections';
+import { PreviewSections, findPreviewRenderer, readSectionPositions } from '../../utils/previewSections';
 import { renderNoteTables } from './noteTables';
 import { PreviewSection } from './previewSection';
 import { RegionRenderer } from './regionRenderer';
@@ -120,6 +120,7 @@ export class TablePreview {
             }
             const source = getTableSource(this.text, this.latest.config);
             const regions = findTableRegions(source.blocks, this.ordered);
+            const contents = this.ordered.map(getContentState);
             const shown = new Set(regions.flatMap(({ sections }) => sections));
             this.sections.forEach(section => {
                 if (section.isClaimed && !shown.has(section) &&
@@ -127,9 +128,21 @@ export class TablePreview {
                     this.release(section);
                 }
             });
-            regions.forEach(region => void this.regionRenderer.show(region, source));
+            const loading = regions.map(region => this.regionRenderer.show(region, source));
             this.regionRenderer.removeDisplacedTables();
+            const changed = this.ordered.filter((section, index) => getContentState(section) !== contents[index]);
+            if (changed.length > 0) {
+                void Promise.all(loading.map(promise => promise ?? Promise.resolve()))
+                    .then(() => this.measure(changed));
+            }
         }, undefined, 'Render tables in reading mode');
+    }
+
+    /** Obsidian only measures the sections which it renders itself. */
+    private measure(sections: readonly PreviewSection[]): void {
+        const preview = PreviewSections.read(this.latest?.app, this.container);
+        sections.forEach(({ element }) => preview?.markChanged(element));
+        preview?.measureChanged();
     }
 
     private addInOrder(section: PreviewSection): void {
@@ -224,4 +237,9 @@ export class TablePreview {
         }
         return null;
     };
+}
+
+/** Something which is another one whenever a section shows something else. */
+function getContentState({ isClaimed, rendered }: PreviewSection): object | boolean {
+    return rendered ?? isClaimed;
 }

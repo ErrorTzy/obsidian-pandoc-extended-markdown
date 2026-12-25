@@ -9,7 +9,6 @@ import { processLabelSection, refreshLabelPreviews } from './features/custom-lab
 import { SourceNumbering, readDocumentExamples } from './features/example-lists/exampleNumbering';
 import { processExampleSection, refreshExamplePreviews } from './features/example-lists/examplePreviews';
 import { refreshFencedDivPreviews } from './features/fenced-divs/divPreviews';
-import { refreshNativeListPreviews } from './features/native-lists/nativeListPreviews';
 import { processWithTables, refreshTablePreviews } from './features/tables/processor';
 import { refreshListMarkerPreviews } from './features/unordered-lists/markerPreviews';
 import {
@@ -45,7 +44,6 @@ export function refreshReadingPreviews(app: App, changedFile?: TFile): void {
         refreshFencedDivPreviews,
         refreshExamplePreviews,
         refreshLabelPreviews,
-        refreshNativeListPreviews,
         // Items in fenced divs have the lines which those give them.
         refreshListMarkerPreviews
     ].forEach(refresh => refresh(app, changedFile));

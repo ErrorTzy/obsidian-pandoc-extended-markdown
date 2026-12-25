@@ -8,23 +8,8 @@ import { getElementNodes } from '../../utils/domUtils';
 import { createDocumentRenderer } from './documentRenderer';
 import { renderNoteTables } from './noteTables';
 import { RenderedNotes, getNoteReferences } from './renderedNotes';
-import { mayContainBlocks } from './sourceBlocks';
+import { getPlacedBlocks } from './sourceBlocks';
 import { getTableSource } from './tableSource';
-
-const DOCUMENT_SELECTOR = '.markdown-preview-view';
-/** Every table has dashes or pipes, unless Obsidian made rules or tables of them. */
-const POSSIBLE_TABLE = /--|\||\+[-=:]/;
-
-/** Whether an element shows a whole note at once, as in an embed or a PDF. */
-export function mayContainStaticTables({ element }: ReadingModeContext): boolean {
-    if (!element.matches(DOCUMENT_SELECTOR)) {
-        return false;
-    }
-    const text = element.textContent ?? '';
-    return element.querySelector('table, hr') !== null ||
-        POSSIBLE_TABLE.test(text) || Array.from(element.querySelectorAll('p, li'))
-        .some(block => mayContainBlocks(block.textContent ?? ''));
-}
 
 /**
  * Render the tables and other blocks of a note which Obsidian rendered without telling the source
@@ -57,10 +42,9 @@ export async function processStaticDocument(
         component,
         new RenderedNotes(originals.filter(node => node !== footnotes))
     );
+    const placedBlocks = getPlacedBlocks(source.blocks);
     const { content, loaded } = renderer.renderSurroundings(
-        { lineStart: 0, lineEnd: source.lines.length - 1 },
-        source.blocks
-    );
+        { lineStart: 0, lineEnd: source.lines.length - 1 }, placedBlocks);
     if (!content.hasChildNodes()) {
         await loaded;
     }
@@ -72,7 +56,7 @@ export async function processStaticDocument(
         ...footnotes ? [footnotes] : []
     );
     runPipeline(context);
-    renderer.insertBlocks(element, source.blocks);
+    renderer.insertBlocks(element, placedBlocks);
     await Promise.all([
         renderer.whenRendered(),
         footnotes && renderNoteTables(footnotes, source, context, label =>

@@ -10,7 +10,7 @@ import {
     readDocumentExamples
 } from '../features/example-lists/exampleNumbering';
 import { readSourceDivs } from '../features/fenced-divs/sourceDivs';
-import { getDocumentLines } from '../utils/documentAnalysis';
+import { getDocumentLines } from '../utils/documentLines';
 import { ReadingModePipeline } from './ReadingModePipeline';
 import { createInlineProcessors } from './inline/createInlineProcessors';
 import { CustomLabelListProcessor } from './processors/customLabelListProcessor';
@@ -18,7 +18,6 @@ import { EscapedTextProcessor } from './processors/escapedTextProcessor';
 import { ExtendedListBlockProcessor } from './processors/extendedListBlockProcessor';
 import { FencedDivBlockProcessor } from './processors/fencedDivBlockProcessor';
 import { InlineTextEngineProcessor } from './processors/inlineTextProcessor';
-import { NativeListSpacingProcessor } from './processors/nativeListSpacingProcessor';
 import { TextStyleProcessor } from './processors/textStyleProcessor';
 import { UnorderedListMarkerProcessor } from './processors/unorderedListMarkerProcessor';
 import { ReadingModeContext } from './types';
@@ -28,7 +27,6 @@ export function createDefaultReadingModePipeline(): ReadingModePipeline {
 
     pipeline.registerProcessor(new EscapedTextProcessor());
     pipeline.registerProcessor(new UnorderedListMarkerProcessor());
-    pipeline.registerProcessor(new NativeListSpacingProcessor());
     pipeline.registerProcessor(new FencedDivBlockProcessor());
     pipeline.registerProcessor(new ExtendedListBlockProcessor());
     pipeline.registerProcessor(new InlineTextEngineProcessor(createInlineProcessors()));

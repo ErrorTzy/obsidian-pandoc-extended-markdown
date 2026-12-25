@@ -1,7 +1,7 @@
 import { isFencedDivClosing, parseFencedDivOpening } from '../../../shared/fencedDivs/openingParser';
 import { ParsedPandocListMarker, parsePandocListMarker } from '../../../shared/utils/pandocListMarkers';
 
-import { getDocumentLines } from '../../utils/documentAnalysis';
+import { getDocumentLines } from '../../utils/documentLines';
 import { createDocumentCache } from '../../utils/documentCache';
 import { comparableWords } from './capturedListClosing';
 

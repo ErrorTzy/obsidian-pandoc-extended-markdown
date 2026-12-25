@@ -1,14 +1,18 @@
 import { setIcon } from 'obsidian';
 
+import type { SourceRange } from './sourceBlocks';
 import type { TableSource } from './tableSource';
 
 import { walkPandocBlocks } from '../../../shared/tables/blockWalker';
 import { createDocumentLines } from '../../../shared/tables/documentTables';
 import { getElementNodes } from '../../utils/domUtils';
+import { getPlacedBlocks } from './sourceBlocks';
 
 const LINE_ATTRIBUTE = 'data-line';
 /** An item of a list which Obsidian knows too. */
 const NATIVE_ITEM = /^ {0,3}(?:[-+*]|\d+[.)])(?=\s|$)/;
+
+const LISTS_IN_TEXT = /^(?: {0,3}(?!1[.)])\d+[.)] )*/;
 
 /** A list item which Obsidian rendered, with its line in the document. */
 export interface SourceListItem {
@@ -22,17 +26,27 @@ export function getSourceListItems(nodes: readonly Node[], sectionStart: number)
         .map(item => ({ line: sectionStart + Number(item.getAttribute(LINE_ATTRIBUTE)) }));
 }
 
-/** Find the lines of the list items in a part of a document, except for those in its blocks. */
-export function readSourceItems({ blocks, firstLine, lines, options }: TableSource): SourceListItem[] {
+/** Find the lines in the document of the list items which Obsidian makes of a source. */
+export function readSourceItems(
+    { blocks, firstLine, lines, options }: TableSource,
+    { lineStart, lineEnd }: SourceRange = { lineStart: 0, lineEnd: lines.length - 1 }
+): SourceListItem[] {
     const items: SourceListItem[] = [];
+    const placedBlocks = getPlacedBlocks(blocks);
     // Obsidian always accepts lists without a blank line before them.
-    walkPandocBlocks(createDocumentLines(lines), { ...options, listsInterruptParagraphs: true }, {
-        onListItem: (container, start) => {
-            const { line } = container.lines[start];
-            if (NATIVE_ITEM.test(container.texts[start]) && !blocks.some(({ lineStart, lineEnd }) =>
-                line >= lineStart && line <= lineEnd)) {
-                items.push({ line: firstLine + line });
+    walkPandocBlocks(createDocumentLines(lines.slice(lineStart, lineEnd + 1)), {
+        ...options,
+        listsInterruptParagraphs: true
+    }, {
+        onListItem: (container, start, _end, { texts }) => {
+            const line = lineStart + container.lines[start].line;
+            if (!NATIVE_ITEM.test(container.texts[start]) ||
+                placedBlocks.some(block => line >= block.lineStart && line <= block.lineEnd)) {
+                return;
             }
+            // For Pandoc, there is no list in `- 2. text`.
+            const count = LISTS_IN_TEXT.exec(texts[0])?.[0].match(/\d+/g)?.length ?? 0;
+            items.push(...Array.from({ length: count + 1 }, () => ({ line: firstLine + line })));
         }
     });
     return items;

@@ -44,6 +44,8 @@ export interface TableDocument {
     tables: DocumentTable[];
     /** Sources of link reference definitions, which table cells may refer to. */
     linkDefinitions: string[];
+    /** Footnote definitions. */
+    notes: PandocNote[];
     noteLabels: Set<string>;
 }
 
@@ -55,6 +57,7 @@ export function parseTableDocument(
     const result: TableDocument = {
         tables: [],
         linkDefinitions: [],
+        notes: [],
         noteLabels: new Set()
     };
     /** The classes of each open div. Those which ended are only replaced by the next ones. */
@@ -80,7 +83,10 @@ export function parseTableDocument(
         onReference: (container, first, last) => {
             result.linkDefinitions.push(container.texts.slice(first, last + 1).join('\n'));
         },
-        onNote: ({ label }) => result.noteLabels.add(label)
+        onNote: note => {
+            result.notes.push(note);
+            result.noteLabels.add(note.label);
+        }
     });
     result.tables.sort((left, right) => left.startLine - right.startLine);
     return result;

@@ -18,8 +18,8 @@ interface Block {
 const ITEM = /^( {0,3})([-+*]|\d+[.)])( +|$)(.*)$/;
 const RULE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 /** What ends the text of a list item, which includes the quotes after it. */
-const ENDS_ITEM = /^ {0,3}(?:[-+*] |1[.)] |#+ |[`~]{3}|<pre|\*{3,}$|_{3,}$)/;
-const ENDS_PARAGRAPH = /^ {0,3}(?:>|[-+*] |1[.)] |#+ |[`~]{3}|<pre|\*{3,}$|_{3,}$)/;
+const ENDS_ITEM = /^ {0,3}(?:[-+*] |1[.)] |#+ |~{3}|`{3}(?!.*`)|<pre|\*{3,}$|_{3,}$)/;
+const ENDS_PARAGRAPH = /^ {0,3}(?:>|[-+*] |1[.)] |#+ |~{3}|`{3}(?!.*`)|<pre|\*{3,}$|_{3,}$)/;
 
 /** Render the blocks which Obsidian knows, like it does without a preview. */
 export function renderMarkdown(_app: App, markdown: string, target: HTMLElement): Promise<void> {
@@ -87,11 +87,12 @@ function readBlock(lines: Line[], hasLines: boolean): { html: string; length: nu
             (line.trim() !== '' && !ENDS_PARAGRAPH.test(line) && !line.startsWith('    ')));
         const content = lines.slice(0, length).map(({ text: line, line: number }) =>
             ({ text: line.replace(/^ {0,3}> ?/, ''), line: number }));
-        const isCallout = /^\[!\w+\]$/.test(content[0].text.trim());
+        const [, isCallout, title = ''] = content[0].text.match(/^(\[!\w+\])(?: (.+))?$/) ?? [];
         const html = joinBlocks(isCallout ? content.slice(1) : content, hasLines);
         return {
             html: isCallout
-                ? `<div class="callout"><div class="callout-content">${html}</div></div>`
+                ? `<div class="callout">${title && `<div class="callout-title">${title}</div>`}` +
+                    `<div class="callout-content">${html}</div></div>`
                 : `<blockquote>${html}</blockquote>`,
             length
         };
@@ -107,7 +108,7 @@ function readParagraph(lines: Line[]): { html: string; length: number } {
             `<code>${code.replace(/<br>\n/g, ' ').replace(/</g, '&lt;').trim()}</code>`)
         .replace(/(?<!\\)\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
         .replace(/(?<!\\)\*([^*]+)\*/g, '<em>$1</em>')
-        .replace(/\\([-+*>.):])/g, '$1');
+        .replace(/\\([!-/:-@[-`{-~])/g, '$1');
     return { html: `<p>${content}</p>`, length };
 }
 

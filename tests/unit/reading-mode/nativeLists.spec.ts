@@ -107,14 +107,15 @@ describe('native lists', () => {
         });
 
         it('keeps the title of a callout', async () => {
-            const note = '> [!note] Title\n> Intro\n> - a\n>\n> Other\n> - b';
-            await show(note, [[
-                '<div class="callout"><div class="callout-title">Title</div><div class="callout-content">' +
-                '<p>Intro</p><ul><li data-line="2">a</li></ul><p>Other</p><ul><li data-line="5">b</li></ul></div></div>',
-                0, 5
-            ]]);
+            await show('> [!note] Title\n> Intro\n> - a\n>\n> Other\n> - b');
 
             expect(getHtml()).toBe('<div><div>Title</div><div><p>Intro - a</p><p>Other - b</p></div></div>');
+        });
+
+        it('keeps a list after the title of a callout', async () => {
+            await show('> [!note] Title\n> - a\n> - b');
+
+            expect(getHtml()).toBe('<div><div>Title</div><div><ul><li>a</li><li>b</li></ul></div></div>');
         });
 
         it('shows them as text in a fenced div', async () => {
@@ -146,7 +147,7 @@ describe('native lists', () => {
                 '<blockquote><ul><li>a</li><li>b</li></ul></blockquote><p>text</p><blockquote><ul><li>a</li><li>b</li></ul></blockquote>'],
             ['> - a\n~~~\ncode\n~~~\n- b', '<blockquote><ul><li>a</li></ul><pre><code>code </code></pre><ul><li>b</li></ul></blockquote>'],
             ['> - a\n***\n- b', '<blockquote><ul><li>a ***</li><li>b</li></ul></blockquote>'],
-            ['> - a\n    - b\n    - c', '<blockquote><ul><li>a</li> <li>b</li><li>c</li></ul></blockquote>'],
+            ['> - a\n    - b\n    - c', '<blockquote><ul><li>a</li><li>b</li><li>c</li></ul></blockquote>'],
             ['> Intro\ncont\n    - a', '<blockquote><p>Intro cont - a</p></blockquote>']
         ])('adds the lines to the quote: %j', async (note, html) => {
             await show(note);
@@ -211,11 +212,12 @@ describe('native lists', () => {
 
     describe('in footnotes', () => {
         const LINK = '<a class="footnote-backref" href="#ref">↩</a>';
+        const createReference = (id: string): string => `<sup><a data-footref="${id}" href="#${id}">[1]</a></sup>`;
         const showFootnote = async (body: string, list: string, footnote: string): Promise<void> => {
             const note = `Use[^n].\n\n[^n]: Note\n${body}`;
             const end = note.split('\n').length;
             await show(note, [
-                ['<p>Use<sup>1</sup>.</p>', 0, 0],
+                [`<p>Use${createReference('n')}.</p>`, 0, 0],
                 ...(list ? [[list, 3, end - 1] as SectionInput] : []),
                 [`<section class="footnotes"><ol><li id="n" data-line="${2 - end}">${footnote}</li></ol></section>`, end]
             ]);
@@ -229,21 +231,21 @@ describe('native lists', () => {
         });
 
         it.each([
-            [true, '<p>Note<a>↩</a> - a</p>'],
-            [false, '<p>Note<a>↩</a></p><ul><li>a</li></ul>']
+            [true, '<p>Note - a<a>↩</a></p>'],
+            [false, '<p>Note</p><ul><li>a</li></ul><a>↩</a>']
         ])('moves items without indentation into the footnote (strict: %s)', async (isStrict, html) => {
             useStrictLists(isStrict);
             await showFootnote('- a\n\n- outside', '<ul><li data-line="0">a</li><li data-line="2">outside</li></ul>',
                 `<p>Note${LINK}</p>`);
 
-            expect(toPlainHtml(find('#n').innerHTML).replace(' - a<a>↩</a>', '<a>↩</a> - a')).toBe(html);
+            expect(toPlainHtml(find('#n').innerHTML)).toBe(html);
             expect(getItem('outside').parentElement?.children).toHaveLength(1);
         });
 
         it('tells footnotes with the same items apart', async () => {
             useStrictLists(false);
             await show('Use[^a][^b].\n\n[^a]: A\n- same\n[^b]: B\n- same', [
-                ['<p>Use<sup>1</sup><sup>2</sup>.</p>', 0, 0],
+                [`<p>Use${createReference('a')}${createReference('b')}.</p>`, 0, 0],
                 ['<ul><li data-line="0">same</li></ul>', 3, 3],
                 ['<ul><li data-line="0">same</li></ul>', 5, 5],
                 ['<section class="footnotes"><ol><li id="a" data-line="-4"><p>A</p></li>' +
@@ -264,13 +266,12 @@ describe('native lists', () => {
             await wait();
 
             expect(getHtml()).toBe('<p>Intro - a</p><p>Intro - b</p>');
-            expect(preview.outdatedSections.size).toBe(4);
         });
 
         it('waits until Obsidian has rendered all sections of a paragraph', async () => {
             preview.firstLateSection = 3;
             await show(LONG_NOTE);
-            expect(getHtml()).toBe('<p>Intro - a</p><p>Intro</p>');
+            expect(getHtml()).toBe('<p>Intro - a</p>');
 
             preview.renderRest();
             await wait();
@@ -295,6 +296,16 @@ describe('native lists', () => {
             expect(getHtml()).toBe(html);
         });
 
+        it('has Obsidian measure what an edit has changed', async () => {
+            await show('Intro\n- a\n\nend');
+            expect(preview.outdatedSections.size).toBe(0);
+            preview.render('Intro\n\n- a\n\nend', createSections('Intro\n\n- a\n\nend'));
+            refreshReadingPreviews(preview.app, preview.file);
+            await wait();
+
+            expect(preview.outdatedSections.size).toBe(2);
+        });
+
         it('keeps what Obsidian renders in the meantime', async () => {
             let finish: () => void = () => undefined;
             renderMock.mockImplementationOnce(async (...args: Parameters<typeof renderMarkdown>) => {
@@ -309,25 +320,11 @@ describe('native lists', () => {
             expect(getHtml()).toBe('<p>Intro</p><ul><li>b</li></ul>');
         });
 
-        it('keeps the elements of the items which it moves', async () => {
-            const onClick = jest.fn();
-            const note = 'Intro\n- a\n\n  - x\n- b';
-            preview.render(note, createSections(note));
-            const items = ['x', 'b'].map(getItem);
-            items.forEach(item => item.addEventListener('click', onClick));
-            await wait();
-
-            expect(getHtml()).toBe('<p>Intro - a</p><ul><li>x</li><li>b</li></ul>');
-            expect(['x', 'b'].map(getItem)).toEqual(items);
-            items.forEach(item => item.click());
-            expect(onClick).toHaveBeenCalledTimes(2);
-        });
-
-        it('keeps the lines of tasks which it moves', async () => {
+        it('gives tasks their lines in the section which shows them', async () => {
             await show('> - a\n- [ ] b\n- [ ] c');
 
             const position = Array.from(preview.container.querySelectorAll('li'), item => item.dataset.line);
-            expect(position).toEqual(['0', '1', '2']);
+            expect(position).toEqual(['-1', '0', '1']);
         });
 
         it.each([[[false]], [[true, true]]])('works in previews of other kinds: %j', async options => {

@@ -54,9 +54,18 @@ export interface SourceRange {
     lineEnd: number;
 }
 
-/** Lines to render in place of Obsidian, which reads them as something else. */
+/** Lines to render again, as Obsidian reads them as something else. */
 export interface SourceBlock extends SourceRange {
     /** Columns of container markup or indentation before the block. */
+    offset: number;
+    content: PlacedBlock['content'] | {
+        /** The blocks in lines which Obsidian only needs in another form, or not at all. */
+        rewritten: PlacedBlock[];
+    };
+}
+
+/** Lines whose place in what Obsidian renders is taken by an element of the plugin. */
+export interface PlacedBlock extends SourceRange {
     offset: number;
     content:
         | { table: DocumentTable }
@@ -65,7 +74,7 @@ export interface SourceBlock extends SourceRange {
         | { list: ContainedList };
 }
 
-interface FoundBlock extends SourceBlock {
+interface FoundBlock extends PlacedBlock {
     note: PandocNote | null;
 }
 
@@ -96,7 +105,7 @@ export function findSourceBlocks(
     config: ProcessorConfig,
     isNote: boolean,
     context: Partial<PandocContainerContext>
-): { blocks: SourceBlock[]; notes: PandocNote[] } {
+): { blocks: PlacedBlock[]; notes: PandocNote[] } {
     if (!mayContainBlocks(text)) {
         return { blocks: [], notes: [] };
     }
@@ -109,17 +118,34 @@ export function findSourceBlocks(
     };
 }
 
+export function isPlaced(block: SourceBlock): block is PlacedBlock {
+    return !('rewritten' in block.content);
+}
+
+export function getPlacedBlocks(blocks: readonly SourceBlock[]): PlacedBlock[] {
+    return blocks.flatMap(block => 'rewritten' in block.content
+        ? block.content.rewritten
+        : [block as PlacedBlock]);
+}
+
 /** Get the blocks which are not in another one, as that one renders all of its lines. */
 export function selectOuterBlocks(blocks: readonly SourceBlock[]): SourceBlock[] {
-    let lastLine = -1;
-    return [...blocks]
+    const outer: SourceBlock[] = [];
+    [...blocks]
         .sort((left, right) => left.lineStart - right.lineStart ||
             left.offset - right.offset || right.lineEnd - left.lineEnd)
-        .filter(({ lineStart, lineEnd }) => {
-            const isOuter = lineStart > lastLine;
-            lastLine = Math.max(lastLine, lineEnd);
-            return isOuter;
+        .forEach(block => {
+            const last = outer[outer.length - 1];
+            if (!last || block.lineStart > last.lineEnd) {
+                outer.push(block);
+            } else if ('rewritten' in last.content && isPlaced(block)) {
+                const { rewritten } = last.content;
+                if (rewritten.length === 0 || block.lineStart > rewritten[rewritten.length - 1].lineEnd) {
+                    rewritten.push(block);
+                }
+            }
         });
+    return outer;
 }
 
 class BlockFinder implements PandocBlockVisitor {
@@ -250,7 +276,7 @@ class BlockFinder implements PandocBlockVisitor {
     private add(
         { lines, note, texts }: PandocBlockContainer,
         { start, end }: LineRange,
-        content: SourceBlock['content']
+        content: PlacedBlock['content']
     ): void {
         let last = end;
         while (last > start && isBlankLine(texts[last])) {

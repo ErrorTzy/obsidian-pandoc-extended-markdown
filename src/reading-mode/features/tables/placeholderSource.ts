@@ -1,4 +1,4 @@
-import type { SourceBlock, SourceRange } from './sourceBlocks';
+import type { PlacedBlock, SourceRange } from './sourceBlocks';
 
 import { CSS_CLASSES } from '../../../core/constants';
 
@@ -16,7 +16,7 @@ const INDENTATION = /^\s*/;
 export function createPlaceholderSource(
     documentLines: readonly string[],
     range: SourceRange,
-    blocks: readonly SourceBlock[]
+    blocks: readonly PlacedBlock[]
 ): string {
     const lines = documentLines.slice(range.lineStart, range.lineEnd + 1);
     blocks.forEach(({ lineStart, lineEnd, offset }, index) => {

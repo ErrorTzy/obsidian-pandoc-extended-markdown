@@ -20,7 +20,7 @@ const TEXT_CONTAINERS = 'p, li, dd, td, th, caption';
 /** What Obsidian puts before the text of a list item. */
 const LIST_INDICATORS = '.list-bullet, .list-collapse-indicator';
 /** Elements whose text Pandoc does not read as a paragraph. */
-const SKIPPED = `dt, h1, h2, h3, h4, h5, h6, pre, code, .${CSS_CLASSES.PANDOC_INVALID_NATIVE_LIST}`;
+const SKIPPED = 'dt, h1, h2, h3, h4, h5, h6, pre, code';
 
 /** Show the items of custom label lists in an element. The rest of their content stays as it is. */
 export function showLabelItems(root: HTMLElement, labels: DocumentLabels): void {

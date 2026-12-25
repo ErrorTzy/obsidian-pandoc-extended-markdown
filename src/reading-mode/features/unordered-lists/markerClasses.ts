@@ -12,7 +12,7 @@ import {
     getAllUnorderedMarkerClasses,
     getUnorderedMarkerClass
 } from '../../../shared/utils/unorderedListMarkers';
-import { getDocumentLines } from '../../utils/documentAnalysis';
+import { getDocumentLines } from '../../utils/documentLines';
 import { isInEmbed } from '../../utils/sectionContent';
 
 const LINE_ATTRIBUTE = 'data-line';

@@ -8,6 +8,7 @@ import type {
     ContainedDefinitions,
     ContainedDiv,
     ContainedList,
+    PlacedBlock,
     SourceBlock,
     SourcePart,
     SourceRange
@@ -36,6 +37,7 @@ import { processFragmentMarkers } from '../unordered-lists/markerPreviews';
 import { createTableCellProcessor, createTextProcessor } from './cellProcessor';
 import { completeListItems, readSourceItems } from './listItems';
 import { createPlaceholderSource, findPlaceholder } from './placeholderSource';
+import { getPlacedBlocks } from './sourceBlocks';
 import { createFragmentSource } from './tableSource';
 
 /** Content which is empty at first, so that its height is only known later. */
@@ -54,7 +56,7 @@ export class ReadingTableRenderer {
         private readonly sectionStart?: number
     ) {}
 
-    renderBlock({ content }: SourceBlock): HTMLElement {
+    renderBlock({ content }: PlacedBlock): HTMLElement {
         if ('table' in content) {
             return this.renderTable(content.table);
         }
@@ -140,7 +142,8 @@ export class ReadingTableRenderer {
      */
     renderAll(place: (content: DocumentFragment) => void, lineBreaks?: LineBreaks): void {
         const { config } = this.context;
-        const { blocks, lines, options } = this.source;
+        const { lines, options } = this.source;
+        const blocks = getPlacedBlocks(this.source.blocks);
         const text = lineBreaks?.markIn(this.source.text) ?? this.source.text;
         const { content, loaded } = this.renderSurroundings(
             { lineStart: 0, lineEnd: lines.length - 1 }, blocks, lineBreaks);
@@ -167,7 +170,7 @@ export class ReadingTableRenderer {
      * Render source lines along with the blocks around their tables. The tables are
      * inserted by `insertBlocks`, so that their cells are not processed twice.
      */
-    renderSurroundings(range: SourceRange, blocks: readonly SourceBlock[], lineBreaks?: LineBreaks): {
+    renderSurroundings(range: SourceRange, blocks: readonly PlacedBlock[], lineBreaks?: LineBreaks): {
         content: HTMLElement;
         loaded: Promise<void>;
     } {
@@ -179,13 +182,11 @@ export class ReadingTableRenderer {
             ...getUsedLinkDefinitions(linkDefinitions, placeholders)
                 .filter(definition => !placeholders.includes(definition))
         ].join('\n\n');
-        const { text, documentText } = this.source;
-        const isNote = range.lineStart === 0 && text === documentText;
         const content = createInternalFragmentTarget();
         const loaded = MarkdownRenderer.render(
             this.context.app as App,
             // Only a note has properties.
-            isNote ? markdown : keepLeadingRule(markdown),
+            this.source.isNote && range.lineStart === 0 ? markdown : keepLeadingRule(markdown),
             content,
             this.context.sourcePath,
             this.component
@@ -194,7 +195,7 @@ export class ReadingTableRenderer {
         return { content, loaded };
     }
 
-    insertBlocks(root: HTMLElement, blocks: readonly SourceBlock[]): void {
+    insertBlocks(root: HTMLElement, blocks: readonly PlacedBlock[]): void {
         this.notes.restore(root);
         blocks.forEach((block, index) =>
             findPlaceholder(root, index)?.replaceWith(this.renderBlock(block)));

@@ -187,12 +187,12 @@ describe('definition lists', () => {
         expect(find('dd').innerHTML).toBe('<p>a</p><p>b</p>');
     });
 
-    // All expected HTML is what Pandoc makes of the definition, except for the backslash.
+    // All expected HTML is what Pandoc makes of the definition.
     it.each([
         ['one  \ntwo\nthree', 'one<br>two three'],
         ['one\\\ntwo <br> three', 'one<br>two<br>three'],
         ['a ` tick  \nnext', 'a ` tick<br>next'],
-        ['a \\` tick  \nnext` x', 'a \\` tick<br>next` x'],
+        ['a \\` tick  \nnext` x', 'a ` tick<br>next` x'],
         ['`a  \n<br>b` c', '<code>a &lt;br&gt;b</code> c'],
         ['``` x ``` one  \ntwo', '<code>x</code> one<br>two'],
         ['one  \n- two', 'one<ul><li>two</li></ul>'],

@@ -11,8 +11,9 @@ import { getUsedLinkDefinitions } from '../../../shared/tables/documentTables';
 import { replaceSectionContent } from '../../utils/sectionContent';
 import { readSourceDivs } from '../fenced-divs/sourceDivs';
 import { createDocumentRenderer } from './documentRenderer';
-import { SourceListItem, completeListItems, getSourceListItems } from './listItems';
+import { SourceListItem, completeListItems, getSourceListItems, readSourceItems } from './listItems';
 import { RenderedNotes } from './renderedNotes';
+import { getPlacedBlocks, isPlaced } from './sourceBlocks';
 import { isStandaloneBlock } from './tableRegions';
 
 /** Processes an element, whose source is given unless it is the one of its context. */
@@ -60,11 +61,12 @@ export class RegionRenderer {
             host.lineStart
         );
         host.rendered = { key, component, startLine: lineStart, table: null };
-        if (!isStandaloneBlock(region, source.lines)) {
+        const [block] = blocks;
+        if (!isStandaloneBlock(region, source.lines) || !isPlaced(block)) {
             host.setLayoutClass(claims[0].layoutClass);
             return this.showWithSurroundings(region, source, host, renderer);
         }
-        const table = renderer.renderBlock(blocks[0]);
+        const table = renderer.renderBlock(block);
         host.rendered.table = table;
         this.placeTable(host, table, lineStart);
         return renderer.whenLateContentRendered(table, blocks);
@@ -97,20 +99,23 @@ export class RegionRenderer {
         host: PreviewSection,
         renderer: ReadingTableRenderer
     ): Loading {
-        const { blocks, lineStart, lineEnd } = region;
+        const { lineStart, lineEnd } = region;
+        const blocks = getPlacedBlocks(region.blocks);
         const { rendered } = host;
         const { content, loaded } = renderer.renderSurroundings({ lineStart, lineEnd }, blocks);
         const showContent = (): Loading => {
             if (host.rendered !== rendered) {
                 return;
             }
-            completeListItems(content, getRegionListItems(region), host.lineStart);
+            completeListItems(content, getRegionListItems(region, source), host.lineStart);
             host.element.replaceChildren(...Array.from(content.childNodes));
-            this.runPipeline(host.context, { text: source.text, lineStart, lineEnd });
+            this.runPipeline(host.context, { text: source.documentText, lineStart, lineEnd });
             renderer.insertBlocks(host.element, blocks);
             return renderer.whenLateContentRendered(host.element, blocks);
         };
-        return content.hasChildNodes() ? showContent() : loaded.then(showContent);
+        return content.hasChildNodes()
+            ? showContent()
+            : loaded.then(showContent, () => region.sections.forEach(section => section.restore()));
     }
 
     /** Put a table where its previous version is, which may be in a fenced div. */
@@ -132,7 +137,7 @@ function getRegionKey(
     host: PreviewSection
 ): string {
     const { config } = host.context;
-    const { contained } = readSourceDivs(source.text, config);
+    const { contained } = readSourceDivs(source.documentText, config);
     const lines = source.lines.slice(lineStart, lineEnd + 1);
     const { linkDefinitions } = source.document;
     return JSON.stringify([
@@ -160,8 +165,10 @@ function isPresent({ context, element }: PreviewSection, node: HTMLElement): boo
 }
 
 /** List items outside of tables, whose lines Obsidian may have taken for lists too. */
-function getRegionListItems({ sections, blocks }: PreviewRegion): SourceListItem[] {
-    return sections
+function getRegionListItems(region: PreviewRegion, source: TableSource): SourceListItem[] {
+    const { blocks, sections } = region;
+    // The items which Obsidian rendered are not those of other lines.
+    return !blocks.every(isPlaced) ? readSourceItems(source, region) : sections
         .flatMap(section => getSourceListItems(section.originalNodes, section.lineStart))
         .filter(({ line }) => !blocks.some(({ lineStart, lineEnd }) =>
             line > lineStart && line <= lineEnd));
