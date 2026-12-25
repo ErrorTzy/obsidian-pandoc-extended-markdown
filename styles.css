@@ -1530,13 +1530,6 @@
     text-decoration: var(--pem-definition-desc-text-decoration);
 }
 
-:is(.markdown-preview-view, .pem-table-widget) .pem-definition-desc-list {
-    list-style-position: outside;
-    list-style-type: disc;
-    margin: 0;
-    padding-inline-start: 0;
-}
-
 :is(.markdown-preview-view, .pem-table-widget) .pem-definition-desc-item {
     margin-block: var(--list-spacing, 0.075em);
 }
@@ -1548,16 +1541,6 @@
 
 .cm-pem-definition-paragraph .pem-list-marker {
     color: var(--pem-definition-desc-marker-color);
-}
-
-.pem-definition-items {
-    margin-left: 2em;
-    margin-top: 0.25em;
-    list-style-type: disc;
-}
-
-.pem-definition-items li {
-    margin: 0.25em 0;
 }
 
 /* Definition content paragraphs - override Obsidian's indented text styling */
@@ -1582,8 +1565,7 @@
 
 /* Override code block styling for definition content */
 .cm-pem-definition-paragraph .cm-hmd-indented-code,
-.cm-pem-definition-paragraph .cm-inline-code,
-.pem-definition-content-text {
+.cm-pem-definition-paragraph .cm-inline-code {
     background: transparent !important;
     border: none !important;
     border-radius: 0 !important;
@@ -2681,13 +2663,6 @@ button.pem-panel-identity-token {
 .cm-line.custom-label-highlight {
     animation: custom-label-highlight-fade 2s ease-out !important;
     position: relative;
-}
-
-/* Custom label hover preview */
-.custom-label-hover-preview {
-    font-family: var(--font-text);
-    line-height: 1.5;
-    color: var(--text-normal);
 }
 
 /* Pandoc tables */

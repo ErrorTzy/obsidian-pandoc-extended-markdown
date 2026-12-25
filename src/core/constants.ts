@@ -1,24 +1,5 @@
-/**
- * Central constants index file
- * Re-exports constants from split files and defines remaining constants
- */
-
-// Core list-related constants
-export { LIST_MARKERS, LIST_TYPES, INDENTATION } from './constants/listConstants';
-
-// CSS and styling constants
+export { LIST_MARKERS, INDENTATION } from './constants/listConstants';
 export { CSS_CLASSES, COMPOSITE_CSS, DECORATION_STYLES } from './constants/cssConstants';
-
-// Add missing syntax markers
-export const SYNTAX_MARKERS = {
-    CUSTOM_LABEL_OPEN: '{::',
-    CUSTOM_LABEL_CLOSE: '}}',
-    CUSTOM_LABEL_BRACKET_CLOSE: '}',
-    EXAMPLE_LIST_OPEN: '(@',
-    EXAMPLE_LIST_CLOSE: ')',
-    ELLIPSIS: '…',
-    DEFINITION_LIST_COLON: 'DL:',
-} as const;
 
 // Messages and user-facing strings
 export const MESSAGES = {
@@ -45,10 +26,6 @@ export const MESSAGES = {
     EDIT_TABLE_SOURCE: 'Edit table source',
     ADD_TABLE_ROW_BELOW: 'Add row below',
     TABLE_COMMAND_UNSUPPORTED: 'This table can only be changed this way in its source. Use "Edit table source".',
-    CUSTOM_LABELS_VIEW_TITLE: 'Custom Labels',
-    EXAMPLE_LISTS_VIEW_TITLE: 'Example Lists',
-    DEFINITION_LISTS_VIEW_TITLE: 'Definition Lists',
-    FENCED_DIVS_VIEW_TITLE: 'Fenced Divs',
 
     // Formatting issue messages
     FORMATTING_ISSUES: (count: number) => `Found ${count} formatting issues`,
@@ -64,36 +41,6 @@ export const COMMANDS = {
     EDIT_TABLE_SOURCE: 'edit-table-source',
     PANDOC_EXPORT: 'pandoc-export',
     PANDOC_EXPORT_PREVIOUS: 'pandoc-export-previous',
-} as const;
-
-// Settings keys
-export const SETTINGS = {
-    PANDOC_LIST_SPACING: 'enableListsWithoutPrecedingBlankline',
-    READABLE_FENCED_DIV_SYNTAX: 'enableReadableFencedDivSyntax',
-    AUTO_RENUMBER: 'autoRenumberLists',
-    HASH_AUTO_NUMBER: 'enableHashAutoNumber',
-    FANCY_LISTS: 'enableFancyLists',
-    EXAMPLE_LISTS: 'enableExampleLists',
-    DEFINITION_LISTS: 'enableDefinitionLists',
-    FENCED_DIVS: 'enableFencedDivs',
-    FENCED_DIV_EXTRAS: 'enableFencedDivExtras',
-    SUPERSCRIPT: 'enableSuperscript',
-    SUBSCRIPT: 'enableSubscript',
-    UNDERLINE: 'enableUnderline',
-    SMALL_CAPS: 'enableSmallCaps',
-    SMART_DASHES: 'enableSmartDashes',
-    PIPE_TABLES: 'enablePipeTables',
-    SIMPLE_TABLES: 'enableSimpleTables',
-    MULTILINE_TABLES: 'enableMultilineTables',
-    GRID_TABLES: 'enableGridTables',
-    TABLE_CAPTIONS: 'enableTableCaptions',
-    TABLE_ATTRIBUTES: 'enableTableAttributes',
-    CUSTOM_LABEL: 'enableCustomLabelLists',
-    UNORDERED_LIST_MARKER_ORDER: 'unorderedListMarkerOrder',
-    ORDERED_LIST_MARKER_CYCLING: 'enableOrderedListMarkerCycling',
-    ORDERED_LIST_MARKER_ORDER: 'orderedListMarkerOrder',
-    LIST_PANEL: 'enableListPanel',
-    PANEL_ORDER: 'panelOrder',
 } as const;
 
 // Settings UI text
@@ -233,42 +180,14 @@ export const UI_CONSTANTS = {
     NOTICE_DURATION_MS: 10000,
     STATE_TRANSITION_DELAY_MS: 100,
     MODE_REFRESH_DELAY_MS: 20,
-    HIGHLIGHT_ANIMATION_DURATION_MS: 2000,
-    // Custom Label View
-    LABEL_MAX_LENGTH: 6,
-    LABEL_TRUNCATION_LENGTH: 5,  // Length before adding ellipsis
-    // Definition List View
-    TERM_MAX_LENGTH: 100,
-    TERM_TRUNCATION_LENGTH: 99,  // Length before adding ellipsis
-    DEFINITION_MAX_LENGTH: 300,
-    DEFINITION_TRUNCATION_LENGTH: 299,  // Length before adding ellipsis
-    // Indentation
-    // Icon dimensions
-    PANEL_ICON_SIZE: 20,
-    CONTENT_MAX_LENGTH: 51,
-    CONTENT_TRUNCATION_LENGTH: 50,  // Length before adding ellipsis
-    CONTENT_TRUNCATE_LINES: 3,
     UPDATE_DEBOUNCE_MS: 300,
-    SELECTION_CLEAR_DELAY_MS: 300,
-    SELECTION_FADE_DELAY_MS: 100,
     HIGHLIGHT_DELAY_MS: 50,
     HIGHLIGHT_DURATION_MS: 2000,
-    MAX_HOVER_WIDTH: '400px',
-    MAX_HOVER_HEIGHT: '300px',
-    HOVER_PADDING: '8px 12px',
-    HOVER_Z_INDEX: '1000',
     // Hover positioning
     HOVER_OFFSET_BOTTOM: 5,
     HOVER_OFFSET_TOP: 5,
     HOVER_OFFSET_HORIZONTAL: 10,
     HOVER_CLEANUP_DELAY_MS: 100,
-} as const;
-
-// DOM-related attributes
-export const DOM_ATTRIBUTES = {
-    CONTENT_EDITABLE_FALSE: 'false',
-    ELEMENT_DIV: 'div',
-    OVERFLOW_AUTO: 'auto',
 } as const;
 
 // Icon SVGs
@@ -292,68 +211,13 @@ export const ICONS = {
     LIST_PANEL_ID: 'list-panel-view'
 } as const;
 
-// Numeric constants and thresholds
-export const NUMERIC_CONSTANTS = {
-    // Document validation
-    MIN_DOC_POSITION: 0,
-
-    // Position validation
-    POSITION_TOLERANCE: 0,
-
-    // Line processing
-    LINE_PROCESSING_BATCH_SIZE: 100,
-
-    // Content limits
-    MAX_CONTENT_LENGTH: 1000,
-    MAX_LABEL_LENGTH: 100,
-
-    // Timer intervals
-    DEBOUNCE_INTERVAL_MS: 100,
-    SELECTION_TIMEOUT_MS: 50,
-
-    // Character limits
-    SINGLE_CHARACTER: 1,
-    EMPTY_LENGTH: 0,
-
-    // Array indices
-    FIRST_INDEX: 0,
-    SECOND_INDEX: 1,
-    THIRD_INDEX: 2,
-
-    // List processing
-    LIST_NESTING_LEVEL: 1,
-    MAX_NESTING_DEPTH: 10,
-} as const;
-
-// Text processing constants
+// Previews of suggestions
 export const TEXT_PROCESSING = {
-    // Preview truncation
     PREVIEW_TRUNCATE_LENGTH: 30,
     PREVIEW_ELLIPSIS: '...',
-
-    // Tab/space conversion
-    TAB_EQUIVALENT_SPACES: 4,
-
-    // Content extraction
-    MIN_CONTENT_LENGTH: 1,
-
-    // Text formatting
-    LINE_SEPARATOR: '\n',
-    SPACE_CHARACTER: ' ',
 } as const;
 
-// File and path constants
-export const FILE_CONSTANTS = {
-    EXTENSION_TS: '.ts',
-    EXTENSION_MD: '.md',
-    PATH_SEPARATOR: '/',
-    EMPTY_STRING: '',
-    SPACE: ' ',
-    NEWLINE: '\n',
-    TAB_CHARACTER: '\t',
-} as const;
-
-// Helper function to create fancy list type class names
+/** Get the class of a type like `upper-alpha`, which the styles have a rule for. */
 export function getFancyListClass(type: string): string {
     return `pem-list-${type}`;
 }

@@ -1,14 +1,6 @@
-/**
- * CSS class and style-related constants
- */
-
 export const CSS_CLASSES = {
     // Fancy List Classes
     FANCY_LIST: 'pem-list-fancy',
-    FANCY_LIST_UPPER_ALPHA: 'pem-list-upper-alpha',
-    FANCY_LIST_LOWER_ALPHA: 'pem-list-lower-alpha',
-    FANCY_LIST_UPPER_ROMAN: 'pem-list-upper-roman',
-    FANCY_LIST_LOWER_ROMAN: 'pem-list-lower-roman',
     FANCY_LIST_PAREN: 'pem-list-paren',
     FANCY_LIST_TWO_PARENS: 'pem-list-two-parens',
 
@@ -17,10 +9,7 @@ export const CSS_CLASSES = {
     DEFINITION_LIST_LAST: 'pem-definition-list-last',
     DEFINITION_TERM: 'pem-definition-term',
     DEFINITION_DESC: 'pem-list-definition-desc',
-    DEFINITION_DESC_LIST: 'pem-definition-desc-list',
     DEFINITION_DESC_ITEM: 'pem-definition-desc-item',
-    DEFINITION_ITEMS: 'pem-definition-items',
-    DEFINITION_CONTENT_TEXT: 'pem-definition-content-text',
 
     // Fenced Div Classes
     FENCED_DIV_LINE: 'cm-pem-fenced-div-line',
@@ -97,7 +86,6 @@ export const CSS_CLASSES = {
 
     // Generic Classes
     PANDOC_LIST_MARKER: 'pem-list-marker',
-    PANDOC_LIST_LINE_INDENT: 'pem-list-line-indent',
     PANDOC_LIST_LINE: 'pem-list-line',
     UNORDERED_LIST_MARKER: 'pem-unordered-list-marker',
     UNORDERED_LIST_MARKER_DASH: 'pem-unordered-list-marker-dash',
@@ -109,26 +97,19 @@ export const CSS_CLASSES = {
     TASK_LINE: 'HyperMD-task-line',
 
     // Custom Label Classes
-    CUSTOM_LABEL_PROCESSED: 'pem-custom-label-processed',
     CUSTOM_LABEL_ITEM: 'pem-custom-label-item',
     CUSTOM_LABEL_REFERENCE_PROCESSED: 'pem-custom-label-reference-processed',
     CUSTOM_LABEL_REF_CLICKABLE: 'pem-custom-label-ref-clickable',
     CUSTOM_LABEL_PLACEHOLDER: 'pem-custom-label-placeholder',
     INLINE_PLACEHOLDER_NUMBER: 'pem-inline-placeholder-number',
-    CUSTOM_LABEL_MARKER: 'pem-custom-label-marker',
-    CUSTOM_LABEL_BRACKET: 'pem-custom-label-bracket',
     CUSTOM_LABEL_TEXT: 'pem-custom-label-text',
 
     // Custom Label View Classes
     CUSTOM_LABEL_VIEW_CONTAINER: 'custom-label-view-container',
-    CUSTOM_LABEL_VIEW_HEADER: 'custom-label-view-header',
-    CUSTOM_LABEL_VIEW_HEADER_LABEL: 'custom-label-view-header-label',
-    CUSTOM_LABEL_VIEW_HEADER_CONTENT: 'custom-label-view-header-content',
     CUSTOM_LABEL_VIEW_ROW: 'custom-label-view-row',
     CUSTOM_LABEL_VIEW_LABEL: 'custom-label-view-label',
     CUSTOM_LABEL_VIEW_CONTENT: 'custom-label-view-content',
     CUSTOM_LABEL_VIEW_EMPTY: 'custom-label-view-empty',
-    CUSTOM_LABEL_HOVER_PREVIEW: 'custom-label-hover-preview',
     CUSTOM_LABEL_HIGHLIGHT: 'custom-label-highlight',
 
     // Hover popover styles
@@ -175,9 +156,6 @@ export const COMPOSITE_CSS = {
 } as const;
 
 export const DECORATION_STYLES = {
-    HASH_LIST_INDENT: 29,
-    EXAMPLE_LIST_INDENT: 35,
-    FANCY_LIST_INDENT_MULTIPLIER: 7,
     CONTINUATION_INDENT_UNIT_PX: 6,
     LINE_TRUNCATION_LIMIT: 100,
     TOOLTIP_DELAY_MS: 300,
