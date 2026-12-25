@@ -1,225 +1,182 @@
-import { EditorView, KeyBinding } from '@codemirror/view';
 import { EditorSelection } from '@codemirror/state';
-import { getCurrentLineInfo } from '../utils/lineInfo';
-import { detectListMarker } from '../utils/markerDetection';
-import { handleEmptyListSpecialCases, handleEmptyListItem } from './emptyListHandler';
-import { handleNonEmptyListItem } from './listItemHandler';
-import { handleContinuationLine } from './continuationHandler';
-import { formatOrderedListMarker } from '../../../shared/utils/orderedListMarkers';
-import { dispatchListEdit, getPosition } from '../utils/listEdit';
-import { renumberOrderedGroup } from '../utils/orderedSiblingRenumbering';
-import {
-    findExplicitChildBlock,
-    findTargetParentLineIndex,
-    formatMarkerPrefix,
-    formatNonOrderedMarker,
-    getInsertedTaskState,
-    getInsertedMarkerCursorOffset,
-    getPreviousSiblingOrdinal,
-    resolveListOwnerAtLine,
-    resolveMarkerTypeForDepth,
-    StandardListMarkerType
-} from '../utils/standardListStructure';
-import {
-    EmptyListHandlingConfig,
-    ContinuationLineConfig,
-    NewListItemConfig,
-    SettingsProvider,
-    resolveSettings
-} from '../types';
+import type { EditorView, KeyBinding } from '@codemirror/view';
 
-/**
- * Creates the Enter key handler for list autocompletion.
- *
- * @param settings - Plugin settings
- * @returns KeyBinding for Enter key
- */
+import type { PandocExtendedMarkdownSettings } from '../../../shared/types/settingsTypes';
+import { resolveSettings, SettingsProvider } from '../types';
+import {
+    ChildBlock,
+    findChildBlock,
+    findOwner,
+    ListOwner,
+    SiblingGroup
+} from '../utils/listChunk';
+import { dispatchListEdit, getPosition } from '../utils/listEdit';
+import { getContentOffset, getLineIndent, hasLabel, isEmptyItem } from '../utils/listItem';
+import { formatMarker, getNewItemCursorOffset, getNewTaskState } from '../utils/markerType';
+import { renumberSiblings } from '../utils/renumbering';
+import { resolveMarkerTypeAtDepth } from '../utils/targetMarkerType';
+import { moveItems } from './moveItems';
+
+/** Enter continues an item even if the cursor is this far from its end, such as in `(@a|) `. */
+const MAX_DISTANCE_FROM_END = 2;
+
+/** Where Enter was pressed. */
+interface EnterContext extends ListOwner {
+    view: EditorView;
+    settings: PandocExtendedMarkdownSettings;
+    lines: string[];
+    lineIndex: number;
+    /** The offset of the cursor in the line. */
+    offset: number;
+}
+
+interface NewLine {
+    lineIndex: number;
+    indent: string;
+    text: string;
+    /** The siblings of a new item, unless the line is just text. */
+    siblings?: SiblingGroup;
+}
+
+/** Create the key binding of Enter. Its cases are in docs/ordered-list-autocompletion-logic.md. */
 export function createEnterHandler(settingsProvider: SettingsProvider): KeyBinding {
     return {
         key: 'Enter',
-        run: (view: EditorView): boolean => {
-            if (!view.state.selection.main.empty) {
+        run: view => {
+            const context = getEnterContext(view, resolveSettings(settingsProvider));
+            if (!context) {
                 return false;
             }
 
-            const settings = resolveSettings(settingsProvider);
-            // Get current line information
-            const currentLine = getCurrentLineInfo(view);
-
-            // Try to handle continuation line first
-            const continuationConfig: ContinuationLineConfig = {
-                view,
-                currentLine,
-                settings
-            };
-
-            if (handleContinuationLine(continuationConfig)) {
-                return true;
+            const { lines, lineIndex, offset, node } = context;
+            const childBlock = findChildBlock(lines, context);
+            if (node.lineIndex !== lineIndex) {
+                splitContinuationLine(context);
+            } else if (childBlock && offset >= getContentOffset(node)) {
+                splitAboveChildBlock(context, childBlock);
+            } else if (isInEmptyLabel(context) || (isAtEnd(context) && isEmptyItem(node))) {
+                leaveEmptyItem(context);
+            } else if (isAtEnd(context)) {
+                addSibling(context);
+            } else {
+                return false;
             }
-
-            if (handleEnterBeforeExplicitChildBlock(view, currentLine.line.number - 1, settings)) {
-                return true;
-            }
-
-            // Original detection logic for when we're on a list item line
-            const detection = detectListMarker(currentLine, view, settings);
-
-            if (!detection.shouldHandleEnter) {
-                return false; // Let default Enter handling take over
-            }
-
-            // Handle special cases for empty lists with cursor in specific positions
-            if (detection.isEmptyExampleListSpecial || detection.isEmptyCustomLabelSpecial) {
-                const state = view.state;
-                const beforeCursor = state.doc.sliceString(currentLine.line.from, currentLine.selection.from);
-                const afterCursor = state.doc.sliceString(currentLine.selection.from, currentLine.line.to);
-
-            const specialConfig: EmptyListHandlingConfig = {
-                view,
-                currentLine,
-                settings,
-                beforeCursor,
-                afterCursor
-            };
-
-                return handleEmptyListSpecialCases(specialConfig);
-            }
-
-            // Handle empty list items (dedent or remove)
-            const emptyListConfig: EmptyListHandlingConfig = {
-                view,
-                currentLine,
-                settings,
-                beforeCursor: '',
-                afterCursor: ''
-            };
-
-            if (handleEmptyListItem(emptyListConfig)) {
-                return true;
-            }
-
-            // Handle non-empty list items (create new list item)
-            const nonEmptyConfig: Omit<NewListItemConfig, 'markerInfo'> = {
-                view,
-                currentLine,
-                settings
-            };
-
-            return handleNonEmptyListItem(nonEmptyConfig);
+            return true;
         }
     };
 }
 
-function handleEnterBeforeExplicitChildBlock(
+function getEnterContext(
     view: EditorView,
-    lineIndex: number,
-    settings: ReturnType<typeof resolveSettings>
-): boolean {
-    const state = view.state;
-    const line = state.doc.line(lineIndex + 1);
-    const lines = state.doc.toString().split('\n');
-    const ownerContext = resolveListOwnerAtLine(lines, lineIndex, settings);
-    if (!ownerContext || ownerContext.owner.lineIndex !== lineIndex) {
-        return false;
+    settings: PandocExtendedMarkdownSettings
+): EnterContext | null {
+    const { doc, selection } = view.state;
+    if (!selection.main.empty) {
+        return null;
     }
 
-    const explicitChild = findExplicitChildBlock(
-        lines, ownerContext.owner, settings, ownerContext.chunk.markers);
-    if (!explicitChild) {
-        return false;
+    const line = doc.lineAt(selection.main.head);
+    const lines = doc.toString().split('\n');
+    const lineIndex = line.number - 1;
+    const owner = findOwner(lines, lineIndex, settings);
+    return owner && { ...owner, view, settings, lines, lineIndex, offset: selection.main.head - line.from };
+}
+
+/** Whether the cursor is in `(@|)` or `{::|}`, and nothing follows. */
+function isInEmptyLabel({ lines, lineIndex, offset }: EnterContext): boolean {
+    const before = lines[lineIndex].slice(0, offset).trim();
+    const after = lines[lineIndex].slice(offset).trim();
+    return (before === '(@' && after === ')') || (before === '{::' && after === '}');
+}
+
+function isAtEnd({ node, lines, lineIndex, offset }: EnterContext): boolean {
+    const distance = lines[lineIndex].length - offset;
+    const markerEnd = node.indent.length + node.marker.length - (hasLabel(node) ? 1 : 0);
+    return offset >= markerEnd && distance <= (node.kind === 'unordered' ? 0 : MAX_DISTANCE_FROM_END);
+}
+
+function splitContinuationLine(context: EnterContext): void {
+    const { lines, lineIndex, offset } = context;
+    const line = lines[lineIndex];
+    insertLine(context, line.slice(0, offset), {
+        lineIndex: lineIndex + 1,
+        indent: getLineIndent(line),
+        text: line.slice(offset)
+    });
+}
+
+/** Move the text after the cursor into the block, or else add an item or an empty line to it. */
+function splitAboveChildBlock(context: EnterContext, { indent, markerType, lineIndex }: ChildBlock): void {
+    const { chunk, node, settings, lines, offset } = context;
+    const line = lines[node.lineIndex];
+    const textAfter = line.slice(offset).trim() && line.slice(offset);
+    if (textAfter || !markerType) {
+        insertLine(context, line.slice(0, offset), {
+            lineIndex: node.lineIndex + 1,
+            indent,
+            text: textAfter
+        });
+        return;
     }
 
-    const item = ownerContext.owner;
-    const markerPrefixLength = item.indent.length + item.marker.length + item.spaces.length;
-    const splitOffset = state.selection.main.from - line.from;
-    const beforeCursor = line.text.slice(0, splitOffset);
-    const afterCursor = line.text.slice(splitOffset);
-    const isAtEnd = afterCursor.trim() === '';
+    const depth = node.depth + 1;
+    const newMarkerType = resolveMarkerTypeAtDepth(
+        chunk, node.lineIndex + 1, depth, node.markerType, markerType, settings);
+    insertLine(context, line.slice(0, offset), {
+        lineIndex,
+        indent,
+        text: formatMarker(newMarkerType, 1, getNewTaskState(newMarkerType)),
+        siblings: { depth, parentLineIndex: node.lineIndex, markerType: newMarkerType }
+    });
+}
 
-    if (splitOffset < markerPrefixLength) {
-        return false;
-    }
+function addSibling(context: EnterContext): void {
+    const { node, settings, lines, lineIndex } = context;
+    const { markerType, indent, spaces } = node;
+    const ordinal = (node.ordinal ?? 0) + (settings.autoRenumberLists ? 1 : 0);
+    const keepsSpaces = markerType.kind !== 'ordered' && markerType.taskState === null && spaces;
+    insertLine(context, lines[lineIndex], {
+        lineIndex: lineIndex + 1,
+        indent,
+        text: keepsSpaces
+            ? `${markerType.marker}${spaces}`
+            : formatMarker(markerType, ordinal, getNewTaskState(markerType)),
+        siblings: node
+    });
+}
 
-    const insertedLine = !isAtEnd
-        ? `${explicitChild.indent}${afterCursor}`
-        : explicitChild.markerType
-            ? `${explicitChild.indent}${formatMarkerForInsertedChild(
-                explicitChild.markerType,
-                ownerContext,
-                settings
-            )}`
-            : explicitChild.indent;
-    // The new line is the first one of the block, or a new item, which goes before the first one.
-    const insertedLineIndex = isAtEnd ? explicitChild.lineIndex : lineIndex + 1;
+function insertLine(
+    { view, settings, lines, lineIndex }: EnterContext,
+    currentLine: string,
+    { indent, text, siblings, ...newLine }: NewLine
+): void {
     const nextLines = [...lines];
-    nextLines[lineIndex] = beforeCursor;
-    nextLines.splice(insertedLineIndex, 0, insertedLine);
-    const isNewItem = isAtEnd && explicitChild.markerType !== null;
-    if (settings.autoRenumberLists && isNewItem && explicitChild.markerType?.kind === 'ordered') {
-        renumberOrderedGroup(nextLines, insertedLineIndex, {
-            depth: ownerContext.owner.depth + 1,
-            parentLineIndex: ownerContext.owner.lineIndex,
-            markerType: explicitChild.markerType
-        }, settings);
+    nextLines[lineIndex] = currentLine;
+    nextLines.splice(newLine.lineIndex, 0, `${indent}${text}`);
+    if (siblings && settings.autoRenumberLists) {
+        renumberSiblings(nextLines, [{ ...siblings, aroundLineIndex: newLine.lineIndex }], settings);
     }
-    const cursorOffset = isNewItem && explicitChild.markerType
-        ? getInsertedMarkerCursorOffset(nextLines[insertedLineIndex], explicitChild.markerType)
-        : explicitChild.indent.length;
 
+    const cursorOffset = siblings
+        ? getNewItemCursorOffset(nextLines[newLine.lineIndex], siblings.markerType)
+        : indent.length;
     dispatchListEdit(
         view,
         nextLines,
-        EditorSelection.cursor(getPosition(nextLines, insertedLineIndex, cursorOffset)),
-        insertedLineIndex
+        EditorSelection.cursor(getPosition(nextLines, newLine.lineIndex, cursorOffset)),
+        newLine.lineIndex
     );
-
-    return true;
 }
 
-function formatMarkerForInsertedChild(
-    explicitMarkerType: StandardListMarkerType,
-    ownerContext: NonNullable<ReturnType<typeof resolveListOwnerAtLine>>,
-    settings: ReturnType<typeof resolveSettings>
-): string {
-    const targetDepth = ownerContext.owner.depth + 1;
-    const markerType = resolveMarkerTypeForDepth(
-        ownerContext.chunk,
-        ownerContext.owner.lineIndex + 1,
-        targetDepth,
-        settings,
-        {
-            explicitMarkerType,
-            fallbackMarkerType: ownerContext.owner.markerType
-        }
-    );
-
-    if (markerType.kind !== 'ordered') {
-        return formatMarkerPrefix(
-            formatNonOrderedMarker(markerType),
-            markerType,
-            getInsertedTaskState(markerType)
-        );
+/** Go back to the list of the parent, or end the list. */
+function leaveEmptyItem({ view, settings, lines, lineIndex, chunk, node }: EnterContext): void {
+    if (node.parentLineIndex !== null) {
+        moveItems(view, lines, [{ chunk, node }], 'outdent', settings);
+        return;
     }
 
-    const targetParentLineIndex = findTargetParentLineIndex(
-        ownerContext.chunk,
-        ownerContext.owner.lineIndex + 1,
-        targetDepth
-    ) ?? ownerContext.owner.lineIndex;
-    const previousOrdinal = getPreviousSiblingOrdinal(
-        ownerContext.chunk,
-        ownerContext.owner.lineIndex + 1,
-        targetDepth,
-        markerType,
-        targetParentLineIndex
-    );
-    const ordinal = settings.autoRenumberLists
-        ? (previousOrdinal ?? 0) + 1
-        : 1;
-
-    return formatMarkerPrefix(
-        formatOrderedListMarker(markerType.style, ordinal),
-        markerType,
-        getInsertedTaskState(markerType)
-    );
+    const nextLines = [...lines];
+    nextLines[lineIndex] = node.indent;
+    dispatchListEdit(
+        view, nextLines, EditorSelection.cursor(getPosition(nextLines, lineIndex, node.indent.length)));
 }
