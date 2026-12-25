@@ -159,11 +159,8 @@ Obsidian. A validator-rejected marker suppresses list-specific decoration only;
 the rest of the structural and inline pipeline still runs so fenced-div and
 other container processors preserve that line as ordinary content.
 
-Live Preview also registers `fencedDivDragExtension`, a small CodeMirror view
-plugin that listens for left-button drags that begin on a fenced-div rail and
-moves the matching source block as whole lines. It is intentionally separate
-from `FencedDivProcessor`, which remains responsible only for parsing and
-decorations.
+`fencedDivDrag/` is a separate view plugin, which moves a fenced div when its
+rail is dragged. `DocumentScan.fencedDivs` tells it where the div ends.
 
 #### Tables (`/live-preview/tables/`)
 

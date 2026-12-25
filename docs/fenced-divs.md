@@ -184,10 +184,10 @@ Div
 
 ### Live Preview Block Dragging
 
-In Live Preview, the left rail on a rendered fenced div is draggable. Dragging
-the rail moves the entire source block, from its opening fence through its
-matching closing fence, to the target line. Nested fenced divs move the
-innermost matching source block when the drag starts on a nested block line.
+In Live Preview, the left rail of a rendered fenced div is draggable. Dragging a
+rail moves its block, from the opening through the closing fence, to the target
+line. Nested blocks have one rail each. A block without a closing fence cannot be
+dragged, and none can be dropped into a fenced code block.
 
 ### Cross-References
 

@@ -1,26 +1,16 @@
 import { Extension } from '@codemirror/state';
 import { EditorView, ViewPlugin } from '@codemirror/view';
 import { editorLivePreviewField } from 'obsidian';
-import { PandocExtendedMarkdownSettings } from '../core/settings';
-import { isSyntaxFeatureEnabled } from '../shared/types/settingsTypes';
-import {
-    createDragGhost,
-    createDropIndicator,
-    getFencedDivRailDepth,
-    positionDragGhost,
-    positionDropIndicator
-} from './fencedDivDragDom';
-import { findFencedDivRangeAtDepth } from './fencedDivDragRanges';
-import {
-    FencedDivLineRange,
-    moveFencedDivBlockText
-} from './fencedDivDragSource';
-import { getDropCandidate } from './fencedDivDropCandidate';
+import { PandocExtendedMarkdownSettings } from '../../core/settings';
+import { isSyntaxFeatureEnabled } from '../../shared/types/settingsTypes';
+import { createDragGhost, createDropIndicator, getRailDepth, positionAtTarget } from './dragElements';
+import { DropTarget, getDropTarget } from './dropTarget';
+import { findDivAtRail, LineRange, moveBlock } from './moveBlock';
 
 interface DragState {
     ghost: HTMLElement;
     indicator: HTMLElement;
-    range: FencedDivLineRange;
+    range: LineRange;
     startX: number;
     startY: number;
     moved: boolean;
@@ -49,12 +39,12 @@ class FencedDivDragView {
 
         const lineElement = this.getFencedDivLineElement(event.target);
         const sourceLine = this.getSourceLineFromEvent(event);
-        const railDepth = lineElement ? getFencedDivRailDepth(event, lineElement) : null;
+        const railDepth = lineElement ? getRailDepth(event, lineElement) : null;
         if (!lineElement || !sourceLine || railDepth === null) {
             return false;
         }
 
-        const range = findFencedDivRangeAtDepth(
+        const range = findDivAtRail(
             this.view.state.doc,
             sourceLine,
             railDepth,
@@ -74,7 +64,7 @@ class FencedDivDragView {
         }
 
         const lineElement = this.getFencedDivLineElement(event.target);
-        const nextHover = lineElement && getFencedDivRailDepth(event, lineElement) !== null
+        const nextHover = lineElement && getRailDepth(event, lineElement) !== null
             ? lineElement
             : null;
         this.setHoverLine(nextHover);
@@ -89,7 +79,7 @@ class FencedDivDragView {
         this.clearRailHover();
     }
 
-    private beginDrag(event: MouseEvent, range: FencedDivLineRange): void {
+    private beginDrag(event: MouseEvent, range: LineRange): void {
         this.clearRailHover();
         this.dragState = {
             ghost: createDragGhost(this.view, range),
@@ -144,13 +134,16 @@ class FencedDivDragView {
 
     private onDragEnd(event: MouseEvent): void {
         const state = this.dragState;
-        const candidate = state ? getDropCandidate(this.view, event, state.range) : null;
+        const target = state ? this.getDropTarget(event, state.range) : null;
         this.clearDragState();
-        if (!state?.moved || !candidate?.valid) {
+        if (!state?.moved || !target?.isValid) {
             return;
         }
 
-        moveFencedDivBlock(this.view, state.range, candidate.insertLine, this.getSettings());
+        const move = moveBlock(this.view.state.doc, state.range, target.insertLine);
+        if (move) {
+            this.view.dispatch(move, { scrollIntoView: true });
+        }
         event.preventDefault();
     }
 
@@ -159,9 +152,13 @@ class FencedDivDragView {
             return;
         }
 
-        const candidate = getDropCandidate(this.view, event, this.dragState.range);
-        positionDragGhost(this.dragState.ghost, candidate);
-        positionDropIndicator(this.dragState.indicator, candidate);
+        const target = this.getDropTarget(event, this.dragState.range);
+        positionAtTarget(this.dragState.ghost, target);
+        positionAtTarget(this.dragState.indicator, target);
+    }
+
+    private getDropTarget(event: MouseEvent, range: LineRange): DropTarget | null {
+        return getDropTarget(this.view, event, range, this.getSettings());
     }
 
     private setHoverLine(lineElement: HTMLElement | null): void {
@@ -214,27 +211,4 @@ export function fencedDivDragExtension(
     );
 
     return plugin;
-}
-
-function moveFencedDivBlock(
-    view: EditorView,
-    range: FencedDivLineRange,
-    insertLine: number,
-    settings: PandocExtendedMarkdownSettings
-): void {
-    const result = moveFencedDivBlockText(
-        view.state.doc.toString(),
-        range,
-        insertLine,
-        settings
-    );
-    if (!result.changed) {
-        return;
-    }
-
-    view.dispatch({
-        changes: { from: 0, to: view.state.doc.length, insert: result.docText },
-        selection: { anchor: result.selectionAnchor },
-        scrollIntoView: true
-    });
 }

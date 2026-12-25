@@ -29,6 +29,8 @@ export class DocumentDiv {
     readonly startLine: number;
     /** The line of its closing fence, or the last one of the note, quote, or item it is in. */
     endLine: number;
+    /** Whether it has a closing fence. */
+    isClosed = false;
     /** Its title and number, and what a reference to it shows. */
     readonly reference: FencedDivReference;
     /** How many divs are around it. */
@@ -47,6 +49,8 @@ export class DocumentDiv {
         /** Its title in the source, unless titles are turned off. */
         readonly title: string,
         createReference: (startLine: number) => FencedDivReference,
+        /** The innermost div around it in the same container. */
+        readonly parent: DocumentDiv | null,
         private readonly position?: TablePosition
     ) {
         this.startLine = this.getLine(index);
@@ -80,6 +84,7 @@ export class DocumentDiv {
     close(index: number): void {
         this.lastIndex = index;
         this.endLine = this.getLine(index);
+        this.isClosed = true;
     }
 
     private getLine(index: number): number {
@@ -108,6 +113,8 @@ export class DocumentDivs {
     readonly labels = new Map<string, FencedDivReference>();
     private readonly counters: FencedDivTypeCounters = new Map();
     private readonly containers = new WeakMap<PandocBlockContainer, ContainerDivs>();
+    /** The innermost one of `divs` around each line, if any was asked for. */
+    private innermost: Array<DocumentDiv | null> | null = null;
     /** A copy, as others share the lines of the document. */
     private hidden: string[] | null = null;
 
@@ -137,9 +144,29 @@ export class DocumentDivs {
         return div?.startLine === line ? div : null;
     }
 
+    /** Get the innermost one of `divs` around a line, which its fences are part of. */
+    getInnermost(line: number): DocumentDiv | null {
+        this.innermost ??= this.findInnermost();
+        return this.innermost[line] ?? null;
+    }
+
     /** Get the divs in the table which starts on a line, in reading order. */
     getInTable(startLine: number): DocumentDiv[] {
         return this.all.filter(div => div.cell !== undefined && div.startLine === startLine);
+    }
+
+    private findInnermost(): Array<DocumentDiv | null> {
+        let current: DocumentDiv | null = null;
+        return this.divs.length === 0 ? [] : this.documentLines.map((_, line) => {
+            const div = this.fences.get(line);
+            const isClosing = div !== undefined && div === current;
+            current = div ?? current;
+            const innermost = current;
+            if (isClosing) {
+                current = div.parent;
+            }
+            return innermost;
+        });
     }
 
     private read(lines: readonly string[], position?: TablePosition): void {
@@ -173,7 +200,8 @@ export class DocumentDivs {
             title, hasExtras ? attributes.classes : [], this.counters);
         const div = new DocumentDiv(container, index, fenceIndexes, attributes, title, startLine =>
             createFencedDivReferenceFromMetadata(
-                attributes.id ?? '', attributes.classes, startLine + 1, '', metadata), position);
+                attributes.id ?? '', attributes.classes, startLine + 1, '', metadata),
+            openDivs[openDivs.length - 1] ?? null, position);
         const { reference, startLine } = div;
         fenceIndexes.add(index);
         openDivs.push(div);

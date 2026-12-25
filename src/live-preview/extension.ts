@@ -10,7 +10,7 @@ import { pluginStateManager } from '../core/state/pluginStateManager';
 import { ProcessingPipeline } from './pipeline/ProcessingPipeline';
 import { HashListProcessor, FancyListProcessor, ExampleListProcessor, CustomLabelProcessor, DefinitionProcessor, FencedDivProcessor, StandardListProcessor, ListContinuationProcessor } from './pipeline/structural';
 import { ExampleReferenceProcessor, SuperscriptProcessor, SubscriptProcessor, SmartDashProcessor, CustomLabelReferenceProcessor, FencedDivReferenceProcessor } from './pipeline/inline';
-import { fencedDivDragExtension } from './fencedDivDragExtension';
+import { fencedDivDragExtension } from './fencedDivDrag/dragExtension';
 import { pandocTableExtension, renderedTableLines } from './tables/tableExtension';
 import { createTextStyleDecorations } from './textStyles/textStyleDecorations';
 import { createTextStyleLinkHandlers } from './textStyles/textStyleLinks';
