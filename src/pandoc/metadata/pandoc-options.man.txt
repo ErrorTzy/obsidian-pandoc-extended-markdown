@@ -118,7 +118,7 @@ OPTIONS
 
 	    • ansi (text with ANSI escape codes, for terminal viewing)
 
-	    • asciidoc (modern AsciiDoc as interpreted by AsciiDoctor)
+	    • asciidoc (modern AsciiDoc as interpreted by Asciidoctor)
 
 	    • asciidoc_legacy (AsciiDoc as interpreted by asciidoc-py).
 
@@ -238,6 +238,8 @@ OPTIONS
 
 	    • textile (Textile)
 
+	    • t2t (txt2tags)
+
 	    • slideous (Slideous HTML and JavaScript slide show)
 
 	    • slidy (Slidy HTML and JavaScript slide show)
@@ -301,17 +303,51 @@ OPTIONS
 	    options for document conversion, including input and output	 files,
 	    can	 be  set  using a defaults file.  The file will be searched for
 	    first in the working directory, and then in the defaults  subdirec‐
-	    tory of the user data directory (see --data-dir).  The .yaml exten‐
-	    sion  will be added if FILE lacs an extension.  See the section De‐
-	    faults files for more information on  the  file  format.   Settings
-	    from  the defaults file may be overridden or extended by subsequent
-	    options on the command line.
+	    tory of the user data directory (see --data-dir).  If FILE lacks an
+	    extension,	pandoc will also try adding the .yaml extension if FILE
+	    is not found.  See the section Defaults files for more  information
+	    on	the  file format.  Settings from the defaults file may be over‐
+	    ridden or extended by subsequent options on the command line.
+
+     --completion=SHELL
+	    Generate a shell completion script for  the	 given	shell,	one  of
+	    bash, zsh, or fish.	 To enable completion with pandoc, evaluate the
+	    output  of this command in your shell’s startup file.  For example,
+	    for bash, add this to your .bashrc:
+
+		   eval "$(pandoc --completion=bash)"
+
+	    For zsh, you will need to create a directory to store  zsh	comple‐
+	    tions  (e.g.,  ~/.local/share/zsh/site-functions) or use one of the
+	    existing directories listed by zsh --pathdirs.  Create  the	 pandoc
+	    completion script in that directory:
+
+		   pandoc --completion=zsh > ~/.local/share/zsh/site-functions/_pandoc
+
+	    Then add these lines to your .zshrc:
+
+		   fpath=(~/.local/share/zsh $fpath)
+		   autoload -Uz compinit && compinit
 
      --bash-completion
-	    Generate a bash completion script.	To enable bash completion  with
-	    pandoc, add this to your .bashrc:
+	    Deprecated.	 Use --completion=bash instead.
 
-		   eval "$(pandoc --bash-completion)"
+     --sandbox[=true|false]
+	    Run	 pandoc	 in  a	sandbox,  limiting IO operations in readers and
+	    writers to reading the files specified on the command  line.   Note
+	    that  this option does not limit IO operations by filters or in the
+	    production of PDF documents.  But it does offer  security  against,
+	    for	 example, disclosure of files through the use of include direc‐
+	    tives.  Anyone using pandoc on untrusted user input should use this
+	    option.
+
+	    Note: some readers and writers (e.g., docx)	 need  access  to  data
+	    files.   If	 these	are stored on the file system, then pandoc will
+	    not be able to find them when run in --sandbox mode and will  raise
+	    an	error.	For these applications, we recommend using a pandoc bi‐
+	    nary compiled with the embed_data_files option,  which  causes  the
+	    data  files	 to be baked into the binary instead of being stored on
+	    the file system.
 
      --verbose
 	    Give verbose debugging output.
@@ -323,7 +359,7 @@ OPTIONS
 	    Exit with error status if there are any warnings.
 
      --log=FILE
-	    Write  log	messages  in machine-readable JSON format to FILE.  All
+	    Write log messages in machine-readable JSON format	to  FILE.   All
 	    messages above DEBUG level will be written, regardless of verbosity
 	    settings (--verbose, --quiet).
 
@@ -335,14 +371,14 @@ OPTIONS
 
      --list-extensions[=FORMAT]
 	    List supported extensions for FORMAT, one per line, preceded by a +
-	    or - indicating whether it is enabled by  default  in  FORMAT.   If
+	    or	-  indicating  whether	it is enabled by default in FORMAT.  If
 	    FORMAT is not specified, defaults for pandoc’s Markdown are given.
 
      --list-highlight-languages
 	    List supported languages for syntax highlighting, one per line.
 
      --list-highlight-styles
-	    List  supported  styles for syntax highlighting, one per line.  See
+	    List supported styles for syntax highlighting, one per  line.   See
 	    --syntax-highlighting.
 
      -v, --version
@@ -353,17 +389,17 @@ OPTIONS
 
    Reader options
      --shift-heading-level-by=NUMBER
-	    Shift heading levels by a positive or negative integer.  For  exam‐
-	    ple,  with	--shift-heading-level-by=-1,  level  2	headings become
-	    level 1 headings, and level 3 headings  become  level  2  headings.
-	    Headings  cannot  have a level less than 1, so a heading that would
-	    be shifted below level 1 becomes a regular	paragraph.   Exception:
+	    Shift  heading levels by a positive or negative integer.  For exam‐
+	    ple, with  --shift-heading-level-by=-1,  level  2  headings	 become
+	    level  1  headings,	 and  level 3 headings become level 2 headings.
+	    Headings cannot have a level less than 1, so a heading  that  would
+	    be	shifted	 below level 1 becomes a regular paragraph.  Exception:
 	    with a shift of -N, a level-N heading at the beginning of the docu‐
 	    ment replaces the metadata title.  --shift-heading-level-by=-1 is a
-	    good  choice when converting HTML or Markdown documents that use an
-	    initial level-1 heading for the document title and	level-2+  head‐
+	    good choice when converting HTML or Markdown documents that use  an
+	    initial  level-1  heading for the document title and level-2+ head‐
 	    ings for sections.	--shift-heading-level-by=1 may be a good choice
-	    for	 converting  Markdown  documents  that use level-1 headings for
+	    for converting Markdown documents that  use	 level-1  headings  for
 	    sections to HTML, since pandoc uses a level-1 heading to render the
 	    document title.
 
@@ -372,34 +408,34 @@ OPTIONS
 	    BER - 1. Specify the base level for headings (defaults to 1).
 
      --indented-code-classes=CLASSES
-	    Specify classes to	use  for  indented  code  blocks——for  example,
-	    perl,numberLines  or haskell.  Multiple classes may be separated by
+	    Specify  classes  to  use  for  indented  code blocks——for example,
+	    perl,numberLines or haskell.  Multiple classes may be separated  by
 	    spaces or commas.
 
      --default-image-extension=EXTENSION
-	    Specify a default extension to use when image  paths/URLs  have  no
+	    Specify  a	default	 extension to use when image paths/URLs have no
 	    extension.	This allows you to use the same source for formats that
-	    require  different kinds of images.	 Currently this option only af‐
+	    require different kinds of images.	Currently this option only  af‐
 	    fects the Markdown and LaTeX readers.
 
      --file-scope[=true|false]
-	    Parse each file individually before combining for  multifile  docu‐
-	    ments.   This will allow footnotes in different files with the same
-	    identifiers to work as expected.  If this option is set,  footnotes
-	    and	 links will not work across files.  Reading binary files (docx,
+	    Parse  each	 file individually before combining for multifile docu‐
+	    ments.  This will allow footnotes in different files with the  same
+	    identifiers	 to work as expected.  If this option is set, footnotes
+	    and links will not work across files.  Reading binary files	 (docx,
 	    odt, epub) implies --file-scope.
 
-	    If two or more files are  processed	 using	--file-scope,  prefixes
-	    based  on  the  filenames  will be added to identifiers in order to
+	    If	two  or	 more  files are processed using --file-scope, prefixes
+	    based on the filenames will be added to  identifiers  in  order  to
 	    disambiguate them, and internal links will be adjusted accordingly.
-	    For example, a header with identifier foo in subdir/file1.txt  will
+	    For	 example, a header with identifier foo in subdir/file1.txt will
 	    have its identifier changed to subdir__file1.txt__foo.
 
      -F PROGRAM, --filter=PROGRAM
-	    Specify  an executable to be used as a filter transforming the pan‐
+	    Specify an executable to be used as a filter transforming the  pan‐
 	    doc AST after the input is parsed and before the output is written.
-	    The executable should read JSON from stdin and write JSON  to  std‐
-	    out.   The	JSON must be formatted like pandoc’s own JSON input and
+	    The	 executable  should read JSON from stdin and write JSON to std‐
+	    out.  The JSON must be formatted like pandoc’s own JSON  input  and
 	    output.  The name of the output format will be passed to the filter
 	    as the first argument.  Hence,
 
@@ -411,34 +447,34 @@ OPTIONS
 
 	    The latter form may be useful for debugging filters.
 
-	    Filters may be written in any language.   Text.Pandoc.JSON	exports
-	    toJSONFilter  to  facilitate writing filters in Haskell.  Those who
-	    would prefer to write filters in python can use the module	pandoc‐
-	    filters,  installable  from PyPI.  There are also pandoc filter li‐
+	    Filters  may  be written in any language.  Text.Pandoc.JSON exports
+	    toJSONFilter to facilitate writing filters in Haskell.   Those  who
+	    would  prefer to write filters in python can use the module pandoc‐
+	    filters, installable from PyPI.  There are also pandoc  filter  li‐
 	    braries in PHP, perl, and JavaScript/node.js.
 
 	    In order of preference, pandoc will look for filters in
 
-	    1. a specified  full  or  relative	path  (executable  or  non-exe‐
+	    1. a  specified  full  or  relative	 path  (executable  or non-exe‐
 	       cutable),
 
-	    2. $DATADIR/filters	 (executable  or non-executable) where $DATADIR
+	    2. $DATADIR/filters (executable or non-executable)	where  $DATADIR
 	       is the user data directory (see --data-dir, above),
 
 	    3. $PATH (executable only).
 
-	    Filters, Lua-filters, and citeproc processing are  applied	in  the
+	    Filters,  Lua-filters,  and	 citeproc processing are applied in the
 	    order specified on the command line.
 
      -L SCRIPT, --lua-filter=SCRIPT
-	    Transform  the  document  in a similar fashion as JSON filters (see
-	    --filter), but use pandoc’s built-in  Lua  filtering  system.   The
-	    given  Lua script is expected to return a list of Lua filters which
-	    will be applied in	order.	 Each  Lua  filter  must  contain  ele‐
-	    ment-transforming  functions indexed by the name of the AST element
+	    Transform the document in a similar fashion as  JSON  filters  (see
+	    --filter),	but  use  pandoc’s  built-in Lua filtering system.  The
+	    given Lua script is expected to return a list of Lua filters  which
+	    will  be  applied  in  order.   Each  Lua  filter must contain ele‐
+	    ment-transforming functions indexed by the name of the AST	element
 	    on which the filter function should be applied.
 
-	    The pandoc Lua module provides helper functions  for  element  cre‐
+	    The	 pandoc	 Lua  module provides helper functions for element cre‐
 	    ation.  It is always loaded into the script’s Lua environment.
 
 	    See the Lua filters documentation for further details.
@@ -447,148 +483,137 @@ OPTIONS
 
 	    1. a specified full or relative path,
 
-	    2. $DATADIR/filters	 where $DATADIR is the user data directory (see
+	    2. $DATADIR/filters where $DATADIR is the user data directory  (see
 	       --data-dir, above).
 
-	    Filters, Lua filters, and citeproc processing are  applied	in  the
+	    Filters,  Lua  filters,  and citeproc processing are applied in the
 	    order specified on the command line.
 
      -M KEY[=VAL], --metadata=KEY[:VAL]
-	    Set	 the metadata field KEY to the value VAL.  A value specified on
-	    the command line overrides a value specified in the document  using
-	    YAML  metadata  blocks.   Values  will be parsed as YAML boolean or
+	    Set the metadata field KEY to the value VAL.  A value specified  on
+	    the	 command line overrides a value specified in the document using
+	    YAML metadata blocks.  Values will be parsed  as  YAML  boolean  or
 	    string values.  If no value is specified, the value will be treated
 	    as Boolean true.  Like --variable, --metadata causes template vari‐
-	    ables to be set.  But unlike  --variable,  --metadata  affects  the
-	    metadata  of the underlying document (which is accessible from fil‐
+	    ables  to  be  set.	  But unlike --variable, --metadata affects the
+	    metadata of the underlying document (which is accessible from  fil‐
 	    ters and may be printed in some output formats) and metadata values
 	    will be escaped when inserted into the template.
 
      --metadata-file=FILE
-	    Read metadata from the supplied YAML (or JSON) file.   This	 option
-	    can	 be  used  with	 every	input format, but string scalars in the
-	    metadata file will always be parsed as  Markdown.	(If  the  input
-	    format  is	Markdown  or  a Markdown variant, then the same variant
-	    will be used to parse the metadata file; if it  is	a  non-Markdown
-	    format,  pandoc’s  default Markdown extensions will be used.)  This
-	    option can be used repeatedly to include multiple  metadata	 files;
-	    values  in	files  specified later on the command line will be pre‐
-	    ferred over those specified	 in  earlier  files.   Metadata	 values
-	    specified  inside  the  document,  or by using -M, overwrite values
+	    Read  metadata  from the supplied YAML (or JSON) file.  This option
+	    can be used with every input format,  but  string  scalars	in  the
+	    metadata  file  will  always  be parsed as Markdown.  (If the input
+	    format is Markdown or a Markdown variant,  then  the  same	variant
+	    will  be  used  to parse the metadata file; if it is a non-Markdown
+	    format, pandoc’s default Markdown extensions will be  used.)   This
+	    option  can	 be used repeatedly to include multiple metadata files;
+	    values in files specified later on the command line	 will  be  pre‐
+	    ferred  over  those	 specified  in	earlier files.	Metadata values
+	    specified inside the document, or by  using	 -M,  overwrite	 values
 	    specified with this option.	 The file will be searched for first in
 	    the working directory, and then in the metadata subdirectory of the
 	    user data directory (see --data-dir).
 
      -p, --preserve-tabs[=true|false]
-	    Preserve tabs instead of converting them to spaces.	  (By  default,
-	    pandoc  converts  tabs  to	spaces before parsing its input.)  Note
-	    that this will only affect tabs in	literal	 code  spans  and  code
+	    Preserve  tabs  instead of converting them to spaces.  (By default,
+	    pandoc converts tabs to spaces before  parsing  its	 input.)   Note
+	    that  this	will  only  affect  tabs in literal code spans and code
 	    blocks.  Tabs in regular text are always treated as spaces.
 
      --tab-stop=NUMBER
 	    Specify the number of spaces per tab (default is 4).
 
      --track-changes=accept|reject|all
-	    Specifies  what to do with insertions, deletions, and comments pro‐
+	    Specifies what to do with insertions, deletions, and comments  pro‐
 	    duced by the MS Word “Track Changes” feature.  accept (the default)
-	    processes all the insertions and deletions.	 reject	 ignores  them.
-	    Both  accept  and  reject ignore comments.	all includes all inser‐
-	    tions, deletions, and comments, wrapped in	spans  with  insertion,
-	    deletion,  comment-start,  and  comment-end	 classes, respectively.
-	    The author and time of change  is  included.   all	is  useful  for
-	    scripting:	only accepting changes from a certain reviewer, say, or
-	    before a certain date.  If a  paragraph  is	 inserted  or  deleted,
-	    track-changes=all  produces	 a span with the class paragraph-inser‐
-	    tion/paragraph-deletion before the affected paragraph break.   This
+	    processes  all  the insertions and deletions.  reject ignores them.
+	    Both accept and reject ignore comments.  all  includes  all	 inser‐
+	    tions,  deletions,	and  comments, wrapped in spans with insertion,
+	    deletion, comment-start,  and  comment-end	classes,  respectively.
+	    The	 author	 and  time  of	change	is included.  all is useful for
+	    scripting: only accepting changes from a certain reviewer, say,  or
+	    before  a  certain	date.	If  a paragraph is inserted or deleted,
+	    track-changes=all produces a span with the	class  paragraph-inser‐
+	    tion/paragraph-deletion  before the affected paragraph break.  This
 	    option only affects the docx reader.
 
      --extract-media=DIR|FILE.zip
-	    Extract  images  and  other	 media	contained in or linked from the
-	    source document to the path DIR, creating it if necessary, and  ad‐
+	    Extract images and other media contained  in  or  linked  from  the
+	    source  document to the path DIR, creating it if necessary, and ad‐
 	    just the images references in the document so they point to the ex‐
 	    tracted files.  Media are downloaded, read from the file system, or
-	    extracted  from  a	binary	container  (e.g. docx), as needed.  The
-	    original file paths are used if they are relative  paths  not  con‐
+	    extracted from a binary  container	(e.g. docx),  as  needed.   The
+	    original  file  paths  are used if they are relative paths not con‐
 	    taining ...	 Otherwise filenames are constructed from the SHA1 hash
 	    of the contents.
 
-	    If	the  path given ends in .zip, then instead of creating a direc‐
+	    If the path given ends in .zip, then instead of creating  a	 direc‐
 	    tory, pandoc will create a zip archive containing the media files.
 
      --abbreviations=FILE
-	    Specifies a custom abbreviations file, with abbreviations one to  a
-	    line.   If	this option is not specified, pandoc will read the data
-	    file abbreviations from the user data directory or fall back  on  a
-	    system  default.  To see the system default, use pandoc --print-de‐
-	    fault-data-file=abbreviations.  The only use pandoc makes  of  this
+	    Specifies  a custom abbreviations file, with abbreviations one to a
+	    line.  If this option is not specified, pandoc will read  the  data
+	    file  abbreviations	 from the user data directory or fall back on a
+	    system default.  To see the system default, use pandoc  --print-de‐
+	    fault-data-file=abbreviations.   The  only use pandoc makes of this
 	    list is in the Markdown reader.  Strings found in this list will be
-	    followed  by  a  nonbreaking space, and the period will not produce
-	    sentence-ending space in formats like LaTeX.  The strings  may  not
+	    followed by a nonbreaking space, and the period  will  not	produce
+	    sentence-ending  space  in formats like LaTeX.  The strings may not
 	    contain spaces.
 
+     --typst-input=KEY[=VAL]
+	    Set a parameter value that will be	made  available	 to  the  typst
+	    parser in sys.inputs, like --input in the typst CLI.  Either : or =
+	    may	 be  used  to  separate KEY from VAL.  Values containing spaces
+	    must be quoted.
+
      --trace[=true|false]
-	    Print  diagnostic  output  tracing parser progress to stderr.  This
-	    option is intended for use by developers in diagnosing  performance
+	    Print diagnostic output tracing parser progress  to	 stderr.   This
+	    option  is intended for use by developers in diagnosing performance
 	    issues.
 
    General writer options
      -s, --standalone
 	    Produce output with an appropriate header and footer (e.g. a stand‐
-	    alone  HTML, LaTeX, TEI, or RTF file, not a fragment).  This option
-	    is set automatically for pdf, epub, epub3, fb2, docx, and odt  out‐
-	    put.   For	native	output,	 this  option causes metadata to be in‐
+	    alone HTML, LaTeX, TEI, or RTF file, not a fragment).  This	 option
+	    is	set automatically for pdf, epub, epub3, fb2, docx, and odt out‐
+	    put.  For native output, this option  causes  metadata  to	be  in‐
 	    cluded; otherwise, metadata is suppressed.
 
      --template=FILE|URL
 	    Use the specified file as a custom template for the generated docu‐
-	    ment.  Implies --standalone.  See Templates, below, for a  descrip‐
+	    ment.   Implies --standalone.  See Templates, below, for a descrip‐
 	    tion of template syntax.  If the template is not found, pandoc will
 	    search for it in the templates subdirectory of the user data direc‐
-	    tory  (see --data-dir).  If no extension is specified and an exten‐
-	    sionless template is not found, pandoc will	 look  for  a  template
-	    with  an  extension	 corresponding	to  the	 writer, so that --tem‐
-	    plate=special looks for special.html for HTML output.  If this  op‐
-	    tion  is  not  used,  a default template appropriate for the output
+	    tory (see --data-dir).  If no extension is specified and an	 exten‐
+	    sionless  template	is  not	 found, pandoc will look for a template
+	    with an extension corresponding  to	 the  writer,  so  that	 --tem‐
+	    plate=special  looks for special.html for HTML output.  If this op‐
+	    tion is not used, a default template  appropriate  for  the	 output
 	    format will be used (see -D/--print-default-template).
 
      -V KEY[=VAL], --variable=KEY[=VAL]
-	    Set the template variable KEY to the string value VAL when	render‐
-	    ing	 the document in standalone mode.  Either : or = may be used to
-	    separate KEY from VAL.  If no VAL is specified,  the  key  will  be
-	    given  the	value  true.  Structured values (lists, maps) cannot be
-	    assigned using this option, but they can be assigned in  the  vari‐
-	    ables  section  of a defaults file or using the --variable-json op‐
-	    tion.  If the variable already has a list value, the value will  be
-	    added  to  the  list.   If it already has another kind of value, it
+	    Set	 the template variable KEY to the string value VAL when render‐
+	    ing the document in standalone mode.  Either : or = may be used  to
+	    separate  KEY  from	 VAL.	If no VAL is specified, the key will be
+	    given the value true.  Structured values (lists,  maps)  cannot  be
+	    assigned  using  this option, but they can be assigned in the vari‐
+	    ables section of a defaults file or using the  --variable-json  op‐
+	    tion.   If the variable already has a list value, the value will be
+	    added to the list.	If it already has another  kind	 of  value,  it
 	    will be made into a list containing the previous and the new value.
-	    For example, -V keyword=Joe -V author=Sue makes  author  contain  a
+	    For	 example,  -V  author=Joe  -V author=Sue makes author contain a
 	    list of strings: Joe and Sue.
 
-     --variable-json=KEY[=:JSON]
-	    Set	 the  template	variable  KEY  to the value specified by a JSON
-	    string (this may be a boolean, a string, a list, or	 a  mapping;  a
-	    number  will be treated as a string).  For example, --variable-json
-	    foo=false will give foo the	 boolean  false	 value,	 while	--vari‐
+     --variable-json=KEY[=JSON]
+	    Set the template variable KEY to the  value	 specified  by	a  JSON
+	    string  (this  may	be a boolean, a string, a list, or a mapping; a
+	    number will be treated as a string).  For example,	--variable-json
+	    foo=false  will  give  foo	the  boolean false value, while --vari‐
 	    able-json foo='"false"' will give it the string value "false".  Ei‐
-	    ther  : or = may be used to separate KEY from VAL.	If the variable
+	    ther : or = may be used to separate KEY from VAL.  If the  variable
 	    already has a value, this value will be replaced.
-
-     --sandbox[=true|false]
-	    Run pandoc in a sandbox, limiting  IO  operations  in  readers  and
-	    writers  to	 reading the files specified on the command line.  Note
-	    that this option does not limit IO operations by filters or in  the
-	    production	of  PDF documents.  But it does offer security against,
-	    for example, disclosure of files through the use of include	 direc‐
-	    tives.  Anyone using pandoc on untrusted user input should use this
-	    option.
-
-	    Note:  some	 readers  and  writers (e.g., docx) need access to data
-	    files.  If these are stored on the file system,  then  pandoc  will
-	    not	 be able to find them when run in --sandbox mode and will raise
-	    an error.  For these applications, we recommend using a pandoc  bi‐
-	    nary  compiled  with  the embed_data_files option, which causes the
-	    data files to be baked into the binary instead of being  stored  on
-	    the file system.
 
      -D FORMAT, --print-default-template=FORMAT
 	    Print  the	system	default template for an output FORMAT.	(See -t
@@ -643,12 +668,15 @@ OPTIONS
 	    man, docbook4, docbook5, or jats output.
 
 	    Note that if you are producing a PDF via ms and using (the default)
-	    pdfroff as a --pdf-engine, the table of contents will appear at the
-	    beginning  of  the document, before the title.  If you would prefer
-	    it to be at the end of  the	 document,  use	 the  option  --pdf-en‐
-	    gine-opt=--no-toc-relocation.   If	groff  is used as the --pdf-en‐
-	    gine, the table of contents will always appear at the  end	of  the
-	    document.
+	    groff  as  a --pdf-engine, the table of contents will appear at the
+	    end of the document.  If you would prefer it to be at the beginning
+	    of	the  document,	before	the  title,  you  can	use   --pdf-en‐
+	    gine=pdfroff.
+
+	    Because the entries in a table of contents need heading identifiers
+	    to	link  to,  this option forces the auto_identifiers extension on
+	    for the input format, even when it is off by default (as it is  for
+	    typst).
 
      --toc-depth=NUMBER
 	    Specify  the  number  of  section levels to include in the table of
@@ -801,50 +829,51 @@ OPTIONS
 	    the	 attribute  data-external="1" will be left alone; the documents
 	    they link to will not be incorporated in the document.  Limitation:
 	    resources that are loaded dynamically through JavaScript cannot  be
-	    incorporated;  as  a result, fonts may be missing when --mathjax is
-	    used, and some advanced features (e.g. zoom or speaker  notes)  may
-	    not work in an offline “self-contained” reveal.js slide show.
+	    incorporated;   as	 a   result,   fonts   may   be	  missing  when
+	    --math-method=mathjax  is  used,   and   some   advanced   features
+	    (e.g. zoom	or speaker notes) may not work in an offline “self-con‐
+	    tained” reveal.js slide show.
 
 	    For SVG images, img tags with data: URIs are used, unless the image
-	    has	 the  class  inline-svg, in which case an inline SVG element is
-	    inserted.  This approach is recommended when there are many	 occur‐
-	    rences  of	the  same  SVG in a document, as <use> elements will be
+	    has the class inline-svg, in which case an inline  SVG  element  is
+	    inserted.	This approach is recommended when there are many occur‐
+	    rences of the same SVG in a document, as  <use>  elements  will  be
 	    used to reduce duplication.
 
      --link-images[=true|false]
-	    Include links to images instead of embedding  the  images  in  ODT.
+	    Include  links  to	images	instead of embedding the images in ODT.
 	    (This option currently only affects ODT output.)
 
      --html-q-tags[=true|false]
-	    Use	 <q>  tags for quotes in HTML.	(This option only has an effect
+	    Use <q> tags for quotes in HTML.  (This option only has  an	 effect
 	    if the smart extension is enabled for the input format used.)
 
      --ascii[=true|false]
-	    Use only ASCII characters in output.  Currently supported  for  XML
+	    Use	 only  ASCII characters in output.  Currently supported for XML
 	    and HTML formats (which use entities instead of UTF-8 when this op‐
-	    tion  is  selected), CommonMark, gfm, and Markdown (which use enti‐
-	    ties), roff man and ms (which use hexadecimal escapes),  and  to  a
-	    limited  degree  LaTeX  (which  uses standard commands for accented
+	    tion is selected), CommonMark, gfm, and Markdown (which  use  enti‐
+	    ties),  roff  man  and ms (which use hexadecimal escapes), and to a
+	    limited degree LaTeX (which uses  standard	commands  for  accented
 	    characters when possible).
 
      --reference-links[=true|false]
-	    Use reference-style links, rather than  inline  links,  in	writing
-	    Markdown  or  reStructuredText.   By default inline links are used.
+	    Use	 reference-style  links,  rather  than inline links, in writing
+	    Markdown or reStructuredText.  By default inline  links  are  used.
 	    The placement of link references is affected by the --reference-lo‐
 	    cation option.
 
      --reference-location=block|section|document
-	    Specify whether footnotes (and references,	if  reference-links  is
-	    set)  are  placed  at the end of the current (top-level) block, the
-	    current section, or the document.  The default is  document.   Cur‐
-	    rently  this  option  only	affects the markdown, muse, html, epub,
+	    Specify  whether  footnotes	 (and references, if reference-links is
+	    set) are placed at the end of the current  (top-level)  block,  the
+	    current  section,  or the document.	 The default is document.  Cur‐
+	    rently this option only affects the	 markdown,  muse,  html,  epub,
 	    slidy, s5, slideous, dzslides, and revealjs writers.  In slide for‐
-	    mats, specifying --reference-location=section will cause  notes  to
+	    mats,  specifying  --reference-location=section will cause notes to
 	    be rendered at the bottom of a slide.
 
      --figure-caption-position=above|below
-	    Specify  whether figure captions go above or below figures (default
-	    is below).	This option only affects HTML, LaTeX,  Docx,  ODT,  and
+	    Specify whether figure captions go above or below figures  (default
+	    is	below).	  This	option only affects HTML, LaTeX, Docx, ODT, and
 	    Typst output.
 
      --table-caption-position=above|below
@@ -853,132 +882,133 @@ OPTIONS
 	    output.
 
      --markdown-headings=setext|atx
-	    Specify  whether to use ATX-style (#-prefixed) or Setext-style (un‐
-	    derlined) headings for level 1 and 2 headings in  Markdown	output.
-	    (The  default is atx.)  ATX-style headings are always used for lev‐
+	    Specify whether to use ATX-style (#-prefixed) or Setext-style  (un‐
+	    derlined)  headings	 for level 1 and 2 headings in Markdown output.
+	    (The default is atx.)  ATX-style headings are always used for  lev‐
 	    els 3+.  This option also affects Markdown cells in ipynb output.
 
      --list-tables[=true|false]
 	    Render tables as list tables in RST output.
 
      --top-level-division=default|section|chapter|part
-	    Treat top-level headings as the given division type in LaTeX,  Con‐
-	    TeXt,  DocBook, and TEI output.  The hierarchy order is part, chap‐
+	    Treat  top-level headings as the given division type in LaTeX, Con‐
+	    TeXt, DocBook, and TEI output.  The hierarchy order is part,  chap‐
 	    ter, then section; all headings are shifted such that the top-level
 	    heading becomes the specified type.	 The default behavior is to de‐
-	    termine the best division type via heuristics: unless other	 condi‐
+	    termine  the best division type via heuristics: unless other condi‐
 	    tions apply, section is chosen.  When the documentclass variable is
 	    set to report, book, or memoir (unless the article option is speci‐
-	    fied),  chapter  is	 implied  as  the  setting for this option.  If
+	    fied), chapter is implied as  the  setting	for  this  option.   If
 	    beamer is the output format, specifying either chapter or part will
-	    cause top-level headings to become	\part{..},  while  second-level
+	    cause  top-level  headings	to become \part{..}, while second-level
 	    headings remain as their default type.
 
-	    In	Docx output, this option adds section breaks before first-level
+	    In Docx output, this option adds section breaks before  first-level
 	    headings if chapter is selected, and before first- and second-level
-	    headings if part is selected.  Footnote numbers will  restart  with
+	    headings  if  part is selected.  Footnote numbers will restart with
 	    each section break unless the reference doc modifies this.
 
      -N, --number-sections=[true|false]
-	    Number  section headings in LaTeX, ConTeXt, HTML, Docx, ms, or EPUB
-	    output.  By default, sections  are	not  numbered.	 Sections  with
-	    class  unnumbered will never be numbered, even if --number-sections
+	    Number section headings in LaTeX, ConTeXt, HTML, Docx, ms, or  EPUB
+	    output.   By  default,  sections  are  not numbered.  Sections with
+	    class unnumbered will never be numbered, even if  --number-sections
 	    is specified.
 
      --number-offset=NUMBER[,NUMBER,...]
-	    Offsets for section heading numbers.  The first number is added  to
-	    the	 section  number  for  level-1 headings, the second for level-2
-	    headings, and so on.  So,  for  example,  if  you  want  the  first
+	    Offsets  for section heading numbers.  The first number is added to
+	    the section number for level-1 headings,  the  second  for	level-2
+	    headings,  and  so	on.   So,  for	example,  if you want the first
 	    level-1 heading in your document to be numbered “6” instead of “1”,
-	    specify  --number-offset=5.	 If your document starts with a level-2
-	    heading which you want to be numbered “1.5”, specify  --number-off‐
-	    set=1,4.   --number-offset	only directly affects the number of the
-	    first section heading in a document; subsequent  numbers  increment
+	    specify --number-offset=5.	If your document starts with a	level-2
+	    heading  which you want to be numbered “1.5”, specify --number-off‐
+	    set=1,4.  --number-offset only directly affects the number	of  the
+	    first  section  heading in a document; subsequent numbers increment
 	    in the normal way.	Implies --number-sections.  Currently this fea‐
 	    ture only affects HTML and Docx output.
 
      --listings[=true|false]
-	    *Deprecated,  use --syntax-highlighting=idiomatic or --syntax-high‐
+	    *Deprecated, use --syntax-highlighting=idiomatic or	 --syntax-high‐
 	    lighting=default instead.
 
-	    Use the listings package for LaTeX code blocks.  The  package  does
-	    not	 support  multi-byte encoding for source code.	To handle UTF-8
+	    Use	 the  listings package for LaTeX code blocks.  The package does
+	    not support multi-byte encoding for source code.  To  handle  UTF-8
 	    you would need to use a custom template.  This issue is fully docu‐
 	    mented here: Encoding issue with the listings package.
 
      -i, --incremental[=true|false]
-	    Make list items in slide shows display incrementally (one by  one).
+	    Make  list items in slide shows display incrementally (one by one).
 	    The default is for lists to be displayed all at once.
 
      --slide-level=NUMBER
 	    Specifies that headings with the specified level create slides (for
-	    beamer,  revealjs,	pptx, s5, slidy, slideous, dzslides).  Headings
+	    beamer, revealjs, pptx, s5, slidy, slideous,  dzslides).   Headings
 	    above this level in the hierarchy are used to divide the slide show
-	    into sections; headings below this level create subheads  within  a
-	    slide.   Valid values are 0-6.  If a slide level of 0 is specified,
-	    slides will not be split automatically on headings, and  horizontal
-	    rules  must be used to indicate slide boundaries.  If a slide level
-	    is not specified explicitly, the slide level will be set  automati‐
-	    cally  based  on  the contents of the document; see Structuring the
+	    into  sections;  headings below this level create subheads within a
+	    slide.  Valid values are 0-6.  If a slide level of 0 is  specified,
+	    slides  will not be split automatically on headings, and horizontal
+	    rules must be used to indicate slide boundaries.  If a slide  level
+	    is	not specified explicitly, the slide level will be set automati‐
+	    cally based on the contents of the document;  see  Structuring  the
 	    slide show.
 
      --section-divs[=true|false]
-	    Wrap sections in <section> tags (or <div> tags for html4), and  at‐
-	    tach  identifiers to the enclosing <section> (or <div>) rather than
-	    the heading itself (see Heading identifiers, below).   This	 option
+	    Wrap  sections in <section> tags (or <div> tags for html4), and at‐
+	    tach identifiers to the enclosing <section> (or <div>) rather  than
+	    the	 heading  itself (see Heading identifiers, below).  This option
 	    only affects HTML output (and does not affect HTML slide formats).
 
      --email-obfuscation=none|javascript|references
-	    Specify  a	method for obfuscating mailto: links in HTML documents.
-	    none leaves mailto: links as they are.  javascript obfuscates  them
-	    using  JavaScript.	 references  obfuscates	 them by printing their
-	    letters as decimal or hexadecimal character	 references.   The  de‐
+	    Specify a method for obfuscating mailto: links in  HTML  documents.
+	    none  leaves mailto: links as they are.  javascript obfuscates them
+	    using JavaScript.  references obfuscates  them  by	printing  their
+	    letters  as	 decimal  or hexadecimal character references.	The de‐
 	    fault is none.
 
      --id-prefix=STRING
-	    Specify  a prefix to be added to all identifiers and internal links
+	    Specify a prefix to be added to all identifiers and internal  links
 	    in HTML and DocBook output, and to footnote numbers in Markdown and
-	    Haddock output.  This is useful for	 preventing  duplicate	identi‐
+	    Haddock  output.   This  is useful for preventing duplicate identi‐
 	    fiers when generating fragments to be included in other pages.
 
      -T STRING, --title-prefix=STRING
-	    Specify  STRING  as a prefix at the beginning of the title that ap‐
+	    Specify STRING as a prefix at the beginning of the title  that  ap‐
 	    pears in the HTML header (but not in the title as it appears at the
 	    beginning of the HTML body).  Implies --standalone.
 
      -c URL, --css=URL
-	    Link to a CSS style sheet.	This option can be used	 repeatedly  to
-	    include  multiple files.  They will be included in the order speci‐
-	    fied.  This option only affects HTML (including HTML  slide	 shows)
-	    and	 EPUB output.  It should be used together with -s/--standalone,
+	    Link  to  a CSS style sheet.  This option can be used repeatedly to
+	    include multiple files.  They will be included in the order	 speci‐
+	    fied.   This  option only affects HTML (including HTML slide shows)
+	    and EPUB output.  It should be used together with  -s/--standalone,
 	    because the link to the stylesheet goes in the document header.
 
-	    A stylesheet is required for generating EPUB.  If none is  provided
-	    using  this option (or the css or stylesheet metadata fields), pan‐
-	    doc will look for a file epub.css in the user data	directory  (see
-	    --data-dir).   If  it is not found there, sensible defaults will be
+	    A  stylesheet is required for generating EPUB.  If none is provided
+	    using this option (or the css or stylesheet metadata fields),  pan‐
+	    doc	 will  look for a file epub.css in the user data directory (see
+	    --data-dir).  If it is not found there, sensible defaults  will  be
 	    used.
 
      --reference-doc=FILE|URL
-	    Use the specified file as a style reference in producing a docx  or
+	    Use	 the specified file as a style reference in producing a docx or
 	    ODT file.
 
-	    Docx   For	best  results,	the reference docx should be a modified
-		   version of a docx file produced using pandoc.  The  contents
-		   of  the  reference docx are ignored, but its stylesheets and
-		   document properties (including margins, page	 size,	header,
-		   and	footer) are used in the new docx.  If no reference docx
-		   is specified on the command line, pandoc  will  look	 for  a
-		   file	  reference.docx   in  the  user  data	directory  (see
+	    Docx   For best results, the reference docx should	be  a  modified
+		   version  of a docx file produced using pandoc.  The contents
+		   of the reference docx are ignored, but its  stylesheets  and
+		   document  properties	 (including margins, page size, header,
+		   and footer) are used in the new docx.  If no reference  docx
+		   is  specified  on  the  command line, pandoc will look for a
+		   file	 reference.docx	 in  the  user	data   directory   (see
 		   --data-dir).	 If this is not found either, sensible defaults
 		   will be used.
 
-		   To produce a custom reference.docx, first get a copy of  the
-		   default   reference.docx:  pandoc  -o  custom-reference.docx
-		   --print-default-data-file reference.docx.   Then  open  cus‐
-		   tom-reference.docx  in  Word, modify the styles as you wish,
-		   and save the file.  For best results, do not make changes to
-		   this file other than modifying the styles used by pandoc:
+		   To  produce a custom reference.docx, first get a copy of the
+		   default  reference.docx:  pandoc  -o	  custom-reference.docx
+		   --print-default-data-file  reference.docx.	Then  open cus‐
+		   tom-reference.docx in Word or LibreOffice, modify the styles
+		   as you wish, and save the file.  For best  results,	do  not
+		   make	 changes  to  this file other than modifying the styles
+		   used by pandoc:
 
 		   Paragraph styles:
 
@@ -1232,7 +1262,7 @@ OPTIONS
 	      pagedjs-cli;  see	 print-css.rocks for a good introduction to PDF
 	      generation from HTML/CSS)
 
-	    • -t ms: pdfroff
+	    • -t ms: groff
 
 	    • -t typst: typst
 
@@ -1308,51 +1338,72 @@ OPTIONS
 	    for use in producing a LaTeX file that can be processed with bibtex
 	    or biber.
 
-   Math rendering in HTML
-     The default is to render TeX math as far as possible using Unicode charac‐
-     ters.   Formulas are put inside a span with class="math", so that they may
-     be styled differently from the surrounding text if needed.	 However,  this
-     gives acceptable results only for basic math, usually you will want to use
-     --mathjax or another of the following options.
+   Math rendering
+     --math-method=METHOD[:URL]
+	    Specify the method used to display TeX math.  The following methods
+	    are	 possible (some take an optional URL, separated from the method
+	    name by a colon).  The default value is mathml.
+
+	    plain  Render math using Unicode characters, to the	 extent	 possi‐
+		   ble.	 When this is not possible, fall back to plain TeX.
+
+	    mathjax[:URL]
+		   Render  math	 using	MathJaX.   TeX math will be put between
+		   \(...\) (for inline math) or \[...\] (for display math)  and
+		   wrapped  in	<span>	tags with class math.  Then the MathJax
+		   JavaScript will render it.  The  URL	 should	 point	to  the
+		   MathJax.js load script.  If a URL is not provided, a link to
+		   the	Cloudflare  CDN will be inserted.  This method works in
+		   HTML and HTML-derived formats.
+
+	    mathml
+		   Convert TeX math to MathML.	MathML is supported natively by
+		   the main web browsers and most e-book readers.  This	 option
+		   works in HTML and XML formats.
+
+	    webtex[:URL]
+		   Convert  TeX formulas to <img> tags that link to an external
+		   script that converts formulas to images.  The  formula  will
+		   be  URL-encoded and concatenated with the URL provided.  For
+		   SVG	images	you  can  for  example	use  --math-method=web‐
+		   tex:https://latex.codecogs.com/svg.latex?.	If  no	URL  is
+		   specified, the CodeCogs URL generating  PNGs	 will  be  used
+		   (https://latex.codecogs.com/png.latex?).   Note: this method
+		   works not just in HTML but in Markdown, which is  useful  if
+		   you’re  targeting  a version of Markdown without native math
+		   support.
+
+	    katex[:URL]
+		   Use KaTeX to display embedded TeX math in HTML output.   The
+		   URL	is  the base URL for the KaTeX library.	 That directory
+		   should contain a katex.min.js and a katex.min.css file.   If
+		   a  URL  is not provided, a link to the KaTeX CDN will be in‐
+		   serted.  This method works in HTML and HTML-derived formats.
+
+	    gladtex
+		   Enclose TeX math in <eq> tags in HTML output.  The resulting
+		   HTML can then be processed by GladTeX to produce SVG	 images
+		   of  the  typeset formulas and an HTML file with these images
+		   embedded.
+
+			  pandoc -s --math-method=gladtex input.md -o myfile.htex
+			  gladtex -d image_dir myfile.htex
+			  # produces myfile.html and images in image_dir
 
      --mathjax[=URL]
-	    Use	 MathJax to display embedded TeX math in HTML output.  TeX math
-	    will be put between \(...\) (for inline math) or \[...\] (for  dis‐
-	    play  math)	 and  wrapped in <span> tags with class math.  Then the
-	    MathJax JavaScript will render it.	The URL	 should	 point	to  the
-	    MathJax.js	load  script.	If a URL is not provided, a link to the
-	    Cloudflare CDN will be inserted.
+	    Deprecated.	 Use --math-method=mathjax[:URL] instead.
 
      --mathml
-	    Convert TeX math to MathML (in  epub3,  docbook4,  docbook5,  jats,
-	    html4  and	html5).	  This is the default in odt output.  MathML is
-	    supported natively by the main web browsers and select e-book read‐
-	    ers.
+	    Deprecated.	 Use --math-method=mathml instead.
 
      --webtex[=URL]
-	    Convert TeX formulas to <img> tags that link to an external	 script
-	    that  converts formulas to images.	The formula will be URL-encoded
-	    and concatenated with the URL provided.  For SVG images you can for
-	    example use --webtex https://latex.codecogs.com/svg.latex?.	 If  no
-	    URL	 is  specified,	 the  CodeCogs URL generating PNGs will be used
-	    (https://latex.codecogs.com/png.latex?).  Note: the --webtex option
-	    will affect Markdown output as well as HTML,  which	 is  useful  if
-	    you’re targeting a version of Markdown without native math support.
+	    Deprecated.	 Use --math-method=webtex[:URL] instead.
 
      --katex[=URL]
-	    Use	 KaTeX to display embedded TeX math in HTML output.  The URL is
-	    the base URL for the KaTeX library.	 That directory should	contain
-	    a katex.min.js and a katex.min.css file.  If a URL is not provided,
-	    a link to the KaTeX CDN will be inserted.
+	    Deprecated.	 Use --math-method=katex[:URL] instead.
 
      --gladtex
-	    Enclose  TeX  math in <eq> tags in HTML output.  The resulting HTML
-	    can then be processed by GladTeX to produce SVG images of the type‐
-	    set formulas and an HTML file with these images embedded.
-
-		   pandoc -s --gladtex input.md -o myfile.htex
-		   gladtex -d image_dir myfile.htex
-		   # produces myfile.html and images in image_dir
+	    Deprecated.	 Use --math-method=gladtex instead.
 
    Options for wrapper scripts
      --dump-args[=true|false]

@@ -266,7 +266,7 @@ describe('catalog of the installed Pandoc', () => {
 
         expect(names).toEqual(expect.arrayContaining(['-f', '--read', '--table-of-contents', '-L', '--csl', '-h']));
         expect(names.filter(name => !findOptionSpec(BUNDLED_CATALOG, name)))
-            .toEqual(['--typst-input', '--math-method', '--completion']);
+            .toEqual([]);
     });
 });
 
