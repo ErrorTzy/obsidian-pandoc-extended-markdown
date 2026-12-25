@@ -517,7 +517,8 @@ Deeper counters use the current shallower counter. If a deeper counter appears
 before any shallower counter, missing shallower parts default to `1`.
 
 Numbering is based on counter family and placeholder depth, not on physical
-fenced-div nesting.
+fenced-div nesting. All divs of a note are numbered together in the order of the
+source, including those in quotes, list items, definitions, and grid table cells.
 
 ### Front Numbering
 
@@ -967,8 +968,8 @@ surfaces:
 
 - `src/live-preview/pipeline/structural/fencedDiv/parser.ts`
 - `src/shared/utils/fencedDivReferenceMetadata.ts`
-- `src/shared/extractors/fencedDivExtractor.ts`
-- `src/live-preview/scanners/fencedDivScanner.ts`
+- `src/shared/utils/documentDivs.ts`, which finds and numbers the divs of a note
+  for all views, the panel, and autocomplete
 
 The Lua filter reimplements the behavior separately for Pandoc export:
 

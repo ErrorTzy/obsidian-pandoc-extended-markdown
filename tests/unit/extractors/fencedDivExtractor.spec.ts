@@ -20,10 +20,6 @@ describe('extractFencedDivs', () => {
             label: 'thm',
             content: 'Panel content.',
             classes: ['Theorem'],
-            typeLabel: 'Theorem',
-            number: 0,
-            numberParts: [],
-            numberingEnabled: false,
             referenceText: 'Theorem',
             blockTitleText: 'Theorem'
         });
@@ -41,11 +37,6 @@ describe('extractFencedDivs', () => {
             label: 'prem:a',
             content: 'Panel content.',
             classes: ['logic-block'],
-            typeLabel: 'Premise',
-            typeKey: 'premise',
-            number: 1,
-            numberParts: [1],
-            numberingEnabled: true,
             referenceText: 'Premise 1',
             blockTitleText: 'Premise 1'
         });
@@ -67,10 +58,6 @@ describe('extractFencedDivs', () => {
             label: 'prem:a',
             content: 'Panel content.',
             classes: ['logic-block'],
-            typeLabel: 'Div',
-            number: 0,
-            numberParts: [],
-            numberingEnabled: false,
             referenceText: 'Div',
             blockTitleText: ''
         });
@@ -193,5 +180,23 @@ describe('extractFencedDivs', () => {
         });
 
         expect(items).toHaveLength(0);
+    });
+
+    it('finds the divs which are not on their own in the note, and where their content starts', () => {
+        const items = extractFencedDivs([
+            '> ::: {.theorem title="Theorem &"}',
+            '>',
+            '> quoted',
+            '> :::',
+            '',
+            '::: {.theorem title="Theorem &"}',
+            ':::'
+        ].join('\n'), settings);
+
+        expect(items.map(({ blockTitleText, content, lineNumber, contentLineNumber }) =>
+            [blockTitleText, content, lineNumber, contentLineNumber])).toEqual([
+            ['Theorem 1', 'quoted', 0, 2],
+            ['Theorem 2', '', 5, 5]
+        ]);
     });
 });

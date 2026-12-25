@@ -1,6 +1,7 @@
 import { pluginStateManager } from '../../core/state/pluginStateManager';
 
 import { findFragmentExamples } from '../../shared/rendering/fragmentExamples';
+import { updateFencedDivLabels } from '../../shared/utils/documentDivs';
 import { readDocumentLabels } from '../features/custom-labels/documentLabels';
 import { readShownLabels } from '../features/custom-labels/labelItems';
 import {
@@ -9,7 +10,7 @@ import {
     createExampleContext,
     readDocumentExamples
 } from '../features/example-lists/exampleNumbering';
-import { readSourceDivs, updateFencedDivLabels } from '../features/fenced-divs/sourceDivs';
+import { readSourceDivs } from '../features/fenced-divs/sourceDivs';
 import { getDocumentLines } from '../utils/documentAnalysis';
 import { ReadingModePipeline } from './ReadingModePipeline';
 import { createInlineProcessors } from './inline/createInlineProcessors';

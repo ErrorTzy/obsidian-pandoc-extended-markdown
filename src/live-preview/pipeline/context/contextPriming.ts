@@ -3,17 +3,13 @@ import { CodeRegion } from '../../../shared/types/codeTypes';
 import { ProcessingContext } from '../types';
 
 // Utils
-import { isFencedDivExtrasEnabled, isSyntaxFeatureEnabled } from '../../../shared/types/settingsTypes';
+import { isSyntaxFeatureEnabled } from '../../../shared/types/settingsTypes';
 import {
     getMarkdownCodeFenceMarker,
     isCodeRegionEndLine,
     isLineInCodeRegion,
     isMarkdownCodeFenceClosing
 } from '../utils/codeDetection';
-import {
-    createFencedDivReferenceMetadata,
-    getFencedDivTitle
-} from '../../../shared/utils/fencedDivReferenceMetadata';
 import {
     allowsFencedDivOpeningAfterLine,
     isFencedDivClosing,
@@ -109,16 +105,6 @@ function primeFencedDivState(
     if (canOpenAtCurrentLine) {
         const opening = parseFencedDivOpening(lineText, context.settings);
         if (opening) {
-            const renderExtendedTitle = isFencedDivExtrasEnabled(context.settings);
-            const title = renderExtendedTitle ? getFencedDivTitle(opening) : '';
-            if (renderExtendedTitle && (opening.id || title || opening.classes.length > 0)) {
-                context.fencedDivTypeCounters = context.fencedDivTypeCounters || new Map();
-                createFencedDivReferenceMetadata(
-                    title,
-                    opening.classes,
-                    context.fencedDivTypeCounters
-                );
-            }
             context.fencedDivStack = context.fencedDivStack || [];
             context.fencedDivStack.push({
                 label: opening.id,

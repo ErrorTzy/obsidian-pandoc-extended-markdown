@@ -1,10 +1,11 @@
 import type { App, TFile } from 'obsidian';
 
 import type { ExtendedPostProcessorContext } from '../../../shared/types/obsidian-extended';
+import type { DocumentDiv, DocumentDivs } from '../../../shared/utils/documentDivs';
 import type { ReadingModeContext } from '../../pipeline/types';
 import type { DivSection } from './shownDiv';
-import type { SourceDiv, SourceDivs } from './sourceDivs';
 
+import { updateFencedDivLabels } from '../../../shared/utils/documentDivs';
 import { followMovedContent } from '../../utils/movedContentScroll';
 import { refreshPreviews } from '../../utils/previewRefresh';
 import { PreviewSections, findPreviewRenderer } from '../../utils/previewSections';
@@ -12,7 +13,7 @@ import { TimeBudget } from '../../utils/timeBudget';
 import { scheduleCoordinatedFencedDivRun } from './processingCoordinator';
 import { processHydratedFencedDivReferences, updateFencedDivReferences } from './rendering';
 import { ShownDiv } from './shownDiv';
-import { readSourceDivs, updateFencedDivLabels } from './sourceDivs';
+import { readSourceDivs } from './sourceDivs';
 
 const previews = new WeakMap<HTMLElement, DivPreview>();
 
@@ -46,7 +47,7 @@ export function refreshFencedDivPreviews(app: App, changedFile?: TFile): void {
 class DivPreview {
     private shownDivs: ShownDiv[] = [];
     /** The divs which the preview shows, and its references refer to. */
-    private source: SourceDivs | null = null;
+    private source: DocumentDivs | null = null;
     private readonly renderedSections = new Set<HTMLElement>();
     private observer: MutationObserver | null = null;
     private readonly budget = new TimeBudget();
@@ -127,7 +128,7 @@ class DivPreview {
         }
     }
 
-    private showDivs(source: SourceDivs, preview: PreviewSections): void {
+    private showDivs(source: DocumentDivs, preview: PreviewSections): void {
         const document = { lines: source.shownLines, fences: source.fences };
         const regions = findRegions(source, document.lines, preview);
         const previousDivs = new Map(this.shownDivs.map(div => [div.firstSection, div]));
@@ -147,7 +148,7 @@ class DivPreview {
     }
 
     /** References in other sections stay as they are when a div gets another number. */
-    private updateReferences(source: SourceDivs, preview: PreviewSections): void {
+    private updateReferences(source: DocumentDivs, preview: PreviewSections): void {
         const { config, counters: { fencedDivLabels: labels }, sourcePath } = this.context;
         updateFencedDivLabels(labels, source);
         for (const section of preview.sections) {
@@ -161,7 +162,7 @@ class DivPreview {
 
 /** Find the sections of all divs, together for divs which share a section. */
 function findRegions(
-    { divs, fences }: SourceDivs,
+    { divs, fences }: DocumentDivs,
     lines: readonly string[],
     preview: PreviewSections
 ): DivSection[][] {
@@ -192,7 +193,7 @@ function createDivSection(
     element: HTMLElement,
     firstFenceLine: number,
     lines: readonly string[],
-    fences: SourceDivs['fences'],
+    fences: DocumentDivs['fences'],
     preview: PreviewSections
 ): DivSection {
     const { lineStart = 0, lineEnd = 0 } = preview.getPosition(element) ?? {};
@@ -205,7 +206,7 @@ function createDivSection(
     const key = fenceLines.length === 0 ? '' : JSON.stringify([
         lines.slice(Math.min(lineStart, fenceLines[0]), lineEnd + 1),
         fenceLines.map(line => {
-            const { depth, reference, startLine } = fences.get(line) as SourceDiv;
+            const { depth, reference, startLine } = fences.get(line) as DocumentDiv;
             return [line - lineStart, line === startLine, depth, reference.blockTitleText !== ''];
         })
     ]);

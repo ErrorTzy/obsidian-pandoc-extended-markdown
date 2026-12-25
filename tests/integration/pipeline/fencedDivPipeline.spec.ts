@@ -108,6 +108,23 @@ describe('fenced div live-preview pipeline', () => {
         expect(widgetNames).toContain('FencedDivReferenceWidget');
     });
 
+    it('numbers divs along with those in quotes and lists, like Pandoc', () => {
+        updateView([
+            '> ::: {.theorem #a title="Theorem &"}', '> a', '> :::', '',
+            '::: {.theorem #b title="Theorem &"}', 'b', ':::', '',
+            '::: {.theorem #b title="Theorem &"}', 'c', ':::', '',
+            'see @a and @b.'
+        ].join('\n'));
+
+        const { decorations } = pipeline.process(view, settings) as unknown as {
+            decorations: Array<{ decoration: { spec: { widget?: { toDOM: (view: EditorView) => HTMLElement } } } }>;
+        };
+        expect(decorations.map(({ decoration }) => decoration.spec.widget?.toDOM(view).textContent)
+            .filter(text => text?.startsWith('Theorem'))).toEqual([
+            'Theorem 2', 'Theorem 3', 'Theorem 1', 'Theorem 2'
+        ]);
+    });
+
     it('renders readable shorthand blocks and known @id citations when readable shorthand is enabled', () => {
         updateView('::: Theorem #thm data=1\ncontent\n:::\n\nsee @thm.');
 

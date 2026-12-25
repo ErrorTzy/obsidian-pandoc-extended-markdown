@@ -1,6 +1,6 @@
 import type { ProcessorConfig } from '../../../shared/types/processorConfig';
+import type { DocumentDivs } from '../../../shared/utils/documentDivs';
 import type { DivContent } from './sectionSplitter';
-import type { SourceDivs } from './sourceDivs';
 
 import { walkPandocBlocks } from '../../../shared/tables/blockWalker';
 import { createDocumentLines } from '../../../shared/tables/documentTables';
@@ -50,7 +50,7 @@ class StaticContent implements DivContent {
 
     constructor(
         private readonly root: HTMLElement,
-        private readonly source: SourceDivs,
+        private readonly source: DocumentDivs,
         private readonly isPrinted: boolean
     ) {}
 

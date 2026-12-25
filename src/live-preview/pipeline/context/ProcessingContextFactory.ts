@@ -8,6 +8,7 @@ import { PandocExtendedMarkdownSettings } from '../../../core/settings';
 import { ProcessingContext, ProcessingRange } from '../types';
 
 // Utils
+import { updateFencedDivLabels } from '../../../shared/utils/documentDivs';
 import { detectInlineCodeAndMathRegionsInRange } from '../utils/codeDetection';
 
 // Internal modules
@@ -43,6 +44,7 @@ export class ProcessingContextFactory {
             // Obsidian renders the content of callouts without telling where it is.
             counters.examples = scan.documentExamples;
             counters.labels = scan.documentLabels;
+            updateFencedDivLabels(counters.fencedDivLabels, scan.fencedDivs);
         }
 
         const context = this.buildContext({
@@ -86,7 +88,7 @@ export class ProcessingContextFactory {
         tableLines?: ReadonlySet<number>;
         codeRegions: CodeRegion[];
     }): ProcessingContext {
-        const { customLabels, examples, fencedDivLabels, hashMarkers, invalidLines, lines } = args.scan;
+        const { customLabels, examples, fencedDivs, hashMarkers, invalidLines, lines } = args.scan;
         return {
             document: args.view.state.doc,
             documentLines: lines,
@@ -106,7 +108,8 @@ export class ProcessingContextFactory {
             rawToProcessed: customLabels.rawToProcessed,
             duplicateCustomLabels: customLabels.duplicateLabels,
             duplicateCustomLineInfo: customLabels.duplicateLineInfo,
-            fencedDivLabels,
+            fencedDivs,
+            fencedDivLabels: fencedDivs.labels,
             placeholderContext: customLabels.placeholderContext,
             invalidLines,
             tableLines: args.tableLines,
@@ -119,7 +122,6 @@ export class ProcessingContextFactory {
                 pendingBlankLine: false
             },
             fencedDivStack: [],
-            fencedDivTypeCounters: new Map(),
             fencedDivCanOpenAtCurrentLine: true,
             codeRegions: args.codeRegions
         };

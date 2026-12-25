@@ -1,5 +1,5 @@
 import type { DivContent } from './sectionSplitter';
-import type { SourceDiv } from './sourceDivs';
+import type { DocumentDiv } from '../../../shared/utils/documentDivs';
 
 import {
     getLineElements,
@@ -27,7 +27,7 @@ export interface DivSection {
 export interface DivDocument {
     lines: readonly string[];
     /** The divs by the lines of their fences. */
-    fences: ReadonlyMap<number, SourceDiv>;
+    fences: ReadonlyMap<number, DocumentDiv>;
 }
 
 /** A div which is not closed yet, and those around it. */
@@ -126,7 +126,7 @@ export class ShownDiv {
             section.fenceLines.map(line => ({ line, div: fences.get(line) }))
                 .filter(({ line, div }) => div?.startLine === line)
                 .forEach(({ div }, blockIndex) =>
-                    updateFencedDivTitle(blocks[blockIndex], (div as SourceDiv).reference));
+                    updateFencedDivTitle(blocks[blockIndex], (div as DocumentDiv).reference));
         });
     }
 }

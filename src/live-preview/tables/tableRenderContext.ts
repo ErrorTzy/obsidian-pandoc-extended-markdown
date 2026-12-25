@@ -61,13 +61,13 @@ export class TableRenderContextFactory {
     }
 
     private scanReferences(): ProcessingContext {
-        const { customLabels, examples, fencedDivLabels } = DocumentScan.of(this.doc, this.settings);
+        const { customLabels, examples, fencedDivs } = DocumentScan.of(this.doc, this.settings);
         return {
             exampleLabels: examples.exampleLabels,
             exampleContent: examples.exampleContent,
             customLabels: customLabels.customLabels,
             rawToProcessed: customLabels.rawToProcessed,
-            fencedDivLabels
+            fencedDivLabels: fencedDivs.labels
         };
     }
 }

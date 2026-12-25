@@ -4,16 +4,10 @@ import { PanelCollectionOptions, PanelItemSpec, PanelModule } from './PanelTypes
 import { PandocExtendedMarkdownPlugin } from '../../../core/main';
 import { MESSAGES } from '../../../core/constants';
 import { ProcessingContext, processContent } from '../../../shared/rendering/ContentProcessorRegistry';
-import { FencedDivReference } from '../../../shared/types/fencedDivTypes';
 import { extractExampleLists } from '../../../shared/extractors/exampleListExtractor';
 import { extractCustomLabels } from '../../../shared/extractors/customLabelExtractor';
-import { extractFencedDivs } from '../../../shared/extractors/fencedDivExtractor';
-import {
-    isCustomLabelListsEnabled,
-    isFencedDivExtrasEnabled,
-    isSyntaxFeatureEnabled
-} from '../../../shared/types/settingsTypes';
-import { FencedDivTypeCounters, createFencedDivReference } from '../../../shared/utils/fencedDivReferenceMetadata';
+import { isCustomLabelListsEnabled, isSyntaxFeatureEnabled } from '../../../shared/types/settingsTypes';
+import { DocumentDivs } from '../../../shared/utils/documentDivs';
 import { handleError } from '../../../shared/utils/errorHandler';
 import { highlightLine } from '../../editor/highlightUtils';
 import { StructuredPanelCollection } from '../StructuredPanelCollection';
@@ -176,35 +170,12 @@ export abstract class BasePanelModule implements PanelModule {
             });
         }
 
-        const fencedDivLabels = new Map<string, FencedDivReference>();
-        if (isFencedDivExtrasEnabled(this.plugin.settings)) {
-            const fencedDivs = extractFencedDivs(content, this.plugin.settings);
-            const typeCounters: FencedDivTypeCounters = new Map();
-            fencedDivs.forEach(item => {
-                if (!item.label || fencedDivLabels.has(item.label)) {
-                    return;
-                }
-
-                fencedDivLabels.set(
-                    item.label,
-                    createFencedDivReference(
-                        item.label,
-                        item.title,
-                        item.classes,
-                        item.lineNumber + 1,
-                        item.content,
-                        typeCounters
-                    )
-                );
-            });
-        }
-
         this.currentContext = {
             exampleLabels,
             exampleContent,
             customLabels: customLabelMap,
             rawToProcessed,
-            fencedDivLabels
+            fencedDivLabels: DocumentDivs.read(content.split('\n'), this.plugin.settings).labels
         };
     }
 

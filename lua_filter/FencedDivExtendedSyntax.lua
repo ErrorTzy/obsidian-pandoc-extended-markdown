@@ -574,6 +574,38 @@ local function expand_fence_paragraphs(blocks)
     return expanded
 end
 
+-- Calls a function with each cell of a table, in the order in which they are read.
+local function each_table_cell(table_block, callback)
+    local function visit(rows)
+        for _, row in ipairs(rows) do
+            for _, cell in ipairs(row.cells) do
+                callback(cell)
+            end
+        end
+    end
+
+    visit(table_block.head.rows)
+    for _, body in ipairs(table_block.bodies) do
+        visit(body.head)
+        visit(body.body)
+    end
+    visit(table_block.foot.rows)
+end
+
+-- Cells of most tables only have inline content, where a fence is just text.
+local function has_closing_line(blocks)
+    for _, block in ipairs(blocks) do
+        if block_text(block) then
+            for _, line in ipairs(split_inline_lines(block.content)) do
+                if is_readable_closing(utils.stringify(line)) then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
 local normalize_readable_blocks
 
 local function normalize_child_blocks(block)
@@ -595,6 +627,26 @@ local function normalize_child_blocks(block)
             return pandoc.BulletList(items)
         end
         return pandoc.OrderedList(items, block.listAttributes)
+    end
+
+    if block.t == 'DefinitionList' then
+        local items = List{}
+        for _, item in ipairs(block.content) do
+            local definitions = List{}
+            for _, definition in ipairs(item[2]) do
+                definitions:insert(normalize_readable_blocks(definition))
+            end
+            items:insert({ item[1], definitions })
+        end
+        return pandoc.DefinitionList(items)
+    end
+
+    if block.t == 'Table' then
+        each_table_cell(block, function(cell)
+            if has_closing_line(cell.contents) then
+                cell.contents = normalize_readable_blocks(cell.contents)
+            end
+        end)
     end
 
     return block
@@ -852,6 +904,10 @@ local function scan_blocks(blocks, state)
                     scan_blocks(definition, state)
                 end
             end
+        elseif block.t == 'Table' then
+            each_table_cell(block, function(cell)
+                scan_blocks(cell.contents, state)
+            end)
         end
     end
 end

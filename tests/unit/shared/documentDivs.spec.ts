@@ -1,13 +1,13 @@
-import { Text } from '@codemirror/state';
-import { scanFencedDivs } from '../../../src/live-preview/scanners/fencedDivScanner';
+import { DocumentDivs } from '../../../src/shared/utils/documentDivs';
 import { PandocExtendedMarkdownSettings } from '../../../src/core/settings';
 
-describe('scanFencedDivs', () => {
+describe('DocumentDivs', () => {
     const settings = {
         enableFencedDivs: true
     } as PandocExtendedMarkdownSettings;
 
-    const scan = (doc: string) => scanFencedDivs(Text.of(doc.split('\n')), settings);
+    const read = (doc: string, options = {}) => DocumentDivs.read(doc.split('\n'), { ...settings, ...options });
+    const scan = (doc: string) => read(doc).labels;
 
     it('collects labels from adjacent and nested Pandoc fenced divs', () => {
         const labels = scan([
@@ -179,49 +179,31 @@ describe('scanFencedDivs', () => {
     });
 
     it('does not collect labels from readable shorthand when readable shorthand is disabled', () => {
-        const labels = scanFencedDivs(
-            Text.of([
+        const labels = DocumentDivs.read([
                 '::: Theorem #thm data=1',
                 'Readable content.',
                 ':::'
-            ]),
-            {
-                ...settings,
-                enableReadableFencedDivSyntax: false
-            }
-        );
+            ], { ...settings, enableReadableFencedDivSyntax: false }).labels;
 
         expect(labels.has('thm')).toBe(false);
     });
 
     it('collects native labels when readable shorthand is disabled and fenced div extras are enabled', () => {
-        const labels = scanFencedDivs(
-            Text.of([
+        const labels = DocumentDivs.read([
                 '::: {.theorem #thm title="Theorem &"}',
                 'Strict content.',
                 ':::'
-            ]),
-            {
-                ...settings,
-                enableReadableFencedDivSyntax: false
-            }
-        );
+            ], { ...settings, enableReadableFencedDivSyntax: false }).labels;
 
         expect(labels.get('thm')?.referenceText).toBe('Theorem 1');
     });
 
     it('does not collect labels when fenced div extras are disabled', () => {
-        const labels = scanFencedDivs(
-            Text.of([
+        const labels = DocumentDivs.read([
                 '::: {.theorem #thm title="Theorem &"}',
                 'Content.',
                 ':::'
-            ]),
-            {
-                ...settings,
-                enableFencedDivExtras: false
-            }
-        );
+            ], { ...settings, enableFencedDivExtras: false }).labels;
 
         expect(labels.size).toBe(0);
     });
@@ -250,5 +232,57 @@ describe('scanFencedDivs', () => {
         ].join('\n'));
 
         expect(labels.size).toBe(0);
+    });
+
+    it('counts the divs in quotes, lists, definitions, and grid table cells like Pandoc', () => {
+        const divs = read([
+            '> ::: {.theorem #quote title="Theorem &"}',
+            '> a',
+            '> :::',
+            '',
+            '- b',
+            '',
+            '  ::: {.theorem #list title="Theorem &"}',
+            '  b',
+            '  :::',
+            '',
+            'Term',
+            '',
+            ':   ::: {.theorem #definition title="Theorem &"}',
+            '    c',
+            '    :::',
+            '',
+            '+------------------------------------------+',
+            '| ::: {.theorem #cell title="Theorem &"}   |',
+            '| d                                        |',
+            '| :::                                      |',
+            '+------------------------------------------+',
+            '',
+            '::: {.theorem #last title="Theorem &"}',
+            'e',
+            ':::'
+        ].join('\n'));
+
+        expect(Array.from(divs.labels.values(), ({ label, referenceText, content }) =>
+            [label, referenceText, content])).toEqual([
+            ['quote', 'Theorem 1', 'a'],
+            ['list', 'Theorem 2', 'b'],
+            ['definition', 'Theorem 3', 'c'],
+            ['cell', 'Theorem 4', 'd'],
+            ['last', 'Theorem 5', 'e']
+        ]);
+        expect(divs.all.map(({ startLine, contentLine, cell }) => [startLine, contentLine, cell])).toEqual([
+            [0, 1, undefined], [6, 7, undefined], [12, 13, undefined], [16, 16, 0], [22, 23, undefined]
+        ]);
+        expect(divs.divs.map(({ startLine }) => startLine)).toEqual([22]);
+        expect(divs.getInTable(16).map(({ reference }) => reference.label)).toEqual(['cell']);
+        expect([6, 7, 16, 22].map(line => divs.getAt(line)?.reference.label)).toEqual([
+            'list', undefined, undefined, 'last'
+        ]);
+    });
+
+    it('reads no divs where Pandoc has code or indented text', () => {
+        const divs = read(['```', '::: note', '```', '', '    ::: tip', '', '::: real', 'x', ':::'].join('\n'));
+        expect(divs.all.map(({ attributes }) => attributes.classes)).toEqual([['real']]);
     });
 });

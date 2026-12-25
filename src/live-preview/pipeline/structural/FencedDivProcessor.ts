@@ -5,7 +5,7 @@ import {
     isFencedDivExtrasEnabled,
     isSyntaxFeatureEnabled
 } from '../../../shared/types/settingsTypes';
-import { FencedDivStackItem } from '../../../shared/types/fencedDivTypes';
+import { FencedDivAttributes, FencedDivStackItem } from '../../../shared/types/fencedDivTypes';
 import { ProcessingContext, StructuralResult } from '../types';
 import { BaseStructuralProcessor } from './BaseStructuralProcessor';
 import {
@@ -43,26 +43,11 @@ export class FencedDivProcessor extends BaseStructuralProcessor {
             ? parseFencedDivOpening(line.text, context.settings)
             : null;
         if (opening) {
-            context.fencedDivTypeCounters = context.fencedDivTypeCounters || new Map();
-            const renderExtendedTitle = isFencedDivExtrasEnabled(context.settings);
-            const title = renderExtendedTitle ? getFencedDivTitle(opening) : '';
-            const metadata = renderExtendedTitle && (opening.id || title || opening.classes.length > 0)
-                ? createFencedDivReferenceMetadata(
-                    title,
-                    opening.classes,
-                    context.fencedDivTypeCounters
-                )
-                : undefined;
-            const reference = opening.id
-                ? context.fencedDivLabels?.get(opening.id)
-                : undefined;
             return this.processOpeningFence(line, context, {
                 label: opening.id,
                 classes: opening.classes,
                 openingLine: line.number,
-                displayName: renderExtendedTitle
-                    ? reference?.blockTitleText ?? metadata?.blockTitleText
-                    : undefined
+                displayName: this.getBlockTitle(line, opening, context)
             });
         }
 
@@ -71,6 +56,20 @@ export class FencedDivProcessor extends BaseStructuralProcessor {
         }
 
         return this.processContentLine(line, context);
+    }
+
+    /** Get the title of a div, whose number only the whole document tells. */
+    private getBlockTitle(
+        line: Line,
+        opening: FencedDivAttributes,
+        context: ProcessingContext
+    ): string | undefined {
+        if (!isFencedDivExtrasEnabled(context.settings)) {
+            return undefined;
+        }
+        const div = context.fencedDivs?.getAt(line.number - 1);
+        return div?.reference.blockTitleText ??
+            createFencedDivReferenceMetadata(getFencedDivTitle(opening), opening.classes, new Map()).blockTitleText;
     }
 
     private processOpeningFence(

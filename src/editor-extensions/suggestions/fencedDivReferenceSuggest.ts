@@ -1,11 +1,10 @@
-import { Text } from '@codemirror/state';
 import { EditorSuggest } from 'obsidian';
 import type { Editor, EditorPosition, EditorSuggestContext, EditorSuggestTriggerInfo, TFile } from 'obsidian';
 import type { PandocExtendedMarkdownPlugin } from '../../core/main';
 import type { FencedDivSuggestion } from '../../shared/types/fencedDivTypes';
 import { CSS_CLASSES, TEXT_PROCESSING } from '../../core/constants';
-import { scanFencedDivs } from '../../live-preview/scanners/fencedDivScanner';
 import { isFencedDivExtrasEnabled } from '../../shared/types/settingsTypes';
+import { DocumentDivs } from '../../shared/utils/documentDivs';
 import { withErrorBoundary } from '../../shared/utils/errorHandler';
 
 const CITATION_QUERY_STOP = /[\s,;)\]}]/;
@@ -80,8 +79,7 @@ export class FencedDivReferenceSuggest extends EditorSuggest<FencedDivSuggestion
         }
 
         const query = context.query.toLowerCase();
-        const doc = Text.of(context.editor.getValue().split('\n'));
-        const labels = scanFencedDivs(doc, this.plugin.settings);
+        const { labels } = DocumentDivs.read(context.editor.getValue().split('\n'), this.plugin.settings);
         const suggestions: FencedDivSuggestion[] = [];
 
         for (const reference of labels.values()) {

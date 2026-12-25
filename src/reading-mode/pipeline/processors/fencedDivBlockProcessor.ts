@@ -1,9 +1,10 @@
+import { updateFencedDivLabels } from '../../../shared/utils/documentDivs';
 import { scheduleFencedDivProcessing } from '../../features/fenced-divs/processor';
 import { processDivSection } from '../../features/fenced-divs/divPreviews';
 import { prepareCapturedListClosingSignatures } from '../../features/fenced-divs/capturedListSignatures';
 import { scheduleCoordinatedFencedDivRun } from '../../features/fenced-divs/processingCoordinator';
 import { processHydratedFencedDivReferences } from '../../features/fenced-divs/rendering';
-import { readSourceDivs, updateFencedDivLabels } from '../../features/fenced-divs/sourceDivs';
+import { readSourceDivs } from '../../features/fenced-divs/sourceDivs';
 import { showStaticDivs } from '../../features/fenced-divs/staticDivs';
 import { isStaticDocument, readShownSource } from '../shownSource';
 import { readFullSourceText } from '../sourceText';

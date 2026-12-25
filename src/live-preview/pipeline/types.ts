@@ -4,7 +4,7 @@ import { Text, Line } from '@codemirror/state';
 import { App, Component } from 'obsidian';
 import { PandocExtendedMarkdownSettings } from '../../core/settings';
 import { PlaceholderContext } from '../../shared/utils/placeholderProcessor';
-import { FencedDivTypeCounters } from '../../shared/utils/fencedDivReferenceMetadata';
+import type { DocumentDivs } from '../../shared/utils/documentDivs';
 import { FencedDivReference, FencedDivStackItem } from '../../shared/types/fencedDivTypes';
 import type { ResolvedOrderedListItem } from '../../shared/utils/orderedListMarkers';
 
@@ -65,6 +65,8 @@ export interface ProcessingContext {
     rawToProcessed: Map<string, string>;
     duplicateCustomLabels: Set<string>;
     duplicateCustomLineInfo?: Map<string, { firstLine: number; firstContent: string }>;
+    /** The divs of the document, which have numbers. */
+    fencedDivs?: DocumentDivs;
     fencedDivLabels?: Map<string, FencedDivReference>;
     placeholderContext: PlaceholderContext;
     invalidLines: Set<number>;
@@ -90,7 +92,6 @@ export interface ProcessingContext {
         parentStructure?: ListStructure;
     };
     fencedDivStack?: FencedDivStackItem[];
-    fencedDivTypeCounters?: FencedDivTypeCounters;
     fencedDivCanOpenAtCurrentLine?: boolean;
     fencedDivBoundaryLine?: number;
     

@@ -737,7 +737,7 @@ Fenced-div file names describe their ownership:
 |------|---------|
 | **divPreviews.ts** | One `DivPreview` for all sections of a preview: finds the sections of each div, and shows them again after edits |
 | **shownDiv.ts** | `ShownDiv` adds sections to a div one after the other, and can give each one its content back |
-| **sourceDivs.ts** | Finds the divs of a note like Pandoc, with their titles, numbers, and labels |
+| **sourceDivs.ts** | Gets the `DocumentDivs` of a note, which its sections share |
 | **sectionSplitter.ts** | Takes the content of a section apart where its fences are |
 | **sectionLines.ts**, **renderedLines.ts** | Find the source lines of rendered text, and split text into its lines |
 | **staticDivs.ts** | Shows the divs of a note which Obsidian rendered at once, as in a PDF or an embed in one |
@@ -767,7 +767,7 @@ sections, and not by what is rendered:
 - An edit which only removes a fence renders nothing. `DivPreview` observes the sections, and
   `refreshFencedDivPreviews()` runs for the same events as `refreshTablePreviews()`.
 - Divs in quotes, list items, footnotes, and definitions are not shown by `DivPreview`, but with the
-  tables. They end with their container. `readSourceDivs()` lists them as `contained`, since all divs
+  tables. They end with their container. `DocumentDivs` lists them as `contained`, since all divs
   of a note are numbered together, and leaves their fences out of its `shownLines`.
 - Titles come from the source, so that they have the right numbers in long notes too. References in
   other sections are updated if the text has changed.
@@ -870,7 +870,7 @@ listAutocompletion/
 | **exampleListExtractor** | ExampleListItem[] | Panels |
 | **customLabelExtractor** | CustomLabel[] | Panels, processing |
 | **definitionListExtractor** | DefinitionListItem[] | Definition panel |
-| **fencedDivExtractor** | FencedDivPanelItem[] | Fenced div panel, scanner context |
+| **fencedDivExtractor** | FencedDivPanelItem[] | Fenced div panel |
 | **footnoteExtractor** | FootnotePanelItem[] | Footnote panel, cursor positioning |
 
 #### List Markers
@@ -892,6 +892,15 @@ their references.
 Pandoc: they count within their list and continue the style of its first item. Live Preview shows
 them, and does not count by itself, since a list can start before the visible lines. Reading mode
 creates `<ol>` elements, which count on their own.
+
+#### Fenced Divs
+
+`DocumentDivs` in `/shared/utils/documentDivs` finds the divs of a whole document like Pandoc, and
+gives them their titles, numbers, and labels. All views use it: Live Preview, Reading mode, the
+panel, and the suggestions. Live Preview still finds the fences line by line, but shows the title
+which the document has for the line. The divs in the cells of a grid table count along with the
+others. They are only known by their table and cell (`getInTable()`), and not by a line.
+`FencedDivExtendedSyntax.lua` counts them in the same order.
 
 #### Example Numbers
 
@@ -1082,7 +1091,7 @@ contains. `tests/unit/shared/textStyles/longDocuments.spec.ts` checks that this 
    - Intersect CodeMirror `visibleRanges` with the viewport
    - Keep folded/replaced source gaps as disjoint processing and decoration ranges
    - Merge adjacent fragments so inline replacement widgets do not fragment line processing
-   - Retain lightweight state priming across skipped gaps for correct numbering and fenced-div context
+   - Retain lightweight state priming across skipped gaps for the fenced divs around a line
 ```
 
 #### Phase 1: Structural Processing
