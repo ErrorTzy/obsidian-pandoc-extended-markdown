@@ -1,74 +1,44 @@
-import { MarkdownView } from 'obsidian';
-
-import { ExampleListItem, extractExampleLists } from '../../../shared/extractors/exampleListExtractor';
+import type { PanelItemSpec } from './PanelTypes';
 
 import { CSS_CLASSES, ICONS, MESSAGES } from '../../../core/constants';
 
-import { BasePanelModule } from './BasePanelModule';
-import { PanelItemSpec } from './PanelTypes';
+import { BasePanelModule, PanelNote } from './BasePanelModule';
 
 export class ExampleListPanelModule extends BasePanelModule {
     id = 'example-lists';
     displayName = 'Example Lists';
     icon = ICONS.EXAMPLE_LIST_SVG;
 
-    private exampleItems: ExampleListItem[] = [];
+    protected readonly appearance = {
+        containerClassName: CSS_CLASSES.EXAMPLE_LIST_VIEW_CONTAINER,
+        emptyClassName: CSS_CLASSES.EXAMPLE_LIST_VIEW_EMPTY,
+        emptyMessage: MESSAGES.NO_EXAMPLE_LISTS
+    };
 
-    protected cleanupModuleData(): void {
-        this.exampleItems = [];
-    }
-
-    protected extractData(content: string): void {
-        this.exampleItems = extractExampleLists(content, this.plugin.settings);
-    }
-
-    protected renderContent(activeView: MarkdownView): void {
-        this.renderCollection({
-            title: this.displayName,
-            containerClassName: CSS_CLASSES.EXAMPLE_LIST_VIEW_CONTAINER,
-            emptyClassName: CSS_CLASSES.EXAMPLE_LIST_VIEW_EMPTY,
-            emptyMessage: MESSAGES.NO_EXAMPLE_LISTS,
-            items: this.createItems(activeView)
-        });
-    }
-
-    protected showNoFileMessage(): void {
-        if (!this.containerEl) return;
-        this.containerEl.createEl('div', {
-            text: MESSAGES.NO_ACTIVE_FILE,
-            cls: CSS_CLASSES.EXAMPLE_LIST_VIEW_EMPTY
-        });
-        this.exampleItems = [];
-    }
-
-    private createItems(activeView: MarkdownView): PanelItemSpec[] {
-        const occurrences = new Map<string, number>();
-        return this.exampleItems.map(item => {
-            const identity = `${item.renderedNumber}:${item.rawLabel}`;
-            const occurrence = occurrences.get(identity) ?? 0;
-            occurrences.set(identity, occurrence + 1);
-            const syntax = item.rawLabel === '@' ? '(@)' : `(@${item.rawLabel.substring(1)})`;
+    protected createItems({ examples }: PanelNote): PanelItemSpec[] {
+        return examples.all.map(({ number, label, content, line }) => {
+            const syntax = `(@${label})`;
             return {
-                key: `example:${identity}:${occurrence}`,
+                key: `${number}:${label}`,
                 rowClassName: CSS_CLASSES.EXAMPLE_LIST_VIEW_ROW,
                 contentClassName: CSS_CLASSES.EXAMPLE_LIST_VIEW_CONTENT,
                 identityParts: [
                     {
-                        text: String(item.renderedNumber),
+                        text: String(number),
                         kind: 'token',
                         className: CSS_CLASSES.EXAMPLE_LIST_VIEW_NUMBER
                     },
                     {
-                        text: item.rawLabel,
+                        text: `@${label}`,
                         kind: 'token',
                         className: CSS_CLASSES.EXAMPLE_LIST_VIEW_LABEL,
                         actionLabel: `Copy example label ${syntax}`,
                         onActivate: () => this.copyText(syntax)
                     }
                 ],
-                ...this.renderMarkdown(item.content),
-                navigationLabel: `Go to example ${item.renderedNumber} in source`,
-                onContentActivate: () => this.navigateToSource(activeView, item.position)
+                ...this.renderMarkdown(content),
+                navigationLabel: `Go to example ${number} in source`,
+                onContentActivate: () => this.navigateToSource({ line, ch: 0 })
             };
         });
     }

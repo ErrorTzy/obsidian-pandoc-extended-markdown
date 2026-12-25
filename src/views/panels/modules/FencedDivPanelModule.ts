@@ -1,81 +1,52 @@
-import { MarkdownView } from 'obsidian';
-
-import { FencedDivPanelItem, extractFencedDivs } from '../../../shared/extractors/fencedDivExtractor';
+import type { FencedDivReference } from '../../../shared/types/fencedDivTypes';
+import type { PanelIdentityPart, PanelItemSpec } from './PanelTypes';
 
 import { CSS_CLASSES, ICONS, MESSAGES } from '../../../core/constants';
 
-
-import { BasePanelModule } from './BasePanelModule';
-import { PanelItemSpec } from './PanelTypes';
+import { BasePanelModule, PanelNote } from './BasePanelModule';
 
 export class FencedDivPanelModule extends BasePanelModule {
     id = 'fenced-divs';
     displayName = 'Fenced Divs';
     icon = ICONS.FENCED_DIV_SVG;
 
-    private fencedDivItems: FencedDivPanelItem[] = [];
+    protected readonly appearance = {
+        containerClassName: CSS_CLASSES.FENCED_DIV_PANEL_CONTAINER,
+        emptyClassName: CSS_CLASSES.FENCED_DIV_PANEL_EMPTY,
+        emptyMessage: MESSAGES.NO_FENCED_DIVS
+    };
 
-    protected cleanupModuleData(): void {
-        this.fencedDivItems = [];
-    }
-
-    protected extractData(content: string): void {
-        this.fencedDivItems = extractFencedDivs(content, this.plugin.settings);
-    }
-
-    protected renderContent(activeView: MarkdownView): void {
-        this.renderCollection({
-            title: this.displayName,
-            containerClassName: CSS_CLASSES.FENCED_DIV_PANEL_CONTAINER,
-            emptyClassName: CSS_CLASSES.FENCED_DIV_PANEL_EMPTY,
-            emptyMessage: MESSAGES.NO_FENCED_DIVS,
-            items: this.createItems(activeView)
-        });
-    }
-
-    protected showNoFileMessage(): void {
-        if (!this.containerEl) return;
-        this.containerEl.createEl('div', {
-            text: MESSAGES.NO_ACTIVE_FILE,
-            cls: CSS_CLASSES.FENCED_DIV_PANEL_EMPTY
-        });
-        this.fencedDivItems = [];
-    }
-
-    private createItems(activeView: MarkdownView): PanelItemSpec[] {
-        const occurrences = new Map<string, number>();
-        return this.fencedDivItems.map(item => {
-            const identity = item.label || `${item.blockTitleText}:${item.classes.join('.')}`;
-            const occurrence = occurrences.get(identity) ?? 0;
-            occurrences.set(identity, occurrence + 1);
+    protected createItems({ divs }: PanelNote): PanelItemSpec[] {
+        return divs.all.map(div => {
+            const { label, blockTitleText, classes } = div.reference;
             return {
-                key: `fenced-div:${identity}:${occurrence}`,
+                key: label || `${blockTitleText}:${classes.join('.')}`,
                 rowClassName: CSS_CLASSES.FENCED_DIV_PANEL_ROW,
                 contentClassName: CSS_CLASSES.FENCED_DIV_PANEL_CONTENT,
-                identityParts: this.createIdentityParts(item),
-                ...this.renderMarkdown(item.content),
-                navigationLabel: `Go to ${item.blockTitleText || 'fenced div'} content in source`,
-                onContentActivate: () => this.navigateToSource(activeView, item.contentPosition)
+                identityParts: this.createIdentityParts(div.reference),
+                ...this.renderMarkdown(div.content),
+                navigationLabel: `Go to ${blockTitleText || 'fenced div'} content in source`,
+                onContentActivate: () => this.navigateToSource({ line: div.contentLine, ch: 0 })
             };
         });
     }
 
-    private createIdentityParts(item: FencedDivPanelItem): PanelItemSpec['identityParts'] {
-        const parts: PanelItemSpec['identityParts'] = [{
-            text: item.blockTitleText,
+    private createIdentityParts({ label, blockTitleText }: FencedDivReference): PanelIdentityPart[] {
+        const title: PanelIdentityPart = {
+            text: blockTitleText,
             kind: 'title',
             className: CSS_CLASSES.FENCED_DIV_PANEL_TITLE
-        }];
-        if (item.label) {
-            const reference = `@${item.label}`;
-            parts.push({
-                text: reference,
-                kind: 'token',
-                className: CSS_CLASSES.FENCED_DIV_PANEL_LABEL,
-                actionLabel: `Copy fenced div reference ${reference}`,
-                onActivate: () => this.copyText(reference)
-            });
+        };
+        if (!label) {
+            return [title];
         }
-        return parts;
+        const reference = `@${label}`;
+        return [title, {
+            text: reference,
+            kind: 'token',
+            className: CSS_CLASSES.FENCED_DIV_PANEL_LABEL,
+            actionLabel: `Copy fenced div reference ${reference}`,
+            onActivate: () => this.copyText(reference)
+        }];
     }
 }

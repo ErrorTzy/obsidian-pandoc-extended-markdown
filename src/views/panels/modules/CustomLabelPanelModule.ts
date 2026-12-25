@@ -1,69 +1,39 @@
-import { MarkdownView } from 'obsidian';
-
-import { CustomLabel, extractCustomLabels } from '../../../shared/extractors/customLabelExtractor';
+import type { PanelItemSpec } from './PanelTypes';
 
 import { CSS_CLASSES, ICONS, MESSAGES } from '../../../core/constants';
 
-import { BasePanelModule } from './BasePanelModule';
-import { PanelItemSpec } from './PanelTypes';
+import { BasePanelModule, PanelNote } from './BasePanelModule';
 
 export class CustomLabelPanelModule extends BasePanelModule {
     id = 'custom-labels';
     displayName = 'Custom Labels';
     icon = ICONS.CUSTOM_LABEL_SVG;
 
-    private labels: CustomLabel[] = [];
+    protected readonly appearance = {
+        containerClassName: CSS_CLASSES.CUSTOM_LABEL_VIEW_CONTAINER,
+        emptyClassName: CSS_CLASSES.CUSTOM_LABEL_VIEW_EMPTY,
+        emptyMessage: MESSAGES.NO_CUSTOM_LABELS
+    };
 
-    protected cleanupModuleData(): void {
-        this.labels = [];
-    }
-
-    protected extractData(content: string): void {
-        this.labels = extractCustomLabels(content, this.plugin.settings);
-    }
-
-    protected renderContent(activeView: MarkdownView): void {
-        this.renderCollection({
-            title: this.displayName,
-            containerClassName: CSS_CLASSES.CUSTOM_LABEL_VIEW_CONTAINER,
-            emptyClassName: CSS_CLASSES.CUSTOM_LABEL_VIEW_EMPTY,
-            emptyMessage: MESSAGES.NO_CUSTOM_LABELS,
-            items: this.createItems(activeView)
-        });
-    }
-
-    protected showNoFileMessage(): void {
-        if (!this.containerEl) return;
-        this.containerEl.createEl('div', {
-            text: MESSAGES.NO_ACTIVE_FILE,
-            cls: CSS_CLASSES.CUSTOM_LABEL_VIEW_EMPTY
-        });
-        this.labels = [];
-    }
-
-    getCustomLabels(): CustomLabel[] {
-        return this.labels;
-    }
-
-    private createItems(activeView: MarkdownView): PanelItemSpec[] {
-        const occurrences = new Map<string, number>();
-        return this.labels.map(label => {
-            const occurrence = occurrences.get(label.syntax) ?? 0;
-            occurrences.set(label.syntax, occurrence + 1);
+    protected createItems({ labels }: PanelNote): PanelItemSpec[] {
+        // Those in footnotes are numbered where these are referred to, but listed where they are.
+        const items = [...labels.all].sort((left, right) => left.line - right.line);
+        return items.map(({ label, rawLabel, content, line }) => {
+            const syntax = `{::${rawLabel}}`;
             return {
-                key: `custom-label:${label.syntax}:${occurrence}`,
+                key: rawLabel,
                 rowClassName: CSS_CLASSES.CUSTOM_LABEL_VIEW_ROW,
                 contentClassName: CSS_CLASSES.CUSTOM_LABEL_VIEW_CONTENT,
                 identityParts: [{
-                    text: label.label,
+                    text: label,
                     kind: 'token',
                     className: CSS_CLASSES.CUSTOM_LABEL_VIEW_LABEL,
-                    actionLabel: `Copy custom label ${label.syntax}`,
-                    onActivate: () => this.copyText(label.syntax)
+                    actionLabel: `Copy custom label ${syntax}`,
+                    onActivate: () => this.copyText(syntax)
                 }],
-                ...this.renderMarkdown(label.content),
-                navigationLabel: `Go to custom label ${label.label} in source`,
-                onContentActivate: () => this.navigateToSource(activeView, label.position)
+                ...this.renderMarkdown(content),
+                navigationLabel: `Go to custom label ${label} in source`,
+                onContentActivate: () => this.navigateToSource({ line, ch: 0 })
             };
         });
     }

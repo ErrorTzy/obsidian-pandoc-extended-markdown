@@ -1,5 +1,6 @@
+import type { PandocExtendedMarkdownSettings } from '../../../src/shared/types/settingsTypes';
+
 import { DocumentDivs } from '../../../src/shared/utils/documentDivs';
-import { PandocExtendedMarkdownSettings } from '../../../src/core/settings';
 
 describe('DocumentDivs', () => {
     const settings = {
@@ -25,6 +26,29 @@ describe('DocumentDivs', () => {
         expect(labels.get('outer')?.content).toContain('Nested content.');
         expect(labels.get('inner')?.referenceText).toBe('Inner 1');
         expect(labels.get('sibling')?.referenceText).toBe('Sibling 1');
+    });
+
+    it.each([
+        ['::: {.theorem title="Theorem &"}', 'Theorem 1'],
+        ['::: {.lemma #lem}', 'Lemma'],
+        ['::: {#standalone}', ''],
+        ['::: & Note {.note}', '1 Note'],
+        ['::: Case_&.&', 'Case 1.1'],
+        ['::: {.case .no-num title="Case &.&"}', 'Case &.&'],
+        ['::: Case_& no-num', 'Case &']
+    ])('titles the block of %s', (opening, title) => {
+        expect(read(`${opening}\ntext\n:::`).all[0].reference.blockTitleText).toBe(title);
+    });
+
+    it('has blocks without titles when fenced div extras are disabled', () => {
+        const [div] = read('::: {.theorem #thm title="Theorem &"}\ntext\n:::', { enableFencedDivExtras: false }).all;
+        expect(div.reference).toMatchObject({ label: 'thm', content: 'text', blockTitleText: '' });
+    });
+
+    it('tells the content of a div, and where it starts', () => {
+        const { all } = read('> ::: {.a}\n>\n> ::: {.b}\n> text\n> :::\n> :::\n\n::: {.c}\n:::');
+        expect(all.map(({ content, contentLine, startLine }) => [content, startLine, contentLine]))
+            .toEqual([['text', 0, 3], ['text', 2, 3], ['', 7, 7]]);
     });
 
     it('collects labels from readable shorthand when readable shorthand is enabled', () => {

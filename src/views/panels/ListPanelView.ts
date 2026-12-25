@@ -2,7 +2,8 @@
 import { ItemView, WorkspaceLeaf, MarkdownView, HoverLinkSource } from 'obsidian';
 
 // Types
-import { PanelModule, PanelTabInfo } from './modules/PanelTypes';
+import type { BasePanelModule } from './modules/BasePanelModule';
+import type { PanelTabInfo } from './modules/PanelTypes';
 
 // Constants
 import { UI_CONSTANTS, ICONS, CSS_CLASSES } from '../../core/constants';
@@ -27,7 +28,7 @@ export const VIEW_TYPE_LIST_PANEL = 'list-panel-view';
 export class ListPanelView extends ItemView {
     private plugin: PandocExtendedMarkdownPlugin;
     private panels: PanelTabInfo[] = [];
-    private activePanel: PanelModule | null = null;
+    private activePanel: BasePanelModule | null = null;
     private updateTimer: number | null = null;
     private lastActiveMarkdownView: MarkdownView | null = null;
     private iconRowEl: HTMLElement | null = null;
@@ -171,10 +172,7 @@ export class ListPanelView extends ItemView {
             window.clearTimeout(this.updateTimer);
         }
         
-        for (const panel of this.panels) {
-            panel.module.destroy();
-        }
-        
+        this.activePanel?.onDeactivate();
         this.contentEl.empty();
         return Promise.resolve();
     }
@@ -354,35 +352,19 @@ export class ListPanelView extends ItemView {
                     markdownView = this.lastActiveMarkdownView;
                 }
                 
-                if (this.activePanel && this.activePanel.shouldUpdate()) {
-                    this.activePanel.onUpdate(markdownView);
-                }
+                this.activePanel?.onUpdate(markdownView);
             } catch (error) {
                 handleError(error, 'Update list panel view');
             }
         });
     }
     
-    getCustomLabels(): Array<{ label: string; content: string; lineNumber: number }> {
-        const customLabelPanel = this.panels.find(p => p.id === 'custom-labels');
-        if (customLabelPanel && customLabelPanel.module instanceof CustomLabelPanelModule) {
-            return customLabelPanel.module.getCustomLabels();
-        }
-        return [];
-    }
-    
     refreshPanels(): void {
         // Store current active panel id
         const activePanelId = this.activePanel?.id;
         
-        // Destroy all current panels
-        for (const panel of this.panels) {
-            if (panel.module === this.activePanel) {
-                panel.module.onDeactivate();
-            }
-            panel.module.destroy();
-        }
-        
+        this.activePanel?.onDeactivate();
+
         // Clear panels array
         this.panels = [];
         this.activePanel = null;

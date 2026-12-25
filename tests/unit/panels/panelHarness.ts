@@ -2,11 +2,11 @@ import { App, Component, MarkdownRenderer, MarkdownView, Plugin } from 'obsidian
 
 import type { PandocExtendedMarkdownSettings } from '../../../src/shared/types/settingsTypes';
 import type { PandocExtendedMarkdownPlugin } from '../../../src/core/main';
-import type { PanelModule } from '../../../src/views/panels/modules/PanelTypes';
+import type { BasePanelModule } from '../../../src/views/panels/modules/BasePanelModule';
 
 import { normalizeSettings } from '../../../src/shared/types/settingsTypes';
 
-export type PanelClass = new (plugin: PandocExtendedMarkdownPlugin) => PanelModule;
+export type PanelClass = new (plugin: PandocExtendedMarkdownPlugin) => BasePanelModule;
 
 /** Show a note in a panel, which renders Markdown as plain text and tells what it has rendered. */
 export function openPanel(

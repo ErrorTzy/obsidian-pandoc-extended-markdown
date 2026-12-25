@@ -1,4 +1,3 @@
-import { extractExampleLists } from '../../../src/shared/extractors/exampleListExtractor';
 import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
 import { DocumentExamples } from '../../../src/shared/utils/exampleNumbers';
 import { createTableOptions } from '../../../src/shared/utils/tableOptions';
@@ -44,13 +43,5 @@ describe('DocumentExamples', () => {
         expect(examples.getAt(8)).toMatchObject({ isDuplicate: true, number: 1 });
         expect(examples.getLabeled('a')).toBe(examples.getAt(0));
         expect(examples.getLabeled('b')).toBeNull();
-    });
-
-    it('gives the panel the same numbers', () => {
-        const items = extractExampleLists('```\n(@x) code\n```\n\n(@a) x\n\nt\n\n(@) y', DEFAULT_SETTINGS);
-        expect(items).toEqual([
-            { renderedNumber: 1, rawLabel: '@a', content: 'x', lineNumber: 4, position: { line: 4, ch: 0 } },
-            { renderedNumber: 2, rawLabel: '@', content: 'y', lineNumber: 8, position: { line: 8, ch: 0 } }
-        ]);
     });
 });
