@@ -2,7 +2,7 @@ import type { ReadingModeContext } from '../../pipeline/context';
 
 import { CSS_CLASSES } from '../../../core/constants';
 import { ListPatterns } from '../../../shared/patterns';
-import { DocumentLabels } from '../../../shared/utils/documentLabels';
+import { DocumentLabels } from '../../../shared/document/documentLabels';
 
 import { findTextCandidates } from '../../utils/domUtils';
 import { isInEmbed } from '../../utils/sectionContent';

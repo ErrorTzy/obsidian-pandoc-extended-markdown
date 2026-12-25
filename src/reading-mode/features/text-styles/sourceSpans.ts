@@ -3,19 +3,19 @@
  * text has neither the backslashes of the source nor all attributes as written.
  */
 import type { ProcessorConfig } from '../../../shared/types/processorConfig';
-import type { PandocContainerLine } from '../../../shared/tables/blockWalker';
+import type { PandocContainerLine } from '../../../shared/blocks/blockWalker';
 import type { InlineSource } from '../../../shared/textStyles/inlineSources';
 import type { RenderedSpan } from '../../../shared/textStyles/renderedTextStyles';
 import type { SpanStyle, TextStyle } from '../../../shared/textStyles/textStyles';
 
-import { createDocumentLines } from '../../../shared/tables/documentTables';
+import { createDocumentLines } from '../../../shared/document/documentTables';
 import { findInlineSources } from '../../../shared/textStyles/inlineSources';
 import { findRenderedStyledSpans, findStyledSpans } from '../../../shared/textStyles/inlineSpans';
 import { getRenderedTexts } from '../../../shared/textStyles/renderedText';
 import { getEnabledTextStyles, mayContainStyledAttributes } from '../../../shared/textStyles/textStyles';
-import { withErrorBoundary } from '../../../shared/utils/errorHandler';
-import { findLineIndex, getLineStarts } from '../../../shared/utils/lineStarts';
-import { createTableOptions } from '../../../shared/utils/tableOptions';
+import { withErrorBoundary } from '../../../shared/errorHandler';
+import { findLineIndex, getLineStarts } from '../../../shared/inline/lineStarts';
+import { createTableOptions } from '../../../shared/blocks/blockOptions';
 import { createDocumentCache } from '../../utils/documentCache';
 
 /** References and HTML entities, whose rendered text is not in the source. */

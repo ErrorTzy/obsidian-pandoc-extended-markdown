@@ -1,4 +1,4 @@
-import type { DocumentLabels } from '../../../shared/utils/documentLabels';
+import type { DocumentLabels } from '../../../shared/document/documentLabels';
 
 import { CSS_CLASSES } from '../../../core/constants';
 

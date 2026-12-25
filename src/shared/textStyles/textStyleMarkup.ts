@@ -1,5 +1,5 @@
 /** Shows styled text where Obsidian's Markdown renderer creates the content. */
-import type { PandocBlockOptions } from '../tables/blockWalker';
+import type { PandocBlockOptions } from '../blocks/blockWalker';
 import type { TextStyle } from './textStyles';
 
 import { findFragmentSpans } from './documentSpans';

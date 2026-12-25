@@ -1,4 +1,4 @@
-import { findFirstIndex } from '../../../shared/utils/textSearch';
+import { findFirstIndex } from '../../../shared/inline/textSearch';
 
 /**
  * Get the ranges in a run of inline content which are in one of its text nodes, by their

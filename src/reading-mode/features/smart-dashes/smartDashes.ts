@@ -1,7 +1,7 @@
 import type { InlineSyntax } from '../../pipeline/inline/inlineReplacement';
 
 import { CSS_CLASSES } from '../../../core/constants';
-import { findSmartDashMatches } from '../../../shared/utils/smartDash';
+import { findSmartDashMatches } from '../../../shared/inline/smartDash';
 
 /** Dashes written as `--` and `---`. */
 export const smartDashes: InlineSyntax = {

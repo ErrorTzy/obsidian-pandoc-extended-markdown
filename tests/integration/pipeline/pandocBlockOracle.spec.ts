@@ -1,7 +1,7 @@
-import { walkPandocBlocks } from '../../../src/shared/tables/blockWalker';
-import { createDocumentLines } from '../../../src/shared/tables/documentTables';
+import { walkPandocBlocks } from '../../../src/shared/blocks/blockWalker';
+import { createDocumentLines } from '../../../src/shared/document/documentTables';
 import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
-import { createTableOptions } from '../../../src/shared/utils/tableOptions';
+import { createTableOptions } from '../../../src/shared/blocks/blockOptions';
 import { convertNotes, describeWithPandoc } from '../../helpers/pandocOracle';
 
 const FORMAT = 'markdown-smart-auto_identifiers-implicit_figures-citations';

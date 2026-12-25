@@ -2,7 +2,7 @@
 import type { PandocTableAttributes } from '../tables/types';
 import type { SpanStyle } from './textStyles';
 
-import { applyHtmlAttributes } from '../tables/htmlAttributes';
+import { applyHtmlAttributes } from '../inline/htmlAttributes';
 import { TEXT_STYLE_DEFINITIONS } from './textStyles';
 
 /** Classes which Pandoc writes as an element of the same name. */

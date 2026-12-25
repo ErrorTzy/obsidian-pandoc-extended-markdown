@@ -1,99 +1,42 @@
-# Test Structure
+# Tests
 
-This directory contains all tests for the Pandoc Extended Markdown plugin.
-
-## Directory Organization
-
-```
-tests/
-├── unit/                  # Unit tests for individual components
-│   ├── parsers/          # Parser unit tests
-│   ├── processors/       # Processor unit tests
-│   │   ├── inline/       # Inline processor tests
-│   │   └── structural/   # Structural processor tests
-│   ├── utils/           # Utility function tests
-│   └── features/        # Feature-specific unit tests
-├── integration/          # Integration tests
-│   ├── pipeline/        # Pipeline integration tests
-│   └── features/        # Feature integration tests
-├── fixtures/             # Documents and recordings which several specs read
-├── helpers/              # Helpers which several Jest specs share
-└── e2e/                 # End-to-end tests (WDIO)
-    ├── specs/          # E2E test specifications
-    └── vaults/         # Test vaults for E2E testing
-```
-
-## Test Types
-
-### Unit Tests (`/unit/`)
-- Test individual functions, classes, and modules in isolation
-- Use mocked dependencies
-- Fast execution
-- Located close to their logical grouping
-
-### Integration Tests (`/integration/`)
-- Test interactions between multiple components
-- Test complete features with minimal mocking
-- Medium execution time
-
-### E2E Tests (`/e2e/`)
-- Test the plugin in a real Obsidian environment
-- Use WebdriverIO (WDIO) for browser automation
-- Slowest execution but most comprehensive
-- Test user interactions and UI behavior
-
-## Running Tests
+| Folder | What it tests | Runs with |
+| --- | --- | --- |
+| `unit/` | One module. The folders are those of `src/`, and `docs/` runs the examples of the documents | `npm test` |
+| `integration/` | A whole feature, and `*Oracle` and `*Parity` specs compare it with the installed Pandoc | `npm test` |
+| `e2e/specs/` | The plugin in a real Obsidian, with the vault in `e2e/vaults/` | `npm run test:e2e:hidden` |
+| `fixtures/` | Documents and recordings which several specs read | |
+| `helpers/` | Functions which several specs share | |
 
 ```bash
-# Run all tests
-npm test
-
-# Run unit tests only
-npm test -- tests/unit
-
-# Run integration tests only
-npm test -- tests/integration
-
-# Run E2E tests
-npm run test:e2e
-
-# Run specific test file
-npm test -- tests/unit/reading-mode/listsWithoutSource.spec.ts
-
+npm test -- tests/unit/shared            # One folder or file
+npm test -- -t 'nested lists'            # Tests with this name
+npm run build                            # E2E tests load main.js
+npm run test:e2e:hidden -- --spec tests/e2e/specs/fencedDivPanel.e2e.ts
 ```
 
-## Test Naming Convention
+Jest specs end with `.spec.ts`, and those of WebdriverIO with `.e2e.ts`. Without Pandoc, the specs which
+need it are skipped. `hidden-desktop.sh` runs E2E tests in an invisible desktop, so that they neither
+take the focus nor receive keys.
 
-- Test files should end with `.spec.ts`
-- Test names should be descriptive and follow the pattern: `<ComponentName>.spec.ts`
-- E2E tests should end with `.e2e.ts`
+## Helpers
 
-## Writing New Tests
+Prefer these over your own setup, as their tests show what a user sees:
 
-1. **Unit Tests**: Place in the appropriate subdirectory under `/unit/`
-2. **Integration Tests**: Place in `/integration/pipeline/` or `/integration/features/`
-3. **E2E Tests**: Place in `/e2e/specs/`
-
-Follow existing patterns and use the appropriate mocks from `__mocks__/` directory.
+- `showLivePreview(text)` in `helpers/livePreview.ts` gets the shown text and the classes of each line.
+- `edit(text, keys)` in `helpers/listEditing.ts` presses keys in a list. `|` is the cursor.
+- `readDocsTable(file, heading)` in `helpers/docsTables.ts` reads the examples in a document.
+- `helpers/codemirror.ts` creates editors, and lists their decorations and widgets.
 
 ## Mocks
 
-- `__mocks__/obsidian.ts` replaces `obsidian`, which has no code outside of the app.
-- `__mocks__/luaFilter.ts` replaces the Lua filters, which esbuild includes as text.
-- CodeMirror is not mocked: `@codemirror/state`, `@codemirror/view`, and `@codemirror/language`
-  are the real packages.
-
-### CodeMirror in Jest
-
-Create states and editors with `EditorState.create` and `new EditorView`. Some things differ from
-the editor in Obsidian, and `helpers/codemirror.ts` helps with them:
+`__mocks__/obsidian.ts` replaces `obsidian`, which has no code outside of the app, and
+`__mocks__/luaFilter.ts` the Lua filters, which esbuild includes as text. CodeMirror is not mocked, but some
+things differ from the editor in Obsidian:
 
 - The cursor is at the start of the document by default, and syntax at the cursor shows its source.
   `createRenderedView` puts the cursor on an empty line below the text.
-- A `DecorationSet` is no array. `listDecorations`, `listWidgets`, and `listWidgetNames` list what
-  is in it.
 - jsdom has no layout, so an editor cannot measure what is visible. `setVisibleRanges` tells it.
 - The syntax tree is empty without the parser of Obsidian. The extension `syntaxNodes` adds nodes
   with the names which Obsidian uses, such as `HyperMD-codeblock-begin`.
 - `createCommandView` creates an editor for commands, which keeps the last transaction.
-  `listChanges` lists the changes of a transaction.

@@ -1,11 +1,11 @@
 import { setTooltip } from 'obsidian';
 
-import type { ExampleReference } from '../../../shared/utils/citationReader';
+import type { ExampleReference } from '../../../shared/inline/citationReader';
 import type { InlineSyntax, InlineTextRun } from '../../pipeline/inline/inlineReplacement';
 import type { ExampleNumbering } from './exampleNumbering';
 
 import { CSS_CLASSES, DECORATION_STYLES } from '../../../core/constants';
-import { findExampleReferences, formatExampleNumber } from '../../../shared/utils/citations';
+import { findExampleReferences, formatExampleNumber } from '../../../shared/inline/citations';
 import { getRangesInPiece } from '../../pipeline/inline/textRanges';
 
 /** The references in the text around a node, which decides what they are. */

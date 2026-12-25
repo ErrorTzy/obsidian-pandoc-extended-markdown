@@ -1,12 +1,12 @@
-import type { ContainedTableLines } from '../documentTables';
-import type { PandocBlockOptions } from '../blockWalker';
+import type { ContainedTableLines } from '../../document/documentTables';
+import type { PandocBlockOptions } from '../../blocks/blockWalker';
 import type { PandocTable, PandocTableCell, PandocTablePosition } from '../types';
 
-import { escapePandocListMarker } from '../../utils/pandocListMarkers';
-import { walkPandocBlocks } from '../blockWalker';
-import { createFragmentLines } from '../documentTables';
-import { readInlineChunk } from '../inlineChunks';
-import { expandTabs } from '../sourceLines';
+import { escapePandocListMarker } from '../../lists/pandocListMarkers';
+import { walkPandocBlocks } from '../../blocks/blockWalker';
+import { createFragmentLines } from '../../document/documentTables';
+import { readInlineChunk } from '../../inline/inlineChunks';
+import { expandTabs } from '../../blocks/sourceLines';
 import { getTextWidth } from '../textWidth';
 import { getPandocTableCells } from '../types';
 import { getCaptionWidth, writeCaption } from './captionLayout';

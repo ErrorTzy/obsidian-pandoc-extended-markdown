@@ -2,15 +2,15 @@
  * Rewrites table content so that a CommonMark-based renderer produces the blocks
  * and line breaks which Pandoc's reader would.
  */
-import type { DefinitionItem } from '../utils/documentDefinitions';
-import type { PandocBlockContainer, PandocBlockKind, PandocBlockOptions, PandocBlockVisitor } from './blockWalker';
+import type { DefinitionItem } from '../document/documentDefinitions';
+import type { PandocBlockContainer, PandocBlockKind, PandocBlockOptions, PandocBlockVisitor } from '../blocks/blockWalker';
 import type { PandocTable } from './types';
 
-import { DefinitionListFinder } from '../utils/documentDefinitions';
-import { readHashMarkers } from '../utils/hashListMarkers';
-import { walkPandocBlocks } from './blockWalker';
-import { createFragmentLines } from './documentTables';
-import { getWikilinkEnd, readInlineChunk } from './inlineChunks';
+import { DefinitionListFinder } from '../document/documentDefinitions';
+import { readHashMarkers } from '../lists/hashListMarkers';
+import { walkPandocBlocks } from '../blocks/blockWalker';
+import { createFragmentLines } from '../document/documentTables';
+import { getWikilinkEnd, readInlineChunk } from '../inline/inlineChunks';
 
 const HARD_BREAK = '<br>';
 

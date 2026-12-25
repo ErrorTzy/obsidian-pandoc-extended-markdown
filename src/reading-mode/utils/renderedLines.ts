@@ -1,4 +1,4 @@
-import { OBJECT_REPLACEMENT } from '../../shared/utils/inlineContent';
+import { OBJECT_REPLACEMENT } from '../../shared/inline/inlineContent';
 
 /** A line of a paragraph or list item, as Obsidian rendered it. */
 export interface RenderedLine {

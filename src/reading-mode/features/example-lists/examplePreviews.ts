@@ -1,7 +1,7 @@
 import type { App, TFile } from 'obsidian';
 
 import type { ExtendedPostProcessorContext } from '../../../shared/types/obsidian-extended';
-import type { DocumentExamples } from '../../../shared/utils/exampleNumbers';
+import type { DocumentExamples } from '../../../shared/document/documentExamples';
 import type { ReadingModeContext } from '../../pipeline/context';
 import type { PreviewSections } from '../../utils/previewSections';
 import type { ExampleItem } from './exampleNumbering';

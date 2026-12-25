@@ -11,7 +11,7 @@ import { CSS_CLASSES, ICONS, UI_CONSTANTS } from '../../core/constants';
 
 // Utils
 import { getEnabledPanels } from '../../shared/types/settingsTypes';
-import { handleError } from '../../shared/utils/errorHandler';
+import { handleError } from '../../shared/errorHandler';
 
 // Internal modules
 import { CustomLabelPanelModule } from './modules/CustomLabelPanelModule';

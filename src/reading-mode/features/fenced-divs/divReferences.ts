@@ -1,11 +1,11 @@
 import { setTooltip } from 'obsidian';
 
 import type { FencedDivReference } from '../../../shared/types/fencedDivTypes';
-import type { CitationPart } from '../../../shared/utils/citationReader';
+import type { CitationPart } from '../../../shared/inline/citationReader';
 import type { InlineSyntax, InlineTextRun } from '../../pipeline/inline/inlineReplacement';
 
 import { CSS_CLASSES, DECORATION_STYLES } from '../../../core/constants';
-import { findCitations } from '../../../shared/utils/citations';
+import { findCitations } from '../../../shared/inline/citations';
 import { OrderedRanges } from '../../pipeline/inline/textRanges';
 import { isInEmbed } from '../../utils/sectionContent';
 

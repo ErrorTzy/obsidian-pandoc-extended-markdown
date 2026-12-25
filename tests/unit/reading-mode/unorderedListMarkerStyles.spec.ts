@@ -11,7 +11,7 @@ import { ProcessorConfig, createProcessorConfig } from '../../../src/shared/type
 import { SectionInfo } from '../../../src/shared/types/obsidian-extended';
 import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
 import { createSections, renderMarkdown } from './fakeMarkdown';
-import { FakePreview, SectionInput, createApp } from './tables/fakePreview';
+import { FakePreview, SectionInput, createApp } from './fakePreview';
 
 /** Show the items of unordered lists with the markers of their styles, or `?` without one. */
 function getMarkers(root: Element): string {

@@ -1,7 +1,7 @@
 import { Component, setIcon } from 'obsidian';
 
 import type { TableCellIndex } from '../../shared/tables/editing/tableEditor';
-import type { DocumentTable } from '../../shared/tables/documentTables';
+import type { DocumentTable } from '../../shared/document/documentTables';
 import type { TableViewContent } from './tableModel';
 
 import { CSS_CLASSES, MESSAGES } from '../../core/constants';
@@ -11,9 +11,9 @@ import {
     renderPandocTable,
     updatePandocTableWidths
 } from '../../shared/rendering/tableRenderer';
-import { countNoteReferences } from '../../shared/tables/noteReferences';
+import { countNoteReferences } from '../../shared/inline/noteReferences';
 import { getPandocTableCells } from '../../shared/tables/types';
-import { getFencedDivLineClasses } from '../pipeline/structural/fencedDivs';
+import { getFencedDivLineClasses } from '../decorations/lines/fencedDivs';
 import { isInCellEditor } from './cellEditorHost';
 import { TableCellView } from './tableCellView';
 import { addSourceClick, addTableLinks } from './tableInteractions';

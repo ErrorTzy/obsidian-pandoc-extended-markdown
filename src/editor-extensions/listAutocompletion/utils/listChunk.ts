@@ -1,6 +1,6 @@
 import type { PandocExtendedMarkdownSettings } from '../../../shared/types/settingsTypes';
-import { getIndentColumns } from '../../../shared/utils/indentation';
-import { ParsedMarkerCache, parseOrderedListMarker } from '../../../shared/utils/orderedListMarkers';
+import { getIndentColumns } from '../../../shared/blocks/indentation';
+import { ParsedMarkerCache, parseOrderedListMarker } from '../../../shared/lists/orderedListMarkers';
 import { getLineIndent, ListItem, parseListItem } from './listItem';
 import { getMarkerType, haveSameMarker, MarkerType } from './markerType';
 

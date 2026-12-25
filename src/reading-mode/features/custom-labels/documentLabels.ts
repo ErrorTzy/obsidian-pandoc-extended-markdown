@@ -1,7 +1,7 @@
 import type { ProcessorConfig } from '../../../shared/types/processorConfig';
 
-import { DocumentLabels } from '../../../shared/utils/documentLabels';
-import { createTableOptions } from '../../../shared/utils/tableOptions';
+import { DocumentLabels } from '../../../shared/document/documentLabels';
+import { createTableOptions } from '../../../shared/blocks/blockOptions';
 import { createDocumentCache } from '../../utils/documentCache';
 
 /** Read the custom labels of a document, which all of its sections share. */

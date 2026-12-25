@@ -1,6 +1,6 @@
 import { Component, EditorPosition, MarkdownRenderer, MarkdownView, Notice } from 'obsidian';
 
-import type { PandocBlockOptions } from '../../../shared/tables/blockWalker';
+import type { PandocBlockOptions } from '../../../shared/blocks/blockWalker';
 import type { PandocExtendedMarkdownPlugin } from '../../../core/main';
 import type { PanelCollectionOptions, PanelItemSpec } from './PanelTypes';
 
@@ -8,11 +8,11 @@ import { MESSAGES } from '../../../core/constants';
 import { INLINE_START } from '../../../shared/rendering/inlineParagraphs';
 import { ReferenceContext, replaceReferences } from '../../../shared/rendering/references';
 import { isCustomLabelListsEnabled, isSyntaxFeatureEnabled } from '../../../shared/types/settingsTypes';
-import { DocumentDivs } from '../../../shared/utils/documentDivs';
-import { DocumentLabels } from '../../../shared/utils/documentLabels';
-import { handleError } from '../../../shared/utils/errorHandler';
-import { DocumentExamples } from '../../../shared/utils/exampleNumbers';
-import { createTableOptions } from '../../../shared/utils/tableOptions';
+import { DocumentDivs } from '../../../shared/document/documentDivs';
+import { DocumentLabels } from '../../../shared/document/documentLabels';
+import { handleError } from '../../../shared/errorHandler';
+import { DocumentExamples } from '../../../shared/document/documentExamples';
+import { createTableOptions } from '../../../shared/blocks/blockOptions';
 import { highlightCursorLine } from '../../editor/highlightUtils';
 import { createPanelElement } from '../panelElements';
 import { StructuredPanelCollection } from '../StructuredPanelCollection';

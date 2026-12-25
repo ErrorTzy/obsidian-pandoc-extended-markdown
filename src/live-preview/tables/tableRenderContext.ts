@@ -5,13 +5,13 @@ import type { PandocExtendedMarkdownSettings } from '../../shared/types/settings
 import type { FragmentExamples } from '../../shared/rendering/fragmentExamples';
 import type { ReferenceContext } from '../../shared/rendering/references';
 import type { TableRenderContext } from '../../shared/rendering/tableContentRenderer';
-import type { PandocBlockOptions } from '../../shared/tables/blockWalker';
-import type { DocumentTable, TableDocument } from '../../shared/tables/documentTables';
+import type { PandocBlockOptions } from '../../shared/blocks/blockWalker';
+import type { DocumentTable, TableDocument } from '../../shared/document/documentTables';
 
 import { replaceReferences } from '../../shared/rendering/references';
-import { createNoteCounter, getUsedLinkDefinitions } from '../../shared/tables/documentTables';
+import { createNoteCounter, getUsedLinkDefinitions } from '../../shared/document/documentTables';
 import { getEnabledTextStyles } from '../../shared/textStyles/textStyles';
-import { DocumentScan } from '../pipeline/context/documentScan';
+import { DocumentScan } from '../document/documentScan';
 
 /**
  * Identify what a source is rendered as, so that only what has changed is rendered again.

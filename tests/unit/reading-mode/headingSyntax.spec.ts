@@ -1,7 +1,7 @@
 import { processReadingMode } from '../../../src/reading-mode/processor';
 import { createProcessorConfig } from '../../../src/shared/types/processorConfig';
 import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
-import { FakePreview, createApp } from './tables/fakePreview';
+import { FakePreview, createApp } from './fakePreview';
 
 const config = createProcessorConfig(DEFAULT_SETTINGS);
 

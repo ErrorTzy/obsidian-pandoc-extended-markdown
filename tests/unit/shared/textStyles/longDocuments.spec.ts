@@ -1,4 +1,4 @@
-import { parseTableDocument } from '../../../../src/shared/tables/documentTables';
+import { parseTableDocument } from '../../../../src/shared/document/documentTables';
 import { findInlineSpans, findRenderedStyledSpans } from '../../../../src/shared/textStyles/inlineSpans';
 import { getRenderedTexts } from '../../../../src/shared/textStyles/renderedText';
 import { styleRenderedContent } from '../../../../src/shared/textStyles/renderedTextStyles';

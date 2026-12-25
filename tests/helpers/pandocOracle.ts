@@ -1,6 +1,6 @@
 import { execFileSync } from 'child_process';
 
-import { expandTabs } from '../../src/shared/tables/sourceLines';
+import { expandTabs } from '../../src/shared/blocks/sourceLines';
 
 const CONVERTER = 'tests/fixtures/convertNotes.lua';
 

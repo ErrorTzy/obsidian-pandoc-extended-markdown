@@ -1,7 +1,7 @@
 /** Finds the paragraphs and other inline text in the source of a document. */
-import type { PandocBlockContainer, PandocBlockOptions, PandocContainerLine } from '../tables/blockWalker';
+import type { PandocBlockContainer, PandocBlockOptions, PandocContainerLine } from '../blocks/blockWalker';
 
-import { walkPandocBlocks } from '../tables/blockWalker';
+import { walkPandocBlocks } from '../blocks/blockWalker';
 
 export interface InlineSource {
     text: string;

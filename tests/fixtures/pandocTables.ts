@@ -3,12 +3,12 @@ import { join } from 'path';
 
 import { EditorState } from '@codemirror/state';
 
-import type { PandocBlockOptions } from '../../src/shared/tables/blockWalker';
-import type { DocumentTable } from '../../src/shared/tables/documentTables';
+import type { PandocBlockOptions } from '../../src/shared/blocks/blockWalker';
+import type { DocumentTable } from '../../src/shared/document/documentTables';
 
 import { TableSourceMap } from '../../src/live-preview/tables/tableSourceMap';
 import { renderPandocTable } from '../../src/shared/rendering/tableRenderer';
-import { parseTableDocument } from '../../src/shared/tables/documentTables';
+import { parseTableDocument } from '../../src/shared/document/documentTables';
 import { PandocTableEditor } from '../../src/shared/tables/editing/tableEditor';
 
 export interface PandocTableCase {

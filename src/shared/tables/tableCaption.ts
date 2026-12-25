@@ -4,11 +4,11 @@ import type {
     PandocTableParseContext
 } from './types';
 
-import { isHtmlBlockBoundary } from '../utils/pandocHtmlBlocks';
-import { BracketReader } from './bracketReader';
-import { readInlineChunk } from './inlineChunks';
-import { getParagraphEndLine } from './paragraphEnd';
-import { createEmptyTableAttributes, parseTableAttributes } from './tableAttributes';
+import { isHtmlBlockBoundary } from '../blocks/htmlBlocks';
+import { BracketReader } from '../inline/bracketReader';
+import { readInlineChunk } from '../inline/inlineChunks';
+import { getParagraphEndLine } from '../blocks/paragraphEnd';
+import { createEmptyTableAttributes, parseTableAttributes } from '../inline/attributes';
 
 const CAPTION_START = /^ {0,3}(?::(?!\p{P})|[Tt]able:)/u;
 

@@ -8,7 +8,7 @@ import { Decoration, DecorationSet, EditorView, WidgetType } from '@codemirror/v
 
 import { CSS_CLASSES } from '../../core/constants';
 
-import { isDashLine } from '../../shared/tables/sourceLines';
+import { isDashLine } from '../../shared/blocks/sourceLines';
 import { addSourceClick } from './tableInteractions';
 
 export interface DocumentRange {

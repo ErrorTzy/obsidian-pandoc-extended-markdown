@@ -3,8 +3,8 @@ import type { WidgetType } from '@codemirror/view';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { App, Component } from 'obsidian';
-import { DocumentLines } from '../../../src/live-preview/pipeline/context/documentLines';
-import { createDecorations } from '../../../src/live-preview/pipeline/createDecorations';
+import { DocumentLines } from '../../../src/live-preview/document/documentLines';
+import { createDecorations } from '../../../src/live-preview/decorations/createDecorations';
 import { normalizeSettings } from '../../../src/shared/types/settingsTypes';
 import { listDecorations, listWidgets, setVisibleRanges } from '../../helpers/codemirror';
 

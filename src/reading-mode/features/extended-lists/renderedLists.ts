@@ -3,8 +3,8 @@
  * the editor or the cell of a table. Obsidian makes text of them, whose lines are read like a source.
  * As they have lost their indentation, an item only has the lines which directly follow it.
  */
-import type { PandocBlockContainer } from '../../../shared/tables/blockWalker';
-import type { DefinitionItem } from '../../../shared/utils/documentDefinitions';
+import type { PandocBlockContainer } from '../../../shared/blocks/blockWalker';
+import type { DefinitionItem } from '../../../shared/document/documentDefinitions';
 import type { ReadingModeContext } from '../../pipeline/context';
 import type { RenderedLine } from '../../utils/renderedLines';
 import type { ExampleItem } from '../example-lists/exampleNumbering';
@@ -12,13 +12,13 @@ import type { SourceList, SourceListItem } from './sourceLists';
 
 import { createDefinitionListElement } from '../../../shared/rendering/definitionListElement';
 import { isInlineParagraph } from '../../../shared/rendering/inlineParagraphs';
-import { walkPandocBlocks } from '../../../shared/tables/blockWalker';
-import { createFragmentLines, getRawColumn } from '../../../shared/tables/documentTables';
-import { isBlankLine } from '../../../shared/tables/sourceLines';
-import { DefinitionListFinder } from '../../../shared/utils/documentDefinitions';
-import { BLOCK_ELEMENTS, OBJECT_REPLACEMENT, isElement, isText } from '../../../shared/utils/inlineContent';
-import { parseTaskCheckboxPrefix, stripTaskCheckboxFromContent } from '../../../shared/utils/listContext';
-import { createTableOptions } from '../../../shared/utils/tableOptions';
+import { walkPandocBlocks } from '../../../shared/blocks/blockWalker';
+import { createFragmentLines, getRawColumn } from '../../../shared/document/documentTables';
+import { isBlankLine } from '../../../shared/blocks/sourceLines';
+import { DefinitionListFinder } from '../../../shared/document/documentDefinitions';
+import { BLOCK_ELEMENTS, OBJECT_REPLACEMENT, isElement, isText } from '../../../shared/inline/inlineContent';
+import { parseTaskCheckboxPrefix, stripTaskCheckboxFromContent } from '../../../shared/lists/listContext';
+import { createTableOptions } from '../../../shared/blocks/blockOptions';
 import { findTextCandidates } from '../../utils/domUtils';
 import { joinRenderedLines, readRenderedLines } from '../../utils/renderedLines';
 import { isInEmbed } from '../../utils/sectionContent';

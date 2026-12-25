@@ -1,16 +1,16 @@
-import type { PandocContainerLine } from '../../../shared/tables/blockWalker';
+import type { PandocContainerLine } from '../../../shared/blocks/blockWalker';
 import type { SectionInfo } from '../../../shared/types/obsidian-extended';
 
 import { CSS_CLASSES } from '../../../core/constants';
 
-import { walkPandocBlocks } from '../../../shared/tables/blockWalker';
-import { createFragmentLines } from '../../../shared/tables/documentTables';
+import { walkPandocBlocks } from '../../../shared/blocks/blockWalker';
+import { createFragmentLines } from '../../../shared/document/documentTables';
 import type { SettingSwitches } from '../../../shared/types/settingsTypes';
-import { createTableOptions } from '../../../shared/utils/tableOptions';
+import { createTableOptions } from '../../../shared/blocks/blockOptions';
 import {
     getAllUnorderedMarkerClasses,
     getUnorderedMarkerClass
-} from '../../../shared/utils/unorderedListMarkers';
+} from '../../../shared/lists/unorderedListMarkers';
 import { getDocumentLines } from '../../utils/documentLines';
 import { isInEmbed } from '../../utils/sectionContent';
 

@@ -5,7 +5,7 @@ import { createReadingModeContext } from '../../../src/reading-mode/pipeline/con
 import { InlineSyntax, replaceInlineSyntax } from '../../../src/reading-mode/pipeline/inline/inlineReplacement';
 import { processReadingMode } from '../../../src/reading-mode/processor';
 import { ProcessorConfig, createProcessorConfig } from '../../../src/shared/types/processorConfig';
-import { createApp } from './tables/fakePreview';
+import { createApp } from './fakePreview';
 
 describe('reading mode pipeline', () => {
     const docPath = 'reading-mode-pipeline.md';

@@ -1,4 +1,4 @@
-import type { PandocBlockOptions } from '../../../../src/shared/tables/blockWalker';
+import type { PandocBlockOptions } from '../../../../src/shared/blocks/blockWalker';
 
 import {
     joinInlineLines,
@@ -7,7 +7,7 @@ import {
 import {
     countNoteReferences,
     replaceNoteReferences
-} from '../../../../src/shared/tables/noteReferences';
+} from '../../../../src/shared/inline/noteReferences';
 import { ALL_TABLE_OPTIONS } from '../../../fixtures/pandocTables';
 
 const prepare = (source: string, options: PandocBlockOptions = {}) =>

@@ -4,7 +4,7 @@ import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { processReadingMode } from '../../../src/reading-mode/processor';
 import { createProcessorConfig } from '../../../src/shared/types/processorConfig';
 import { normalizeSettings } from '../../../src/shared/types/settingsTypes';
-import { FakePreview, SectionInput, createApp, parseHtml } from './tables/fakePreview';
+import { FakePreview, SectionInput, createApp, parseHtml } from './fakePreview';
 
 const OUTER = 'start\n\n![[inner]]\n\nend';
 const INNER = 'inner\n\n::: a5\n\nin div';

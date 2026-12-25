@@ -3,8 +3,8 @@ import type { FragmentExamples } from '../../../shared/rendering/fragmentExample
 
 import { pluginStateManager } from '../../../core/state/pluginStateManager';
 
-import { DocumentExamples, NumberedExample } from '../../../shared/utils/exampleNumbers';
-import { createTableOptions } from '../../../shared/utils/tableOptions';
+import { DocumentExamples, NumberedExample } from '../../../shared/document/documentExamples';
+import { createTableOptions } from '../../../shared/blocks/blockOptions';
 import { createDocumentCache } from '../../utils/documentCache';
 
 /** What is known of a rendered item which looks like an example. */

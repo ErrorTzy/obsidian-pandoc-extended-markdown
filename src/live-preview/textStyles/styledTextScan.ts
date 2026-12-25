@@ -5,8 +5,8 @@ import type { DocumentSpan } from '../../shared/textStyles/documentSpans';
 
 import { findDocumentSpans } from '../../shared/textStyles/documentSpans';
 import { getEnabledTextStyles, mayContainStyledText } from '../../shared/textStyles/textStyles';
-import { withErrorBoundary } from '../../shared/utils/errorHandler';
-import { createTableOptions } from '../../shared/utils/tableOptions';
+import { withErrorBoundary } from '../../shared/errorHandler';
+import { createTableOptions } from '../../shared/blocks/blockOptions';
 
 interface ScannedDocument {
     settingsKey: string;

@@ -3,7 +3,7 @@ import type { PandocTable, PandocTableGrid, PandocTableParseContext } from './ty
 import { parseMultilineTable, parseSimpleTable } from './dashTable';
 import { parseGridTable } from './gridTable';
 import { parsePipeTable } from './pipeTable';
-import { skipBlankLines } from './sourceLines';
+import { skipBlankLines } from '../blocks/sourceLines';
 import { parseTableCaption } from './tableCaption';
 
 /**

@@ -4,9 +4,9 @@ import type { TableRenderContext } from '../../../../src/shared/rendering/tableC
 
 import { TableContentRenderer } from '../../../../src/shared/rendering/tableContentRenderer';
 import { normalizeSettings } from '../../../../src/shared/types/settingsTypes';
-import { parseTableDocument } from '../../../../src/shared/tables/documentTables';
-import { DocumentDivs } from '../../../../src/shared/utils/documentDivs';
-import { createTableOptions } from '../../../../src/shared/utils/tableOptions';
+import { parseTableDocument } from '../../../../src/shared/document/documentTables';
+import { DocumentDivs } from '../../../../src/shared/document/documentDivs';
+import { createTableOptions } from '../../../../src/shared/blocks/blockOptions';
 import { ALL_TABLE_OPTIONS } from '../../../fixtures/pandocTables';
 
 const render = MarkdownRenderer.render as jest.Mock;

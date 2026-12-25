@@ -1,11 +1,11 @@
 import type { ReadingModeContext } from '../../pipeline/context';
 import type { SourceSpan } from './sourceSpans';
 
-import { createFragmentLines } from '../../../shared/tables/documentTables';
+import { createFragmentLines } from '../../../shared/document/documentTables';
 import { ProcessorConfig } from '../../../shared/types/processorConfig';
 import { styleRenderedContent } from '../../../shared/textStyles/renderedTextStyles';
 import { getEnabledTextStyles } from '../../../shared/textStyles/textStyles';
-import { createTableOptions } from '../../../shared/utils/tableOptions';
+import { createTableOptions } from '../../../shared/blocks/blockOptions';
 import { findSourceSpans, getSourceSpans, matchSourceSpans } from './sourceSpans';
 import { joinUnderlinedText, styleHtmlSpans } from './styledElements';
 

@@ -4,13 +4,13 @@ import type { DocumentCounters } from '../../core/state/pluginStateManager';
 import type { FencedDivReference } from '../../shared/types/fencedDivTypes';
 import type { SectionInfo } from '../../shared/types/obsidian-extended';
 import type { ProcessorConfig } from '../../shared/types/processorConfig';
-import type { DocumentLabels } from '../../shared/utils/documentLabels';
+import type { DocumentLabels } from '../../shared/document/documentLabels';
 import type { ExampleNumbering } from '../features/example-lists/exampleNumbering';
 
 import { pluginStateManager } from '../../core/state/pluginStateManager';
 
 import { findFragmentExamples } from '../../shared/rendering/fragmentExamples';
-import { updateFencedDivLabels } from '../../shared/utils/documentDivs';
+import { updateFencedDivLabels } from '../../shared/document/documentDivs';
 import { readDocumentLabels } from '../features/custom-labels/documentLabels';
 import { readShownLabels } from '../features/custom-labels/labelItems';
 import { RenderedNumbering, SourceNumbering, readDocumentExamples } from '../features/example-lists/exampleNumbering';

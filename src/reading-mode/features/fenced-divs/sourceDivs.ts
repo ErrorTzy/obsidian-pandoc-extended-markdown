@@ -1,6 +1,6 @@
 import type { ProcessorConfig } from '../../../shared/types/processorConfig';
 
-import { DocumentDivs } from '../../../shared/utils/documentDivs';
+import { DocumentDivs } from '../../../shared/document/documentDivs';
 import { getDocumentLines } from '../../utils/documentLines';
 import { createDocumentCache } from '../../utils/documentCache';
 

@@ -1,4 +1,4 @@
-import type { DocumentExamples, NumberedExample } from '../utils/exampleNumbers';
+import type { DocumentExamples, NumberedExample } from '../document/documentExamples';
 
 /** The examples which a part of a document can have, and refer to. */
 export interface FragmentExamples {

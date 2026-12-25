@@ -4,7 +4,7 @@ import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 import { strFromU8, unzipSync } from 'fflate';
 
-import { PlaceholderContext } from '../../../src/shared/utils/placeholderProcessor';
+import { PlaceholderContext } from '../../../src/shared/lists/placeholderContext';
 import { ListPatterns } from '../../../src/shared/patterns';
 import { buildPandocProfileArgs } from '../../../src/pandoc/core/args/profileArgs';
 import { ExportVariables } from '../../../src/pandoc/core/export/types';

@@ -3,12 +3,12 @@
  * it. The text has no syntax which only serves the layout of the table: wrapped
  * lines are joined, and separators within the text are not escaped.
  */
-import type { PandocBlockOptions } from '../blockWalker';
+import type { PandocBlockOptions } from '../../blocks/blockWalker';
 import type { PandocTablePosition } from '../types';
 
-import { walkPandocBlocks } from '../blockWalker';
-import { createFragmentLines } from '../documentTables';
-import { readInlineChunk } from '../inlineChunks';
+import { walkPandocBlocks } from '../../blocks/blockWalker';
+import { createFragmentLines } from '../../document/documentTables';
+import { readInlineChunk } from '../../inline/inlineChunks';
 
 /** Stands for an empty cell where Pandoc would otherwise not read a cell at all. */
 export const EMPTY_CELL_PLACEHOLDER = '&nbsp;';

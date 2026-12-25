@@ -1,9 +1,9 @@
-import type { PandocBlockOptions } from '../blockWalker';
+import type { PandocBlockOptions } from '../../blocks/blockWalker';
 
-import { walkPandocBlocks } from '../blockWalker';
-import { createFragmentLines } from '../documentTables';
-import { getWikilinkEnd, readInlineChunk } from '../inlineChunks';
-import { isListStart } from '../sourceLines';
+import { walkPandocBlocks } from '../../blocks/blockWalker';
+import { createFragmentLines } from '../../document/documentTables';
+import { getWikilinkEnd, readInlineChunk } from '../../inline/inlineChunks';
+import { isListStart } from '../../blocks/sourceLines';
 import { getTextWidth } from '../textWidth';
 import { readBlockText } from './cellText';
 

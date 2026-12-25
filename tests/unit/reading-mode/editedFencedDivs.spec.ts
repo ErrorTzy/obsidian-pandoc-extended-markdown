@@ -5,7 +5,7 @@ import { refreshFencedDivPreviews } from '../../../src/reading-mode/features/fen
 import { processReadingMode } from '../../../src/reading-mode/processor';
 import { createProcessorConfig } from '../../../src/shared/types/processorConfig';
 import { normalizeSettings } from '../../../src/shared/types/settingsTypes';
-import { FakePreview, SectionInput } from './tables/fakePreview';
+import { FakePreview, SectionInput } from './fakePreview';
 
 const join = (...blocks: string[]): string => blocks.join('\n\n');
 

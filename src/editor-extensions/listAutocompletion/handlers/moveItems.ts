@@ -2,8 +2,8 @@ import { EditorSelection, SelectionRange } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
 import type { PandocExtendedMarkdownSettings } from '../../../shared/types/settingsTypes';
-import { getIndentColumns } from '../../../shared/utils/indentation';
-import type { TaskState } from '../../../shared/utils/listContext';
+import { getIndentColumns } from '../../../shared/blocks/indentation';
+import type { TaskState } from '../../../shared/lists/listContext';
 import {
     findChildBlock,
     findNodeAtLine,

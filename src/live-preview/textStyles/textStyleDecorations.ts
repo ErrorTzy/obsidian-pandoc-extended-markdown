@@ -12,7 +12,7 @@ import type { DocumentRange, DocumentSpan } from '../../shared/textStyles/docume
 import { CSS_CLASSES } from '../../core/constants';
 
 import { TEXT_STYLE_DEFINITIONS } from '../../shared/textStyles/textStyles';
-import { getVisibleLines } from '../pipeline/context/visibleLines';
+import { getVisibleLines } from '../document/visibleLines';
 import { InlineMathWidget } from '../widgets/InlineMathWidget';
 import { findBracketedFormatting } from './bracketedFormatting';
 import { scanStyledText } from './styledTextScan';

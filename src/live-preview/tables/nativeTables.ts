@@ -1,4 +1,4 @@
-import type { DocumentTable } from '../../shared/tables/documentTables';
+import type { DocumentTable } from '../../shared/document/documentTables';
 
 const NATIVE_ROW = /^\|(?:[^|]+\|)+\s*$/;
 const NATIVE_DELIMITER_CELL = /^\s*:?-+:?\s*$/;

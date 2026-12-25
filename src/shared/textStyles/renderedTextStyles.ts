@@ -1,13 +1,13 @@
 /** Styles text in the DOM which Obsidian's Markdown renderer has created. */
-import type { ContentPiece } from '../utils/inlineContent';
+import type { ContentPiece } from '../inline/inlineContent';
 import type { InlineSpan } from './inlineSpans';
 import type { StyleElements } from './styleElements';
 import type { SpanStyle, TextStyle } from './textStyles';
 
 import { CSS_CLASSES } from '../../core/constants';
 
-import { changeManyNodes } from '../utils/documentChanges';
-import { BLOCK_ELEMENTS, getInlineContent, isElement, isText } from '../utils/inlineContent';
+import { changeManyNodes } from '../rendering/documentChanges';
+import { BLOCK_ELEMENTS, getInlineContent, isElement, isText } from '../inline/inlineContent';
 import { findRenderedStyledSpans } from './inlineSpans';
 import { createStyleElements } from './styleElements';
 import { mayContainStyledAttributes, mayContainStyledText } from './textStyles';

@@ -1,5 +1,5 @@
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
-import { FakePreview } from './tables/fakePreview';
+import { FakePreview } from './fakePreview';
 
 const DEFINITIONS = [
     '::: {.theorem #thm title="T"}\nx\n:::', '(@a) x', '(@b-c) y', '{::P(#p)} z'

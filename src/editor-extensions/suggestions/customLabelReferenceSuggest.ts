@@ -9,8 +9,8 @@ import {
 import { CSS_CLASSES } from '../../core/constants';
 import type { PandocExtendedMarkdownPlugin } from '../../core/main';
 import { isCustomLabelListsEnabled } from '../../shared/types/settingsTypes';
-import { DocumentLabels } from '../../shared/utils/documentLabels';
-import { createTableOptions } from '../../shared/utils/tableOptions';
+import { DocumentLabels } from '../../shared/document/documentLabels';
+import { createTableOptions } from '../../shared/blocks/blockOptions';
 import {
     createPreview,
     findOpenReference,

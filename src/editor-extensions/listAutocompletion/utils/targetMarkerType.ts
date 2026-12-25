@@ -1,7 +1,7 @@
 import { normalizeUnorderedListMarkerOrder } from '../../../shared/types/unorderedListTypes';
 import type { OrderedListMarkerStyle } from '../../../shared/types/orderedListTypes';
 import type { PandocExtendedMarkdownSettings } from '../../../shared/types/settingsTypes';
-import { getAvailableOrderedMarkerStyles } from '../../../shared/utils/orderedListMarkers';
+import { getAvailableOrderedMarkerStyles } from '../../../shared/lists/orderedListMarkers';
 import {
     findFollowingNode,
     findPreviousNode,

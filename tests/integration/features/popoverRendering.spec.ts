@@ -1,6 +1,6 @@
 import { App, Component, MarkdownRenderer } from 'obsidian';
 
-import { createDecorations } from '../../../src/live-preview/pipeline/createDecorations';
+import { createDecorations } from '../../../src/live-preview/decorations/createDecorations';
 import { normalizeSettings } from '../../../src/shared/types/settingsTypes';
 import { createRenderedView, listWidgets } from '../../helpers/codemirror';
 

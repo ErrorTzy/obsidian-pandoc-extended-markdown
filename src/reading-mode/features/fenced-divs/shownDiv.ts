@@ -1,5 +1,5 @@
 import type { FencedDivReference } from '../../../shared/types/fencedDivTypes';
-import type { DocumentDiv } from '../../../shared/utils/documentDivs';
+import type { DocumentDiv } from '../../../shared/document/documentDivs';
 import type { DivContent } from './sectionSplitter';
 
 import { CSS_CLASSES } from '../../../core/constants';

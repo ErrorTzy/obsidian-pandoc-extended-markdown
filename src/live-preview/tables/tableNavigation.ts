@@ -1,7 +1,7 @@
 import { EditorSelection } from '@codemirror/state';
 import { EditorView, KeyBinding } from '@codemirror/view';
 
-import { isDashLine } from '../../shared/tables/sourceLines';
+import { isDashLine } from '../../shared/blocks/sourceLines';
 import { getControllerOfCell, tableCellController } from './tableCellController';
 import type { TableCellController } from './tableCellController';
 import { findTableAtLine } from './tableModel';

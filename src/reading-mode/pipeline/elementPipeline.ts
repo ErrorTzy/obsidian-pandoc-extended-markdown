@@ -1,5 +1,5 @@
 import type { SectionInfo } from '../../shared/types/obsidian-extended';
-import type { NumberedExample } from '../../shared/utils/exampleNumbers';
+import type { NumberedExample } from '../../shared/document/documentExamples';
 import type { InlineSyntax } from './inline/inlineReplacement';
 
 import { showLabelItems } from '../features/custom-labels/labelItems';

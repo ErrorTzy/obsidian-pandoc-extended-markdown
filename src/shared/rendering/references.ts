@@ -1,7 +1,7 @@
 import { ListPatterns } from '../patterns';
 
-import { readInlineChunk } from '../tables/inlineChunks';
-import { replaceCitations, replaceExampleReferences, replaceRanges } from '../utils/citations';
+import { readInlineChunk } from '../inline/inlineChunks';
+import { replaceCitations, replaceExampleReferences, replaceRanges } from '../inline/citations';
 
 /** Tells what the references in a note show. Those without a result stay as they are. */
 export interface ReferenceContext {

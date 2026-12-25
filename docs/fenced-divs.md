@@ -172,9 +172,9 @@ pandoc --preserve-tabs -f lua_filter/CustomLabelReader.lua \
 | What | Where |
 | --- | --- |
 | Openings and closings | `src/shared/fencedDivs/openingParser.ts` |
-| The divs of a note with their numbers, for all views, the panel, and the suggestions | `DocumentDivs` in `src/shared/utils/documentDivs.ts` |
-| Titles and numbers | `src/shared/utils/fencedDivReferenceMetadata.ts` |
-| Citations | `src/shared/utils/citationReader.ts` |
+| The divs of a note with their numbers, for all views, the panel, and the suggestions | `DocumentDivs` in `src/shared/document/documentDivs.ts` |
+| Titles and numbers | `src/shared/fencedDivs/titles.ts` |
+| Citations | `src/shared/inline/citationReader.ts` |
 | Export | `lua_filter/FencedDivExtendedSyntax.lua` |
 
 The Lua filter has its own copy of these rules. Change both, and add a row to a table above or a case to

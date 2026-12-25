@@ -1,20 +1,20 @@
 import { App, Component, MarkdownRenderer } from 'obsidian';
 
-import type { PandocBlockOptions } from '../tables/blockWalker';
+import type { PandocBlockOptions } from '../blocks/blockWalker';
 import type { NestedBlock, PreparedTableContent } from '../tables/cellSource';
 import type { PandocTable } from '../tables/types';
 import type { TextStyle } from '../textStyles/textStyles';
-import type { DocumentDiv } from '../utils/documentDivs';
+import type { DocumentDiv } from '../document/documentDivs';
 import type { FragmentExamples } from './fragmentExamples';
 import type { PandocTableContentRenderer } from './tableRenderer';
 
 import { CSS_CLASSES } from '../../core/constants';
 
 import { joinInlineLines, prepareBlockContent } from '../tables/cellSource';
-import { replaceNoteReferences } from '../tables/noteReferences';
+import { replaceNoteReferences } from '../inline/noteReferences';
 import { markEscapedBlocks, markEscapedText } from '../textStyles/escapedText';
 import { renderBlockTextStyles, renderInlineTextStyles } from '../textStyles/textStyleMarkup';
-import { handleError } from '../utils/errorHandler';
+import { handleError } from '../errorHandler';
 import { createDefinitionListElement } from './definitionListElement';
 import { createFencedDivElement } from './fencedDivElement';
 import { keepLeadingRule } from './fragmentStart';

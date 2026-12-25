@@ -2,9 +2,9 @@ import { MarkdownRenderer } from 'obsidian';
 
 import { CSS_CLASSES } from '../../../src/core/constants';
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
-import { refreshTablePreviews } from '../../../src/reading-mode/features/tables/processor';
+import { refreshTablePreviews } from '../../../src/reading-mode/source-blocks/processor';
 import { createSections, renderMarkdown } from './fakeMarkdown';
-import { FakePreview, SectionInput } from './tables/fakePreview';
+import { FakePreview, SectionInput } from './fakePreview';
 
 const renderMock = MarkdownRenderer.render as jest.Mock;
 const originalRender = renderMock.getMockImplementation();

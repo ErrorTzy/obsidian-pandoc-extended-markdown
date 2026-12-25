@@ -2,7 +2,7 @@ import type { EditorView } from '@codemirror/view';
 import type { PandocExtendedMarkdownSettings } from '../../shared/types/settingsTypes';
 import type { LineRange } from './moveBlock';
 
-import { DocumentScan } from '../pipeline/context/documentScan';
+import { DocumentScan } from '../document/documentScan';
 
 /** Where a dragged block would go. */
 export interface DropTarget {

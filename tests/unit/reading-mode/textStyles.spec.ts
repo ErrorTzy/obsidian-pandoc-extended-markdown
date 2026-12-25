@@ -5,7 +5,7 @@ import { processReadingMode } from '../../../src/reading-mode/processor';
 import * as inlineSpans from '../../../src/shared/textStyles/inlineSpans';
 import { createProcessorConfig } from '../../../src/shared/types/processorConfig';
 import { PandocExtendedMarkdownSettings } from '../../../src/shared/types/settingsTypes';
-import { createApp } from './tables/fakePreview';
+import { createApp } from './fakePreview';
 
 const S = '<span class="smallcaps pem-smallcaps">';
 const U = '<u class="pem-underline">';

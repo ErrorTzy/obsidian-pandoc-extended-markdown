@@ -8,7 +8,7 @@
     4. Reference resolution is read-only; unmatched nodes remain untouched.
 
   Keep the expression grammar and prime matching aligned with
-  src/shared/utils/placeholderProcessor.ts and src/shared/patterns.ts.
+  src/shared/lists/placeholderContext.ts and src/shared/patterns.ts.
   Shared annotations and inline operations live in CustomLabelSupport.lua,
   loaded beside this filter independently of the working directory.
 --]]

@@ -1,5 +1,5 @@
 import { CSS_CLASSES, DECORATION_STYLES } from '../../core/constants';
-import { getListTextClass } from '../pipeline/listClasses';
+import { getListTextClass } from '../decorations/listClasses';
 import { BaseWidget } from './BaseWidget';
 import { addTooltip, createElement } from './elements';
 

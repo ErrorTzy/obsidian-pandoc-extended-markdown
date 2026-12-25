@@ -8,7 +8,7 @@ import {
 
 import type { PandocExtendedMarkdownPlugin } from '../../core/main';
 import { isFencedDivExtrasEnabled } from '../../shared/types/settingsTypes';
-import { DocumentDivs } from '../../shared/utils/documentDivs';
+import { DocumentDivs } from '../../shared/document/documentDivs';
 import {
     createPreview,
     insertReference,

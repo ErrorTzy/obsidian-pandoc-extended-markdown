@@ -6,9 +6,9 @@
  */
 import type { SpanStyle, TextStyle } from './textStyles';
 
-import { BracketReader, MAX_BRACKET_DEPTH } from '../tables/bracketReader';
-import { getVerbatimHtmlEnd, readInlineChunk } from '../tables/inlineChunks';
-import { parseTableAttributes } from '../tables/tableAttributes';
+import { BracketReader, MAX_BRACKET_DEPTH } from '../inline/bracketReader';
+import { getVerbatimHtmlEnd, readInlineChunk } from '../inline/inlineChunks';
+import { parseTableAttributes } from '../inline/attributes';
 import { getSpanStyle, mayContainStyledText } from './textStyles';
 
 /**

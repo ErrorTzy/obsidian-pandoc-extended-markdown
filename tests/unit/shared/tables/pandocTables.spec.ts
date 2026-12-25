@@ -1,7 +1,7 @@
-import type { PandocBlockOptions } from '../../../../src/shared/tables/blockWalker';
+import type { PandocBlockOptions } from '../../../../src/shared/blocks/blockWalker';
 
 import { renderPandocTable } from '../../../../src/shared/rendering/tableRenderer';
-import { parseTableDocument } from '../../../../src/shared/tables/documentTables';
+import { parseTableDocument } from '../../../../src/shared/document/documentTables';
 import {
     ALL_TABLE_OPTIONS,
     describeHtmlTables,

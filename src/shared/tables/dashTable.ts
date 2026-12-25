@@ -18,7 +18,7 @@ import {
     isFencedDivEnd,
     parseDashLine,
     skipBlankLines
-} from './sourceLines';
+} from '../blocks/sourceLines';
 import { getOffsetAtWidth, getTextWidth } from './textWidth';
 
 interface LineSegment {

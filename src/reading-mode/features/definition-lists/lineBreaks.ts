@@ -1,5 +1,5 @@
-import { getFencedCodeEnd } from '../../../shared/tables/fencedCode';
-import { readInlineChunk } from '../../../shared/tables/inlineChunks';
+import { getFencedCodeEnd } from '../../../shared/blocks/fencedCode';
+import { readInlineChunk } from '../../../shared/inline/inlineChunks';
 
 const MARKDOWN_BREAK = /(?: {2,}|\\)(?=\n[ \t]*\S)/y;
 const HTML_BREAK = /^<br\b/i;

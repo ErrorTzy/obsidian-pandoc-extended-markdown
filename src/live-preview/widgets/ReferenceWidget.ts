@@ -1,7 +1,7 @@
 import type { App, Component } from 'obsidian';
 import type { ReferenceContext } from '../../shared/rendering/references';
 
-import { setupRenderedHoverPreview } from '../../shared/utils/hoverPopovers';
+import { setupRenderedHoverPreview } from '../../shared/rendering/hoverPopovers';
 import { BaseWidget } from './BaseWidget';
 import { createElement } from './elements';
 

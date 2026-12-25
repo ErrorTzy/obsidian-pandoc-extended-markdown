@@ -3,7 +3,7 @@ import { MarkdownPostProcessorContext } from 'obsidian';
 import { CSS_CLASSES } from '../../../src/core/constants';
 import { processReadingMode } from '../../../src/reading-mode/processor';
 import { ProcessorConfig, createProcessorConfig } from '../../../src/shared/types/processorConfig';
-import { createApp } from './tables/fakePreview';
+import { createApp } from './fakePreview';
 
 describe('smart dash processing in reading mode', () => {
     const createPostProcessorContext = (text: string): MarkdownPostProcessorContext => ({

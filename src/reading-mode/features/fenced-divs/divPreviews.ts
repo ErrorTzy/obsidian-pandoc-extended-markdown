@@ -1,12 +1,12 @@
 import type { App, TFile } from 'obsidian';
 
 import type { ExtendedPostProcessorContext } from '../../../shared/types/obsidian-extended';
-import type { DocumentDiv, DocumentDivs } from '../../../shared/utils/documentDivs';
+import type { DocumentDiv, DocumentDivs } from '../../../shared/document/documentDivs';
 import type { ReadingModeContext } from '../../pipeline/context';
 import type { DivSection } from './shownDiv';
 
-import { updateFencedDivLabels } from '../../../shared/utils/documentDivs';
-import { withErrorBoundary } from '../../../shared/utils/errorHandler';
+import { updateFencedDivLabels } from '../../../shared/document/documentDivs';
+import { withErrorBoundary } from '../../../shared/errorHandler';
 import { replaceInlineSyntax } from '../../pipeline/inline/inlineReplacement';
 import { followMovedContent } from '../../utils/movedContentScroll';
 import { refreshPreviews } from '../../utils/previewRefresh';

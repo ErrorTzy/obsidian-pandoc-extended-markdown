@@ -1,6 +1,6 @@
 import type { PandocTable, PandocTableCell } from '../tables/types';
 
-import { applyHtmlAttributes } from '../tables/htmlAttributes';
+import { applyHtmlAttributes } from '../inline/htmlAttributes';
 import { getPandocTableCells } from '../tables/types';
 
 export interface PandocTableContent {

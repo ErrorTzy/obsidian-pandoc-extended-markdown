@@ -8,8 +8,8 @@ import {
 
 import type { PandocExtendedMarkdownPlugin } from '../../core/main';
 import { isSyntaxFeatureEnabled } from '../../shared/types/settingsTypes';
-import { DocumentExamples } from '../../shared/utils/exampleNumbers';
-import { createTableOptions } from '../../shared/utils/tableOptions';
+import { DocumentExamples } from '../../shared/document/documentExamples';
+import { createTableOptions } from '../../shared/blocks/blockOptions';
 import {
     createPreview,
     findOpenReference,

@@ -2,9 +2,9 @@
 import type { PandocTableAttributes } from '../tables/types';
 import type { FencedDivAttributes } from '../types/fencedDivTypes';
 
-import { parseTableAttributes } from '../tables/tableAttributes';
-import { synthesizeFencedDivTitleFromClasses } from '../utils/fencedDivReferenceMetadata';
-import { getInlineText } from '../utils/inlineText';
+import { parseTableAttributes } from '../inline/attributes';
+import { synthesizeFencedDivTitleFromClasses } from './titles';
+import { getInlineText } from '../inline/inlineText';
 
 const OPENING_FENCE = /^:{3,}(.*)$/;
 const TRAILING_COLONS = /^[ \t]*:*[ \t]*$/;

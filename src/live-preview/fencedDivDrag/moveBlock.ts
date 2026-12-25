@@ -1,7 +1,7 @@
 import type { Text, TransactionSpec } from '@codemirror/state';
 import type { PandocExtendedMarkdownSettings } from '../../shared/types/settingsTypes';
 
-import { DocumentScan } from '../pipeline/context/documentScan';
+import { DocumentScan } from '../document/documentScan';
 
 /** One-based numbers of the first and the last line. */
 export interface LineRange {

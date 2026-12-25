@@ -4,7 +4,7 @@ import { CSS_CLASSES } from '../../../src/core/constants';
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { refreshReadingPreviews } from '../../../src/reading-mode/processor';
 import { createSections, renderMarkdown } from './fakeMarkdown';
-import { FakePreview, SectionInput, settle } from './tables/fakePreview';
+import { FakePreview, SectionInput, settle } from './fakePreview';
 
 const renderMock = MarkdownRenderer.render as jest.Mock;
 const originalRender = renderMock.getMockImplementation();

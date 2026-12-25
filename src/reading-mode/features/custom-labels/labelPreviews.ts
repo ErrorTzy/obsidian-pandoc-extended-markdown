@@ -1,7 +1,7 @@
 import type { App, TFile } from 'obsidian';
 
 import type { ExtendedPostProcessorContext } from '../../../shared/types/obsidian-extended';
-import type { DocumentLabels } from '../../../shared/utils/documentLabels';
+import type { DocumentLabels } from '../../../shared/document/documentLabels';
 import type { ReadingModeContext } from '../../pipeline/context';
 
 import { replaceInlineSyntax } from '../../pipeline/inline/inlineReplacement';

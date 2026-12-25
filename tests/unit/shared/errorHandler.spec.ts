@@ -1,4 +1,4 @@
-import { withErrorBoundary } from '../../../src/shared/utils/errorHandler';
+import { withErrorBoundary } from '../../../src/shared/errorHandler';
 
 describe('withErrorBoundary', () => {
     afterEach(() => jest.restoreAllMocks());

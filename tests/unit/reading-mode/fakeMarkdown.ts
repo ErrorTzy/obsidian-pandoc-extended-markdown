@@ -1,8 +1,8 @@
 import { App } from 'obsidian';
 
-import type { SectionInput } from './tables/fakePreview';
+import type { SectionInput } from './fakePreview';
 
-import { parseHtml } from './tables/fakePreview';
+import { parseHtml } from './fakePreview';
 
 interface Line {
     text: string;

@@ -2,7 +2,7 @@ import type { PanelItemSpec } from './PanelTypes';
 
 import { CSS_CLASSES, MESSAGES } from '../../../core/constants';
 
-import { readDefinedTerms } from '../../../shared/utils/documentDefinitions';
+import { readDefinedTerms } from '../../../shared/document/documentDefinitions';
 import { BasePanelModule, PanelNote } from './BasePanelModule';
 
 export class DefinitionListPanelModule extends BasePanelModule {

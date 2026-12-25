@@ -1,5 +1,5 @@
 import type { FancyListType } from '../../../shared/types/listTypes';
-import type { OrderedListMarkerDelimiter } from '../../../shared/utils/orderedListMarkers';
+import type { OrderedListMarkerDelimiter } from '../../../shared/lists/orderedListMarkers';
 
 import { CSS_CLASSES, getFancyListClass } from '../../../core/constants';
 

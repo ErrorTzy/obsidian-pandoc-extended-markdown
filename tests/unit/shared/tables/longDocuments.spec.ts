@@ -1,10 +1,10 @@
 import {
     getUsedLinkDefinitions,
     parseTableDocument
-} from '../../../../src/shared/tables/documentTables';
+} from '../../../../src/shared/document/documentTables';
 import { DEFAULT_SETTINGS } from '../../../../src/shared/types/settingsTypes';
-import { getRawTexEnvironmentEndIndex } from '../../../../src/shared/utils/pandocRawTexBlocks';
-import { createTableOptions } from '../../../../src/shared/utils/tableOptions';
+import { getRawTexEnvironmentEndIndex } from '../../../../src/shared/blocks/rawTexBlocks';
+import { createTableOptions } from '../../../../src/shared/blocks/blockOptions';
 
 /** An array which counts how many of its elements were read. */
 function countReads(values: string[]): { values: string[]; getReads: () => number } {

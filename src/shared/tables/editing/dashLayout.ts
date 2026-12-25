@@ -2,8 +2,8 @@
 import type { PandocTable, PandocTableAlignment, PandocTableCell } from '../types';
 
 import { findAligningText, splitDashColumns } from '../dashTable';
-import { isBlankLine, isDashLine, parseDashLine } from '../sourceLines';
-import type { DashLine, DashRun } from '../sourceLines';
+import { isBlankLine, isDashLine, parseDashLine } from '../../blocks/sourceLines';
+import type { DashLine, DashRun } from '../../blocks/sourceLines';
 import { getOffsetAtWidth, getTextWidth } from '../textWidth';
 import { EMPTY_CELL_PLACEHOLDER } from './cellText';
 

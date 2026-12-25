@@ -3,7 +3,7 @@ import { MarkdownRenderer } from 'obsidian';
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { refreshReadingPreviews } from '../../../src/reading-mode/processor';
 import { createSections, renderMarkdown } from './fakeMarkdown';
-import { FakePreview, SectionInput } from './tables/fakePreview';
+import { FakePreview, SectionInput } from './fakePreview';
 
 const renderMock = MarkdownRenderer.render as jest.Mock;
 const originalRender = renderMock.getMockImplementation();

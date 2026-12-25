@@ -1,7 +1,7 @@
 /** Predicts the text which Obsidian shows for inline source, without its markup. */
-import { BracketReader, MAX_BRACKET_DEPTH } from '../tables/bracketReader';
-import { readInlineChunk } from '../tables/inlineChunks';
-import { OBJECT_REPLACEMENT } from '../utils/inlineContent';
+import { BracketReader, MAX_BRACKET_DEPTH } from '../inline/bracketReader';
+import { readInlineChunk } from '../inline/inlineChunks';
+import { OBJECT_REPLACEMENT } from '../inline/inlineContent';
 import { WIKILINK } from './inlineSpans';
 
 export interface RenderedText {

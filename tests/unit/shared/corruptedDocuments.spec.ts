@@ -1,10 +1,10 @@
 import { replaceReferences } from '../../../src/shared/rendering/references';
 import { joinInlineLines } from '../../../src/shared/tables/cellSource';
-import { parseTableDocument } from '../../../src/shared/tables/documentTables';
+import { parseTableDocument } from '../../../src/shared/document/documentTables';
 import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
-import { readDefinedTerms } from '../../../src/shared/utils/documentDefinitions';
-import { readDefinedNotes } from '../../../src/shared/utils/documentNotes';
-import { createTableOptions } from '../../../src/shared/utils/tableOptions';
+import { readDefinedTerms } from '../../../src/shared/document/documentDefinitions';
+import { readDefinedNotes } from '../../../src/shared/document/documentNotes';
+import { createTableOptions } from '../../../src/shared/blocks/blockOptions';
 
 /**
  * Each of these texts takes well below 0.5 seconds, unless something in it is searched

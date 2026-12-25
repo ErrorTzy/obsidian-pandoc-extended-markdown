@@ -1,6 +1,6 @@
 import { App, Component, MarkdownRenderer } from 'obsidian';
 
-import { setupRenderedHoverPreview } from '../../../src/shared/utils/hoverPopovers';
+import { setupRenderedHoverPreview } from '../../../src/shared/rendering/hoverPopovers';
 
 jest.mock('obsidian');
 

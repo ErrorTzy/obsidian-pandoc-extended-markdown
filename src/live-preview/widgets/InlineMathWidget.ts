@@ -2,7 +2,7 @@ import type { EditorView } from '@codemirror/view';
 
 import { finishRenderMath, loadMathJax, renderMath } from 'obsidian';
 import { CSS_CLASSES } from '../../core/constants';
-import { handleError } from '../../shared/utils/errorHandler';
+import { handleError } from '../../shared/errorHandler';
 import { BaseWidget } from './BaseWidget';
 import { createElement } from './elements';
 

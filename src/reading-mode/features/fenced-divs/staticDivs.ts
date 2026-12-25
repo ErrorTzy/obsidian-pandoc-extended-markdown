@@ -1,13 +1,13 @@
 import type { FencedDivReference } from '../../../shared/types/fencedDivTypes';
 import type { ProcessorConfig } from '../../../shared/types/processorConfig';
-import type { DocumentDivs } from '../../../shared/utils/documentDivs';
+import type { DocumentDivs } from '../../../shared/document/documentDivs';
 import type { ReadingModeContext } from '../../pipeline/context';
 import type { DivContent } from './sectionSplitter';
 
 import { createFencedDivElement } from '../../../shared/rendering/fencedDivElement';
-import { walkPandocBlocks } from '../../../shared/tables/blockWalker';
-import { createDocumentLines } from '../../../shared/tables/documentTables';
-import { createTableOptions } from '../../../shared/utils/tableOptions';
+import { walkPandocBlocks } from '../../../shared/blocks/blockWalker';
+import { createDocumentLines } from '../../../shared/document/documentTables';
+import { createTableOptions } from '../../../shared/blocks/blockOptions';
 import { replaceInlineSyntax } from '../../pipeline/inline/inlineReplacement';
 import { isPrintWrapper, isPrintedDocument, wrapPrintedBlock } from '../../pipeline/shownSource';
 import { getLineSource, readRenderedLines } from '../../utils/renderedLines';

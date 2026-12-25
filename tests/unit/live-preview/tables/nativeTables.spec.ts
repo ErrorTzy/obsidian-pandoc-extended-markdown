@@ -1,5 +1,5 @@
 import { isRenderedNatively } from '../../../../src/live-preview/tables/nativeTables';
-import { parseTableDocument } from '../../../../src/shared/tables/documentTables';
+import { parseTableDocument } from '../../../../src/shared/document/documentTables';
 import { ALL_TABLE_OPTIONS } from '../../../fixtures/pandocTables';
 
 const TABLE = '| a | b |\n|---|:-:|\n| 1 | 2 |';

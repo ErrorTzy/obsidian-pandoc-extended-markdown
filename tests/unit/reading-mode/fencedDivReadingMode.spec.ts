@@ -1,7 +1,7 @@
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { SettingSwitches } from '../../../src/shared/types/settingsTypes';
 import { createSections } from './fakeMarkdown';
-import { FakePreview } from './tables/fakePreview';
+import { FakePreview } from './fakePreview';
 
 const TITLE = '.pem-fenced-div-title';
 const REFERENCE = '.pem-fenced-div-reference';

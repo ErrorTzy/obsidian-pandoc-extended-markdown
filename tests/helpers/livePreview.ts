@@ -2,7 +2,7 @@ import type { PandocExtendedMarkdownSettings } from '../../src/shared/types/sett
 
 import { EditorSelection, EditorState, SelectionRange } from '@codemirror/state';
 import { App, Component } from 'obsidian';
-import { createDecorations } from '../../src/live-preview/pipeline/createDecorations';
+import { createDecorations } from '../../src/live-preview/decorations/createDecorations';
 import { normalizeSettings } from '../../src/shared/types/settingsTypes';
 import { createRenderedView, listDecorations } from './codemirror';
 

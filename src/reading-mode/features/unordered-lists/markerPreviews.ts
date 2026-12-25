@@ -4,7 +4,7 @@ import type { ExtendedPostProcessorContext } from '../../../shared/types/obsidia
 import type { ProcessorConfig } from '../../../shared/types/processorConfig';
 import type { ReadingModeContext } from '../../pipeline/context';
 
-import { createDocumentLines, createFragmentLines } from '../../../shared/tables/documentTables';
+import { createDocumentLines, createFragmentLines } from '../../../shared/document/documentTables';
 import { refreshPreviews } from '../../utils/previewRefresh';
 import { PreviewSections } from '../../utils/previewSections';
 import {

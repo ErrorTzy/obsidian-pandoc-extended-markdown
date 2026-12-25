@@ -1,11 +1,11 @@
 /** Locates styled text in a document, or in other text with several blocks. */
-import type { PandocBlockContainer, PandocBlockOptions, PandocContainerLine } from '../tables/blockWalker';
+import type { PandocBlockContainer, PandocBlockOptions, PandocContainerLine } from '../blocks/blockWalker';
 import type { InlineSpan, InlineSpanKind } from './inlineSpans';
 import type { SpanStyle, TextStyle } from './textStyles';
 
-import { walkPandocBlocks } from '../tables/blockWalker';
-import { createDocumentLines, createFragmentLines, getRawColumn } from '../tables/documentTables';
-import { findLineIndex, getLineStarts } from '../utils/lineStarts';
+import { walkPandocBlocks } from '../blocks/blockWalker';
+import { createDocumentLines, createFragmentLines, getRawColumn } from '../document/documentTables';
+import { findLineIndex, getLineStarts } from '../inline/lineStarts';
 import { findInlineSpans } from './inlineSpans';
 import { mayContainStyledText } from './textStyles';
 

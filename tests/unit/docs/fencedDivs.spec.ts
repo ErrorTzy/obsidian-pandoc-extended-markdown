@@ -1,6 +1,6 @@
 import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
-import { replaceCitations } from '../../../src/shared/utils/citations';
-import { DocumentDivs } from '../../../src/shared/utils/documentDivs';
+import { replaceCitations } from '../../../src/shared/inline/citations';
+import { DocumentDivs } from '../../../src/shared/document/documentDivs';
 import { readDocsTable } from '../../helpers/docsTables';
 
 function readDivs(...openings: string[]): DocumentDivs {

@@ -11,9 +11,9 @@ import type {
     PandocTableGrid
 } from './types';
 
-import { getLineOffsets } from '../utils/textSearch';
-import { readInlineChunk } from './inlineChunks';
-import { isBlankLine } from './sourceLines';
+import { getLineOffsets } from '../inline/textSearch';
+import { readInlineChunk } from '../inline/inlineChunks';
+import { isBlankLine } from '../blocks/sourceLines';
 import { getTextWidth } from './textWidth';
 
 const DELIMITER_PART = '\\s*:?-+:?\\s*';

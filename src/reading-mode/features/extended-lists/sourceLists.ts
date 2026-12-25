@@ -1,12 +1,12 @@
 import type { ProcessorConfig } from '../../../shared/types/processorConfig';
-import type { PandocBlockContainer, PandocBlockKind } from '../../../shared/tables/blockWalker';
-import type { OrderedListMarker } from '../../../shared/utils/pandocOrderedLists';
+import type { PandocBlockContainer, PandocBlockKind } from '../../../shared/blocks/blockWalker';
+import type { OrderedListMarker } from '../../../shared/lists/pandocOrderedLists';
 import type { ExtendedListStyle, ExtendedListType } from './listElement';
 
 import { ListPatterns } from '../../../shared/patterns';
-import { endsParagraph, isBlankLine } from '../../../shared/tables/sourceLines';
-import { splitOrderedMarker } from '../../../shared/utils/orderedListMarkers';
-import { isNativeOrderedMarker, readOrderedListMarker } from '../../../shared/utils/pandocOrderedLists';
+import { endsParagraph, isBlankLine } from '../../../shared/blocks/sourceLines';
+import { splitOrderedMarker } from '../../../shared/lists/orderedListMarkers';
+import { isNativeOrderedMarker, readOrderedListMarker } from '../../../shared/lists/pandocOrderedLists';
 
 /** An item of a list, with the container which has its content. */
 export interface SourceListItem {

@@ -8,7 +8,7 @@ import { createExampleFragment } from '../../../src/shared/rendering/fragmentExa
 import { createProcessorConfig } from '../../../src/shared/types/processorConfig';
 import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
 import { renderMarkdown } from './fakeMarkdown';
-import { FakePreview, SectionInput, createApp } from './tables/fakePreview';
+import { FakePreview, SectionInput, createApp } from './fakePreview';
 
 const join = (...blocks: string[]): string => blocks.join('\n\n');
 const wait = (): Promise<void> => new Promise(resolve => window.setTimeout(resolve, 30));

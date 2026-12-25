@@ -2,7 +2,7 @@ import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { App, Keymap, editorInfoField } from 'obsidian';
 
-import { handleError } from '../../shared/utils/errorHandler';
+import { handleError } from '../../shared/errorHandler';
 import { LINK_TARGET_ATTRIBUTE } from './textStyleDecorations';
 
 const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;

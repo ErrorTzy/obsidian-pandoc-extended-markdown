@@ -1,6 +1,6 @@
-import type { PandocBlockOptions } from '../tables/blockWalker';
+import type { PandocBlockOptions } from '../blocks/blockWalker';
 
-import { readDefinedTerms } from '../utils/documentDefinitions';
+import { readDefinedTerms } from '../document/documentDefinitions';
 
 /** The source around styled text. */
 export interface TermStyle {

@@ -1,8 +1,8 @@
 import { ListPatterns } from '../shared/patterns';
-import { walkPandocBlocks } from '../shared/tables/blockWalker';
-import { createDocumentLines } from '../shared/tables/documentTables';
+import { walkPandocBlocks } from '../shared/blocks/blockWalker';
+import { createDocumentLines } from '../shared/document/documentTables';
 import { PandocExtendedMarkdownSettings } from '../shared/types/settingsTypes';
-import { createTableOptions } from '../shared/utils/tableOptions';
+import { createTableOptions } from '../shared/blocks/blockOptions';
 
 export interface FormattingIssue {
     /** The number of the line, from 1. */

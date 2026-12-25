@@ -1,9 +1,9 @@
 import type { ReadingModeContext } from '../../pipeline/context';
 
-import { createDocumentLines } from '../../../shared/tables/documentTables';
+import { createDocumentLines } from '../../../shared/document/documentTables';
 import { markEscapedBlocks, markEscapedText, mayContainEscapedSyntax } from '../../../shared/textStyles/escapedText';
 import { findInlineSources } from '../../../shared/textStyles/inlineSources';
-import { createTableOptions } from '../../../shared/utils/tableOptions';
+import { createTableOptions } from '../../../shared/blocks/blockOptions';
 import { getDocumentLines } from '../../utils/documentLines';
 import { createDocumentCache } from '../../utils/documentCache';
 

@@ -1,11 +1,11 @@
 import { Notice } from 'obsidian';
 
-import type { DefinedNote } from '../../../shared/utils/documentNotes';
+import type { DefinedNote } from '../../../shared/document/documentNotes';
 import type { PanelItemSpec } from './PanelTypes';
 
 import { CSS_CLASSES, MESSAGES } from '../../../core/constants';
 
-import { readDefinedNotes } from '../../../shared/utils/documentNotes';
+import { readDefinedNotes } from '../../../shared/document/documentNotes';
 import { BasePanelModule, PanelNote } from './BasePanelModule';
 
 export class FootnotePanelModule extends BasePanelModule {

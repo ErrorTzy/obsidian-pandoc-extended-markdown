@@ -1,9 +1,9 @@
 import { setTooltip } from 'obsidian';
 
-import type { DocumentDiv } from '../utils/documentDivs';
+import type { DocumentDiv } from '../document/documentDivs';
 
 import { CSS_CLASSES, DECORATION_STYLES } from '../../core/constants';
-import { isFencedDivControlClass } from '../utils/fencedDivReferenceMetadata';
+import { isFencedDivControlClass } from '../fencedDivs/titles';
 
 /** The styles only tell this many nested divs apart. */
 export const MAX_DEPTH_CLASS = 6;

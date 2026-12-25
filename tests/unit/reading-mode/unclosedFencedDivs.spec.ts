@@ -1,5 +1,5 @@
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
-import { FakePreview, SectionInput } from './tables/fakePreview';
+import { FakePreview, SectionInput } from './fakePreview';
 
 const TEXT = 'before\n\n::: note\n\ninside\n';
 const SECTIONS: SectionInput[] = [['<p>before</p>', 0], ['<p>::: note</p>', 2], ['<p>inside</p>', 4]];

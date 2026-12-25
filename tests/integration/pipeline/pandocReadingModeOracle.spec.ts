@@ -3,7 +3,7 @@ import { MarkdownRenderer } from 'obsidian';
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { createSections, renderMarkdown } from '../../unit/reading-mode/fakeMarkdown';
 import { convertNotes, describeWithPandoc } from '../../helpers/pandocOracle';
-import { FakePreview } from '../../unit/reading-mode/tables/fakePreview';
+import { FakePreview } from '../../unit/reading-mode/fakePreview';
 
 const FORMAT = 'markdown-smart-auto_identifiers-implicit_figures-citations+task_lists';
 

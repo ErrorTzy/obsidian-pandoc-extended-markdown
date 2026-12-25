@@ -2,14 +2,14 @@
  * Marks characters in rendered text whose source has a backslash before them. Obsidian does not
  * show the backslash, so that `\\^a^` would look like a superscript.
  */
-import type { PandocBlockOptions } from '../tables/blockWalker';
-import type { ContentPiece } from '../utils/inlineContent';
+import type { PandocBlockOptions } from '../blocks/blockWalker';
+import type { ContentPiece } from '../inline/inlineContent';
 
 import { CSS_CLASSES } from '../../core/constants';
-import { createFragmentLines } from '../tables/documentTables';
-import { changeManyNodes } from '../utils/documentChanges';
-import { getInlineContent, isText } from '../utils/inlineContent';
-import { findFirstIndex } from '../utils/textSearch';
+import { createFragmentLines } from '../document/documentTables';
+import { changeManyNodes } from '../rendering/documentChanges';
+import { getInlineContent, isText } from '../inline/inlineContent';
+import { findFirstIndex } from '../inline/textSearch';
 import { findInlineSources } from './inlineSources';
 import { getRenderedTexts, RenderedText } from './renderedText';
 

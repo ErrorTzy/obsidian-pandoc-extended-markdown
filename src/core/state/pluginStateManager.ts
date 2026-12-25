@@ -3,8 +3,8 @@ import { MarkdownView, WorkspaceLeaf } from 'obsidian';
 
 // Types
 import type { FencedDivReference } from '../../shared/types/fencedDivTypes';
-import type { DocumentLabels } from '../../shared/utils/documentLabels';
-import type { DocumentExamples } from '../../shared/utils/exampleNumbers';
+import type { DocumentLabels } from '../../shared/document/documentLabels';
+import type { DocumentExamples } from '../../shared/document/documentExamples';
 
 /** What Reading mode knows about a note, whose elements it gets one by one. */
 export interface DocumentCounters {

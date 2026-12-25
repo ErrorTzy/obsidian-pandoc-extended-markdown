@@ -1,10 +1,10 @@
-import type { RenderedText } from '../../../shared/utils/citationReader';
+import type { RenderedText } from '../../../shared/inline/citationReader';
 import type { ReadingModeContext } from '../context';
 
 import { CSS_CLASSES } from '../../../core/constants';
-import { changeManyNodes } from '../../../shared/utils/documentChanges';
-import { ContentPiece, getInlineContent, isElement, isText } from '../../../shared/utils/inlineContent';
-import { findFirstIndex } from '../../../shared/utils/textSearch';
+import { changeManyNodes } from '../../../shared/rendering/documentChanges';
+import { ContentPiece, getInlineContent, isElement, isText } from '../../../shared/inline/inlineContent';
+import { findFirstIndex } from '../../../shared/inline/textSearch';
 import { getPrintedTitle } from '../shownSource';
 
 /** Inline syntax of the plugin, which Obsidian has rendered as text. */

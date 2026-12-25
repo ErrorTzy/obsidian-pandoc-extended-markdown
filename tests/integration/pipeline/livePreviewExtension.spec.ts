@@ -5,7 +5,7 @@ import { EditorView } from '@codemirror/view';
 import { App, Component, editorInfoField, editorLivePreviewField } from 'obsidian';
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { pandocExtendedMarkdownExtension } from '../../../src/live-preview/extension';
-import * as decorations from '../../../src/live-preview/pipeline/createDecorations';
+import * as decorations from '../../../src/live-preview/decorations/createDecorations';
 import { normalizeSettings } from '../../../src/shared/types/settingsTypes';
 
 const REBUILD_INTERVAL_MS = 100;

@@ -1,5 +1,5 @@
 import { EditorSelection } from '@codemirror/state';
-import { createDecorations } from '../../../src/live-preview/pipeline/createDecorations';
+import { createDecorations } from '../../../src/live-preview/decorations/createDecorations';
 import { normalizeSettings } from '../../../src/shared/types/settingsTypes';
 import { App, Component } from 'obsidian';
 import { createRenderedView, listDecorations } from '../../helpers/codemirror';

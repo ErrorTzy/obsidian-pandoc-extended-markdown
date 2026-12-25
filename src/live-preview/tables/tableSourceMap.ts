@@ -1,10 +1,10 @@
 import { Text } from '@codemirror/state';
 
-import type { ContainedTableLines } from '../../shared/tables/documentTables';
+import type { ContainedTableLines } from '../../shared/document/documentTables';
 import type { PandocTablePosition } from '../../shared/tables/types';
 
-import { getRawColumn } from '../../shared/tables/documentTables';
-import { expandTabs } from '../../shared/tables/sourceLines';
+import { getRawColumn } from '../../shared/document/documentTables';
+import { expandTabs } from '../../shared/blocks/sourceLines';
 
 export interface TableSourceEdit {
     changes: { from: number; to: number; insert: string } | null;

@@ -1397,7 +1397,7 @@ The filter stages have distinct responsibilities:
    perform structural definition detection.
 
 The Lua reference grammar and ASCII prime matching stay aligned with
-`src/shared/utils/placeholderProcessor.ts` and `ListPatterns`. Prime variants
+`src/shared/lists/placeholderContext.ts` and `ListPatterns`. Prime variants
 share an exact base; arbitrary prefixes are never references to longer labels.
 Real-Pandoc integration coverage lives in
 `tests/integration/pandoc/customLabelListFilter.spec.ts`, including HTML container

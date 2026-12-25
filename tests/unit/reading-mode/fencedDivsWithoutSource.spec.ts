@@ -6,7 +6,7 @@ import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { processReadingMode } from '../../../src/reading-mode/processor';
 import { createProcessorConfig } from '../../../src/shared/types/processorConfig';
 import { SettingSwitches, normalizeSettings } from '../../../src/shared/types/settingsTypes';
-import { FakePreview, createApp, settle } from './tables/fakePreview';
+import { FakePreview, createApp, settle } from './fakePreview';
 
 const theorem = (id: string, content: string): string =>
     `::: {.theorem #${id} title="Theorem &"}\n${content}\n:::`;

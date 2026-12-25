@@ -4,12 +4,12 @@ import {
     isCustomLabelListsEnabled,
     isSyntaxFeatureEnabled
 } from '../../../shared/types/settingsTypes';
-import { getIndentColumns } from '../../../shared/utils/indentation';
+import { getIndentColumns } from '../../../shared/blocks/indentation';
 import {
     parseStandardListItem,
     ParsedStandardListItem,
     parseTaskCheckboxPrefix
-} from '../../../shared/utils/listContext';
+} from '../../../shared/lists/listContext';
 
 type ExtendedItemKind = 'hash' | 'example' | 'custom-label' | 'definition';
 

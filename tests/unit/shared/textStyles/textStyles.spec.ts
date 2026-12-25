@@ -1,4 +1,4 @@
-import { BracketReader } from '../../../../src/shared/tables/bracketReader';
+import { BracketReader } from '../../../../src/shared/inline/bracketReader';
 import { findInlineSpans } from '../../../../src/shared/textStyles/inlineSpans';
 import {
     appendStyledText,

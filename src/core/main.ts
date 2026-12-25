@@ -33,7 +33,7 @@ import {
     toggleTermStyle,
     UNDERLINED_TERM
 } from '../shared/textStyles/definitionTermStyles';
-import { createTableOptions } from '../shared/utils/tableOptions';
+import { createTableOptions } from '../shared/blocks/blockOptions';
 import { PandocExtendedMarkdownSettingTab } from './settings';
 import { pluginStateManager } from './state/pluginStateManager';
 import { ListPanelView, VIEW_TYPE_LIST_PANEL } from '../views/panels/ListPanelView';

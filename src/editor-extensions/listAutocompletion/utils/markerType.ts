@@ -1,11 +1,11 @@
 import { LIST_MARKERS } from '../../../core/constants/listConstants';
 import type { OrderedListMarkerStyle } from '../../../shared/types/orderedListTypes';
-import type { TaskState } from '../../../shared/utils/listContext';
+import type { TaskState } from '../../../shared/lists/listContext';
 import {
     formatOrderedListMarker,
     type ParsedOrderedListMarker
-} from '../../../shared/utils/orderedListMarkers';
-import { getPandocOrderedMarkerSpacing } from '../../../shared/utils/pandocListMarkers';
+} from '../../../shared/lists/orderedListMarkers';
+import { getPandocOrderedMarkerSpacing } from '../../../shared/lists/pandocListMarkers';
 import type { ListItem } from './listItem';
 
 /** What the items at one depth of a list have in common: their marker, without number and label. */

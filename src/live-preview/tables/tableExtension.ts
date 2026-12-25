@@ -12,9 +12,9 @@ import { App, editorInfoField, editorLivePreviewField } from 'obsidian';
 import type { PandocExtendedMarkdownSettings } from '../../shared/types/settingsTypes';
 import type { RenderedTable } from './tableModel';
 
-import { parseTableDocument } from '../../shared/tables/documentTables';
-import { createTableOptions } from '../../shared/utils/tableOptions';
-import { findOpenCodeFence } from '../openCodeFence';
+import { parseTableDocument } from '../../shared/document/documentTables';
+import { createTableOptions } from '../../shared/blocks/blockOptions';
+import { findOpenCodeFence } from '../document/openCodeFence';
 import { getCellEditorHost, getEditorView, isCellEditor } from './cellEditorHost';
 import { isRenderedNatively } from './nativeTables';
 import { tableCellController } from './tableCellController';

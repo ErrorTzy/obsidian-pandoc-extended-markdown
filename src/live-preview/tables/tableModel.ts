@@ -1,7 +1,7 @@
 import { Annotation, EditorState, Facet, StateEffect } from '@codemirror/state';
 
 import type { TableRenderContext } from '../../shared/rendering/tableContentRenderer';
-import type { DocumentTable } from '../../shared/tables/documentTables';
+import type { DocumentTable } from '../../shared/document/documentTables';
 
 /** What a table is rendered from. */
 export interface TableViewContent {

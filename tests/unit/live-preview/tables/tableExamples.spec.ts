@@ -5,10 +5,10 @@ import { pluginStateManager } from '../../../../src/core/state/pluginStateManage
 import { TableRenderContextFactory } from '../../../../src/live-preview/tables/tableRenderContext';
 import { PandocTableView } from '../../../../src/live-preview/tables/tableView';
 import { processReadingMode } from '../../../../src/reading-mode/processor';
-import { parseTableDocument } from '../../../../src/shared/tables/documentTables';
+import { parseTableDocument } from '../../../../src/shared/document/documentTables';
 import { createProcessorConfig } from '../../../../src/shared/types/processorConfig';
 import { DEFAULT_SETTINGS } from '../../../../src/shared/types/settingsTypes';
-import { createTableOptions } from '../../../../src/shared/utils/tableOptions';
+import { createTableOptions } from '../../../../src/shared/blocks/blockOptions';
 
 const PATH = 'note.md';
 const render = MarkdownRenderer.render as jest.Mock;
