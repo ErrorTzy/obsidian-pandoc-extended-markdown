@@ -1,27 +1,18 @@
-import { EditorState, Line } from '@codemirror/state';
+import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { DEFAULT_SETTINGS, PandocExtendedMarkdownSettings } from '../../../src/core/settings';
 import { PluginStateManager } from '../../../src/core/state/pluginStateManager';
-import { ExampleReferenceProcessor } from '../../../src/live-preview/pipeline/inline/ExampleReferenceProcessor';
-import { SuperscriptProcessor } from '../../../src/live-preview/pipeline/inline/SuperscriptProcessor';
-import { ExampleListProcessor } from '../../../src/live-preview/pipeline/structural/ExampleListProcessor';
 import { ProcessingPipeline } from '../../../src/live-preview/pipeline/ProcessingPipeline';
-import { ProcessingContext, StructuralProcessor, StructuralResult } from '../../../src/live-preview/pipeline/types';
+import { FencedDivProcessor } from '../../../src/live-preview/pipeline/structural/FencedDivProcessor';
 import { listDecorations, setVisibleRanges } from '../../helpers/codemirror';
 
-class CountingStructuralProcessor implements StructuralProcessor {
-    name = 'counting-structural';
-    priority = 1;
-    seenLines: number[] = [];
-
-    canProcess(line: Line, _context: ProcessingContext): boolean {
-        this.seenLines.push(line.number);
-        return false;
-    }
-
-    process(_line: Line, _context: ProcessingContext): StructuralResult {
-        return { decorations: [] };
-    }
+/** Get the numbers of the lines which the pipeline goes through. The first processor sees all of them. */
+function getProcessedLines(view: EditorView, settings: PandocExtendedMarkdownSettings): number[] {
+    const canProcess = jest.spyOn(FencedDivProcessor.prototype, 'canProcess');
+    new ProcessingPipeline(new PluginStateManager()).process(view, settings);
+    const lines = canProcess.mock.calls.map(([line]) => line.number);
+    canProcess.mockRestore();
+    return lines;
 }
 
 describe('ProcessingPipeline long document performance', () => {
@@ -39,23 +30,14 @@ describe('ProcessingPipeline long document performance', () => {
     });
 
     it('does not run structural decoration processing across every line of a long document', () => {
-        const processor = new CountingStructuralProcessor();
-        const pipeline = new ProcessingPipeline(new PluginStateManager());
-        pipeline.registerStructuralProcessor(processor);
+        const lines = getProcessedLines(createLongDocumentView(1500, 900, 1), settings);
 
-        const view = createLongDocumentView(1500, 900, 1);
-
-        pipeline.process(view, settings);
-
-        expect(processor.seenLines.length).toBeLessThan(350);
-        expect(processor.seenLines).not.toContain(1);
-        expect(processor.seenLines).toContain(900);
+        expect(lines.length).toBeLessThan(350);
+        expect(lines).not.toContain(1);
+        expect(lines).toContain(900);
     });
 
     it('does not process source hidden between folded headings that are both visible', () => {
-        const processor = new CountingStructuralProcessor();
-        const pipeline = new ProcessingPipeline(new PluginStateManager());
-        pipeline.registerStructuralProcessor(processor);
         const lines = createLongDocumentLines(1500);
         lines[99] = '# First folded heading';
         lines[1399] = '# Second folded heading';
@@ -65,17 +47,15 @@ describe('ProcessingPipeline long document performance', () => {
 
         setVisibleRanges(view, firstHeading, secondHeading);
 
-        pipeline.process(view, settings);
-
-        expect(processor.seenLines).toContain(100);
-        expect(processor.seenLines).toContain(1400);
-        expect(processor.seenLines).not.toContain(750);
-        expect(processor.seenLines.length).toBeLessThan(250);
+        const processedLines = getProcessedLines(view, settings);
+        expect(processedLines).toContain(100);
+        expect(processedLines).toContain(1400);
+        expect(processedLines).not.toContain(750);
+        expect(processedLines.length).toBeLessThan(250);
     });
 
     it('preserves list numbering state across folded source gaps', () => {
         const pipeline = new ProcessingPipeline(new PluginStateManager());
-        pipeline.registerStructuralProcessor(new ExampleListProcessor());
         const lines = createLongDocumentLines(300);
         lines[9] = '(@first) First visible item';
         lines[149] = '(@hidden) Hidden folded item';
@@ -101,7 +81,6 @@ describe('ProcessingPipeline long document performance', () => {
 
     it('constrains decorations to the buffered viewport instead of the cursor line or full document', () => {
         const pipeline = new ProcessingPipeline(new PluginStateManager());
-        pipeline.registerInlineProcessor(new SuperscriptProcessor());
 
         const lines = createLongDocumentLines(1500);
         lines[0] = 'Cursor line with ^top^ syntax';
@@ -125,8 +104,6 @@ describe('ProcessingPipeline long document performance', () => {
 
     it('keeps document-wide reference metadata while decorating only the viewport', () => {
         const pipeline = new ProcessingPipeline(new PluginStateManager());
-        pipeline.registerStructuralProcessor(new ExampleListProcessor());
-        pipeline.registerInlineProcessor(new ExampleReferenceProcessor());
 
         const lines = createLongDocumentLines(1500);
         lines[0] = '(@alpha) Alpha example outside the viewport';

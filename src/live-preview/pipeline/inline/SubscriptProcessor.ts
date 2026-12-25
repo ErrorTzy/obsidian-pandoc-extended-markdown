@@ -12,8 +12,6 @@ import { findScriptMatches } from '../../../shared/textStyles/scriptMatches';
  * Processes subscript syntax (~text~) in content
  */
 export class SubscriptProcessor implements InlineProcessor {
-    name = 'subscript';
-    priority = 30;
     supportedRegions = new Set(['list-content', 'definition-content', 'paragraph', 'normal']);
     
     findMatches(text: string, region: ContentRegion, context: ProcessingContext): InlineMatch[] {

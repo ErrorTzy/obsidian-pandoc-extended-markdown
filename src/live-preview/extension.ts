@@ -8,8 +8,6 @@ import { pluginStateManager } from '../core/state/pluginStateManager';
 
 // Pipeline imports
 import { ProcessingPipeline } from './pipeline/ProcessingPipeline';
-import { HashListProcessor, FancyListProcessor, ExampleListProcessor, CustomLabelProcessor, DefinitionProcessor, FencedDivProcessor, StandardListProcessor, ListContinuationProcessor } from './pipeline/structural';
-import { ExampleReferenceProcessor, SuperscriptProcessor, SubscriptProcessor, SmartDashProcessor, CustomLabelReferenceProcessor, FencedDivReferenceProcessor } from './pipeline/inline';
 import { fencedDivDragExtension } from './fencedDivDrag/dragExtension';
 import { pandocTableExtension, renderedTableLines } from './tables/tableExtension';
 import { createTextStyleDecorations } from './textStyles/textStyleDecorations';
@@ -26,7 +24,7 @@ const pandocExtendedMarkdownPlugin = (
         decorations: DecorationSet;
         /** Separate, as styled text encloses the other decorations. */
         textStyles: DecorationSet;
-        private pipeline: ProcessingPipeline;
+        private readonly pipeline: ProcessingPipeline;
         private rebuildTimer: number | null = null;
         private viewportRebuildTimer: number | null = null;
         private rebuildRequested = false;
@@ -36,37 +34,10 @@ const pandocExtendedMarkdownPlugin = (
         private readonly viewportRebuildThrottleMs = 100;
 
         constructor(view: EditorView) {
-            this.initializePipeline(getApp, getComponent);
+            this.pipeline = new ProcessingPipeline(pluginStateManager, getApp?.(), getComponent?.());
             this.rebuildDecorations(view);
         }
         
-        private initializePipeline(getApp?: () => App | undefined, getComponent?: () => Component | undefined): void {
-            const app = getApp ? getApp() : undefined;
-            const component = getComponent ? getComponent() : undefined;
-            this.pipeline = new ProcessingPipeline(pluginStateManager, app, component);
-            
-            // Register structural processors
-            this.pipeline.registerStructuralProcessor(new HashListProcessor());
-            this.pipeline.registerStructuralProcessor(new FancyListProcessor());
-            this.pipeline.registerStructuralProcessor(new FencedDivProcessor());
-            // StandardListProcessor only adds source-marker classes; Obsidian keeps
-            // ownership of native unordered list rendering and editing behavior.
-            this.pipeline.registerStructuralProcessor(new StandardListProcessor());
-            this.pipeline.registerStructuralProcessor(new ExampleListProcessor());
-            this.pipeline.registerStructuralProcessor(new CustomLabelProcessor());
-            this.pipeline.registerStructuralProcessor(new DefinitionProcessor());
-            // ListContinuationProcessor must be registered last to run after all list processors
-            this.pipeline.registerStructuralProcessor(new ListContinuationProcessor());
-            
-            // Register inline processors
-            this.pipeline.registerInlineProcessor(new ExampleReferenceProcessor());
-            this.pipeline.registerInlineProcessor(new FencedDivReferenceProcessor());
-            this.pipeline.registerInlineProcessor(new SuperscriptProcessor());
-            this.pipeline.registerInlineProcessor(new SubscriptProcessor());
-            this.pipeline.registerInlineProcessor(new SmartDashProcessor());
-            this.pipeline.registerInlineProcessor(new CustomLabelReferenceProcessor());
-        }
-
         update(update: ViewUpdate) {
             // Check if live preview state changed
             const prevLivePreview = update.startState.field(editorLivePreviewField);
@@ -169,7 +140,7 @@ const pandocExtendedMarkdownPlugin = (
         buildDecorations(view: EditorView): DecorationSet {
             // Check if we're in live preview mode
             const isLivePreview = view.state.field(editorLivePreviewField);
-            if (!isLivePreview || !this.pipeline) {
+            if (!isLivePreview) {
                 return new RangeSetBuilder<Decoration>().finish();
             }
             

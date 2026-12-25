@@ -1,8 +1,6 @@
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { ProcessingPipeline } from '../../../../src/live-preview/pipeline/ProcessingPipeline';
-import { FancyListProcessor } from '../../../../src/live-preview/pipeline/structural/FancyListProcessor';
-import { ListContinuationProcessor } from '../../../../src/live-preview/pipeline/structural/ListContinuationProcessor';
 import { DEFAULT_SETTINGS } from '../../../../src/core/settings';
 import { PandocExtendedMarkdownSettings } from '../../../../src/shared/types/settingsTypes';
 import { pluginStateManager } from '../../../../src/core/state/pluginStateManager';
@@ -19,10 +17,6 @@ describe('List Continuation Processing', () => {
         
         // Create the processing pipeline
         pipeline = new ProcessingPipeline(pluginStateManager, undefined, undefined);
-        
-        // Register processors
-        pipeline.registerStructuralProcessor(new FancyListProcessor());
-        pipeline.registerStructuralProcessor(new ListContinuationProcessor());
     });
 
     afterEach(() => {

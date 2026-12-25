@@ -12,8 +12,6 @@ import { findScriptMatches } from '../../../shared/textStyles/scriptMatches';
  * Processes superscript syntax (^text^) in content
  */
 export class SuperscriptProcessor implements InlineProcessor {
-    name = 'superscript';
-    priority = 20;
     supportedRegions = new Set(['list-content', 'definition-content', 'paragraph', 'normal']);
     
     findMatches(text: string, region: ContentRegion, context: ProcessingContext): InlineMatch[] {

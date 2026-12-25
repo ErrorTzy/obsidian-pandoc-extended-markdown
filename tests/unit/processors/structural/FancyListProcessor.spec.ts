@@ -2,7 +2,6 @@ import { EditorView } from '@codemirror/view';
 import { EditorState, EditorSelection } from '@codemirror/state';
 import { FancyListProcessor } from '../../../../src/live-preview/pipeline/structural/FancyListProcessor';
 import { ProcessingContext } from '../../../../src/live-preview/pipeline/types';
-import { PandocExtendedMarkdownSettings } from '../../../../src/core/settings';
 import { PlaceholderContext } from '../../../../src/shared/utils/placeholderProcessor';
 import { createRenderedView } from '../../../helpers/codemirror';
 
@@ -277,18 +276,6 @@ describe('FancyListProcessor', () => {
             expect(result.contentRegion).toBeDefined();
             expect(result.contentRegion!.parentStructure).toBe('fancy-list');
             expect(result.contentRegion!.from).toBe(line.from + '    1. '.length);
-        });
-    });
-    
-    describe('priority', () => {
-        it('should have correct priority', () => {
-            expect(processor.priority).toBe(20);
-        });
-    });
-    
-    describe('name', () => {
-        it('should have correct name', () => {
-            expect(processor.name).toBe('fancy-list');
         });
     });
 });

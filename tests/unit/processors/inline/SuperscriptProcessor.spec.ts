@@ -2,7 +2,6 @@ import { EditorView } from '@codemirror/view';
 import { EditorState } from '@codemirror/state';
 import { SuperscriptProcessor } from '../../../../src/live-preview/pipeline/inline/SuperscriptProcessor';
 import { ProcessingContext, ContentRegion } from '../../../../src/live-preview/pipeline/types';
-import { PandocExtendedMarkdownSettings } from '../../../../src/core/settings';
 import { PlaceholderContext } from '../../../../src/shared/utils/placeholderProcessor';
 import { createRenderedView } from '../../../helpers/codemirror';
 
@@ -216,18 +215,6 @@ describe('SuperscriptProcessor', () => {
         
         it('should support normal regions', () => {
             expect(processor.supportedRegions.has('normal')).toBe(true);
-        });
-    });
-    
-    describe('priority', () => {
-        it('should have correct priority', () => {
-            expect(processor.priority).toBe(20);
-        });
-    });
-    
-    describe('name', () => {
-        it('should have correct name', () => {
-            expect(processor.name).toBe('superscript');
         });
     });
 });

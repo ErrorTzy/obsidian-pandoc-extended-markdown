@@ -2,7 +2,6 @@ import { EditorView } from '@codemirror/view';
 import { EditorState, EditorSelection } from '@codemirror/state';
 import { ExampleListProcessor } from '../../../../src/live-preview/pipeline/structural/ExampleListProcessor';
 import { ProcessingContext } from '../../../../src/live-preview/pipeline/types';
-import { PandocExtendedMarkdownSettings } from '../../../../src/core/settings';
 import { PlaceholderContext } from '../../../../src/shared/utils/placeholderProcessor';
 import { createRenderedView } from '../../../helpers/codemirror';
 
@@ -285,18 +284,6 @@ describe('ExampleListProcessor', () => {
             
             expect(result.contentRegion).toBeDefined();
             expect(result.contentRegion!.from).toBe(line.from + 16); // After "    (@indented) "
-        });
-    });
-    
-    describe('priority', () => {
-        it('should have correct priority', () => {
-            expect(processor.priority).toBe(30);
-        });
-    });
-    
-    describe('name', () => {
-        it('should have correct name', () => {
-            expect(processor.name).toBe('example-list');
         });
     });
 });

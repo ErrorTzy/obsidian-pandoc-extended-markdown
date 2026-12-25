@@ -2,7 +2,6 @@ import { EditorView } from '@codemirror/view';
 import { EditorState, EditorSelection } from '@codemirror/state';
 import { HashListProcessor } from '../../../../src/live-preview/pipeline/structural/HashListProcessor';
 import { ProcessingContext } from '../../../../src/live-preview/pipeline/types';
-import { PandocExtendedMarkdownSettings } from '../../../../src/core/settings';
 import { PlaceholderContext } from '../../../../src/shared/utils/placeholderProcessor';
 import { createRenderedView } from '../../../helpers/codemirror';
 
@@ -191,18 +190,6 @@ describe('HashListProcessor', () => {
             );
             // When cursor is in marker, we should not have replacement widget
             expect(hasReplaceDecoration).toBe(false);
-        });
-    });
-    
-    describe('priority', () => {
-        it('should have correct priority', () => {
-            expect(processor.priority).toBe(10);
-        });
-    });
-    
-    describe('name', () => {
-        it('should have correct name', () => {
-            expect(processor.name).toBe('hash-list');
         });
     });
 });

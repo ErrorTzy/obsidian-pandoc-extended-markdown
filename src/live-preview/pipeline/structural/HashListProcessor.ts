@@ -10,8 +10,6 @@ import { BaseStructuralProcessor } from './BaseStructuralProcessor';
  * Processes hash lists (#.), whose items get the numbers of Pandoc - only handles structural elements
  */
 export class HashListProcessor extends BaseStructuralProcessor {
-    name = 'hash-list';
-    priority = 10;
 
     canProcess(line: Line, context: ProcessingContext): boolean {
         if (!isSyntaxFeatureEnabled(context.settings, 'enableHashAutoNumber')) {

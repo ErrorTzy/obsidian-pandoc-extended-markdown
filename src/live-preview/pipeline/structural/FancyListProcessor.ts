@@ -18,8 +18,6 @@ import { BaseStructuralProcessor } from './BaseStructuralProcessor';
  * Processes fancy lists (A., i., etc.) - only handles structural elements
  */
 export class FancyListProcessor extends BaseStructuralProcessor {
-    name = 'fancy-list';
-    priority = 20;
 
     canProcess(line: Line, context: ProcessingContext): boolean {
         if (!isSyntaxFeatureEnabled(context.settings, 'enableFancyLists')) {

@@ -10,8 +10,6 @@ import { ListContinuationIndentWidget } from '../../widgets';
  * Processes list continuation lines (lines within a list item that don't have their own marker)
  */
 export class ListContinuationProcessor implements StructuralProcessor {
-    name = 'list-continuation';
-    priority = 100; // Run after all list processors
     
     canProcess(line: Line, context: ProcessingContext): boolean {
         // Only process if we're in a list context

@@ -10,8 +10,6 @@ import { buildReferenceContext } from '../../../shared/utils/contextUtils';
  * Processes references to examples, such as `(@label)` and `@label`, in content
  */
 export class ExampleReferenceProcessor implements InlineProcessor {
-    name = 'example-reference';
-    priority = 10;
     supportedRegions = new Set(['list-content', 'definition-content', 'paragraph', 'normal']);
     
     findMatches(text: string, region: ContentRegion, context: ProcessingContext): InlineMatch[] {

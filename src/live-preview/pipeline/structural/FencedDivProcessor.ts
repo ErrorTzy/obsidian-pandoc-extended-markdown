@@ -14,8 +14,6 @@ const MAX_DEPTH_CLASS = 6;
 
 /** Frames the lines of fenced divs, whose content other processors render. */
 export class FencedDivProcessor extends BaseStructuralProcessor {
-    name = 'fenced-div';
-    priority = 1;
     readonly decoratesTableLines = true;
 
     canProcess(line: Line, context: ProcessingContext): boolean {

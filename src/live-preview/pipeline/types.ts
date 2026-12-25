@@ -106,8 +106,6 @@ export interface StructuralResult {
  * Interface for processors that handle block-level structures
  */
 export interface StructuralProcessor {
-    name: string;
-    priority: number; // Lower numbers process first
     /** Whether the processor also styles the source lines of rendered tables. */
     decoratesTableLines?: boolean;
     
@@ -139,8 +137,6 @@ export interface InlineMatch {
  * Interface for processors that handle inline content
  */
 export interface InlineProcessor {
-    name: string;
-    priority: number; // Lower numbers process first
     supportedRegions: Set<string>; // Which content types to process
     
     findMatches(text: string, region: ContentRegion, context: ProcessingContext): InlineMatch[];

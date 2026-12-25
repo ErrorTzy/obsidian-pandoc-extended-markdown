@@ -16,8 +16,6 @@ export type TaskDecorationInfo = {
  * and context management.
  */
 export abstract class BaseStructuralProcessor implements StructuralProcessor {
-    abstract name: string;
-    abstract priority: number;
 
     /**
      * Checks if this processor can handle the given line

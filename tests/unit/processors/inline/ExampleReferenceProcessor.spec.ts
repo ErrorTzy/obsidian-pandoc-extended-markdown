@@ -158,16 +158,4 @@ describe('ExampleReferenceProcessor', () => {
             expect(processor.supportedRegions.has('normal')).toBe(true);
         });
     });
-    
-    describe('priority', () => {
-        it('should have correct priority', () => {
-            expect(processor.priority).toBe(10);
-        });
-    });
-    
-    describe('name', () => {
-        it('should have correct name', () => {
-            expect(processor.name).toBe('example-reference');
-        });
-    });
 });

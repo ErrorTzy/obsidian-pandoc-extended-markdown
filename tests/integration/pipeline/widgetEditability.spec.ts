@@ -1,10 +1,5 @@
 import { EditorView } from '@codemirror/view';
 import { ProcessingPipeline } from '../../../src/live-preview/pipeline/ProcessingPipeline';
-import { FancyListProcessor } from '../../../src/live-preview/pipeline/structural/FancyListProcessor';
-import { HashListProcessor } from '../../../src/live-preview/pipeline/structural/HashListProcessor';
-import { CustomLabelProcessor } from '../../../src/live-preview/pipeline/structural/CustomLabelProcessor';
-import { DefinitionProcessor } from '../../../src/live-preview/pipeline/structural/DefinitionProcessor';
-import { ExampleListProcessor } from '../../../src/live-preview/pipeline/structural/ExampleListProcessor';
 import { PluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { normalizeSettings } from '../../../src/shared/types/settingsTypes';
 import { createRenderedView, FoundDecoration, listDecorations } from '../../helpers/codemirror';
@@ -15,13 +10,6 @@ describe('Widget Editability', () => {
     
     beforeEach(() => {
         pipeline = new ProcessingPipeline(new PluginStateManager());
-        
-        // Register structural processors
-        pipeline.registerStructuralProcessor(new HashListProcessor());
-        pipeline.registerStructuralProcessor(new FancyListProcessor());
-        pipeline.registerStructuralProcessor(new ExampleListProcessor());
-        pipeline.registerStructuralProcessor(new CustomLabelProcessor());
-        pipeline.registerStructuralProcessor(new DefinitionProcessor());
     });
     
     afterEach(() => {

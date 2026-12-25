@@ -192,7 +192,6 @@ describe('SmartDashProcessor pipeline integration', () => {
             parent: container
         });
         pipeline = new ProcessingPipeline(new PluginStateManager());
-        pipeline.registerInlineProcessor(new SmartDashProcessor());
         settings = { ...DEFAULT_SETTINGS };
     });
 

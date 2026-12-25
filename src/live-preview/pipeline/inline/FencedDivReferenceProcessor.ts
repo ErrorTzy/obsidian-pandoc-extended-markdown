@@ -12,8 +12,6 @@ import { ContentRegion, InlineMatch, InlineProcessor, ProcessingContext } from '
 const CITATION = 'fenced-div-citation';
 
 export class FencedDivReferenceProcessor implements InlineProcessor {
-    name = 'fenced-div-reference';
-    priority = 12;
     supportedRegions = new Set(['list-content', 'definition-content', 'paragraph', 'normal', 'fenced-div-content']);
 
     findMatches(text: string, region: ContentRegion, context: ProcessingContext): InlineMatch[] {

@@ -12,8 +12,6 @@ import { PlaceholderContext } from '../../../shared/utils/placeholderProcessor';
  * Processes custom label references ({::label}) in content
  */
 export class CustomLabelReferenceProcessor implements InlineProcessor {
-    name = 'custom-label-reference';
-    priority = 40;
     supportedRegions = new Set(['list-content', 'definition-content', 'paragraph', 'normal']);
     
     findMatches(text: string, region: ContentRegion, context: ProcessingContext): InlineMatch[] {

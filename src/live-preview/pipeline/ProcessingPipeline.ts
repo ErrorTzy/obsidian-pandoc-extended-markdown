@@ -6,7 +6,6 @@ import { App, Component } from 'obsidian';
 // Types
 import { 
     ProcessingContext, 
-    StructuralProcessor, 
     InlineProcessor,
     ContentRegion,
     InlineMatch
@@ -27,6 +26,8 @@ import { isLineInCodeRegion, isRangeInCodeRegion } from './utils/codeDetection';
 // Internal modules
 import { PluginStateManager } from '../../core/state/pluginStateManager';
 import { ProcessingContextFactory } from './context/ProcessingContextFactory';
+import { createInlineProcessors } from './inline';
+import { createStructuralProcessors } from './structural';
 
 const MAX_INLINE_MATCHES_PER_LINE = 1000;
 
@@ -48,28 +49,12 @@ function hasBlankLine(doc: Text, startLine: number, endLine: number): boolean {
  * Orchestrates the two-phase processing pipeline for decorations
  */
 export class ProcessingPipeline {
-    private structuralProcessors: StructuralProcessor[] = [];
-    private inlineProcessors: InlineProcessor[] = [];
-    private contextFactory: ProcessingContextFactory;
+    private readonly structuralProcessors = createStructuralProcessors();
+    private readonly inlineProcessors = createInlineProcessors();
+    private readonly contextFactory: ProcessingContextFactory;
     
     constructor(stateManager: PluginStateManager, app?: App, component?: Component) {
         this.contextFactory = new ProcessingContextFactory(stateManager, app, component);
-    }
-    
-    /**
-     * Register a structural processor
-     */
-    registerStructuralProcessor(processor: StructuralProcessor): void {
-        this.structuralProcessors.push(processor);
-        this.structuralProcessors.sort((a, b) => a.priority - b.priority);
-    }
-    
-    /**
-     * Register an inline processor
-     */
-    registerInlineProcessor(processor: InlineProcessor): void {
-        this.inlineProcessors.push(processor);
-        this.inlineProcessors.sort((a, b) => a.priority - b.priority);
     }
     
     /**
@@ -399,23 +384,5 @@ export class ProcessingPipeline {
             ? from >= renderRange.from && from <= renderRange.to
             : to > renderRange.from && from < renderRange.to
         );
-    }
-    
-    /**
-     * Clear all registered processors
-     */
-    clear(): void {
-        this.structuralProcessors = [];
-        this.inlineProcessors = [];
-    }
-    
-    /**
-     * Get registered processor counts for debugging
-     */
-    getProcessorCounts(): { structural: number; inline: number } {
-        return {
-            structural: this.structuralProcessors.length,
-            inline: this.inlineProcessors.length
-        };
     }
 }

@@ -11,8 +11,6 @@ import { BaseStructuralProcessor } from './BaseStructuralProcessor';
 
 /** Renders the terms and markers of definition lists, and styles the other lines in definitions. */
 export class DefinitionProcessor extends BaseStructuralProcessor {
-    name = 'definition-list';
-    priority = 2;
 
     canProcess({ number }: Line, { definitions }: ProcessingContext): boolean {
         return definitions.terms.has(number) || definitions.markers.has(number) || definitions.content.has(number);

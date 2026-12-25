@@ -4,8 +4,6 @@ import { EditorView, WidgetType } from '@codemirror/view';
 import { DEFAULT_SETTINGS } from '../../../src/core/settings';
 import { PluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { ProcessingPipeline } from '../../../src/live-preview/pipeline/ProcessingPipeline';
-import { SmartDashProcessor, SuperscriptProcessor } from '../../../src/live-preview/pipeline/inline';
-import { ExampleListProcessor, HashListProcessor } from '../../../src/live-preview/pipeline/structural';
 import { SmartDashWidget, TaskCheckboxWidget } from '../../../src/live-preview/widgets';
 import { ListBlockValidator } from '../../../src/shared/utils/listBlockValidator';
 import { listWidgets, setVisibleRanges } from '../../helpers/codemirror';
@@ -15,10 +13,6 @@ describe('long documents in live preview', () => {
 
     beforeEach(() => {
         pipeline = new ProcessingPipeline(new PluginStateManager());
-        pipeline.registerStructuralProcessor(new HashListProcessor());
-        pipeline.registerStructuralProcessor(new ExampleListProcessor());
-        pipeline.registerInlineProcessor(new SmartDashProcessor());
-        pipeline.registerInlineProcessor(new SuperscriptProcessor());
     });
 
     afterEach(() => jest.restoreAllMocks());

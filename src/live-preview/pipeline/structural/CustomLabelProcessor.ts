@@ -35,8 +35,6 @@ import {
 } from './customLabel/decorations';
 
 export class CustomLabelProcessor implements StructuralProcessor {
-    name = 'custom-label-list';
-    priority = 15; // Process after basic lists
 
     canProcess(line: Line, context: ProcessingContext): boolean {
         if (!isCustomLabelListsEnabled(context.settings)) {

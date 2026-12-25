@@ -11,8 +11,6 @@ import { BaseStructuralProcessor } from './BaseStructuralProcessor';
  * Processes example lists (@label) - only handles structural elements
  */
 export class ExampleListProcessor extends BaseStructuralProcessor {
-    name = 'example-list';
-    priority = 30;
     
     canProcess(line: Line, context: ProcessingContext): boolean {
         if (!isSyntaxFeatureEnabled(context.settings, 'enableExampleLists')) {

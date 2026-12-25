@@ -2,7 +2,6 @@ import { EditorView } from '@codemirror/view';
 import { EditorState, EditorSelection } from '@codemirror/state';
 import { CustomLabelReferenceProcessor } from '../../../../src/live-preview/pipeline/inline/CustomLabelReferenceProcessor';
 import { ProcessingContext, ContentRegion } from '../../../../src/live-preview/pipeline/types';
-import { PandocExtendedMarkdownSettings } from '../../../../src/core/settings';
 import { PlaceholderContext } from '../../../../src/shared/utils/placeholderProcessor';
 
 describe('CustomLabelReferenceProcessor', () => {
@@ -348,18 +347,6 @@ describe('CustomLabelReferenceProcessor', () => {
         
         it('should support normal regions', () => {
             expect(processor.supportedRegions.has('normal')).toBe(true);
-        });
-    });
-    
-    describe('priority', () => {
-        it('should have correct priority', () => {
-            expect(processor.priority).toBe(40);
-        });
-    });
-    
-    describe('name', () => {
-        it('should have correct name', () => {
-            expect(processor.name).toBe('custom-label-reference');
         });
     });
     

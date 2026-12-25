@@ -9,8 +9,6 @@ import { SmartDashWidget } from '../../widgets';
  * Processes Pandoc smart dash syntax in Live Preview.
  */
 export class SmartDashProcessor implements InlineProcessor {
-    name = 'smart-dash';
-    priority = 35;
     supportedRegions = new Set(['list-content', 'definition-content', 'paragraph', 'normal', 'fenced-div-content']);
 
     findMatches(text: string, region: ContentRegion, context: ProcessingContext): InlineMatch[] {

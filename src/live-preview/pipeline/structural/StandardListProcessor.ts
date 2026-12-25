@@ -21,8 +21,6 @@ import { UnorderedListMarkerWidget } from '../../widgets';
  * Obsidian's native list rendering and content processing.
  */
 export class StandardListProcessor implements StructuralProcessor {
-    name = 'standard-list';
-    priority = 25; // Process after fancy lists but before definition lists
     
     canProcess(line: Line, context: ProcessingContext): boolean {
         return isSyntaxFeatureEnabled(context.settings, 'enableUnorderedListMarkerStyles') &&

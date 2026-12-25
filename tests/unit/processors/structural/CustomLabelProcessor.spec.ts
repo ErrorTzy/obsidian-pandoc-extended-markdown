@@ -230,16 +230,4 @@ describe('CustomLabelProcessor', () => {
             expect(result.skipFurtherProcessing).toBe(true);
         });
     });
-    
-    describe('priority', () => {
-        it('should have correct priority', () => {
-            expect(processor.priority).toBe(15);
-        });
-    });
-    
-    describe('name', () => {
-        it('should have correct name', () => {
-            expect(processor.name).toBe('custom-label-list');
-        });
-    });
 });
