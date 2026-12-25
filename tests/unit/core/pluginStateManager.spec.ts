@@ -37,28 +37,21 @@ describe('PluginStateManager', () => {
         const fixture = setUp();
         const { manager, scan } = fixture;
         scan();
-        const element = document.createElement('p');
-        manager.markElementProcessed(element, 'key', true);
-        expect(manager.incrementHashCounter(PATH)).toBe(1);
-        expect(manager.incrementHashCounter(PATH)).toBe(2);
-        expect(manager.isElementProcessed(element, 'key', PATH)).toBe(true);
+        expect(manager.incrementExampleCounter(PATH)).toBe(1);
+        expect(manager.incrementExampleCounter(PATH)).toBe(2);
 
         change(fixture);
         scan();
-        expect(manager.isElementProcessed(element, 'key', PATH)).toBe(false);
-        expect(manager.incrementHashCounter(PATH)).toBe(1);
+        expect(manager.incrementExampleCounter(PATH)).toBe(1);
     });
 
     it('forgets everything about notes when the plugin is unloaded', () => {
         const { manager, scan } = setUp();
         scan();
-        const element = document.createElement('p');
-        manager.markElementProcessed(element, 'key', true);
-        manager.incrementHashCounter(PATH);
+        manager.incrementExampleCounter(PATH);
         manager.resetDocumentCounters(PATH);
         manager.clearAllStates();
-        expect(manager.isElementProcessed(element, 'key', PATH)).toBe(true);
-        expect(manager.incrementHashCounter(PATH)).toBe(1);
+        expect(manager.incrementExampleCounter(PATH)).toBe(1);
         expect(scan()).toBe(true);
     });
 });

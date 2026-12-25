@@ -178,7 +178,6 @@ export const SETTINGS_UI = {
 // UI timing and sizing constants
 export const UI_CONSTANTS = {
     NOTICE_DURATION_MS: 10000,
-    STATE_TRANSITION_DELAY_MS: 100,
     MODE_REFRESH_DELAY_MS: 20,
     UPDATE_DEBOUNCE_MS: 300,
     HIGHLIGHT_DELAY_MS: 50,

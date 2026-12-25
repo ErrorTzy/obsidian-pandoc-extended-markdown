@@ -149,7 +149,7 @@ class RenderedListReader {
                 definitions.addItem(container, start, content);
             },
             onBlock: (container, start, end, kind) => {
-                lists.addBlock(container, start, end, kind);
+                lists.addBlock(container, end, kind);
                 definitions.addBlock(container, start, end, kind);
             }
         }, { inList: isInItem });

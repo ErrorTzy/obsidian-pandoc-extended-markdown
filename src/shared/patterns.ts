@@ -20,24 +20,8 @@ export const ORDERED_MARKER = String.raw`(?:\(${ORDERED_NUMERAL}\)|(?!${PAGE_NUM
 
 export class ListPatterns {
     static readonly HASH_LIST = /^(\s*)(\(#\)|#[.)])(\s+)/;
-    static readonly FANCY_LIST = new RegExp(
-        String.raw`^(\s*)(${ORDERED_MARKER})(\s+)`);
     static readonly EXAMPLE_LIST = new RegExp(
         String.raw`^(\s*)(\(@((?:${EXAMPLE_LABEL})?)\))(\s+)`, 'u');
-    static readonly DEFINITION_MARKER = /^(\s*)([~:])(\s+)/;
-    static readonly DEFINITION_TERM_PATTERN = /^([^\n:~]+)$/;
-    static readonly NUMBERED_LIST = /^(\s*)([0-9]+[.)])/;
-
-    // Character type patterns for fancy list parsing
-    static readonly ROMAN_UPPER = /^[IVXLCDM]+$/;
-    static readonly ROMAN_LOWER = /^[ivxlcdm]+$/;
-    static readonly ALPHA_UPPER = /^[A-Z]+$/;
-    static readonly ALPHA_LOWER = /^[a-z]+$/;
-    static readonly DECIMAL = /^[0-9]+$/;
-
-    static readonly CODE_BLOCK_FENCE = /^(```|~~~).*$/gm;
-    static readonly DEFINITION_MARKER_ONLY = /^[~:]$/;
-
     // Escaped space pattern
     static readonly ESCAPED_SPACE = /\\[ ]/g;
 
@@ -82,29 +66,10 @@ export class ListPatterns {
     }
 
     /**
-     * Test if a line matches a fancy list pattern.
-     */
-    static isFancyList(line: string): RegExpMatchArray | null {
-        const match = line.match(this.FANCY_LIST);
-        // Exclude regular numbered lists
-        if (match && !line.match(this.NUMBERED_LIST)) {
-            return match;
-        }
-        return null;
-    }
-
-    /**
      * Test if a line matches an example list pattern.
      */
     static isExampleList(line: string): RegExpMatchArray | null {
         return line.match(this.EXAMPLE_LIST);
-    }
-
-    /**
-     * Test if a line matches a definition marker pattern.
-     */
-    static isDefinitionMarker(line: string): RegExpMatchArray | null {
-        return line.match(this.DEFINITION_MARKER);
     }
 
     /**

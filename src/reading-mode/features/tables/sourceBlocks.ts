@@ -204,7 +204,7 @@ class BlockFinder implements PandocBlockVisitor {
         end: number,
         kind: PandocBlockKind
     ): void => {
-        this.lists.addBlock(container, start, end, kind);
+        this.lists.addBlock(container, end, kind);
         // Those in another definition are found when that is rendered.
         if (!container.inDefinition || kind === 'paragraph') {
             this.definitions.addBlock(container, start, end, kind);

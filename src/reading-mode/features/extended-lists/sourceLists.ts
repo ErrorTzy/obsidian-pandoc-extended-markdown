@@ -74,7 +74,7 @@ export class ListFinder {
     }
 
     /** Take a block into account, which can be one in an item. */
-    addBlock(container: PandocBlockContainer, start: number, end: number, kind: PandocBlockKind): void {
+    addBlock(container: PandocBlockContainer, end: number, kind: PandocBlockKind): void {
         const item = this.items.get(container);
         if (!item) {
             return;

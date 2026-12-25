@@ -232,20 +232,6 @@ export class PreviewSections {
         return null;
     }
 
-    /** Let Obsidian render sections again, which show something else than their source by now. */
-    renderAgain(sections: readonly HTMLElement[]): void {
-        if (sections.length === 0) {
-            return;
-        }
-        const outdated = new Set(sections);
-        this.missingSections = null;
-        this.renderer?.sections?.filter(({ el }) => outdated.has(el)).forEach(section => {
-            section.rendered = false;
-            section.el.replaceChildren();
-        });
-        this.renderer?.queueRender?.();
-    }
-
     /** Remember that a section got other content than Obsidian rendered. */
     markChanged(section: HTMLElement): void {
         this.changedSections.add(section);
