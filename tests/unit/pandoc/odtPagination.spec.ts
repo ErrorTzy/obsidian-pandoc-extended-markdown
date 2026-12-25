@@ -40,8 +40,30 @@ describe('paginateOdtPreview', () => {
 
         expect(partsOf(paginateOdtPreview(canvas, LAYOUT))).toEqual([
             { height: '90px', transform: 'translate(-10px, -50px)' },
-            { height: '100px', transform: 'translate(-10px, -140px)' },
-            { height: '20px', transform: 'translate(-10px, -240px)' }
+            { height: '100px', transform: 'translate(-10px, -140px)' }
+        ]);
+    });
+
+    it('has no page which only shows the bottom margin', () => {
+        // The long page is never shorter than a page, and ends with the margin.
+        expect(paginateOdtPreview(createCanvas(200, { only: 60 }), LAYOUT)).toHaveLength(1);
+        expect(paginateOdtPreview(createCanvas(300, { first: 60, last: 220 }), LAYOUT)).toHaveLength(2);
+        expect(paginateOdtPreview(createCanvas(200, {}), LAYOUT)).toHaveLength(1);
+    });
+
+    it('shows what has no text at the end, such as a rule', () => {
+        const canvas = createCanvas(260, { only: 60 });
+        const rule = canvas.firstElementChild!.appendChild(document.createElementNS(TEXT, 'text:p'));
+        rule.getBoundingClientRect = () => new DOMRect(0, 170, 270, 5);
+
+        expect(paginateOdtPreview(canvas, LAYOUT)).toHaveLength(2);
+    });
+
+    it('adds a page for lines which are further down in the copies', () => {
+        const pages = paginateOdtPreview(createCanvas(260, { line: 120 }, { line: 160 }), LAYOUT);
+
+        expect(partsOf(pages).map(({ transform }) => transform)).toEqual([
+            'translate(-10px, -50px)', 'translate(-10px, -150px)'
         ]);
     });
 
@@ -52,10 +74,10 @@ describe('paginateOdtPreview', () => {
     });
 
     it('does not count the text of styles and metadata', () => {
-        const canvas = createCanvas(260, {});
+        const canvas = createCanvas(260, { last: 200 });
         const styles = canvas.appendChild(document.createElementNS(OFFICE, 'office:styles'));
         styles.textContent = 'style';
-        mockLines({ style: 140 });
+        mockLines({ last: 200, style: 140 });
 
         expect(partsOf(paginateOdtPreview(canvas, LAYOUT))[0].height).toBe('100px');
     });

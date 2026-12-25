@@ -35,6 +35,7 @@ const ODT_ARTIFACT: PandocPreviewArtifact = {
 
 /** Instead of WebODF: shows a text which is as high as three pages for the file of `createPort`. */
 const FAKE_WEBODF = `
+    Range.prototype.getClientRects = () => [];
     window.runtime = { readFile: (path, encoding, callback) => callback(new Error('No file ' + path)) };
     window.odf = {
         OdfContainer: { DONE: 2, INVALID: 3 },
@@ -46,7 +47,12 @@ const FAKE_WEBODF = `
                     onStateChange({ state: 3 });
                     return;
                 }
-                element.textContent = 'Text';
+                const office = 'urn:oasis:names:tc:opendocument:xmlns:office:1.0';
+                const paragraph = document.createElement('p');
+                paragraph.textContent = 'Text';
+                paragraph.getBoundingClientRect = () => ({ top: 0, bottom: 2900, width: 1, height: 2900 });
+                element.append(document.createElementNS(office, 'office:text'));
+                element.firstChild.append(paragraph);
                 element.getBoundingClientRect = () => ({ top: 0, bottom: 1, width: 1, height: 1 });
                 Object.defineProperty(element, 'scrollHeight', { value: 3000 });
                 onStateChange({ state: 2 });

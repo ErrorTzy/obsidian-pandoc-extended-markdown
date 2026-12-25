@@ -8,6 +8,8 @@ import type { PreviewPageSize } from './pageSizes';
 import type { PageBox, PageSlice } from './shared/pageSlices';
 
 const MAX_REFINEMENTS = 12;
+/** They contain the document, and are at least as high as a page. */
+const BODY_ELEMENT_NAMES = new Set(['body', 'text']);
 /** Text in these elements of an ODT file is not part of what it shows. */
 const NON_BODY_ELEMENT_NAMES = new Set([
     'automatic-styles',
@@ -57,7 +59,8 @@ export function paginateOdtPreview(canvas: HTMLElement, layout: OdtPageLayout): 
     const container = canvas.ownerDocument.createElement('div');
     container.id = 'odf-pages';
     const flowStart = naturalFlowStart(content.top, boxes);
-    const flowEnd = Math.max(flowStart + content.height, renderedHeight);
+    // Below it, there is only the bottom margin, or the rest of the last page.
+    let flowEnd = contentBottom(canvas, canvas.getBoundingClientRect().top);
 
     canvas.replaceWith(container);
     // The copies can wrap differently than the long page. So look for cut lines, and cut again before them.
@@ -68,12 +71,21 @@ export function paginateOdtPreview(canvas: HTMLElement, layout: OdtPageLayout): 
             pageHeight: content.height,
             unbreakableBoxes: [...boxes, ...clippedLines]
         });
+        // Below the content there is nothing to hide.
+        slices[slices.length - 1].height = content.height;
         const pages = slices.map((slice, index) => createOdtPage(source, slice, index, content.left, renderedHeight));
         container.replaceChildren(...pages);
-        const newClippedLines = attempt < MAX_REFINEMENTS ? collectClippedLines(pages, slices) : [];
-        if (newClippedLines.length === 0) return pages;
+        if (attempt === MAX_REFINEMENTS) return pages;
+
+        const newClippedLines = collectClippedLines(pages, slices);
+        const viewport = pages[0].firstElementChild as HTMLElement;
+        const copiesEnd = newClippedLines.length > 0
+            ? Math.max(...newClippedLines.map(({ bottom }) => bottom))
+            : contentBottom(viewport, viewport.getBoundingClientRect().top - slices[0].start);
+        if (newClippedLines.length === 0 && copiesEnd <= flowEnd + 0.5) return pages;
 
         clippedLines.push(...newClippedLines);
+        flowEnd = Math.max(flowEnd, copiesEnd);
     }
 }
 
@@ -126,18 +138,30 @@ function isClipped(rect: DOMRect, viewportRect: DOMRect): boolean {
     return rect.top < viewportRect.top - 0.5 || rect.bottom > viewportRect.bottom + 0.5;
 }
 
-/** The ODT file is part of the DOM, with the text of its styles and metadata. */
-function isBodyText(node: Node): boolean {
-    if (!node.textContent?.trim()) return false;
+/** Where the last text or element of the document ends, measured from `top`. */
+function contentBottom(root: HTMLElement, top: number): number {
+    const elementRects = Array.from(root.querySelectorAll('*'))
+        .filter(element => !BODY_ELEMENT_NAMES.has(localNameWithoutPrefix(element)) && isInBody(element))
+        .map(element => element.getBoundingClientRect());
 
-    let isInBody = false;
+    return [...textLineRects(root, isBodyText), ...elementRects]
+        .reduce((bottom, rect) => rect.height > 0 ? Math.max(bottom, rect.bottom - top) : bottom, 0);
+}
+
+function isBodyText(node: Node): boolean {
+    return Boolean(node.textContent?.trim()) && isInBody(node);
+}
+
+/** The ODT file is part of the DOM, with the text of its styles and metadata. */
+function isInBody(node: Node): boolean {
+    let hasBody = false;
     for (let element = node.parentElement; element; element = element.parentElement) {
         const name = localNameWithoutPrefix(element);
         if (NON_BODY_ELEMENT_NAMES.has(name)) return false;
-        if ((name === 'body' || name === 'text') && isOdtElement(element)) isInBody = true;
+        if (BODY_ELEMENT_NAMES.has(name) && isOdtElement(element)) hasBody = true;
     }
 
-    return isInBody;
+    return hasBody;
 }
 
 function isOdtElement(element: Element): boolean {
