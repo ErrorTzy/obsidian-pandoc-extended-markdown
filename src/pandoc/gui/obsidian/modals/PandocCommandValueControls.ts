@@ -1,5 +1,5 @@
 import { createButton, createInput, createSelect } from './controls';
-import { PandocFormatEditorModal } from './PandocFormatEditor';
+import { PandocFormatEditorModal } from './PandocFormatEditorModal';
 import { addBrowseButton, browseKindForValue } from './PandocPathBrowse';
 import { createTemplateValueInput } from './PandocTemplateValueInput';
 import {

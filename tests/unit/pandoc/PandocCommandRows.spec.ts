@@ -6,7 +6,7 @@ import { App } from 'obsidian';
 
 import { buildTemplateVariableContext } from '../../../src/pandoc/core/templates/templateVariables';
 import { renderPandocRows } from '../../../src/pandoc/gui/obsidian/modals/PandocCommandRows';
-import { PandocFormatEditorModal } from '../../../src/pandoc/gui/obsidian/modals/PandocFormatEditor';
+import { PandocFormatEditorModal } from '../../../src/pandoc/gui/obsidian/modals/PandocFormatEditorModal';
 import { PandocOptionSearchModal } from '../../../src/pandoc/gui/obsidian/modals/PandocOptionSearchModal';
 import type { ExportVariables } from '../../../src/pandoc/core/export/types';
 import type { ProfileDraft } from '../../../src/pandoc/core/types';

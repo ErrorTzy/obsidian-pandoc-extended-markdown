@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import { normalizePandocExportSettings } from '../../../src/pandoc/core/settings/settings';
-import { PandocExportModal } from '../../../src/pandoc/gui/obsidian/modals/ExportModal';
+import { PandocExportModal } from '../../../src/pandoc/gui/obsidian/modals/PandocExportModal';
 import type { PandocRunRequest, PandocRunResult } from '../../../src/pandoc/core/export/types';
 import { createApp, createDependencies, createRunResult, createSystem } from './guiFixture';
 

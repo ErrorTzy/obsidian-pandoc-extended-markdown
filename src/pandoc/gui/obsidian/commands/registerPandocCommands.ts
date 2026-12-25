@@ -9,7 +9,7 @@ import {
 
 import { COMMANDS, MESSAGES } from '../../../../core/constants';
 import { selectExportProfile } from '../../../core';
-import { PandocExportModal } from '../modals/ExportModal';
+import { PandocExportModal } from '../modals/PandocExportModal';
 import { PandocExportManager } from '../PandocExportManager';
 import type { ObsidianPandocGuiDependencies } from '../dependencies';
 import type { PandocExportPlugin } from '../exportPlugin';
