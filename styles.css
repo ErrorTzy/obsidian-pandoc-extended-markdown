@@ -2649,11 +2649,6 @@ button.pem-panel-identity-token {
     font-size: 0.9em;
 }
 
-.pem-hover-popover-label {
-    font-family: var(--font-monospace);
-    white-space: nowrap;
-}
-
 .pem-hover-popover-content {
     max-width: 400px;
     max-height: 300px;

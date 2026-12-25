@@ -89,9 +89,7 @@ export class FencedDivReferenceWidget extends BaseWidget {
                 element,
                 this.content,
                 this.app,
-                this.component,
-                undefined,
-                CSS_CLASSES.HOVER_POPOVER_CONTENT
+                this.component
             );
         } else {
             this.addSimpleTooltip(element, this.content);

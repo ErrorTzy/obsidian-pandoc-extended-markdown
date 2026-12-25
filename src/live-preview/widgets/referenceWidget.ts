@@ -40,8 +40,7 @@ export class ExampleReferenceWidget extends BaseWidget {
                     this.tooltipText,
                     this.app,
                     this.component,
-                    this.context,
-                    CSS_CLASSES.HOVER_POPOVER_CONTENT
+                    this.context
                 );
             } else {
                 // Fallback to plain tooltip

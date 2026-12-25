@@ -168,8 +168,7 @@ export class CustomLabelReferenceWidget extends BaseWidget {
                     this.content,
                     this.app,
                     this.component,
-                    this.context,
-                    CSS_CLASSES.HOVER_POPOVER_CONTENT
+                    this.context
                 );
             } else {
                 // Fallback to plain title attribute

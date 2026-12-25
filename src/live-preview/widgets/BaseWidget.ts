@@ -130,18 +130,9 @@ export abstract class BaseWidget extends WidgetType {
         content: string,
         app: App,
         component: Component,
-        context?: ReferenceContext,
-        cssClass?: string
+        context?: ReferenceContext
     ): void {
-        setupRenderedHoverPreview(
-            element,
-            content,
-            app,
-            component,
-            context,
-            cssClass || 'hover-popover-content',
-            this.controller.signal
-        );
+        setupRenderedHoverPreview(element, content, app, component, context, this.controller.signal);
     }
 
     /**

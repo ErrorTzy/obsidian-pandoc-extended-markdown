@@ -133,9 +133,7 @@ export const CSS_CLASSES = {
 
     // Hover popover styles
     HOVER_POPOVER: 'pem-hover-popover',
-    HOVER_POPOVER_LABEL: 'pem-hover-popover-label',
     HOVER_POPOVER_CONTENT: 'pem-hover-popover-content',
-    HOVER_POPOVER_POSITIONED: 'pem-hover-popover-positioned',
 
     // List Panel View Classes
     LIST_PANEL_VIEW_CONTAINER: 'pem-list-panel-view-container',
