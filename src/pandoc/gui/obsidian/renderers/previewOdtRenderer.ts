@@ -2,19 +2,13 @@ import { PreviewPager } from './previewControls';
 import {
     DEFAULT_ODT_PAGE_SIZE,
     extractOdtPageSizes,
-    pageSizeAt,
-    type PreviewPageSize
+    pageSizeAt
 } from './previewPageMetadata';
-import type {
-    ObsidianPandocPreviewRenderRequest
-} from './types';
-import {
-    renderOdtInWebOdfFrame
-} from './previewOdtFrameSource';
+import { renderOdtInWebOdfFrame } from './previewOdtFrameSource';
+import { applyPageSizeStyle } from './shared/pageStyle';
+import type { PreviewRenderRequest } from './types';
 
-export async function renderOdtAddonPreview(
-    request: ObsidianPandocPreviewRenderRequest
-): Promise<void> {
+export async function renderOdtPreview(request: PreviewRenderRequest): Promise<void> {
     const installPath = request.artifact.addonInstallPath;
     if (!installPath) {
         throw new Error('ODT preview add-on path is missing.');
@@ -50,12 +44,6 @@ export async function renderOdtAddonPreview(
     frame.dataset.pemOdtToken = message.token;
     pager.setPageCount(message.pageCount);
     showPage(pager.currentPageIndex);
-}
-
-function applyPageSizeStyle(element: HTMLElement, pageSize: PreviewPageSize): void {
-    element.style.setProperty('--pem-pandoc-page-width', `${pageSize.widthPx}px`);
-    element.style.setProperty('--pem-pandoc-page-height', `${pageSize.heightPx}px`);
-    element.style.aspectRatio = `${pageSize.widthPx} / ${pageSize.heightPx}`;
 }
 
 function webOdfScriptCandidates(installPath: string, version?: string): string[] {

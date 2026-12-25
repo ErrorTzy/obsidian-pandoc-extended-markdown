@@ -73,7 +73,6 @@ export {
     PandocCoreExportController
 } from './export/exportController';
 export type {
-    PandocControllerPreviewRequest,
     PandocCoreExportControllerConfig,
     PandocExportControllerCallbacks,
     PandocExportControllerRuntime
@@ -114,47 +113,11 @@ export {
 export type {
     PandocCommandPreviewPlatform
 } from './preview';
-export {
-    createPreviewArtifact,
-    selectPreviewRendererPlan
-} from './preview/previewArtifact';
-export type {
-    PandocPreviewRendererKind,
-    PandocPreviewRendererPlan
-} from './preview/previewArtifact';
-export {
-    createDefaultPandocPreviewFormatRegistry
-} from './preview/defaultRegistry';
-export {
-    PandocPreviewFormatRegistry
-} from './preview/registry';
-export type {
-    PandocPreviewFormatModule,
-    PandocPreviewMatchRequest,
-    PandocPreviewPipeline,
-    PandocPreviewRendererId,
-    PandocPreviewStage,
-    PandocPreviewStageRequest
-} from './preview/types';
-export {
-    normalizePreviewExtension,
-    PandocPreviewSession
-} from './preview/previewSession';
-export type {
-    PandocPreviewRun,
-    PandocPreviewSessionPort
-} from './preview/previewSession';
-export {
-    isPandocPreviewRenderTask,
-    PandocPreviewWorkflowService
-} from './preview/previewWorkflow';
-export type {
-    PandocPreviewExportPort,
-    PandocPreviewRenderReaderPort,
-    PandocPreviewRenderTask,
-    PandocPreviewWorkflowConfig,
-    StartPandocPreviewRequest
-} from './preview/previewWorkflow';
+export { selectPreviewFormat } from './preview/previewFormats';
+export { normalizePreviewExtension, PandocPreviewSession } from './preview/previewSession';
+export { PandocPreviewWorkflowService } from './preview/previewWorkflow';
+export type { PandocPreviewRequest, PandocPreviewResult } from './preview/previewWorkflow';
+export type { PandocPreviewArtifact, PandocPreviewRendererId } from './preview/types';
 export {
     compileProfileDraft,
     compileProfileDrafts,
@@ -211,10 +174,6 @@ export type {
     PandocOptionRowPatch,
     PandocOutputTarget,
     PandocPlatformInfo,
-    PandocPreviewArtifact,
-    PandocPreviewArtifactKind,
-    PandocPreviewPageSize,
-    PandocPreviewPlan,
     PandocPreviewRendererPort,
     PandocProcessRequest,
     PandocProfileDraft,

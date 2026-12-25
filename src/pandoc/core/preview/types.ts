@@ -1,71 +1,46 @@
-import type {
-    OdtPreviewAddonSettings,
-    PandocExportResult
-} from '../export/types';
-import type {
-    PandocPreviewArtifact
-} from '../ports';
-import type {
-    PandocPreviewExportPort
-} from './previewWorkflow';
-import type {
-    PandocPreviewRun,
-    PandocPreviewSession
-} from './previewSession';
+import type { OdtPreviewAddonSettings, PandocExportResult, PandocPreviewConversion } from '../export/types';
+import type { PandocPreviewRun, PandocPreviewSession } from './previewSession';
 
-export type PandocPreviewRendererId = string;
+/** Each id has a renderer in `gui/obsidian/renderers`. */
+export type PandocPreviewRendererId =
+    'html' |
+    'text' |
+    'pdf' |
+    'docx' |
+    'epub' |
+    'pptx' |
+    'odt-webodf' |
+    'unsupported';
 
-export interface PandocPreviewMatchRequest {
-    to: string;
-    extension: string;
-    normalizedFormat: string;
-    normalizedExtension: string;
-    odtAddon?: OdtPreviewAddonSettings;
+/** A file to show, and who shows it. */
+export interface PandocPreviewArtifact {
+    rendererId: PandocPreviewRendererId;
+    filePath: string;
+    /** Shown above the preview. */
+    notice?: string;
+    addonInstallPath?: string;
+    addonVersion?: string;
 }
 
-export interface PandocPreviewPipeline {
-    formatId: string;
+export interface PandocPreviewFormat {
+    /** Output formats of Pandoc. */
+    formats: string[];
+    /** Files of other output formats, like those of a custom writer, are recognized by these. */
+    extensions: string[];
+    /** Ways to show the file. If one has no artifact or cannot be rendered, the next one is used. */
     stages: PandocPreviewStage[];
 }
 
 export interface PandocPreviewStage {
-    id: string;
     continueOnRenderError?: boolean;
     createArtifact(request: PandocPreviewStageRequest): Promise<PandocPreviewArtifact | undefined>;
 }
 
 export interface PandocPreviewStageRequest {
     run: PandocPreviewRun;
+    /** The file which Pandoc wrote for the preview. */
     outputPath: string;
-    result: PandocExportResult;
-    exportManager: PandocPreviewExportPort;
+    odtAddon: OdtPreviewAddonSettings;
     session: PandocPreviewSession;
-}
-
-export interface PandocPreviewFormatModule {
-    id: string;
-    match(request: PandocPreviewMatchRequest): boolean;
-    createPipeline(request: PandocPreviewMatchRequest): PandocPreviewPipeline;
-    createRendererPlan(request: PandocPreviewMatchRequest): PandocPreviewRendererPlan;
-}
-
-export type PandocPreviewRendererKind =
-    | 'html'
-    | 'text'
-    | 'pdf'
-    | 'docx'
-    | 'epub'
-    | 'pptx'
-    | 'odt-addon'
-    | 'odt-pandoc-fallback'
-    | 'unsupported';
-
-export interface PandocPreviewRendererPlan {
-    kind: PandocPreviewRendererKind;
-    label: string;
-    formatId?: string;
-    rendererId?: PandocPreviewRendererId;
-    addonInstallPath?: string;
-    addonVersion?: string;
-    metadata?: Record<string, unknown>;
+    convertFile: (conversion: PandocPreviewConversion) => Promise<PandocExportResult>;
 }

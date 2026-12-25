@@ -1,29 +1,13 @@
+import { selectPreviewFormat } from './previewFormats';
 import type {
+    OdtPreviewAddonSettings,
     PandocExportRequest,
     PandocExportResult,
-    PandocPreviewConversion,
-    OdtPreviewAddonSettings
+    PandocPreviewConversion
 } from '../export/types';
-import {
-    createDefaultPandocPreviewFormatRegistry
-} from './defaultRegistry';
-import type {
-    PandocPreviewFormatRegistry
-} from './registry';
-import type {
-    PandocPreviewPipeline,
-    PandocPreviewRendererPlan
-} from './types';
-import type {
-    PandocPreviewPlan,
-    PandocPreviewRendererPort
-} from '../ports';
-import type {
-    PandocPreviewRun
-} from './previewSession';
-import {
-    PandocPreviewSession
-} from './previewSession';
+import type { PandocPreviewRendererPort } from '../ports';
+import type { PandocPreviewRun, PandocPreviewSession } from './previewSession';
+import type { PandocPreviewArtifact } from './types';
 
 export interface PandocPreviewExportPort {
     previewFile(request: PandocExportRequest, outputPath: string): Promise<PandocExportResult>;
@@ -32,99 +16,77 @@ export interface PandocPreviewExportPort {
 
 export interface PandocPreviewWorkflowConfig {
     exportManager: PandocPreviewExportPort;
-    formatRegistry?: PandocPreviewFormatRegistry;
-    odtAddon?: OdtPreviewAddonSettings;
+    odtAddon: OdtPreviewAddonSettings;
     session: PandocPreviewSession;
 }
 
-export interface StartPandocPreviewRequest {
+export interface PandocPreviewRequest {
     request: PandocExportRequest;
     to: string;
+    /** Of the file which the export would write. */
     extension: string;
 }
 
-export interface PandocPreviewRenderReaderPort {
-    readText(path: string): Promise<string>;
-    readBinary(path: string): Promise<Uint8Array>;
+export interface PandocPreviewResult {
+    /** What is shown now. */
+    artifact?: PandocPreviewArtifact;
+    error?: string;
 }
 
-export interface PandocPreviewRenderTask {
-    run: PandocPreviewRun;
-    pipeline: PandocPreviewPipeline;
-    renderer: PandocPreviewRendererPlan;
-    outputPath: string;
-    result: PandocExportResult;
-}
-
+/** Exports to a temporary file and shows it. */
 export class PandocPreviewWorkflowService {
     private readonly config: PandocPreviewWorkflowConfig;
-    private readonly formatRegistry: PandocPreviewFormatRegistry;
 
     constructor(config: PandocPreviewWorkflowConfig) {
         this.config = config;
-        this.formatRegistry = config.formatRegistry ?? createDefaultPandocPreviewFormatRegistry();
     }
 
-    async startPreview(
-        request: StartPandocPreviewRequest
-    ): Promise<PandocPreviewRenderTask | PandocExportResult | undefined> {
-        const run = await this.config.session.beginRun(request.extension);
-        const registryRequest = {
-            to: request.to,
-            extension: request.extension,
-            odtAddon: this.config.odtAddon
-        };
-        const pipeline = this.formatRegistry.select(registryRequest);
-        const renderer = this.formatRegistry.selectRendererPlan(registryRequest);
-        const result = await this.config.exportManager.previewFile(
-            request.request,
-            run.outputPath
-        );
+    /** The result is empty if another refresh or the clean-up came in between. */
+    async refresh(
+        request: PandocPreviewRequest,
+        renderer: PandocPreviewRendererPort
+    ): Promise<PandocPreviewResult> {
+        const { exportManager, session } = this.config;
+        const run = await session.beginRun(request.extension);
+        const result = await exportManager.previewFile(request.request, run.outputPath);
 
-        if (await this.config.session.removeIfStale(run)) {
-            return undefined;
-        }
+        if (await session.removeIfStale(run)) return {};
         if (!result.ok || !result.outputPath) {
-            return result;
+            return { error: result.error ?? 'Pandoc preview failed.' };
         }
 
         return {
-            run,
-            pipeline,
-            renderer,
-            outputPath: result.outputPath,
-            result
+            artifact: await this.showOutput(request, run, result.outputPath, renderer)
         };
     }
 
-    async renderPreviewTask(
-        task: PandocPreviewRenderTask,
-        renderer: PandocPreviewRendererPort,
-        reader: PandocPreviewRenderReaderPort
-    ): Promise<PandocPreviewPlan | undefined> {
-        for (const stage of task.pipeline.stages) {
-            if (!this.isCurrentRun(task.run)) return undefined;
+    cleanup(): Promise<void> {
+        return this.config.session.cleanup();
+    }
+
+    private async showOutput(
+        { to, extension }: PandocPreviewRequest,
+        run: PandocPreviewRun,
+        outputPath: string,
+        renderer: PandocPreviewRendererPort
+    ): Promise<PandocPreviewArtifact | undefined> {
+        const { exportManager, odtAddon, session } = this.config;
+
+        for (const stage of selectPreviewFormat(to, extension).stages) {
+            if (!session.isCurrentRun(run)) return undefined;
             const artifact = await stage.createArtifact({
-                run: task.run,
-                outputPath: task.outputPath,
-                result: task.result,
-                exportManager: this.config.exportManager,
-                session: this.config.session
+                run,
+                outputPath,
+                odtAddon,
+                session,
+                convertFile: conversion => exportManager.convertPreviewFile(conversion)
             });
+            if (!session.isCurrentRun(run)) return undefined;
             if (!artifact) continue;
-            if (!this.isCurrentRun(task.run)) return undefined;
 
             try {
-                await renderer.render({
-                    artifact,
-                    readText: path => reader.readText(path),
-                    readBinary: path => reader.readBinary(path)
-                });
-
-                return {
-                    profile: task.result.profile,
-                    artifact
-                };
+                await renderer.render(artifact);
+                return artifact;
             } catch (error) {
                 if (!stage.continueOnRenderError) throw error;
             }
@@ -132,18 +94,4 @@ export class PandocPreviewWorkflowService {
 
         return undefined;
     }
-
-    isCurrentRun(run: PandocPreviewRun): boolean {
-        return this.config.session.isCurrentRun(run);
-    }
-
-    cleanup(): Promise<void> {
-        return this.config.session.cleanup();
-    }
-}
-
-export function isPandocPreviewRenderTask(
-    value: PandocPreviewRenderTask | PandocExportResult | undefined
-): value is PandocPreviewRenderTask {
-    return Boolean(value && 'run' in value);
 }

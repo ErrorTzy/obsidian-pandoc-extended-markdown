@@ -1,10 +1,11 @@
 import type {
-    ExportProfile,
     PandocExportResult,
     PandocExportSettings,
     PandocRunRequest,
     PandocRunResult
 } from '../export/types';
+import type { PandocPreviewResult } from '../preview/previewWorkflow';
+import type { PandocPreviewArtifact } from '../preview/types';
 import type {
     PandocOptionCatalog,
     ProfileDraft,
@@ -98,54 +99,8 @@ export interface PandocOutputTarget {
 export type PandocProfileDraft = ProfileDraft;
 export type PandocOptionRowPatch = Partial<Omit<ProfileOptionRow, 'id'>>;
 
-export interface PandocPreviewPageSize {
-    widthPx: number;
-    heightPx: number;
-    marginsPx?: {
-        top: number;
-        right: number;
-        bottom: number;
-        left: number;
-    };
-    headerHeightPx?: number;
-    footerHeightPx?: number;
-}
-
-export type PandocPreviewArtifactKind =
-    'html' |
-    'text' |
-    'pdf' |
-    'docx' |
-    'epub' |
-    'pptx' |
-    'odt-addon' |
-    'unsupported';
-
-export interface PandocPreviewArtifact {
-    kind: PandocPreviewArtifactKind;
-    formatId?: string;
-    rendererId?: string;
-    label: string;
-    filePath: string;
-    sourcePath?: string;
-    addonInstallPath?: string;
-    addonVersion?: string;
-    pageSize?: PandocPreviewPageSize;
-    metadata?: Record<string, unknown>;
-}
-
-export interface PandocPreviewPlan {
-    artifact?: PandocPreviewArtifact;
-    profile?: ExportProfile;
-    error?: string;
-}
-
 export interface PandocPreviewRendererPort {
-    render(request: {
-        artifact: PandocPreviewArtifact;
-        readText: (path: string) => Promise<string>;
-        readBinary: (path: string) => Promise<Uint8Array>;
-    }): Promise<void>;
+    render(artifact: PandocPreviewArtifact): Promise<void>;
 }
 
 export interface PandocExportController {
@@ -153,7 +108,7 @@ export interface PandocExportController {
     selectProfile(profileId: string): Promise<PandocProfileDraft>;
     editOptionRow(rowId: string, patch: PandocOptionRowPatch): Promise<PandocProfileDraft>;
     setOutputTarget(target: PandocOutputTarget): Promise<void>;
-    refreshPreview(): Promise<PandocPreviewPlan>;
+    refreshPreview(): Promise<PandocPreviewResult>;
     export(): Promise<PandocExportResult>;
     cancel(): Promise<void>;
 }

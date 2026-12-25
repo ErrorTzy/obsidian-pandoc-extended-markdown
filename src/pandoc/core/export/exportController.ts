@@ -2,9 +2,9 @@ import type {
     PandocExportController,
     PandocOptionRowPatch,
     PandocOutputTarget,
-    PandocPreviewPlan,
     PandocUserInteractionPort
 } from '../ports';
+import type { PandocPreviewRequest, PandocPreviewResult } from '../preview/previewWorkflow';
 import type {
     CommandPreview,
     PandocOptionCatalog,
@@ -34,13 +34,7 @@ import type {
 export interface PandocExportControllerCallbacks {
     cancel?: () => Promise<void>;
     export?: () => Promise<PandocExportResult>;
-    refreshPreview?: () => Promise<PandocPreviewPlan>;
-}
-
-export interface PandocControllerPreviewRequest {
-    request: PandocExportRequest;
-    to: string;
-    extension: string;
+    refreshPreview?: () => Promise<PandocPreviewResult>;
 }
 
 export interface PandocExportControllerRuntime {
@@ -49,7 +43,7 @@ export interface PandocExportControllerRuntime {
     getExportRequest?: () => PandocExportRequest;
     getValidationIssues?: () => ValidationIssue[];
     getVariables?: () => ExportVariables;
-    renderPreview?: (request: PandocControllerPreviewRequest) => Promise<PandocPreviewPlan>;
+    renderPreview?: (request: PandocPreviewRequest) => Promise<PandocPreviewResult>;
     runExport?: (request: PandocExportRequest) => Promise<PandocExportResult>;
 }
 
@@ -108,7 +102,7 @@ export class PandocCoreExportController implements PandocExportController {
         return Promise.resolve();
     }
 
-    async refreshPreview(): Promise<PandocPreviewPlan> {
+    async refreshPreview(): Promise<PandocPreviewResult> {
         if (!this.runtime) {
             return this.callbacks.refreshPreview?.() ?? {
                 error: 'Pandoc preview is not configured.'
@@ -120,10 +114,10 @@ export class PandocCoreExportController implements PandocExportController {
 
         const profile = this.currentProfile();
         if (profile.type !== 'pandoc') {
-            return { profile, error: 'Preview is available for Pandoc profiles only.' };
+            return { error: 'Preview is available for Pandoc profiles only.' };
         }
         if (!this.runtime.renderPreview || !this.runtime.getExportRequest || !this.runtime.getVariables) {
-            return { profile, error: 'Pandoc preview is not configured.' };
+            return { error: 'Pandoc preview is not configured.' };
         }
 
         const outputPath = this.draftController.outputPath(this.runtime.getVariables());

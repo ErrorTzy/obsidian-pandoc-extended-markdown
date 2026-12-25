@@ -2,16 +2,14 @@ import { createPandocExportManager } from '../export';
 import type {
     ObsidianPandocGuiDependencies
 } from '../dependencies';
-import {
-    type PandocControllerPreviewRequest,
-    type PandocCoreExportController,
-    type PandocExportSettings,
-    type PandocPreviewPlan
+import { PandocPreviewSession, PandocPreviewWorkflowService } from '../../../core';
+import type {
+    PandocCoreExportController,
+    PandocExportSettings,
+    PandocPreviewRequest,
+    PandocPreviewResult
 } from '../../../core';
-import { PandocPreviewManager } from '../previewManager';
-import {
-    ObsidianPandocPreviewRendererPort
-} from '../renderers';
+import { ObsidianPandocPreviewRendererPort } from '../renderers/rendererPort';
 import type { PandocExportPlugin } from '../exportPlugin';
 
 interface ExportModalActionsConfig {
@@ -26,7 +24,7 @@ interface ExportModalActionsConfig {
 
 export class PandocExportModalActions {
     private readonly config: ExportModalActionsConfig;
-    private previewManager?: PandocPreviewManager;
+    private previewWorkflow?: PandocPreviewWorkflowService;
     private previewRenderer?: ObsidianPandocPreviewRendererPort;
     private refreshTimer?: number;
     private previewInFlight = false;
@@ -46,7 +44,7 @@ export class PandocExportModalActions {
 
     cleanup(): Promise<void> | undefined {
         window.clearTimeout(this.refreshTimer);
-        return this.previewManager?.cleanup();
+        return this.previewWorkflow?.cleanup();
     }
 
     refreshPreviewDebounced(delay = this.previewDelayMs()): void {
@@ -111,39 +109,36 @@ export class PandocExportModalActions {
         }
     }
 
-    async renderPreview(request: PandocControllerPreviewRequest): Promise<PandocPreviewPlan> {
+    async renderPreview(request: PandocPreviewRequest): Promise<PandocPreviewResult> {
         const container = this.config.getPreviewBodyEl();
         if (!container) {
             return { error: 'Pandoc preview container is not ready.' };
         }
 
         this.previewRenderer?.dispose();
-        this.previewRenderer = new ObsidianPandocPreviewRendererPort(container);
-        return await this.getPreviewManager().refresh({
-            ...request,
-            renderer: this.previewRenderer
-        }) ?? {};
+        this.previewRenderer = new ObsidianPandocPreviewRendererPort(
+            container,
+            this.config.dependencies.exportSystem
+        );
+        this.previewWorkflow ??= this.createPreviewWorkflow();
+        return this.previewWorkflow.refresh(request, this.previewRenderer);
     }
 
-    private getPreviewManager(): PandocPreviewManager {
-        if (!this.previewManager) {
-            this.previewManager = new PandocPreviewManager({
-                exportManager: {
-                    previewFile: (request, outputPath) =>
-                        createPandocExportManager(this.config.plugin, this.config.dependencies)
-                            .previewFile(request, outputPath),
-                    convertPreviewFile: request =>
-                        createPandocExportManager(this.config.plugin, this.config.dependencies)
-                            .convertPreviewFile(request)
-                },
-                settings: this.settings(),
-                makeTempPath: (extension, runId) =>
-                    this.config.dependencies.makePreviewTempPath(extension, runId),
-                system: this.config.dependencies.exportSystem
-            });
-        }
-
-        return this.previewManager;
+    private createPreviewWorkflow(): PandocPreviewWorkflowService {
+        const { plugin, dependencies } = this.config;
+        return new PandocPreviewWorkflowService({
+            exportManager: {
+                previewFile: (request, outputPath) =>
+                    createPandocExportManager(plugin, dependencies).previewFile(request, outputPath),
+                convertPreviewFile: request =>
+                    createPandocExportManager(plugin, dependencies).convertPreviewFile(request)
+            },
+            odtAddon: this.settings().preview.odtAddon,
+            session: new PandocPreviewSession({
+                makeTempPath: (extension, runId) => dependencies.makePreviewTempPath(extension, runId),
+                removeFile: path => dependencies.exportSystem.removeFile(path)
+            })
+        });
     }
 
     private previewDelayMs(): number {

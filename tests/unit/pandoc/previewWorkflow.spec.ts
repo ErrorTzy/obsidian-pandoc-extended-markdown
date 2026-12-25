@@ -1,132 +1,82 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 
-import {
-    isPandocPreviewRenderTask,
-    PandocPreviewSession,
-    PandocPreviewWorkflowService
-} from '../../../src/pandoc/core';
+import { PandocPreviewSession, PandocPreviewWorkflowService } from '../../../src/pandoc/core';
 import type {
-    PandocExportRequest,
     OdtPreviewAddonSettings,
+    PandocExportResult,
+    PandocPreviewArtifact,
     PandocPreviewConversion,
-    PandocPreviewRendererPort,
-    PandocRunResult
+    PandocPreviewRequest
 } from '../../../src/pandoc/core';
 
-function resultFor(outputPath: string): PandocRunResult {
-    return {
-        executable: 'pandoc',
-        args: [],
-        exitCode: 0,
-        signal: null,
-        stdout: '',
-        stderr: '',
-        timedOut: false,
-        durationMs: 1,
-        ok: true
-    };
-}
-
-function request(): PandocExportRequest {
-    return {
-        currentFilePath: 'note.md',
-        currentFileName: 'note.md',
-        currentFileBaseName: 'note',
-        profile: { id: 'html', name: 'HTML', type: 'pandoc', to: 'html', extension: '.html' }
-    };
-}
+const INSTALLED_ADDON: OdtPreviewAddonSettings = {
+    enabled: true,
+    status: 'installed',
+    installPath: '/addons/webodf'
+};
 
 describe('PandocPreviewWorkflowService', () => {
-    it('creates a render task after exporting to a temp path', async () => {
-        const service = createWorkflow();
+    it('exports to a temporary file, shows it, and removes it in the end', async () => {
+        const { workflow, renderer, removed } = createWorkflow();
 
-        const task = await service.startPreview({
-            request: request(),
-            to: 'html',
-            extension: '.html'
-        });
+        const result = await workflow.refresh(requestFor('html', '.html'), renderer);
 
-        expect(isPandocPreviewRenderTask(task)).toBe(true);
-        if (!isPandocPreviewRenderTask(task)) throw new Error('Expected render task.');
-        expect(task.outputPath).toBe('/tmp/preview-1.html');
-        expect(task.renderer.kind).toBe('html');
-        expect(task.result.ok).toBe(true);
-    });
+        expect(result.artifact).toEqual({ rendererId: 'html', filePath: '/tmp/preview-1.html' });
+        expect(renderer.render.mock.calls).toEqual([[result.artifact]]);
+        expect(removed).toEqual([]);
 
-    it('drops stale preview runs and removes their temp output', async () => {
-        const removed: string[] = [];
-        let releaseFirst: (() => void) | undefined;
-        const firstRun = new Promise<void>(resolve => {
-            releaseFirst = resolve;
-        });
-        let callCount = 0;
-        const service = createWorkflow({
-            removed,
-            previewFile: async (_request, outputPath) => {
-                callCount += 1;
-                if (callCount === 1) await firstRun;
-                return { ok: true, outputPath, result: resultFor(outputPath) };
-            }
-        });
+        await workflow.cleanup();
 
-        const stale = service.startPreview({
-            request: request(),
-            to: 'html',
-            extension: '.html'
-        });
-        const current = service.startPreview({
-            request: request(),
-            to: 'html',
-            extension: '.html'
-        });
-
-        await current;
-        releaseFirst?.();
-
-        expect(await stale).toBeUndefined();
         expect(removed).toEqual(['/tmp/preview-1.html']);
     });
 
-    it.each([
-        ['beamer', '.pdf', 'pdf'],
-        ['typst', '.pdf', 'pdf'],
-        ['html', '.pdf', 'pdf'],
-        ['html', '.docx', 'html']
-    ])('previews %s written to a %s file as %s', async (to, extension, kind) => {
-        const service = createWorkflow();
-        const task = await service.startPreview({ request: request(), to, extension });
-        if (!isPandocPreviewRenderTask(task)) throw new Error('Expected render task.');
+    it('reports a failed export', async () => {
+        const { workflow, renderer } = createWorkflow({
+            previewFile: async () => ({ ok: false, error: 'Unknown option --wrong.' })
+        });
 
-        const plan = await service.renderPreviewTask(task, { render: async () => undefined }, readerPort());
-
-        expect(plan?.artifact?.kind).toBe(kind);
+        expect(await workflow.refresh(requestFor('html', '.html'), renderer))
+            .toEqual({ error: 'Unknown option --wrong.' });
+        expect(renderer.render).not.toHaveBeenCalled();
     });
 
-    it('runs an ODT fallback stage that converts to embedded-resource HTML', async () => {
-        const conversions: PandocPreviewConversion[] = [];
-        const service = createWorkflow({
-            convertPreviewFile: async conversion => {
-                conversions.push(conversion);
-                return { ok: true, outputPath: conversion.outputPath, result: resultFor(conversion.outputPath) };
+    it('drops a preview which was overtaken by the next one', async () => {
+        let finishFirst: () => void = () => undefined;
+        const first = new Promise<void>(resolve => {
+            finishFirst = resolve;
+        });
+        const { workflow, renderer, removed } = createWorkflow({
+            previewFile: async (_, outputPath) => {
+                if (outputPath.includes('-1')) await first;
+                return { ok: true, outputPath };
             }
         });
 
-        const task = await service.startPreview({
-            request: request(),
-            to: 'odt',
-            extension: '.odt'
+        const stale = workflow.refresh(requestFor('html', '.html'), renderer);
+        const current = workflow.refresh(requestFor('html', '.html'), renderer);
+        await current;
+        finishFirst();
+
+        expect(await stale).toEqual({});
+        expect(renderer.render).toHaveBeenCalledTimes(1);
+        expect(removed).toEqual(['/tmp/preview-1.html']);
+    });
+
+    it('shows ODT as HTML without the add-on', async () => {
+        const conversions: PandocPreviewConversion[] = [];
+        const { workflow, renderer } = createWorkflow({
+            convertPreviewFile: async conversion => {
+                conversions.push(conversion);
+                return { ok: true, outputPath: conversion.outputPath };
+            }
         });
-        if (!isPandocPreviewRenderTask(task)) throw new Error('Expected render task.');
 
-        const plan = await service.renderPreviewTask(task, {
-            render: async () => undefined
-        }, readerPort());
+        const { artifact } = await workflow.refresh(requestFor('odt', '.odt'), renderer);
 
-        expect(plan?.artifact).toMatchObject({
-            kind: 'html',
+        expect(artifact).toEqual({
             rendererId: 'html',
             filePath: '/tmp/preview-1.html',
-            sourcePath: '/tmp/preview-1.odt'
+            notice: 'This preview is a fallback. Download odt support in plugin settings for the recommended renderer.'
         });
         expect(conversions).toEqual([{
             inputPath: '/tmp/preview-1.odt',
@@ -136,164 +86,57 @@ describe('PandocPreviewWorkflowService', () => {
         }]);
     });
 
-    it('continues a generic multi-stage pipeline after a render failure', async () => {
-        const artifacts: string[] = [];
-        const service = createWorkflow({
-            odtAddon: {
-                enabled: true,
-                status: 'installed',
-                installPath: '/addons/webodf'
-            }
-        });
-        const task = await service.startPreview({
-            request: request(),
-            to: 'odt',
-            extension: '.odt'
-        });
-        if (!isPandocPreviewRenderTask(task)) throw new Error('Expected render task.');
+    it('shows ODT as HTML if the add-on fails', async () => {
+        const { workflow, renderer } = createWorkflow({ odtAddon: INSTALLED_ADDON });
+        renderer.render.mockRejectedValueOnce(new Error('WebODF failed'));
 
-        const plan = await service.renderPreviewTask(task, {
-            render: async ({ artifact }) => {
-                artifacts.push(`${artifact.rendererId}:${artifact.filePath}`);
-                if (artifact.rendererId === 'odt-webodf') {
-                    throw new Error('WebODF failed');
-                }
-            }
-        }, readerPort());
+        await workflow.refresh(requestFor('odt', '.odt'), renderer);
 
-        expect(plan?.artifact).toMatchObject({
-            kind: 'html',
-            rendererId: 'html',
-            filePath: '/tmp/preview-1.html',
-            sourcePath: '/tmp/preview-1.odt'
-        });
-        expect(artifacts).toEqual([
-            'odt-webodf:/tmp/preview-1.odt',
-            'html:/tmp/preview-1.html'
+        expect(renderer.render.mock.calls.map(([artifact]) => [artifact.rendererId, artifact.filePath])).toEqual([
+            ['odt-webodf', '/tmp/preview-1.odt'],
+            ['html', '/tmp/preview-1.html']
         ]);
     });
 
-    it('hands preview artifacts to a renderer port', async () => {
-        const artifacts: string[] = [];
-        const renderer: PandocPreviewRendererPort = {
-            render: async ({ artifact }) => {
-                artifacts.push(`${artifact.rendererId}:${artifact.filePath}`);
-            }
-        };
-        const service = createWorkflow();
-        const task = await service.startPreview({
-            request: request(),
-            to: 'html',
-            extension: '.html'
-        });
-        if (!isPandocPreviewRenderTask(task)) throw new Error('Expected render task.');
+    it('reports a renderer which fails without an alternative', async () => {
+        const { workflow, renderer } = createWorkflow();
+        renderer.render.mockRejectedValueOnce(new Error('Broken file'));
 
-        const plan = await service.renderPreviewTask(task, renderer, readerPort());
-
-        expect(plan?.artifact).toMatchObject({
-            kind: 'html',
-            rendererId: 'html',
-            label: 'HTML preview',
-            filePath: '/tmp/preview-1.html'
-        });
-        expect(artifacts).toEqual(['html:/tmp/preview-1.html']);
-    });
-
-    it('renders chunked HTML previews from the generated index page', async () => {
-        const artifacts: string[] = [];
-        const service = createWorkflow();
-        const task = await service.startPreview({
-            request: request(),
-            to: 'chunkedhtml',
-            extension: '.html'
-        });
-        if (!isPandocPreviewRenderTask(task)) throw new Error('Expected render task.');
-
-        const plan = await service.renderPreviewTask(task, {
-            render: async ({ artifact }) => {
-                artifacts.push(`${artifact.rendererId}:${artifact.filePath}:${artifact.sourcePath}`);
-            }
-        }, readerPort());
-
-        expect(plan?.artifact).toMatchObject({
-            kind: 'html',
-            rendererId: 'html',
-            filePath: '/tmp/preview-1.html/index.html',
-            sourcePath: '/tmp/preview-1.html'
-        });
-        expect(artifacts).toEqual(['html:/tmp/preview-1.html/index.html:/tmp/preview-1.html']);
-    });
-
-    it('renders ODT fallback artifacts with the source ODT path', async () => {
-        const artifacts: Array<{ kind: string; filePath: string; sourcePath?: string }> = [];
-        const service = createWorkflow();
-        const task = await service.startPreview({
-            request: request(),
-            to: 'odt',
-            extension: '.odt'
-        });
-        if (!isPandocPreviewRenderTask(task)) throw new Error('Expected render task.');
-
-        const plan = await service.renderPreviewTask(task, {
-            render: async ({ artifact }) => {
-                artifacts.push({
-                    kind: artifact.kind,
-                    filePath: artifact.filePath,
-                    sourcePath: artifact.sourcePath
-                });
-            }
-        }, readerPort());
-
-        expect(plan?.artifact).toMatchObject({
-            kind: 'html',
-            filePath: '/tmp/preview-1.html',
-            sourcePath: '/tmp/preview-1.odt'
-        });
-        expect(artifacts).toEqual([{
-            kind: 'html',
-            filePath: '/tmp/preview-1.html',
-            sourcePath: '/tmp/preview-1.odt'
-        }]);
+        await expect(workflow.refresh(requestFor('docx', '.docx'), renderer)).rejects.toThrow('Broken file');
     });
 });
 
-function readerPort() {
+function requestFor(to: string, extension: string): PandocPreviewRequest {
     return {
-        readText: async () => '',
-        readBinary: async () => new Uint8Array()
+        request: {
+            currentFilePath: 'note.md',
+            currentFileName: 'note.md',
+            currentFileBaseName: 'note',
+            profile: { id: 'test', name: 'Test', type: 'pandoc', to, extension }
+        },
+        to,
+        extension
     };
 }
 
-function createWorkflow(overrides: {
-    odtAddon?: OdtPreviewAddonSettings;
-    removed?: string[];
-    previewFile?: (
-        request: PandocExportRequest,
-        outputPath: string
-    ) => Promise<{ ok: boolean; outputPath?: string; result?: PandocRunResult }>;
-    convertPreviewFile?: (
-        conversion: PandocPreviewConversion
-    ) => Promise<{ ok: boolean; outputPath?: string; result?: PandocRunResult }>;
-} = {}): PandocPreviewWorkflowService {
-    return new PandocPreviewWorkflowService({
-        exportManager: {
-            previewFile: overrides.previewFile ?? (async (_request, outputPath) => ({
-                ok: true,
-                outputPath,
-                result: resultFor(outputPath)
-            })),
-            convertPreviewFile: overrides.convertPreviewFile ?? (async ({ outputPath }) => ({
-                ok: true,
-                outputPath,
-                result: resultFor(outputPath)
-            }))
-        },
-        odtAddon: overrides.odtAddon,
+function createWorkflow({
+    odtAddon = { enabled: false, status: 'not-installed' } as OdtPreviewAddonSettings,
+    previewFile = async (_: unknown, outputPath: string): Promise<PandocExportResult> => ({ ok: true, outputPath }),
+    convertPreviewFile = async ({ outputPath }: PandocPreviewConversion): Promise<PandocExportResult> =>
+        ({ ok: true, outputPath })
+} = {}) {
+    const removed: string[] = [];
+    const workflow = new PandocPreviewWorkflowService({
+        exportManager: { previewFile, convertPreviewFile },
+        odtAddon,
         session: new PandocPreviewSession({
             makeTempPath: async (extension, runId) => `/tmp/preview-${runId}${extension}`,
             removeFile: async path => {
-                overrides.removed?.push(path);
+                removed.push(path);
             }
         })
     });
+    const renderer = { render: jest.fn(async (_artifact: PandocPreviewArtifact) => undefined as void) };
+
+    return { workflow, renderer, removed };
 }

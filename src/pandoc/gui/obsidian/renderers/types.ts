@@ -1,8 +1,6 @@
-import type {
-    PandocPreviewArtifact
-} from '../../../core';
+import type { PandocPreviewArtifact } from '../../../core';
 
-export interface ObsidianPandocPreviewRenderRequest {
+export interface PreviewRenderRequest {
     container: HTMLElement;
     artifact: PandocPreviewArtifact;
     readText: (path: string) => Promise<string>;
@@ -11,8 +9,4 @@ export interface ObsidianPandocPreviewRenderRequest {
     onDispose: (dispose: () => void) => void;
 }
 
-export interface ObsidianPandocPreviewRendererModule {
-    id: string;
-    label: string;
-    render(request: ObsidianPandocPreviewRenderRequest): Promise<void>;
-}
+export type PreviewRenderer = (request: PreviewRenderRequest) => Promise<void>;
