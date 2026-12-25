@@ -1,5 +1,10 @@
+import type { MarkdownPostProcessorContext } from 'obsidian';
+
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { refreshFencedDivPreviews } from '../../../src/reading-mode/features/fenced-divs/divPreviews';
+import { processReadingMode } from '../../../src/reading-mode/processor';
+import { createProcessorConfig } from '../../../src/shared/types/processorConfig';
+import { normalizeSettings } from '../../../src/shared/types/settingsTypes';
 import { FakePreview, SectionInput } from './tables/fakePreview';
 
 const join = (...blocks: string[]): string => blocks.join('\n\n');
@@ -237,6 +242,37 @@ describe.each([
         preview.container.replaceChildren(...elements);
         expect(describeContent(preview.container)).toBe('before [Note: inside 1] after');
         expect(Array.from(preview.container.children)).toEqual(elements);
+    });
+
+    it('stay as they are when another plugin renders something in the note', async () => {
+        const div = (attributes: string, content: string): string =>
+            `::: {.theorem ${attributes} title="Theorem &"}\n${content}\n:::`;
+        const showWithOtherContent = async (newText: string, removedSection?: number): Promise<string> => {
+            const preview = openNote();
+            await show(preview, newText);
+            if (removedSection !== undefined) {
+                preview.container.children[removedSection].remove();
+            }
+            const other = document.createElement('div');
+            other.innerHTML = '<p>other</p>';
+            preview.container.lastElementChild?.append(other);
+            void processReadingMode(other, {
+                sourcePath: preview.sourcePath,
+                getSectionInfo: () => null,
+                addChild: () => undefined
+            } as unknown as MarkdownPostProcessorContext,
+            createProcessorConfig({}, normalizeSettings({})), preview.app);
+            await new Promise(resolve => window.setTimeout(resolve, 100));
+            const content = describeContent(preview.container);
+            closeNotes();
+            return content;
+        };
+        expect(await showWithOtherContent(join(div('', 'a'), div('#b', 'b'), 'see @b')))
+            .toBe('[Theorem 1: a] [Theorem 2: b] see Theorem 2 other');
+        expect(await showWithOtherContent(join(div('#a', 'a'), div('#b', 'b'), 'see @b'), 0))
+            .toBe('[Theorem 2: b] see Theorem 2 other');
+        expect(await showWithOtherContent(join('::: note\nx\n:::', 'text\n::: note\ny', 'after')))
+            .toBe('[Note: x] text ::: note y after other');
     });
 
     it('let Obsidian measure the sections which they change, and no others', async () => {

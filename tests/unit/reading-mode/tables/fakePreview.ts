@@ -51,13 +51,14 @@ export class FakePreview extends Component {
         super();
         this.container.className = 'markdown-preview-sizer markdown-preview-section';
         const containerEl = document.createElement('div');
+        containerEl.className = 'markdown-preview-view';
         containerEl.append(this.container);
         const renderer = this.createRenderer();
         const view = isEmbedded
             ? { containerEl, file: { path: 'host.md' }, _children: [{ _children: [{ renderer }] }] }
             : { file: this.file, previewMode: { containerEl, renderer } };
         if (isEmbedded) {
-            containerEl.className = 'internal-embed markdown-embed';
+            containerEl.classList.add('internal-embed', 'markdown-embed');
         }
         const card = { child: { previewMode: { containerEl, renderer } } };
         this.app = isInCanvas

@@ -38,6 +38,12 @@ export function processDivSection(context: ReadingModeContext): boolean {
     return true;
 }
 
+/** Whether an element is in a note whose divs are shown, such as the output of another plugin. */
+export function isInDivPreview(element: HTMLElement): boolean {
+    const container = element.closest<HTMLElement>('.markdown-preview-section');
+    return container !== null && previews.has(container);
+}
+
 /** Update divs after edits for which Obsidian renders nothing, such as removing a fence. */
 export function refreshFencedDivPreviews(app: App, changedFile?: TFile): void {
     refreshPreviews(app, previews, changedFile);

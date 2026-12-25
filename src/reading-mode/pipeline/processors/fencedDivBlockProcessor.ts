@@ -1,6 +1,6 @@
 import { updateFencedDivLabels } from '../../../shared/utils/documentDivs';
 import { scheduleFencedDivProcessing } from '../../features/fenced-divs/processor';
-import { processDivSection } from '../../features/fenced-divs/divPreviews';
+import { isInDivPreview, processDivSection } from '../../features/fenced-divs/divPreviews';
 import { prepareCapturedListClosingSignatures } from '../../features/fenced-divs/capturedListSignatures';
 import { scheduleCoordinatedFencedDivRun } from '../../features/fenced-divs/processingCoordinator';
 import { processHydratedFencedDivReferences } from '../../features/fenced-divs/rendering';
@@ -62,7 +62,8 @@ async function scheduleFencedDivProcessingWithFullSource(
     const fullSourcePromise = readFullSourceText(context.sourcePath, context.app);
     await waitForPreviewDomToSettle();
     const fullSourceText = await fullSourcePromise;
-    if (!isCurrent()) {
+    // The text around such an element already has its divs, so that only wrong ones could be found.
+    if (!isCurrent() || isInDivPreview(context.element)) {
         return;
     }
     const processingRoot = fullSourceText
