@@ -6,7 +6,7 @@ interface PageLayout {
     content: { left: number; top: number; width: number; height: number };
 }
 
-interface WebOdfScript {
+export interface WebOdfScript {
     source: string;
     path: string;
 }
@@ -148,9 +148,7 @@ function frameScript(
     let currentPageIndex = 0;
 
     const report = message => {
-        const state = { ...message, token };
-        window.__pemOdtPreviewState = state;
-        window.parent.postMessage(state, '*');
+        window.parent.postMessage({ ...message, token }, '*');
     };
     const fail = error => {
         report({
@@ -610,7 +608,7 @@ function frameScript(
                 const pages = paginateOdtPreview(element);
                 const pageCount = applyOdtPageVisibility(pages);
                 fitOdtPreview(pages);
-                report({ type: 'ready', text, imageCount: images.length, pageCount });
+                report({ type: 'ready', pageCount });
                 return;
             }
             if (images.length > 0 && imageRules === 0 && !requestedImageCss) {

@@ -1,4 +1,4 @@
-import { renderOdtInWebOdfFrame } from './odtFrame';
+import { showOdtInFrame } from './odtFrame';
 import { PreviewPager } from './previewControls';
 import {
     DEFAULT_ODT_PAGE_SIZE,
@@ -6,6 +6,8 @@ import {
     pageSizeAt
 } from './previewPageMetadata';
 import { applyPageSizeStyle } from './shared/pageStyle';
+import type { OdtFramePages } from './odtFrame';
+import type { WebOdfScript } from './odtFrameSource';
 import type { PreviewRenderRequest } from './types';
 
 export async function renderOdtPreview(request: PreviewRenderRequest): Promise<void> {
@@ -17,18 +19,9 @@ export async function renderOdtPreview(request: PreviewRenderRequest): Promise<v
     const script = await readWebOdfScript(installPath, request.artifact.addonVersion, request.readText);
     const data = await request.readBinary(request.artifact.filePath);
     const pageSize = pageSizeAt(extractOdtPageSizes(data), 0, DEFAULT_ODT_PAGE_SIZE);
-    let pager: PreviewPager;
-    let frame: HTMLIFrameElement;
-    const showPage = (pageIndex: number) => {
-        if (!frame) return;
-        frame.contentWindow?.postMessage({
-            token: frame.dataset.pemOdtToken,
-            type: 'set-page',
-            pageIndex
-        }, '*');
-    };
-    pager = new PreviewPager(request, { onPageChange: showPage });
-    frame = pager.stage.createEl('iframe', {
+    let pages: OdtFramePages | undefined;
+    const pager = new PreviewPager(request, { onPageChange: pageIndex => pages?.show(pageIndex) });
+    const frame = pager.stage.createEl('iframe', {
         cls: 'pem-pandoc-scrollable-page pem-pandoc-odt-preview',
         attr: {
             sandbox: 'allow-scripts allow-same-origin',
@@ -40,10 +33,9 @@ export async function renderOdtPreview(request: PreviewRenderRequest): Promise<v
     frame.style.height = `${pageSize.heightPx}px`;
     pager.refreshFit();
 
-    const message = await renderOdtInWebOdfFrame(frame, script, data, pageSize);
-    frame.dataset.pemOdtToken = message.token;
-    pager.setPageCount(message.pageCount);
-    showPage(pager.currentPageIndex);
+    pages = await showOdtInFrame(frame, script, data, pageSize);
+    pager.setPageCount(pages.count);
+    pages.show(pager.currentPageIndex);
 }
 
 function webOdfScriptCandidates(installPath: string, version?: string): string[] {
@@ -57,7 +49,7 @@ async function readWebOdfScript(
     installPath: string,
     version: string | undefined,
     readText: (path: string) => Promise<string>
-): Promise<{ source: string; path: string }> {
+): Promise<WebOdfScript> {
     const errors: string[] = [];
     for (const scriptPath of webOdfScriptCandidates(installPath, version)) {
         try {

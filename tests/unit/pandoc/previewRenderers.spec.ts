@@ -25,7 +25,7 @@ const ODT_ARTIFACT: PandocPreviewArtifact = {
 
 describe('ObsidianPandocPreviewRendererPort', () => {
     beforeEach(() => {
-        answerOdtFrames({ type: 'ready', text: 'Rendered ODT', imageCount: 1, pageCount: 3 });
+        answerOdtFrames({ type: 'ready', pageCount: 3 });
     });
 
     it('shows text as scrollable content', async () => {
@@ -121,10 +121,17 @@ describe('ObsidianPandocPreviewRendererPort', () => {
         expect(frames[0].parentElement?.classList.contains('pem-pandoc-paged-preview-stage')).toBe(true);
         expect(frames[0].srcdoc).toContain('AQID');
         expect(frames[0].srcdoc).toContain('file:///addons/webodf-0.5.9/webodf.js-0.5.9/webodf.js');
-        expect(frames[0].dataset.pemOdtReady).toBe('true');
-        expect(frames[0].dataset.pemOdtText).toBe('Rendered ODT');
-        expect(frames[0].dataset.pemOdtImageCount).toBe('1');
-        expect(frames[0].dataset.pemOdtPageCount).toBe('3');
+    });
+
+    it('hears an ODT frame in a pop-out window', async () => {
+        const { container, port, toolbar } = createPort();
+        const popOut = document.body.appendChild(document.createElement('iframe'));
+        popOut.contentDocument!.body.appendChild(container);
+
+        await port.render(ODT_ARTIFACT);
+
+        expect(toolbar.center.textContent).toBe('Pageof 3');
+        popOut.remove();
     });
 
     it('reports the errors of WebODF', async () => {
@@ -149,11 +156,12 @@ function answerOdtFrames(answer: object): void {
     Object.defineProperty(HTMLIFrameElement.prototype, 'srcdoc', {
         configurable: true,
         get: () => srcdoc,
-        set: (value: string) => {
+        set(this: HTMLIFrameElement, value: string) {
             srcdoc = value;
             const token = /const token = "([^"]+)"/.exec(value)?.[1];
+            const parent = this.ownerDocument.defaultView as Window & typeof globalThis;
             window.setTimeout(() => {
-                window.dispatchEvent(new MessageEvent('message', { data: { token, ...answer } }));
+                parent.dispatchEvent(new parent.MessageEvent('message', { data: { token, ...answer } }));
             });
         }
     });
