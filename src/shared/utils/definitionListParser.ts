@@ -564,13 +564,17 @@ function readDefinitionDescription(
         { enableListsWithoutPrecedingBlankline }
     ).filter(block => block.termContainerDepth === 0);
 
+    // Pandoc only makes a paragraph of the last lines if a blank line follows, or nothing.
+    const endsAtFence = lines[index - 1].trim().length > 0 && isFencedDivClosing(lines[index] ?? '');
+
     return {
         description: {
             startLine: markerLine,
             marker: marker?.marker ?? ':',
             lines: trimTrailingBlankLines(descriptionLines),
             plainText: normalizePlainText(descriptionLines),
-            wrapParagraph: hasBlankAfterTerm && (definitionIndex > 0 || !hasInlineBlockContent(descriptionLines)) || sawBlank,
+            wrapParagraph: sawBlank || (hasBlankAfterTerm && !endsAtFence &&
+                (definitionIndex > 0 || !hasInlineBlockContent(descriptionLines))),
             nestedDefinitionBlocks
         },
         nextIndex: index

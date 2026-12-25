@@ -371,4 +371,17 @@ describe('DefinitionListParser', () => {
         const [block] = findPandocDefinitionListBlocks(source);
         expect(block.items[0].definitions.map(definition => definition.lines)).toEqual([lines]);
     });
+
+    it.each([
+        ['T\n\n:   D', [true]],
+        ['::: a\nT\n\n:   D\n:::', [false]],
+        ['::: a\nT\n\n:   D\n    E\n:::', [false]],
+        ['::: a\nT\n\n:   D\n\n:::', [true]],
+        ['::: a\nT\n\n:   D\n\n    - x\n:::', [true]],
+        ['::: a\nT\n\n:   D\n\n:   E\n:::', [true, false]]
+    ])('has a paragraph in the definitions of %j unless a fence follows directly', (source, expected) => {
+        const [{ items }] = findPandocDefinitionListBlocks(source);
+
+        expect(items[0].definitions.map(({ wrapParagraph }) => wrapParagraph)).toEqual(expected);
+    });
 });
