@@ -1,7 +1,5 @@
-// External libraries
 import { Editor, MarkdownView } from 'obsidian';
 
-// Constants
 import { CSS_CLASSES, UI_CONSTANTS } from '../../core/constants';
 
 interface CodeMirrorViewLike {

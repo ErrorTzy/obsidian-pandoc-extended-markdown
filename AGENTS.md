@@ -23,20 +23,23 @@
 - Import order follows the architecture guide: External → Types → Constants → Patterns → Utils → Internal.
 - Try to keep typescript files in src ≤500 lines and functions ≤50 lines (this is not a hard constraint. This is for maintainability. Don't shorten the code to make it ugly just because of this constraint)
 - Naming: `PascalCase` for classes/types, `camelCase` for functions/vars, `UPPER_SNAKE_CASE` for constants.
+- File names: `camelCase` for new files, also for those with a class. Older files in `PascalCase` keep their name until they are changed anyway.
+- Constants and regular expressions go next to the code which uses them, and to `src/shared/` or `src/core/constants/` if several modules do. The CSS classes are in `src/core/constants/cssConstants.ts`.
 
 ## Testing Guidelines
 - Jest covers unit/integration tests; WDIO + Mocha covers E2E.
 - Place tests under `tests/unit/`, `tests/integration/`, and `tests/e2e/specs/`.
-- Naming: most tests use `.spec.ts`; some feature tests use `.test.ts`—match the local folder pattern. E2E uses `.e2e.ts`.
+- Naming: unit and integration tests end with `.spec.ts`, and E2E tests with `.e2e.ts`.
 - Reuse mocks in `__mocks__/` where possible.
 - By default, run E2E tests with `npm run test:e2e:hidden`, which takes the same arguments as `test:e2e` (`-- --spec <file>`). It needs KWin and Bubblewrap, and runs them in an invisible desktop with its own D-Bus and configuration folder, so that their windows neither take the focus nor receive keys. It renders on the NVIDIA card if that is idle, else on the Intel card if that is idle, and else on the CPU; `E2E_GPU=nvidia|intel|cpu` overrides this. Run `npm run build` first, as the tests load `main.js`.
 
 ## Fenced Div Cross-Reference Notes
 - Pandoc fenced divs render ids/classes on the div but do not render class names as titles by default.
 - Live Preview and Reading mode resolve known fenced-div citations such as `@id` and `[see @a; @b, p. 3]` into generated reference text; citations with any unknown key remain raw/preserved for other citation processors.
-- Fenced-div block titles render when a `title` attribute is present or when at least one class is present. If neither `title` nor class is present, the block has no visible title, though an id-only reference still uses `Div` as its reference type.
+- Fenced-div block titles render when a `title` attribute is present or when at least one class other than `unnumbered` (also written `{-}`) and `no-num` is present. Otherwise the block has no visible title, though an id-only reference still uses `Div` as its reference type.
 - `lua_filter/FencedDivExtendedSyntax.lua` normalizes readable fenced-div shorthand for Pandoc export, and wires fenced-div titles and cross-references in exported output.
-- Fenced-div titles and numbers come from `DocumentDivs` for all views. Keep what shows references to them aligned: `live-preview/decorations/inline/fencedDivReferences.ts`, `reading-mode/features/fenced-divs/divReferences.ts`, `shared/rendering/references.ts` (panels and hover previews), and `FencedDivReferenceSuggest`.
+- Fenced-div titles and numbers come from `DocumentDivs` for all views. Keep what shows references to them aligned: `live-preview/decorations/inline/fencedDivReferences.ts`, `reading-mode/features/fenced-divs/divReferences.ts`, `shared/rendering/references.ts` (panels, hover previews, and table cells), and `FencedDivReferenceSuggest`.
+- What a citation is comes from `src/shared/inline/citationReader.ts` for all views, through `citations.ts`. The Lua filter has its own copy of the rules for openings, titles, numbers, and citations, so change both. [Fenced divs](docs/fenced-divs.md#development) lists the files.
 
 ## Optional Pandoc Integration Notes
 - Pandoc export/rendering support belongs in an isolated optional module under `src/pandoc/`.
@@ -44,7 +47,7 @@
 - The core rendering features must continue to work when Pandoc is missing, disabled, or unavailable on mobile.
 - Develop the Pandoc module in three layers: keep pure export/profile/preview logic in `src/pandoc/core/`, Obsidian UI/workspace/rendering code in `src/pandoc/gui/obsidian/`, and process/filesystem/Electron/platform behavior in `src/pandoc/os/common/`.
 - Add new host capabilities through core ports instead of importing Obsidian, DOM, Node, or Electron APIs into core; keep preview support registration-based with core format modules and GUI renderer modules.
-- Prefer service boundaries that accept argument arrays and injectable process runners; avoid shell-string command construction except for explicit custom shell profiles with `type: "custom"` and `shell: true`.
+- Prefer service boundaries that accept argument arrays and injectable process runners; avoid shell-string command construction except for explicit custom shell profiles with `type: "custom"` and `shell: true`, and for the fixed command which reads the man page of Pandoc (`src/pandoc/core/catalog/loadCatalog.ts`).
 - UI should be task-oriented around export profiles, output paths, bundled Lua filters, extra args, and output preview rather than exposing raw command templates as the primary workflow.
 
 ## Bug Fixing Guidelines

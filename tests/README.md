@@ -35,6 +35,8 @@ Prefer these over your own setup, as their tests show what a user sees:
 - `showLivePreview(text)` in `helpers/livePreview.ts` gets the shown text and the classes of each line.
 - `edit(text, keys)` in `helpers/listEditing.ts` presses keys in a list. `|` is the cursor.
 - `readDocsTable(file, heading)` in `helpers/docsTables.ts` reads the examples in a document.
+- `FakePreview` in `unit/reading-mode/fakePreview.ts` is an open note in Reading mode. It calls the plugin for each
+  section like Obsidian, also after an edit. `fakeMarkdown.ts` next to it renders the blocks which Obsidian knows.
 - `helpers/codemirror.ts` creates editors, and lists their decorations and widgets.
 
 ## Mocks

@@ -141,6 +141,9 @@ As in Pandoc:
   :::
 ```
 
+Live Preview leaves divs in quotes, list items, definitions, and footnotes as source, and only Reading mode shows
+them as blocks. Both count them, and show references to them.
+
 In Live Preview, the line at the left of a div is a handle, which moves the div with its fences to
 another place. Each of several nested divs has its own one. A div without a closing fence cannot be
 moved, and none can be dropped into code.

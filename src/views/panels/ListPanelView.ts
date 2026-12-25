@@ -1,19 +1,14 @@
-// External libraries
 import { HoverLinkSource, ItemView, MarkdownView, WorkspaceLeaf } from 'obsidian';
 
-// Types
 import type { PandocExtendedMarkdownPlugin } from '../../core/main';
 import type { PanelId, PanelInfo } from '../../shared/types/panelTypes';
 import type { BasePanelModule } from './modules/BasePanelModule';
 
-// Constants
 import { CSS_CLASSES, ICONS, UI_CONSTANTS } from '../../core/constants';
 
-// Utils
 import { getEnabledPanels } from '../../shared/types/settingsTypes';
 import { handleError } from '../../shared/errorHandler';
 
-// Internal modules
 import { CustomLabelPanelModule } from './modules/CustomLabelPanelModule';
 import { DefinitionListPanelModule } from './modules/DefinitionListPanelModule';
 import { ExampleListPanelModule } from './modules/ExampleListPanelModule';

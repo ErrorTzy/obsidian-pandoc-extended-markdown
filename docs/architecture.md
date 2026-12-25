@@ -30,7 +30,7 @@ graph LR
 | `lua_filter/` | The same syntax for [exports](pandoc-export.md#lua-filters) |
 
 `shared` only imports constants from `core` and the settings of the export from `pandoc/core`. `live-preview` and
-`reading-mode` import nothing from each other.
+`reading-mode` import nothing from each other. ESLint checks this with the rules in `eslint.config.mjs`.
 
 ## Reading The Source
 
@@ -120,15 +120,21 @@ or `inline/index.ts`. [An example](#add-an-inline-syntax) is below.
 
 ### Widgets
 
-A widget extends `BaseWidget`, and gets what it shows from its constructor. `eq()` compares only this, so that
+A widget extends `BaseWidget`, and gets what it shows from its constructor. Only those of tables extend
+`WidgetType` directly, as a click in their text has a place of its own. `eq()` compares only this, so that
 CodeMirror can keep the element while text before it changes. An element can therefore outlive its widget: event
 handlers get the position from the element with `view.posAtDOM()`, and never keep one.
 
 ### Tables
 
 CodeMirror only lets a state field replace whole lines, so tables are not among the decorations above.
-`tableExtension.ts` parses the document in the same transaction as each change, and replaces each table with a
-`PandocTableWidget`. The other decorations leave tables alone, as `DocumentLines` has no inline text for their lines.
+`tableExtension.ts` parses the document in the same transaction as each change, so [its time counts](#long-and-corrupted-notes).
+It replaces each table with a `PandocTableWidget`, except for the pipe tables which `nativeTables` leaves to Obsidian. The other
+decorations leave tables alone, as `DocumentLines` has no inline text for their lines.
+
+Whether a table shows its source also depends on the open cell, which `tableCellController` knows. This is an exception to
+the rule that a state field only depends on its value and the transaction, as Obsidian also closes cells when no
+transaction is possible.
 
 | Modules | Purpose |
 | --- | --- |
@@ -154,7 +160,8 @@ Three habits of Obsidian explain code which looks odd:
 ### Text Styles
 
 `textStyleDecorations.ts` marks the text of a span and hides its brackets. Obsidian takes `[text]` for a link
-without a destination, and shows no other syntax in it, so the decorations add that as well.
+without a destination, and shows no other syntax in it, so the decorations add that as well. `styledTextScan.ts` keeps the spans apart from
+`DocumentScan`, as text styles are also updated while the other decorations wait for the end of an edit.
 
 A decoration of a view plugin must not replace a line break. CodeMirror would not open the note.
 
@@ -175,11 +182,15 @@ graph TD
 `ReadingModeContext` has what is known about an element: its lines in the note, if it is a section, and the
 [models](#models-of-a-document) of the note.
 
+Embedded notes, PDFs, and other elements without a section do not come with their source. If `needsSource()` in `processor.ts` finds
+syntax in them which needs the note, `addSource()` reads the file. New syntax with numbers has to be added to both.
+
 ### Changing What Obsidian Rendered
 
 `processElement()` takes the `ELEMENT_STEPS` in their order, which the comments there explain. One of them shows the
 `INLINE_SYNTAX`, which finds text to replace in the text nodes of a paragraph. Each step belongs to a folder in
-`features/`.
+`features/`. The one for fenced divs only registers a section: `DivPreview` moves its content into the divs after all steps,
+once Obsidian has rendered the other sections of the same pass.
 
 What is rendered from the source goes through fewer steps, as its blocks are known already: `createTextProcessor()` and
 `createCellProcessor()` have those. A new step may have to be added there, too.
@@ -199,6 +210,7 @@ sections in the wrong places. Changing the HTML back is not possible, so `source
    them, but not measured their height.
 4. `SourceBlockRenderer` creates the element. Obsidian's Markdown renderer gets the source with a placeholder for each block,
    and the content of the blocks is rendered the same way, so that any block can be in any other one.
+   Each call of this renderer takes time, so [join texts](#long-and-corrupted-notes).
 
 A PDF has no sections, and neither have the notes which are embedded in it. `staticDocument.ts` renders them again from their files.
 
@@ -245,7 +257,8 @@ expanded.
 answer for settings without all switches. `plugin.settings` stays the same object as long as the plugin runs.
 
 `pluginStateManager` knows the modes of all open notes, and passes the models of a note from Live Preview to what
-Obsidian renders in the editor as in Reading mode, such as callouts and hover previews.
+Obsidian renders in the editor as in Reading mode, such as callouts and hover previews. It forgets a note which has no view
+any more.
 
 ## Rules
 
@@ -280,7 +293,8 @@ handle them.
 
 - Imports are in the order: external, types, constants, patterns, utilities, others.
 - Try to keep files below 500 lines and functions below 50, but not at the expense of clear code.
-- No unused code: `npm run typecheck` reports it.
+- No unused code. `npm run typecheck` reports unused variables, parameters, imports, and private members, but neither exports nor
+  public methods which nobody uses. Search for those when you remove a use of them.
 
 ## How To
 
@@ -292,7 +306,8 @@ handle them.
    Obsidian needs to know the text, use a widget from `widgets/`.
 4. Reading mode: write an `InlineSyntax`, and add it to `INLINE_SYNTAX` in `pipeline/elementPipeline.ts`.
    `features/smart-dashes/smartDashes.ts` is a short example. If the result has text which could be read as syntax again, add its
-   class to `SKIP_SELECTOR` in `inline/inlineReplacement.ts`.
+   class to `SKIP_SELECTOR` in `inline/inlineReplacement.ts`. If the result depends on the rest of the note, also
+   [update it after an edit](#update-numbers-in-reading-mode).
 5. Cells of tables are rendered from their source, by `TableContentRenderer` for both modes. In Reading mode their text goes through
    `INLINE_SYNTAX` as well, and in Live Preview too, as Obsidian calls the post-processor for them. Only what depends on the note needs
    more: add it to `TableRenderContext`, fill it for both modes, and add it to `getRenderKey()`, or cells stay as they were.
@@ -303,6 +318,8 @@ handle them.
 ### Add a block syntax
 
 1. [Add a switch](#add-a-setting) for it, and to `createBlockOptions()` if it changes how Pandoc reads the note.
+   If only the plugin shows it, add the switch to `PandocBlockOptions` and not to `PandocReaderOptions`: the walker reports all
+   blocks, and who shows them checks the switch.
 2. `walkPandocBlocks()`: add a reader to `blockReaders`, whose order is that of Pandoc, unless there is one already. It returns the
    line after the block, or null. Give the block a `PandocBlockKind`, as visitors only see `other` without one. If it has
    blocks inside, walk them as a container, like `readQuote()`. Compare it with Pandoc in
@@ -312,10 +329,38 @@ handle them.
    `lines/definitions.ts` is an example. If an element replaces them, it needs a state field like that of tables.
 5. Reading mode: describe it as a content of `PlacedBlock` in `source-blocks/sourceBlocks.ts`, find it in `BlockFinder`, let the
    quick check `mayContainBlocks()` know its first characters, and render it in `SourceBlockRenderer.renderBlock()`. This also shows it in
-   quotes, lists, footnotes, embeds, and PDFs.
+   quotes, lists, footnotes, embeds, and PDFs. If it has a number or refers to one, also
+   [update it after an edit](#update-numbers-in-reading-mode).
 6. Cells of grid tables: `shared/tables/cellSource.ts` finds the blocks in them, and `renderNestedBlock()` in
-   `TableContentRenderer` creates their elements, for both modes.
+   `TableContentRenderer` creates their elements, for both modes. `shared/document/containedBlocks.ts` has what this shares with
+   `BlockFinder`: the outermost divs, and the choice of the blocks which are not in others.
 7. Add it to the [syntax reference](syntax-reference.md), and if exports should have it, to `lua_filter/`.
+
+### Add a list marker
+
+1. [Add a switch](#add-a-setting) for it.
+2. `shared/lists/markerPatterns.ts` has the patterns of ordered markers: `ORDERED_MARKER` for those
+   with a numeral, and `ANY_ORDERED_MARKER` also for `#.` and `(@a)`. `parsePandocListMarker()` in `pandocListMarkers.ts` reads the
+   marker at the start of a line for `walkPandocBlocks()`, with its style and number. Compare it with Pandoc in
+   `tests/integration/pipeline/pandocBlockOracle.spec.ts`.
+3. A new style of numbers also needs its numerals in `numerals.ts`, its `OrderedListMarkerStyle` in `shared/types/orderedListTypes.ts`,
+   and its text in `formatOrderedListMarker()`.
+4. Live Preview: write a `LineDecorator`, or extend the one in `lines/orderedLists.ts`.
+5. Reading mode: `ListFinder` in `features/extended-lists/sourceLists.ts` finds the lists which Obsidian does not know, if
+   the quick check `mayContainExtendedLists()`, which is made from `ANY_ORDERED_MARKER`, finds a marker in the note, and `listElement.ts` creates them. Their styles are in `styles.css`.
+6. Keys: add the marker to `EXTENDED_ITEMS` in `listAutocompletion/utils/listItem.ts`, unless `ORDERED_MARKER` has it already, and
+   tell in `markerType.ts` what the next item gets. Add an example to [List editing](list-editing.md), which is run as a test.
+7. Add it to the [syntax reference](syntax-reference.md), and to `lua_filter/` if Pandoc does not know it.
+
+### Update numbers in Reading mode
+
+Obsidian does not render a section again if only another one has changed, so a number or reference in it would stay old:
+
+1. Create a `NumberedPreviews` (`reading-mode/utils/numberedPreview.ts`) for the feature. `features/example-lists/examplePreviews.ts` is
+   an example.
+2. Call its `process()` in `processReadingMode()`, before the steps which show the numbers.
+3. Add its `refresh()` to the list in `refreshReadingPreviews()`, which is in `reading-mode/processor.ts` as well.
+4. Test it with `FakePreview`: edit one section, and look at another one.
 
 ### Add a setting
 
@@ -343,6 +388,7 @@ values in `normalizeSettings()`. Describe both in the [syntax reference](syntax-
 | a block which Pandoc does not read, in all views | `walkPandocBlocks()`. Compare with `pandoc -t native` |
 | a wrong number or reference in all views | the model in `shared/document/` |
 | different numbers in two views | which text each view reads. Live Preview stops at an unclosed code fence, and a view updates a moment after an edit |
+| a fenced div in a quote, item, definition, or footnote as source in Live Preview | nothing, it is [meant to be so](fenced-divs.md#where-divs-start-and-end) |
 | something wrong in Live Preview only | `DocumentLines`, and then the decorator or matcher |
 | something wrong in Reading mode only | whether `findSourceBlocks()` finds the block, and then `SourceBlockRenderer`. For everything else, the step in `ELEMENT_STEPS` |
 | something old after an edit in Reading mode | the module in [After An Edit](#after-an-edit) |
