@@ -35,18 +35,9 @@ export function parsePandocListMarker(
     line: string,
     allowNested: boolean
 ): ParsedPandocListMarker | null {
-    const { content, offset } = splitContainerPrefix(line);
-    const unordered = parseUnorderedMarker(content, offset, allowNested);
-    if (unordered) {
-        return unordered;
-    }
-
-    const ordered = parseOrderedMarker(content, offset, allowNested);
-    if (ordered) {
-        return ordered;
-    }
-
-    return parseDefinitionMarker(content, offset, allowNested);
+    return parseUnorderedMarker(line, allowNested) ??
+        parseOrderedMarker(line, allowNested) ??
+        parseDefinitionMarker(line, allowNested);
 }
 
 export function escapePandocListMarker(line: string): string {
@@ -69,7 +60,6 @@ export function isPandocThematicBreak(content: string): boolean {
 
 function parseUnorderedMarker(
     content: string,
-    offset: number,
     allowNested: boolean
 ): ParsedPandocListMarker | null {
     const match = content.match(UNORDERED_LIST_MARKER);
@@ -82,7 +72,6 @@ function parseUnorderedMarker(
         ? createMarker(
             'bullet',
             indentColumns,
-            offset,
             match[1].length,
             match[2].length,
             match[3] ?? '',
@@ -93,7 +82,6 @@ function parseUnorderedMarker(
 
 function parseOrderedMarker(
     content: string,
-    offset: number,
     allowNested: boolean
 ): ParsedPandocListMarker | null {
     const match = content.match(ORDERED_LIST_MARKER);
@@ -112,7 +100,6 @@ function parseOrderedMarker(
         ...createMarker(
             'ordered',
             indentColumns,
-            offset,
             match[1].length,
             match[2].length,
             spacing,
@@ -125,7 +112,6 @@ function parseOrderedMarker(
 
 function parseDefinitionMarker(
     content: string,
-    offset: number,
     allowNested: boolean
 ): ParsedPandocListMarker | null {
     const match = content.match(DEFINITION_LIST_MARKER);
@@ -138,7 +124,6 @@ function parseDefinitionMarker(
         ? createMarker(
             'definition',
             indentColumns,
-            offset,
             match[1].length,
             1,
             match[2] ?? '',
@@ -150,7 +135,6 @@ function parseDefinitionMarker(
 function createMarker(
     kind: PandocListMarkerKind,
     indentColumns: number,
-    offset: number,
     indentLength: number,
     markerLength: number,
     spacing: string,
@@ -160,31 +144,10 @@ function createMarker(
         kind,
         indentColumns,
         contentIndentColumns: getContentIndentColumns(indentColumns, markerLength, spacing),
-        markerStart: offset + indentLength,
-        markerEnd: offset + indentLength + markerLength,
+        markerStart: indentLength,
+        markerEnd: indentLength + markerLength,
         hasValidMarkerSpacing
     };
-}
-
-function splitContainerPrefix(line: string): { content: string; offset: number } {
-    let offset = 0;
-    for (let end = getQuoteMarkerEnd(line, 0); end >= 0; end = getQuoteMarkerEnd(line, end)) {
-        offset = end;
-    }
-    return { content: offset === 0 ? line : line.slice(offset), offset };
-}
-
-/** Get the offset after a quote marker, with the space on both sides of it, or -1. */
-export function getQuoteMarkerEnd(line: string, start: number): number {
-    let offset = start;
-    while (offset < start + 3 && line[offset] === ' ') {
-        offset++;
-    }
-    if (line[offset] !== '>') {
-        return -1;
-    }
-    offset++;
-    return line[offset] === ' ' || line[offset] === '\t' ? offset + 1 : offset;
 }
 
 /** Whether Pandoc accepts the space after a marker which could also be an initial. */
