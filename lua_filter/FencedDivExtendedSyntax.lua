@@ -22,8 +22,6 @@ local NUMBERING_ESCAPE_CLASSES = {
     ['no-num'] = true,
     ['unnumbered'] = true,
 }
-local split_line_groups = setmetatable({}, { __mode = 'k' })
-local split_line_group_counter = 0
 
 local HTML_STYLE_BLOCK = [[
 <style>
@@ -386,27 +384,57 @@ local function find_closing_brace(value, start_index)
     return nil
 end
 
-local function parse_native_braced_attributes(braced_text)
-    local ok, doc = pcall(pandoc.read, '::: ' .. braced_text .. '\n:::', 'markdown')
-    if not ok or not doc.blocks or #doc.blocks ~= 1 or doc.blocks[1].t ~= 'Div' then
+-- Reads what Pandoc knows as an opening fence.
+local function parse_native_opening(text)
+    local attributes = text:match('^:::+%s*(%S.*)$')
+    if not attributes then
         return nil
     end
 
-    local div = doc.blocks[1]
+    local ok, doc = pcall(pandoc.read, '::: ' .. attributes .. '\n:::', 'markdown')
+    local div = ok and #doc.blocks == 1 and doc.blocks[1]
+    if not div or div.t ~= 'Div' then
+        return nil
+    end
+
     local key_values = {}
-    for key, value in pairs(div.attributes or {}) do
+    for key, value in pairs(div.attributes) do
         table.insert(key_values, {key, value})
     end
+    return { id = div.identifier, classes = div.classes, key_values = key_values }
+end
+
+
+-- Quotes which the reader has made typographic delimit attributes too. Both texts have the
+-- same characters otherwise.
+local function read_fence_line(inlines)
+    local straight = pandoc.Inlines(inlines):walk({
+        Quoted = function(quoted)
+            local mark = quoted.quotetype == 'DoubleQuote' and '"' or "'"
+            local content = List{ pandoc.Str(mark) }
+            content:extend(quoted.content)
+            content:insert(pandoc.Str(mark))
+            return content
+        end,
+    })
     return {
-        id = div.identifier or '',
-        classes = div.classes or {},
-        key_values = key_values,
+        text = utils.stringify(straight),
+        typographic = utils.stringify(inlines),
     }
 end
 
-local function with_title(opening, title)
-    table.insert(opening.key_values, {'title', title})
-    return opening
+-- Get the title at some bytes of a line, with the quotes which the reader has made of it.
+local function get_line_title(line, start, finish)
+    local first = utf8.len(line.text, 1, start)
+    local length = utf8.len(line.text:sub(start, finish))
+    local title_start = utf8.offset(line.typographic, first)
+    return line.typographic:sub(title_start, utf8.offset(line.typographic, length + 1, title_start) - 1)
+end
+
+-- Pandoc takes braces without valid attributes for the name of a class, but not before a title.
+local function parse_braces(text)
+    local opening = parse_native_opening('::: ' .. text)
+    return opening and opening.classes[1] ~= text and opening or nil
 end
 
 local function parse_braced_title_after_attributes(attributes)
@@ -419,13 +447,13 @@ local function parse_braced_title_after_attributes(attributes)
         return nil
     end
 
-    local title = trim(attributes:sub(closing_brace + 1))
-    if title == '' then
+    local title_start = attributes:find('%S', closing_brace + 1)
+    if not title_start then
         return nil
     end
 
-    local opening = parse_native_braced_attributes(attributes:sub(1, closing_brace))
-    return opening and with_title(opening, title) or nil
+    local opening = parse_braces(attributes:sub(1, closing_brace))
+    return opening, title_start, #attributes:gsub('%s+$', '')
 end
 
 local function parse_braced_title_before_attributes(attributes)
@@ -437,21 +465,21 @@ local function parse_braced_title_before_attributes(attributes)
         if attributes:sub(index, index) == '{' then
             local closing_brace = find_closing_brace(attributes, index)
             if closing_brace == #attributes then
-                local title = trim(attributes:sub(1, index - 1))
-                if title == '' then
+                local title_end = #attributes:sub(1, index - 1):gsub('%s+$', '')
+                if title_end == 0 then
                     return nil
                 end
 
-                local opening = parse_native_braced_attributes(attributes:sub(index, closing_brace))
-                return opening and with_title(opening, title) or nil
+                local opening = parse_braces(attributes:sub(index, closing_brace))
+                return opening, 1, title_end
             end
         end
     end
     return nil
 end
 
-local function parse_readable_opening(text)
-    local attributes = text:match('^:::+%s+(.+)$')
+local function parse_readable_opening(line)
+    local attributes_start, attributes = line.text:match('^:::+%s+()(.+)$')
     if not attributes then
         return nil
     end
@@ -461,9 +489,17 @@ local function parse_readable_opening(text)
         return nil
     end
 
-    local braced_opening = parse_braced_title_after_attributes(attributes) or
-        parse_braced_title_before_attributes(attributes)
+    local braced_opening, title_start, title_end = parse_braced_title_after_attributes(attributes)
+    if not braced_opening then
+        braced_opening, title_start, title_end = parse_braced_title_before_attributes(attributes)
+    end
     if braced_opening then
+        local offset = attributes_start - 1
+        -- The title of the attributes comes first, like for Pandoc.
+        if not has_title_key(braced_opening.key_values) then
+            table.insert(braced_opening.key_values,
+                {'title', get_line_title(line, offset + title_start, offset + title_end)})
+        end
         return braced_opening
     end
 
@@ -497,6 +533,15 @@ local function parse_readable_opening(text)
         classes = classes,
         key_values = key_values,
     })
+end
+
+-- Reads a source line as an opening which Pandoc does not know, for `CustomLabelReader.lua`.
+local function read_readable_opening(source, format)
+    local block = pandoc.read(source, format).blocks[1]
+    if not block or block.t ~= 'Para' or parse_native_opening(source) then
+        return nil
+    end
+    return parse_readable_opening(read_fence_line(block.content))
 end
 
 local function is_readable_closing(text)
@@ -554,63 +599,58 @@ local function allows_readable_opening_after_line(text)
         is_single_line_html_block(trimmed)
 end
 
-local function split_inline_lines(inlines)
-    local lines = List{}
-    local current = List{}
-
+-- Splits text into its lines. Each line has the break which ends it.
+local function split_lines(inlines)
+    local lines = List{ { content = List{} } }
     for _, inline in ipairs(inlines) do
         if inline.t == 'SoftBreak' or inline.t == 'LineBreak' then
-            lines:insert(current)
-            current = List{}
+            lines[#lines].ending = inline
+            lines:insert({ content = List{} })
         else
-            current:insert(inline)
+            lines[#lines].content:insert(inline)
         end
     end
-
-    lines:insert(current)
     return lines
 end
 
-local function block_text(block)
-    if block.t ~= 'Para' and block.t ~= 'Plain' then
+local function join_lines(lines)
+    local inlines = List{}
+    for index, line in ipairs(lines) do
+        inlines:extend(line.content)
+        if line.ending and index < #lines then
+            inlines:insert(line.ending)
+        end
+    end
+    return inlines
+end
+
+local function is_paragraph(block)
+    return block.t == 'Para' or block.t == 'Plain'
+end
+
+-- Only text can be a fence, not code or math with the same characters.
+local function starts_like_fence(line)
+    local first = line.content[1]
+    return first and first.t == 'Str' and first.text:match('^:::') ~= nil
+end
+
+local function is_closing_line(line)
+    return starts_like_fence(line) and is_readable_closing(utils.stringify(line.content))
+end
+
+-- Pandoc has read all openings itself which could be one, except on later lines of a
+-- paragraph: those follow a fence which is just text for it.
+local function parse_opening_line(line, is_first_line)
+    if not starts_like_fence(line) then
         return nil
     end
-    return utils.stringify(block.content)
-end
 
-local function block_contains_processable_readable_fence_lines(block)
-    if block.t ~= 'Para' and block.t ~= 'Plain' then
-        return false
+    local fence_line = read_fence_line(line.content)
+    local opening = parse_readable_opening(fence_line)
+    if opening or is_first_line then
+        return opening
     end
-
-    local can_open = true
-    for _, line in ipairs(split_inline_lines(block.content)) do
-        local text = utils.stringify(line)
-        if can_open and parse_readable_opening(text) then
-            return true
-        end
-
-        can_open = allows_readable_opening_after_line(text)
-    end
-    return false
-end
-
-local function expand_fence_paragraphs(blocks)
-    local expanded = List{}
-
-    for _, block in ipairs(blocks) do
-        if block_contains_processable_readable_fence_lines(block) then
-            split_line_group_counter = split_line_group_counter + 1
-            for _, line in ipairs(split_inline_lines(block.content)) do
-                local paragraph = pandoc.Para(line)
-                split_line_groups[paragraph] = split_line_group_counter
-                expanded:insert(paragraph)
-            end
-        else
-            expanded:insert(block)
-        end
-    end
-    return expanded
+    return parse_native_opening(fence_line.text)
 end
 
 -- Calls a function with each cell of a table, in the order in which they are read.
@@ -634,12 +674,8 @@ end
 -- Cells of most tables only have inline content, where a fence is just text.
 local function has_closing_line(blocks)
     for _, block in ipairs(blocks) do
-        if block_text(block) then
-            for _, line in ipairs(split_inline_lines(block.content)) do
-                if is_readable_closing(utils.stringify(line)) then
-                    return true
-                end
-            end
+        if is_paragraph(block) and split_lines(block.content):find_if(is_closing_line) then
+            return true
         end
     end
     return false
@@ -647,40 +683,32 @@ end
 
 local normalize_readable_blocks
 
-local function normalize_child_blocks(block)
+-- Finds the fenced divs in the items of a list. Lines after the text of the last item can close
+-- a div around the list, see `normalize_readable_blocks()`.
+local function normalize_items(items, is_open_around)
+    local normalized, rest = List{}, nil
+    for index, item in ipairs(items) do
+        normalized[index], rest = normalize_readable_blocks(item, is_open_around and index == #items)
+    end
+    return normalized, rest
+end
+
+local function normalize_child_blocks(block, is_open_around)
+    local rest = nil
+
     if block.t == 'BlockQuote' then
-        return pandoc.BlockQuote(normalize_readable_blocks(block.content))
-    end
-
-    if block.t == 'Div' then
-        return pandoc.Div(normalize_readable_blocks(block.content), block.attr)
-    end
-
-    if block.t == 'BulletList' or block.t == 'OrderedList' then
+        block.content, rest = normalize_readable_blocks(block.content, is_open_around)
+    elseif block.t == 'BulletList' or block.t == 'OrderedList' then
+        block.content, rest = normalize_items(block.content, is_open_around)
+    elseif block.t == 'DefinitionList' then
         local items = List{}
-        for _, item in ipairs(block.content) do
-            items:insert(normalize_readable_blocks(item))
-        end
-
-        if block.t == 'BulletList' then
-            return pandoc.BulletList(items)
-        end
-        return pandoc.OrderedList(items, block.listAttributes)
-    end
-
-    if block.t == 'DefinitionList' then
-        local items = List{}
-        for _, item in ipairs(block.content) do
-            local definitions = List{}
-            for _, definition in ipairs(item[2]) do
-                definitions:insert(normalize_readable_blocks(definition))
-            end
+        for index, item in ipairs(block.content) do
+            local definitions
+            definitions, rest = normalize_items(item[2], is_open_around and index == #block.content)
             items:insert({ item[1], definitions })
         end
-        return pandoc.DefinitionList(items)
-    end
-
-    if block.t == 'Table' then
+        block.content = items
+    elseif block.t == 'Table' then
         each_table_cell(block, function(cell)
             if has_closing_line(cell.contents) then
                 cell.contents = normalize_readable_blocks(cell.contents)
@@ -688,73 +716,110 @@ local function normalize_child_blocks(block)
         end)
     end
 
-    return block
+    return block, rest
 end
 
-local function parse_readable_sequence(blocks, start_index, stop_on_close)
-    local result = List{}
-    local index = start_index
-    local can_open = true
-    local active_split_group = nil
+-- Reads the blocks of one container with the fences which are text for Pandoc. Its own divs are
+-- read again too, because a closing fence always closes the innermost div: Pandoc has closed
+-- another one if it does not know the innermost.
+local function read_container(blocks, is_open_around)
+    -- The open divs, below the container itself.
+    local open_divs = List{ { content = List{} } }
+    -- Closing fences do not close a div of Pandoc from its inside.
+    local floor = 1
+    local rest = nil
+    local read_blocks
 
-    while index <= #blocks do
-        local block = blocks[index]
-        local text = block_text(block)
-        local split_group = split_line_groups[block]
+    local function insert(block)
+        open_divs[#open_divs].content:insert(block)
+    end
 
-        if split_group ~= active_split_group then
-            active_split_group = split_group
-            can_open = true
-        elseif not split_group then
-            can_open = true
+    local function close_div()
+        local div = open_divs:remove()
+        insert(pandoc.Div(div.content, div.attr))
+    end
+
+    -- Lines at the end of a container can belong to a div around it, but not a paragraph of
+    -- its own, which is indented like the container.
+    local function read_lines(create_paragraph, lines, is_last, follows_text)
+        local text = List{}
+        local can_open = true
+
+        local function insert_text()
+            if #text > 0 then
+                insert((#open_divs > 1 and pandoc.Para or create_paragraph)(join_lines(text)))
+                text = List{}
+            end
         end
 
-        if text and is_readable_closing(text) then
-            if stop_on_close then
-                return result, index + 1, true
-            end
-
-            result:insert(block)
-            index = index + 1
-            can_open = true
-        else
-            local opening = can_open and text and parse_readable_opening(text) or nil
+        for index, line in ipairs(lines) do
+            local is_closing = is_closing_line(line)
+            local opening = can_open and not is_closing and parse_opening_line(line, index == 1)
             if opening then
-                local inner, next_index, closed = parse_readable_sequence(blocks, index + 1, true)
-                if closed then
-                    result:insert(pandoc.Div(
-                        inner,
-                        pandoc.Attr(opening.id, opening.classes, opening.key_values)
-                    ))
-                    index = next_index
-                    can_open = true
-                else
-                    io.stderr:write('[FencedDivExtendedSyntax] unmatched readable fenced div opener; leaving content unchanged\n')
-                    result:insert(block)
-                    for _, inner_block in ipairs(inner) do
-                        result:insert(inner_block)
-                    end
-                    return result, next_index, false
-                end
+                insert_text()
+                open_divs:insert({
+                    attr = pandoc.Attr(opening.id, opening.classes, opening.key_values),
+                    content = List{},
+                    is_readable = true,
+                })
+            elseif is_closing and #open_divs > floor then
+                insert_text()
+                close_div()
+                can_open = true
+            elseif is_closing and #open_divs == 1 and is_open_around and is_last and
+                (follows_text or index > 1) then
+                insert_text()
+                rest = lines:filter(function(_, position) return position >= index end)
+                return
             else
-                result:insert(normalize_child_blocks(block))
-                index = index + 1
-                if split_group and text then
-                    can_open = allows_readable_opening_after_line(text)
-                else
-                    can_open = true
+                text:insert(line)
+                can_open = can_open and allows_readable_opening_after_line(utils.stringify(line.content))
+            end
+        end
+        insert_text()
+    end
+
+    local function read_div(div)
+        local outer_floor = floor
+        open_divs:insert({ attr = div.attr, content = List{} })
+        floor = #open_divs
+        read_blocks(div.content, false)
+        floor = outer_floor
+        close_div()
+    end
+
+    function read_blocks(contents, is_container)
+        for index, block in ipairs(contents) do
+            if is_paragraph(block) then
+                read_lines(pandoc[block.t], split_lines(block.content), is_container and index == #contents)
+            elseif block.t == 'Div' then
+                read_div(block)
+            else
+                local normalized, lines = normalize_child_blocks(block, is_open_around or #open_divs > 1)
+                insert(normalized)
+                if lines then
+                    read_lines(pandoc.Para, lines, is_container and index == #contents, true)
                 end
             end
         end
     end
 
-    return result, index, false
+    read_blocks(blocks, true)
+    while #open_divs > 1 do
+        if open_divs[#open_divs].is_readable then
+            io.stderr:write('[FencedDivExtendedSyntax] unclosed readable fenced div; ' ..
+                'closing it at the end of its container\n')
+        end
+        close_div()
+    end
+    return open_divs[1].content, rest
 end
 
-function normalize_readable_blocks(blocks)
-    local expanded = expand_fence_paragraphs(blocks)
-    local normalized = parse_readable_sequence(expanded, 1, false)
-    return normalized
+-- Pandoc closes a div which is still open at the end of its container, and lets the closing
+-- fence of a div around a list or quote follow the text in it without a blank line. Such lines
+-- are returned separately if there is an open div around the blocks.
+function normalize_readable_blocks(blocks, is_open_around)
+    return read_container(blocks, is_open_around or false)
 end
 
 local function title_for_div(div)
@@ -769,7 +834,10 @@ local function title_for_div(div)
             return trim(strip_quotes(raw_title))
         end
     end
-    return ''
+
+    -- Pandoc reads a single word itself, which can be numbered too, as in `::: Case_&`.
+    local class_title = synthesize_title_from_classes(div.classes)
+    return find_first_placeholder_group(class_title) and class_title or ''
 end
 
 local function has_numbering_escape_class(div)
@@ -951,6 +1019,17 @@ local function scan_blocks(blocks, state)
     end
 end
 
+-- Footnotes are mostly at the end of the source, so their divs come after the others.
+local function scan_notes(doc, state)
+    return doc:walk({
+        Note = function(note)
+            note.content = normalize_readable_blocks(note.content)
+            scan_blocks(note.content, state)
+            return note
+        end,
+    })
+end
+
 local function has_affixes(citation)
     return (citation.prefix and #citation.prefix > 0) or
         (citation.suffix and #citation.suffix > 0)
@@ -1013,6 +1092,7 @@ local function process_doc(doc)
         counters = {},
     }
     scan_blocks(doc.blocks, state)
+    doc = scan_notes(doc, state)
     doc = doc:walk(cross_reference_filter(state))
 
     if #state.div_metadata > 0 then
@@ -1030,4 +1110,5 @@ return {
     {
         Pandoc = process_doc,
     },
+    read_readable_opening = read_readable_opening,
 }

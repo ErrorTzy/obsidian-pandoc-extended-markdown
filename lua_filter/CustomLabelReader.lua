@@ -1,5 +1,6 @@
--- Source companion to CustomLabelList.lua. Only normalization-sensitive pieces
--- are shielded: Markdown still parses containers, bodies, and rich boundaries.
+-- Source companion to CustomLabelList.lua and FencedDivExtendedSyntax.lua. Only
+-- normalization-sensitive pieces are shielded: Markdown still parses containers,
+-- bodies, and rich boundaries.
 -- Verified with Pandoc 3.10.2; other versions may work but are untested.
 
 local pandoc = require 'pandoc'
@@ -159,7 +160,88 @@ local function decode_inlines(inlines, protection)
     return TextRun.map(inlines, function(run) return decode_run(run, protection) end, TextRun.plain_text)
 end
 
-function Reader(sources, options)
+-- The filter with the syntax of fenced divs can be missing beside this reader.
+local function load_fenced_div_syntax()
+    local path = pandoc.path.join {
+        pandoc.path.directory(PANDOC_SCRIPT_FILE), 'FencedDivExtendedSyntax.lua',
+    }
+    local found, syntax = pcall(dofile, path)
+    return found and syntax.read_readable_opening or nil
+end
+
+local FENCE_CONTAINERS = List{
+    '^%s+', '^>', '^[-*+]%s', '^%(?[%w#@_-]+[.)]%s', '^[:~]%s', '^%[%^[^%]]+%]:%s',
+}
+
+-- Get the start of the text in a line, after the markers of the blocks around it.
+local function find_line_content(line)
+    local start, previous = 1, 0
+    while start ~= previous do
+        previous = start
+        for _, pattern in ipairs(FENCE_CONTAINERS) do
+            local _, last = line:sub(start):find(pattern)
+            start = start + (last or 0)
+        end
+    end
+    return start
+end
+
+local function is_native_opening(attributes)
+    return attributes:find('^{[^{}]*}[%s:]*$') or attributes:find('^[^%s{}]+[%s:]*$')
+end
+
+-- Pandoc knows a fence with one word, so lines such as `::: Theorem #thm` get a name instead
+-- of their attributes.
+local function name_openings(source, name, openings, read_opening)
+    return ('\n' .. source):gsub('(\n)([^\r\n]*)', function(newline, line)
+        local start = find_line_content(line)
+        local fence, attributes = line:match('^(:::+)[ \t]+(%S.*)$', start)
+        local opening = fence and not is_native_opening(attributes) and
+            read_opening(fence .. ' ' .. attributes)
+        if not opening then return nil end
+        openings:insert({ line = line, attributes = opening })
+        return newline .. line:sub(1, start - 1) .. fence .. ' ' .. name .. #openings
+    end):sub(2)
+end
+
+-- Read shorthand openings as the fences of any other div, unless they are text or code where
+-- they are: what Pandoc has not made a div is read again as it was.
+local function read_with_fences(sources, options, read)
+    local text = tostring(sources)
+    local read_opening = text:find(':::', 1, true) and load_fenced_div_syntax()
+    if not read_opening then return read(sources) end
+
+    local name, openings = 'pem-fenced-div-', List{}
+    while text:find(name, 1, true) do name = name .. '-' end
+    local format = { format = 'markdown', extensions = options.extensions }
+    local named = sources:map(function(source)
+        return { name = source.name, text = name_openings(source.text, name, openings,
+            function(line) return read_opening(line, format) end) }
+    end)
+
+    local name_pattern = name:gsub('%-', '%%-') .. '(%d+)'
+    while true do
+        local divs, has_text = {}, false
+        local doc = read(pandoc.types.Sources(named)):walk { Div = function(div)
+            local index = tonumber(div.classes[1] and div.classes[1]:match('^' .. name_pattern .. '$'))
+            if not index then return nil end
+            divs[index] = true
+            local attributes = openings[index].attributes
+            return pandoc.Div(div.content,
+                pandoc.Attr(attributes.id, attributes.classes, attributes.key_values))
+        end }
+        for _, source in ipairs(named) do
+            source.text = source.text:gsub('[^\r\n]*' .. name_pattern, function(index)
+                if divs[tonumber(index)] then return nil end
+                has_text = true
+                return openings[tonumber(index)].line
+            end)
+        end
+        if not has_text then return doc end
+    end
+end
+
+local function read_with_labels(sources, options)
     local protection = new_protection(tostring(sources))
     local protected = sources:map(function(source)
         return { name = source.name, text = protect_source(source.text, protection, options.tab_stop) }
@@ -171,4 +253,10 @@ function Reader(sources, options)
     local json = restore_fields(pandoc.json.decode(pandoc.json.encode(doc), false), protection)
     doc = pandoc.read(pandoc.json.encode(json), 'json')
     return doc:walk { Inlines = function(inlines) return decode_inlines(inlines, protection) end }
+end
+
+function Reader(sources, options)
+    return read_with_fences(sources, options, function(named)
+        return read_with_labels(named, options)
+    end)
 end

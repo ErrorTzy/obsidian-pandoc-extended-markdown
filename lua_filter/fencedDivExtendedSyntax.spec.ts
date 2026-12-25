@@ -134,7 +134,7 @@ describe('FencedDivExtendedSyntax.lua', () => {
         ]);
     });
 
-    it('leaves unmatched readable shorthand openers and content intact with a warning', () => {
+    it('closes open readable shorthand at the end of its container with a warning, like Pandoc', () => {
         const result = runPandoc([
             '::: Theorem #thm',
             '',
@@ -143,8 +143,60 @@ describe('FencedDivExtendedSyntax.lua', () => {
         const blocks = JSON.parse(result.stdout).blocks as PandocBlock[];
 
         expect(result.status).toBe(0);
-        expect(result.stderr).toContain('unmatched readable fenced div opener');
-        expect(blocks.map(block => block.t)).toEqual(['Para', 'Para']);
+        expect(result.stderr).toContain('unclosed readable fenced div');
+        expect(blocks.map(block => block.t)).toEqual(['Div']);
+        expect(divContent(blocks[0]).map(block => block.t)).toEqual(['Div', 'Para']);
+    });
+
+    /** Gets the structure of a note as nested names, where a div has its first class. */
+    function outline(markdown: string): string {
+        const describe = (blocks: PandocBlock[]): string => blocks.map(block => {
+            switch (block.t) {
+                case 'Div': {
+                    const [, classes] = divAttr(block) as [string, string[]];
+                    return classes[0] === 'pem-fenced-div-title' ? '' : `${classes[0]}(${describe(divContent(block))})`;
+                }
+                case 'BulletList':
+                    return `ul(${(block.c as PandocBlock[][]).map(describe).join('|')})`;
+                case 'BlockQuote':
+                    return `quote(${describe(block.c as PandocBlock[])})`;
+                case 'DefinitionList':
+                    return `dl(${(block.c as [PandocInline[], PandocBlock[][]][])
+                        .map(([, definitions]) => definitions.map(describe).join('|')).join('|')})`;
+                default:
+                    return inlineText(block.c as PandocInline[]).replace(/\n/g, '/');
+            }
+        }).filter(Boolean).join(' ');
+        return describe(renderBlocks(markdown));
+    }
+
+    it.each([
+        ['after text', '::: a b\n\nx\ny\n:::\n\nend', 'a(x/y) end'],
+        ['before text', '::: a b\nx\n\ny\n:::\nend', 'a(x y) end'],
+        ['of two divs', '::: a b\n\n::: c d\n\nx\n:::\n:::\nend', 'a(c(x)) end'],
+        ['after a list', '::: a b\n\n- x\n:::\nend', 'a(ul(x)) end'],
+        ['after a nested list', '::: a b\n\n- - x\n:::\nend', 'a(ul(ul(x))) end'],
+        ['after a quote', '::: a b\n\n> x\n:::\n:::', 'a(quote(x)) :::'],
+        ['after a definition', '::: a b\n\nT\n\n:   x\n:::\nend', 'a(dl(x)) end'],
+        ['in an item', '- ::: a b\n  x\n  :::\n- y', 'ul(a(x)|y)'],
+        ['of a native div around', '::: {.n}\n\n::: a b\nx\n:::\ny\n:::\nend', 'n(a(x) y) end'],
+        ['of a native div inside', '::: a b\n::: {.n title="x y"}\nx\n:::\n:::\n::: c\ny\n:::', 'a(n(x)) c(y)'],
+        ['without a div', 'x\n:::\n\n- x\n:::', 'x/::: ul(x/:::)']
+    ])('closes a div at a fence %s', (_name, markdown, expected) => {
+        expect(outline(markdown)).toBe(expected);
+    });
+
+    it('does not take code for a fence', () => {
+        expect(renderBlocks('::: a b\n\n`:::`\n\nx\n\n:::')).toHaveLength(1);
+    });
+
+    it('shows titles in footnotes', () => {
+        const html = renderFormat(
+            'x[^1] @k\n\n[^1]: ::: a #k title="N &"\n\n    y\n    :::\n\n::: {.a title="N &"}\n:::', 'html'
+        );
+
+        expect(html).toContain('</a> N 2</p>');
+        expect(html).toContain('<strong>N 2</strong>');
     });
 
     it('replaces native fenced div citations with independently numbered reference text', () => {
@@ -505,5 +557,57 @@ describe('FencedDivExtendedSyntax.lua', () => {
         } finally {
             rmSync(directory, { recursive: true, force: true });
         }
+    });
+
+    /** Get the attributes and the title of the only fenced div in a note. */
+    function readDiv(opening: string): { classes: string[]; title: string } {
+        const [block] = renderBlocks(`${opening}\nx\n:::`);
+        const [, classes] = divAttr(block) as [string, string[]];
+        const [title] = divContent(divContent(block)[0]);
+        const [strong] = (title.c as PandocInline[]);
+        return {
+            classes: classes.filter(name => name !== 'pem-fenced-div'),
+            title: inlineText(strong.c as PandocInline[])
+        };
+    }
+
+    it.each([
+        ['::: Theorem compact #thm title="Main theorem"', ['Theorem', 'compact'], 'Main theorem'],
+        ['::: note title=\'a & (b)\' k="v w"', ['note'], 'a 1 (b)'],
+        ['::: title="it\'s *so* good" note', ['note'], 'it\u2019s so good'],
+        ['::: {.a title="b c"} d', ['a'], 'b c'],
+        ['::: {.a k="b c"} The "best" d ::::', ['a'], 'The \u201cbest\u201d d'],
+        ['::: \u5b9a\u7406 "one" {.a k="b c"}', ['a'], '\u5b9a\u7406 \u201cone\u201d']
+    ])('reads the quotes in %s', (opening, classes, title) => {
+        expect(readDiv(opening)).toEqual({ classes, title });
+    });
+
+    it.each([
+        ['::: Case_&', 'Case 1'], ['::: &.&', '1.1'], [':::Case_&.&', 'Case 1.1'], ['::: Case', 'Case']
+    ])('numbers the class of %s', (opening, title) => {
+        expect(readDiv(opening).title).toBe(title);
+    });
+
+    it('numbers fenced divs in table cells and definitions along with the others', () => {
+        const html = renderFormat([
+            '::: {.a title="T &"}', 'x', ':::', '',
+            '+-------------------+-----+',
+            '| ::: a title="T &" | @c  |',
+            '| x                 |     |',
+            '|                   |     |',
+            '| :::               |     |',
+            '+-------------------+-----+', '',
+            'Term', '', ':   ::: a #c title="T &"', '', '    x', '', '    :::'
+        ].join('\n'), 'html');
+
+        expect(Array.from(html.matchAll(/<strong>(.*?)<\/strong>/g), ([, title]) => title))
+            .toEqual(['T 1', 'T 2', 'T 3']);
+        expect(html).toContain('<td>T 3</td>');
+    });
+
+    it('leaves a fence alone in cells which only have text', () => {
+        const html = renderFormat('| a |\n|---|\n| ::: a b |', 'html');
+
+        expect(html).toContain('<td>::: a b</td>');
     });
 });

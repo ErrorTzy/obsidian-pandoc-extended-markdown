@@ -391,8 +391,16 @@ Content
 :::
 ```
 
+If the braces have a `title` themselves, that one is used. Braces without valid
+attributes, as in `::: {a b} title`, make the line ordinary text.
+
 These forms are plugin-specific. They are only recognized when there is
 whitespace after the opening fence and readable fenced div shorthand is enabled.
+
+Lines in readable shorthand are Markdown text for Pandoc, so titles in all forms
+show what the text shows: `::: The *main* -- one {.x}` has the title
+`The main – one`. The values of native attributes such as `{title="*a*"}` stay as
+they are.
 
 ## Special Case: `title="titlename"`
 
@@ -865,7 +873,8 @@ The Lua filter also checks block boundaries before converting readable shorthand
 that Pandoc parsed as paragraph text. A readable shorthand opener immediately
 after paragraph-like text is left as ordinary paragraph content; a readable
 shorthand opener after a blank line can be normalized into a native Pandoc
-`Div`.
+`Div`. The closing fence can directly follow text, a list, or a quote, and
+shorthand divs can be nested with native ones in any order.
 
 Reading mode also shows fenced divs in block quotes, callouts, list items,
 definitions, and footnotes. As in Pandoc, such a div starts at the first column
@@ -990,6 +999,10 @@ titles/references and readable fenced div shorthand:
 - replaces known simple `@id` citations with reference text
 - preserves unknown citations
 - respects Pandoc-style block boundaries for readable shorthand normalization
+- closes a div which is still open at the end of its container, with a warning, as
+  Pandoc does for native fences
+- numbers divs in footnotes after all others, which is their place in the source if
+  the notes are at the end
 - adds restrained default styling for HTML
 - wraps LaTeX output in a left-rule `tcolorbox`
 - assigns custom styles for DOCX/ODT titles and divs
@@ -997,6 +1010,14 @@ titles/references and readable fenced div shorthand:
 Important current nuance: the Lua filter walks Pandoc AST `Div` nodes generally.
 It is not source-origin-aware; it does not know whether a `Div` came from fenced
 div source syntax, raw HTML conversion, or another Pandoc transformation.
+
+The filter alone cannot restore the blocks which Pandoc did not see because a
+shorthand opening is text for it: a list or quote on the line directly after the
+opening stays text. `CustomLabelReader.lua`, which the plugin uses for all Markdown
+exports, reads shorthand openings as fences in the source, so what follows is read
+like in any other div. Openings which turn out to be text or code keep their markup.
+On the command line, add `--preserve-tabs -f lua_filter/CustomLabelReader.lua`, with
+`FencedDivExtendedSyntax.lua` beside the reader.
 
 Another important nuance: Lua filters run after Pandoc parses Markdown. For
 native braced attributes, `title="AT\&T-&.&"` and `title="AT&T-&.&"` both arrive
@@ -1027,6 +1048,6 @@ write `title="AT\\&T-&.&"` in source Markdown.
 8. Reading mode relies on source section text to match Live Preview/scanner
    block-boundary behavior. DOM-only helper calls cannot fully reconstruct
    source blank-line boundaries.
-9. The Lua filter is aligned with the core behavior through tests, but it is a
-   separate implementation and can drift if future changes update only
-   TypeScript.
+9. The Lua filter is a separate implementation and can drift if future changes
+   update only TypeScript. `tests/integration/pandoc/fencedDivParity.spec.ts`
+   compares both on the same notes; add new spellings there.

@@ -1027,6 +1027,7 @@ contains. `tests/unit/shared/textStyles/longDocuments.spec.ts` checks that this 
 | **hoverPopovers** | Hover preview creation | References, tooltips |
 | **contentTruncator** | Smart content truncation | Panel displays |
 | **fencedDivReferenceMetadata** | Fenced-div title, numbering, and reference metadata | Live Preview, Reading mode, panels, export parity tests |
+| **inlineText** | Text of inline Markdown without its markup, for the titles of shorthand openings | Fenced-div parser |
 | **listHelpers** | List manipulation | Autocompletion |
 | **pandocListMarkers** | Pandoc list-start grammar, ambiguity rules, and safe marker escaping | Shared list block validation and Reading mode source rendering |
 | **pandocBlockBoundaries** | Pandoc paragraph-interrupting block, container, table, raw block, reference-definition, and block/inline fence recognition | Shared list block validation and Reading mode source rendering |
@@ -1601,6 +1602,12 @@ in extra arguments prevent automatic duplicates. Export and preview use the
 same construction without migrating saved profiles, including empty filter
 lists. Other readers and custom shell profiles retain their configured behavior.
 The reader and shared helper are bundled and released beside the filters.
+
+The reader also reads readable fenced-div openings as fences. It loads
+`read_readable_opening()` from the sibling `FencedDivExtendedSyntax.lua`, gives each
+opening a one-word class which Pandoc knows, and puts the attributes back on the
+resulting divs. Openings which did not become a div are text or code: the source is
+read again with their original lines.
 
 See [Pandoc variables and Lua filters](pandoc-variables-and-filters.md) for the variable list and filter behavior.
 

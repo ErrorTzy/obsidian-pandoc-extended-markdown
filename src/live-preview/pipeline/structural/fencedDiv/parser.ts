@@ -4,6 +4,7 @@ import {
     isFencedDivControlClass,
     synthesizeFencedDivTitleFromClasses
 } from '../../../../shared/utils/fencedDivReferenceMetadata';
+import { getInlineText } from '../../../../shared/utils/inlineText';
 
 const OPENING_FENCE = /^(:{3,})(.*)$/;
 const CLOSING_FENCE = /^:{3,}[ \t]*$/;
@@ -13,6 +14,7 @@ const ATTRIBUTE_CLASS = /^\.[\p{L}][\p{L}\p{N}_:.-]*$/u;
 const TRAILING_COLONS = /^[ \t]*:+[ \t]*$/;
 const TRAILING_VISUAL_COLONS = /[ \t]+:+[ \t]*$/;
 const UNBRACED_CLASS = /^(\S+)(?:[ \t]+:+)?$/;
+const TITLE_CLASS = /^title=(.+)$/;
 const READABLE_CLASS = /^[^\s#={},]+$/;
 const HTML_BLOCK_TAGS = new Set([
     'address', 'article', 'aside', 'base', 'basefont', 'blockquote', 'body',
@@ -79,7 +81,8 @@ export function parseFencedDivOpening(
         fence,
         rawAttributes,
         markerText: `${fence}${openingMatch[2] || ''}`,
-        ...parsedAttributes
+        ...parsedAttributes,
+        keyValues: withSynthesizedTitle(parsedAttributes.keyValues, parsedAttributes.classes)
     };
 }
 
@@ -88,18 +91,31 @@ function parseOpeningAttributes(
     rawTextAfterFence: string,
     settings?: FencedDivParserSettings
 ): ParsedAttributeTokens | null {
-    if (rawAttributes.startsWith('{')) {
-        return parseBracedAttributes(rawAttributes) ||
-            parseReadableBracedTitleAfterAttributes(rawAttributes, rawTextAfterFence, settings);
+    const native = rawAttributes.startsWith('{')
+        ? parseBracedAttributes(rawAttributes)
+        : parseUnbracedAttributes(rawAttributes);
+    if (settings?.enableReadableFencedDivSyntax === false) {
+        return native;
+    }
+    if (native || !/^[ \t]+/.test(rawTextAfterFence)) {
+        return readTitleClass(native) ?? native;
     }
 
-    if (settings?.enableReadableFencedDivSyntax !== false && /^[ \t]+/.test(rawTextAfterFence)) {
-        return parseReadableBracedTitleBeforeAttributes(rawAttributes) ||
-            parseReadableShorthandAttributes(rawAttributes) ||
-            parseUnbracedAttributes(rawAttributes);
-    }
+    // Other lines are text for Pandoc, of which the Lua filter only gets what they show.
+    const text = getInlineText(rawAttributes);
+    return parseReadableBracedTitleAfterAttributes(text) ||
+        parseReadableBracedTitleBeforeAttributes(text) ||
+        parseReadableShorthandAttributes(text);
+}
 
-    return parseUnbracedAttributes(rawAttributes);
+/** Pandoc reads `::: title="name"` as a class with that text, which is meant as a title. */
+function readTitleClass(attributes: ParsedAttributeTokens | null): ParsedAttributeTokens | null {
+    const title = attributes?.classes.length === 1
+        ? TITLE_CLASS.exec(attributes.classes[0] ?? '')?.[1]
+        : undefined;
+    return title === undefined
+        ? null
+        : { classes: [], keyValues: new Map([['title', unquoteText(title)]]) };
 }
 
 function isAtxHeading(lineText: string): boolean {
@@ -177,17 +193,13 @@ function parseBracedAttributes(rawAttributes: string): ParsedAttributeTokens | n
         return parsedTokens;
     }
 
-    return tokens.length === 1
-        ? createUnbracedClass(bracedAttributeText)
-        : null;
+    return /\s/.test(bracedAttributeText)
+        ? null
+        : createUnbracedClass(bracedAttributeText);
 }
 
-function parseReadableBracedTitleAfterAttributes(
-    rawAttributes: string,
-    rawTextAfterFence: string,
-    settings?: FencedDivParserSettings
-): ParsedAttributeTokens | null {
-    if (settings?.enableReadableFencedDivSyntax === false || !/^[ \t]+/.test(rawTextAfterFence)) {
+function parseReadableBracedTitleAfterAttributes(rawAttributes: string): ParsedAttributeTokens | null {
+    if (!rawAttributes.startsWith('{')) {
         return null;
     }
 
@@ -255,8 +267,15 @@ function parseBracedAttributeSlice(
 }
 
 function withTitle(attributes: ParsedAttributeTokens, title: string): ParsedAttributeTokens {
-    attributes.keyValues.set('title', title);
+    setKeyValue(attributes.keyValues, 'title', title);
     return attributes;
+}
+
+/** Of attributes with the same name, the first counts for Pandoc. */
+function setKeyValue(keyValues: Map<string, string>, key: string, value: string): void {
+    if (!keyValues.has(key)) {
+        keyValues.set(key, value);
+    }
 }
 
 function parseUnbracedAttributes(rawAttributes: string): ParsedAttributeTokens | null {
@@ -265,7 +284,7 @@ function parseUnbracedAttributes(rawAttributes: string): ParsedAttributeTokens |
         return null;
     }
 
-    return createUnbracedClassWithTitle(unbracedMatch[1] || '');
+    return createUnbracedClass(unbracedMatch[1] || '');
 }
 
 function createUnbracedClass(className: string): ParsedAttributeTokens {
@@ -273,12 +292,6 @@ function createUnbracedClass(className: string): ParsedAttributeTokens {
         classes: [className],
         keyValues: new Map()
     };
-}
-
-function createUnbracedClassWithTitle(className: string): ParsedAttributeTokens {
-    const attributes = createUnbracedClass(className);
-    attributes.keyValues = withSynthesizedTitle(attributes.keyValues, attributes.classes);
-    return attributes;
 }
 
 function parseReadableShorthandAttributes(rawAttributes: string): ParsedAttributeTokens | null {
@@ -303,11 +316,11 @@ function parseReadableShorthandAttributes(rawAttributes: string): ParsedAttribut
         }
 
         if (token.includes('=')) {
-            const parsedKeyValue = parseKeyValueToken(token);
+            const parsedKeyValue = parseKeyValueToken(token, unquoteText);
             if (!parsedKeyValue) {
                 return null;
             }
-            keyValues.set(parsedKeyValue.key, parsedKeyValue.value);
+            setKeyValue(keyValues, parsedKeyValue.key, parsedKeyValue.value);
             continue;
         }
 
@@ -322,7 +335,7 @@ function parseReadableShorthandAttributes(rawAttributes: string): ParsedAttribut
     return {
         id,
         classes,
-        keyValues: withSynthesizedTitle(keyValues, classes)
+        keyValues
     };
 }
 
@@ -351,7 +364,7 @@ function parseAttributeTokens(tokens: string[]): ParsedAttributeTokens | null {
             }
             classes.push(...parsedDashToken.classes);
             for (const [key, value] of parsedDashToken.keyValues) {
-                keyValues.set(key, value);
+                setKeyValue(keyValues, key, value);
             }
             continue;
         }
@@ -371,7 +384,7 @@ function parseAttributeTokens(tokens: string[]): ParsedAttributeTokens | null {
             if (!parsedKeyValue) {
                 return null;
             }
-            keyValues.set(parsedKeyValue.key, parsedKeyValue.value);
+            setKeyValue(keyValues, parsedKeyValue.key, parsedKeyValue.value);
             continue;
         }
 
@@ -381,7 +394,7 @@ function parseAttributeTokens(tokens: string[]): ParsedAttributeTokens | null {
     return {
         id,
         classes,
-        keyValues: withSynthesizedTitle(keyValues, classes)
+        keyValues
     };
 }
 
@@ -462,7 +475,10 @@ function splitAttributeTokens(content: string): string[] | null {
     return tokens;
 }
 
-function parseKeyValueToken(token: string): { key: string; value: string } | null {
+function parseKeyValueToken(
+    token: string,
+    unquote: (value: string) => string = stripQuotes
+): { key: string; value: string } | null {
     const separatorIndex = token.indexOf('=');
     const key = token.slice(0, separatorIndex);
     const rawValue = token.slice(separatorIndex + 1);
@@ -473,7 +489,7 @@ function parseKeyValueToken(token: string): { key: string; value: string } | nul
 
     return {
         key,
-        value: stripQuotes(rawValue)
+        value: unquote(rawValue)
     };
 }
 
@@ -517,6 +533,11 @@ function stripQuotes(value: string): string {
     }
 
     return unquoted;
+}
+
+/** Text of which Markdown has read the escapes before: `\\&` still stands for no number. */
+function unquoteText(value: string): string {
+    return stripQuotes(value.replace(/\\&/g, '\\\\&'));
 }
 
 function findClosingBrace(value: string): number {

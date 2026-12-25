@@ -167,7 +167,7 @@ describe('fenced div parser', () => {
             expect(parsed).not.toBeNull();
             expect(parsed?.classes).toEqual(expectedClasses);
             expect(parsed?.id).toBeUndefined();
-            expect(parsed?.keyValues.size).toBe(0);
+            expect([...(parsed?.keyValues.keys() ?? [])]).toEqual(['title']);
         });
 
         it.each([
@@ -188,6 +188,38 @@ describe('fenced div parser', () => {
 
         it.each([' :::', '::: end', '::'])('rejects %s as a closing fence', line => {
             expect(isFencedDivClosing(line)).toBe(false);
+        });
+    });
+
+    describe('text of shorthand openings', () => {
+        const read = (line: string) => {
+            const parsed = parseFencedDivOpening(line);
+            return parsed && [parsed.classes, parsed.keyValues.get('title')];
+        };
+
+        it.each([
+            ['::: The *main* `c` $x$ [l](u) {.x}', ['x'], 'The main c x l'],
+            ['::: {.x} One -- two... \\*three\\*', ['x'], 'One \u2013 two\u2026 *three*'],
+            ['::: a_b 2*3*4 {.x}', ['x'], 'a_b 234'],
+            ['::: AT\\\\&T & {.x}', ['x'], 'AT\\&T &'],
+            ['::: a *b* title="AT\\\\&T *&*"', ['a', 'b'], 'AT\\&T &'],
+            ['::: a b title="AT\\&T"', ['a', 'b'], 'AT&T']
+        ])('shows the title of %s like Pandoc', (line, classes, title) => {
+            expect(read(line)).toEqual([classes, title]);
+        });
+
+        it('keeps the text of native attributes', () => {
+            expect(read('::: {.x title="*a* -- b"}')).toEqual([['x'], '*a* -- b']);
+        });
+
+        it.each([
+            '::: {.x title="A" title="B"}', '::: {.x title="A"} B', '::: B {.x title="A"}'
+        ])('uses the first title attribute of %s', line => {
+            expect(read(line)?.[1]).toBe('A');
+        });
+
+        it('does not take braces with spaces for a class', () => {
+            expect(read('::: {.& }')).toBeNull();
         });
     });
 });

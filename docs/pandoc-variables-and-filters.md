@@ -88,7 +88,9 @@ no extra command argument is needed.
 - known simple `@id` references
 - preservation of unknown citations
 
-`CustomLabelReader.lua` preserves source details for `CustomLabelList.lua`:
+`CustomLabelReader.lua` reads the openings of readable fenced-div shorthand as fences,
+if `FencedDivExtendedSyntax.lua` is beside it, so that blocks directly after them are
+read like in native divs. It also preserves source details for `CustomLabelList.lua`:
 
 ```bash
 pandoc input.md --preserve-tabs -f lua_filter/CustomLabelReader.lua-smart \
