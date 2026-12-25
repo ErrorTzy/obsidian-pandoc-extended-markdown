@@ -10,6 +10,7 @@ import type {
     PandocTableGrid
 } from './types';
 
+import { getLineOffsets } from '../utils/textSearch';
 import { readInlineChunk } from './inlineChunks';
 import { isBlankLine } from './sourceLines';
 import { getTextWidth } from './textWidth';
@@ -223,14 +224,5 @@ function createRow(
                 right: areaEnd.column
             }
         );
-    });
-}
-
-function getLineOffsets(text: string): number[] {
-    let offset = 0;
-    return text.split('\n').map(line => {
-        const start = offset;
-        offset += line.length + 1;
-        return start;
     });
 }

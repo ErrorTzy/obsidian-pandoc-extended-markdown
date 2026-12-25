@@ -13,6 +13,15 @@ describe('FootnotePanelModule', () => {
             .toEqual(['Footnote *content* with math $E=mc^2$.']);
     });
 
+    it('shows the footnotes which the note shows', () => {
+        const note = '`[^1]` or [^1]\n\n[^1]: First\nline\n\n```\n[^2]: code\n```';
+        const { click, setCursor, takeRendered } = openPanel(FootnotePanelModule, note);
+        expect(takeRendered()).toEqual(['First\nline']);
+
+        click('.pem-footnote-panel-index');
+        expect(setCursor).toHaveBeenLastCalledWith({ line: 0, ch: '`[^1]` or [^1]'.length });
+    });
+
     it('keeps a long footnote label and its definition in separate panel regions', () => {
         const label = 'small-details-with-a-much-longer-unbroken-title';
         const { container } = openPanel(FootnotePanelModule,

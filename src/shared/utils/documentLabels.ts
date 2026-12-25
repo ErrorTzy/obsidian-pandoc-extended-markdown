@@ -6,9 +6,9 @@ import { getPandocTableContents } from '../rendering/tableRenderer';
 import { MAX_CONTAINER_DEPTH, walkPandocBlocks } from '../tables/blockWalker';
 import { createDocumentLines } from '../tables/documentTables';
 import { readInlineChunk } from '../tables/inlineChunks';
-import { findNoteReferences } from '../tables/noteReferences';
+import { findNoteReferences, INLINE_NOTE_START } from '../tables/noteReferences';
 import { PlaceholderContext } from './placeholderProcessor';
-import { findFirstIndex } from './textSearch';
+import { findFirstIndex, getLineOffsets } from './textSearch';
 
 /** An item of a custom label list, as in `{::P(#a)} Text`. */
 export interface LabelItem {
@@ -39,7 +39,6 @@ interface LabelMarker {
 }
 
 const LABEL_START = '{::';
-const INLINE_NOTE_START = '^[';
 const NO_NOTES: ReadonlySet<string> = new Set();
 
 /** The custom labels of a document, whose placeholders are numbered in the order of the items. */
@@ -99,7 +98,7 @@ class LabelReader {
         let isParagraph = false;
         walkPandocBlocks(createDocumentLines(texts), this.options, {
             // The last definition of a note replaces earlier ones.
-            onNote: label => this.notes.set(label, []),
+            onNote: ({ label }) => this.notes.set(label, []),
             // Paragraphs are also inline content, which is given right after them.
             onParagraph: () => {
                 isParagraph = true;
@@ -178,14 +177,6 @@ class LabelReader {
 
 function hasItemsOrNotes(text: string): boolean {
     return text.includes(LABEL_START) || text.includes('[^') || text.includes(INLINE_NOTE_START);
-}
-
-function getLineOffsets(text: string): number[] {
-    const offsets = [0];
-    for (let end = text.indexOf('\n'); end !== -1; end = text.indexOf('\n', end + 1)) {
-        offsets.push(end + 1);
-    }
-    return offsets;
 }
 
 /** Find the markers at the start of lines which are not in a formula or code. */

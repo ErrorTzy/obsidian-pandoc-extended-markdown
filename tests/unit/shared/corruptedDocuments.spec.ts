@@ -1,9 +1,9 @@
 import { findPandocDefinitionListBlocks } from '../../../src/shared/utils/definitionListParser';
-import { extractFootnotes } from '../../../src/shared/extractors/footnoteExtractor';
 import { replaceReferences } from '../../../src/shared/rendering/references';
 import { joinInlineLines } from '../../../src/shared/tables/cellSource';
 import { parseTableDocument } from '../../../src/shared/tables/documentTables';
 import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
+import { readDefinedNotes } from '../../../src/shared/utils/documentNotes';
 import { ListBlockValidator } from '../../../src/shared/utils/listBlockValidator';
 import { PandocBlockEntryWhitespace } from '../../../src/shared/utils/pandocBlockEntryWhitespace';
 import { createTableOptions } from '../../../src/shared/utils/tableOptions';
@@ -22,6 +22,8 @@ const parseInterruptedParagraphs = (text: string): unknown => parseTableDocument
     text.split('\n'), createTableOptions({ ...DEFAULT_SETTINGS, enableListsWithoutPrecedingBlankline: true }));
 const parseDefinitions = (text: string): unknown =>
     findPandocDefinitionListBlocks(text, DEFAULT_SETTINGS);
+const readNotes = (text: string): unknown =>
+    readDefinedNotes(text, createTableOptions(DEFAULT_SETTINGS));
 const processReferences = (text: string): unknown => replaceReferences(text, {
     getExampleNumber: () => undefined,
     getCustomLabel: () => 'P',
@@ -38,7 +40,7 @@ describe('corrupted documents', () => {
         ['LaTeX environments (definitions)', parseDefinitions, '\\begin{x}\n\n: a\n\n'.repeat(10_000)],
         ['HTML comments', joinInlineLines, '<!-- a '.repeat(100_000)],
         ['HTML tables', analyzeLists, '<table>\n\n'.repeat(30_000)],
-        ['footnote references', extractFootnotes, '[^'.repeat(120_000)],
+        ['footnote references', readNotes, `[^a]: b\n\n${'[^'.repeat(120_000)}`],
         ['custom labels', processReferences, '{::'.repeat(80_000)],
         ['wikilinks', joinInlineLines, '[[a'.repeat(80_000)],
         ['formulas between lists', parseInterruptedParagraphs, 'x $$ `a\n- y $$ <b c=" \\d{\n'.repeat(10_000)]

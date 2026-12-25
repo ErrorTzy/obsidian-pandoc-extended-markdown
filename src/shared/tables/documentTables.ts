@@ -67,7 +67,7 @@ export function parseTableDocument(
         onReference: (container, first, last) => {
             result.linkDefinitions.push(container.texts.slice(first, last + 1).join('\n'));
         },
-        onNote: label => result.noteLabels.add(label)
+        onNote: ({ label }) => result.noteLabels.add(label)
     });
     result.tables.sort((left, right) => left.table.startLine - right.table.startLine);
     return result;

@@ -2,6 +2,7 @@ import { BracketReader } from './bracketReader';
 import { readInlineChunk } from './inlineChunks';
 
 const NOTE_REFERENCE = /^\[\^([^\s^[\]]+)\](?!:)/;
+export const INLINE_NOTE_START = '^[';
 /** Characters which start a footnote reference, or an inline construct which hides one. */
 const POSSIBLE_START = /[[^`$<\\]/g;
 
@@ -37,7 +38,7 @@ export function countNoteReferences(source: string, noteLabels: ReadonlySet<stri
 /** Find footnote references and inline notes, except those in other inline notes. */
 export function findNoteReferences(source: string, noteLabels: ReadonlySet<string>): NoteReference[] {
     const references: NoteReference[] = [];
-    if (!source.includes('[^') && !source.includes('^[')) {
+    if (!source.includes('[^') && !source.includes(INLINE_NOTE_START)) {
         return references;
     }
     const brackets = new BracketReader(source);
@@ -69,6 +70,6 @@ function readNoteReference(
     if (label !== undefined && noteLabels.has(label)) {
         return { label, start, end: start + `[^${label}]`.length };
     }
-    const end = source.startsWith('^[', start) ? brackets.getBracketEnd(start + 1) : null;
+    const end = source.startsWith(INLINE_NOTE_START, start) ? brackets.getBracketEnd(start + 1) : null;
     return end === null ? null : { label: null, start, end };
 }

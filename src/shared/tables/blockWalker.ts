@@ -113,7 +113,8 @@ export interface PandocBlockVisitor {
     /** Receives the lines of a tag which starts a block, and any text between tags on them. */
     onHtml?(container: PandocBlockContainer, start: number, end: number): void;
     onReference?(container: PandocBlockContainer, start: number, end: number): void;
-    onNote?(label: string): void;
+    /** Receives a footnote before the blocks inside, also if there are none. */
+    onNote?(note: PandocNote): void;
     /**
      * Receives the lines of a list item or definition before the blocks inside, which `item` has.
      * An item of an ordered list can continue the last one of its container.
@@ -485,7 +486,6 @@ class PandocBlockWalker {
             return null;
         }
         const label = prefix.trim().slice('[^'.length, -']:'.length);
-        this.visitor.onNote?.(label);
         const noteLines = [stripColumns(lines[index], prefix.length)];
         let end = index + 1;
         for (; end < texts.length; end++) {
@@ -504,7 +504,9 @@ class PandocBlockWalker {
         const noteContainer = createContainer(noteLines, container);
         // Pandoc only accepts the fence of a div at the start of a line.
         const text = noteContainer.texts.join('\n').replace(/^ +(?! |:::)/, '');
-        this.walk({ ...noteContainer, note: { label, text, line: lines[index].line } });
+        const note = { label, text, line: lines[index].line };
+        this.visitor.onNote?.(note);
+        this.walk({ ...noteContainer, note });
         return end;
     }
 

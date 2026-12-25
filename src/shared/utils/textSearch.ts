@@ -61,3 +61,12 @@ export function findFirstIndex(numbers: readonly number[], value: number): numbe
     }
     return low;
 }
+
+/** Get where each line of a text starts. */
+export function getLineOffsets(text: string): number[] {
+    const offsets = [0];
+    for (let end = text.indexOf('\n'); end !== -1; end = text.indexOf('\n', end + 1)) {
+        offsets.push(end + 1);
+    }
+    return offsets;
+}

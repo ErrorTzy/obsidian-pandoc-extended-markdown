@@ -1,10 +1,9 @@
-import { EditorPosition, MarkdownView, Notice } from 'obsidian';
-
-import { FootnotePanelItem } from '../../../shared/types/footnoteTypes';
+import { MarkdownView, Notice } from 'obsidian';
 
 import { CSS_CLASSES, ICONS, MESSAGES } from '../../../core/constants';
 
-import { extractFootnotes } from '../../../shared/extractors/footnoteExtractor';
+import { DefinedNote, readDefinedNotes } from '../../../shared/utils/documentNotes';
+import { createTableOptions } from '../../../shared/utils/tableOptions';
 
 import { BasePanelModule } from './BasePanelModule';
 import { PanelItemSpec } from './PanelTypes';
@@ -14,14 +13,14 @@ export class FootnotePanelModule extends BasePanelModule {
     displayName = MESSAGES.FOOTNOTE_VIEW_TITLE;
     icon = ICONS.FOOTNOTE_SVG;
 
-    private footnotes: FootnotePanelItem[] = [];
+    private footnotes: DefinedNote[] = [];
 
     protected cleanupModuleData(): void {
         this.footnotes = [];
     }
 
     protected extractData(content: string): void {
-        this.footnotes = extractFootnotes(content);
+        this.footnotes = readDefinedNotes(content, createTableOptions(this.plugin.settings));
     }
 
     protected renderContent(activeView: MarkdownView): void {
@@ -50,22 +49,18 @@ export class FootnotePanelModule extends BasePanelModule {
                     actionLabel: `Go to footnote ${footnote.label} reference`,
                     onActivate: () => this.navigateToReference(activeView, footnote)
                 }],
-                ...this.renderMarkdown(footnote.content),
+                ...this.renderMarkdown(footnote.text),
                 navigationLabel: `Go to footnote ${footnote.label} definition`,
-                onContentActivate: () => this.navigateToSource(activeView, footnote.definitionPosition)
+                onContentActivate: () => this.navigateToSource(activeView, { line: footnote.line, ch: 0 })
             };
         });
     }
 
-    private navigateToReference(activeView: MarkdownView, footnote: FootnotePanelItem): void {
-        if (!footnote.referencePosition) {
+    private navigateToReference(activeView: MarkdownView, { referenceEnd }: DefinedNote): void {
+        if (referenceEnd) {
+            this.navigateToSource(activeView, referenceEnd);
+        } else {
             new Notice(MESSAGES.FOOTNOTE_REFERENCE_NOT_FOUND);
-            return;
         }
-        const position: EditorPosition = {
-            line: footnote.referencePosition.line,
-            ch: footnote.referencePosition.ch + (footnote.referenceLength ?? 0)
-        };
-        this.navigateToSource(activeView, position);
     }
 }
