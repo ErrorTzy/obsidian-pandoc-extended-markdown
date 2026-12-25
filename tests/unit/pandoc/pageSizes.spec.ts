@@ -5,7 +5,7 @@ import {
     extractDocxPageSizes,
     extractOdtPageSizes,
     extractPptxPageSize
-} from '../../../src/pandoc/gui/obsidian/renderers/previewPageMetadata';
+} from '../../../src/pandoc/gui/obsidian/renderers/pageSizes';
 
 describe('preview page metadata', () => {
     it('extracts DOCX page sizes from section properties', () => {

@@ -1,30 +1,9 @@
 import { describe, expect, it } from '@jest/globals';
 
 import {
-    calculateViewportFitScale,
     calculateNaturalPageSlices,
     paginateDocxPreview
-} from '../../../src/pandoc/gui/obsidian/renderers/previewSizing';
-
-describe('calculateViewportFitScale', () => {
-    it('uses the smaller width or height scale to avoid viewport overflow', () => {
-        expect(calculateViewportFitScale({
-            availableWidth: 1000,
-            availableHeight: 420,
-            contentWidth: 800,
-            contentHeight: 1000
-        })).toBeCloseTo(0.42);
-    });
-
-    it('falls back to natural scale while dimensions are unavailable', () => {
-        expect(calculateViewportFitScale({
-            availableWidth: 0,
-            availableHeight: 420,
-            contentWidth: 800,
-            contentHeight: 1000
-        })).toBe(1);
-    });
-});
+} from '../../../src/pandoc/gui/obsidian/renderers/docxPagination';
 
 describe('calculateNaturalPageSlices', () => {
     it('moves a line that crosses the page boundary to the next page', () => {

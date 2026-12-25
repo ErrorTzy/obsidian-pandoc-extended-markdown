@@ -1,10 +1,5 @@
-import {
-    DEFAULT_DOCX_PAGE_SIZE,
-    pageSizeAt,
-    type PreviewPageSize
-} from './previewPageMetadata';
-export { calculateViewportFitScale } from './previewFit';
-export type { PreviewFitScaleOptions } from './previewFit';
+import { DEFAULT_DOCX_PAGE_SIZE, pageSizeAt } from './pageSizes';
+import type { PreviewPageSize } from './pageSizes';
 
 const MAX_TEXT_LINE_BOX_HEIGHT = 120;
 const ATOMIC_PREVIEW_LOCAL_NAMES = new Set([
@@ -23,10 +18,19 @@ interface PageContentRect {
     height: number;
 }
 
-export interface PreviewPaginationBox { top: number; bottom: number; }
+/** Something which should not be cut, like a line of text. */
+interface PreviewPaginationBox {
+    top: number;
+    bottom: number;
+}
 
-export interface PreviewPageSlice { start: number; height: number; }
+/** The part of a section which one page shows. */
+interface PreviewPageSlice {
+    start: number;
+    height: number;
+}
 
+/** This and its helpers are repeated in odtFrameSource.ts, whose script cannot import anything. */
 export function calculateNaturalPageSlices(
     options: {
         flowStart: number;

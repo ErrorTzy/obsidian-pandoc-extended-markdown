@@ -1,7 +1,7 @@
-import { PreviewPager } from './previewControls';
-import { extractDocxPageSizes } from './previewPageMetadata';
-import { paginateDocxPreview } from './previewSizing';
-import type { DocxPreviewPage } from './previewSizing';
+import { paginateDocxPreview } from './docxPagination';
+import { extractDocxPageSizes } from './pageSizes';
+import { PreviewPager } from './shared/previewPager';
+import type { DocxPreviewPage } from './docxPagination';
 import type { PreviewRenderRequest } from './types';
 
 export async function renderDocxPreview(request: PreviewRenderRequest): Promise<void> {

@@ -1,7 +1,9 @@
-import { PreviewPager } from './previewControls';
+import { applyPageSize } from './shared/pageStyle';
+import { PreviewPager } from './shared/previewPager';
 import type { PreviewRenderRequest } from './types';
 
 export async function renderPdfPreview(request: PreviewRenderRequest): Promise<void> {
+    // Puts the worker into a global, where PDF.js finds it. Otherwise it would load it from a URL.
     await import('pdfjs-dist/legacy/build/pdf.worker.mjs');
     const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
     const data = await request.readBinary(request.artifact.filePath);
@@ -17,15 +19,14 @@ export async function renderPdfPreview(request: PreviewRenderRequest): Promise<v
         if (pageIndex !== pager.currentPageIndex) return;
 
         const viewport = page.getViewport({ scale: 1.35 });
+        const pageSize = { widthPx: viewport.width, heightPx: viewport.height };
         const outputScale = window.devicePixelRatio || 1;
         pager.stage.empty();
         const canvas = pager.stage.createEl('canvas', { cls: 'pem-pandoc-pdf-page' });
         canvas.width = Math.floor(viewport.width * outputScale);
         canvas.height = Math.floor(viewport.height * outputScale);
-        canvas.style.width = `${viewport.width}px`;
-        canvas.style.height = `${viewport.height}px`;
-        canvas.style.aspectRatio = `${viewport.width} / ${viewport.height}`;
-        pager.setPageSize({ widthPx: viewport.width, heightPx: viewport.height });
+        applyPageSize(canvas, pageSize);
+        pager.setPageSize(pageSize);
         void page.render({
             canvas,
             viewport,

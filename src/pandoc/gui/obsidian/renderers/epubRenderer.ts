@@ -1,9 +1,6 @@
-import { PreviewPager } from './previewControls';
-import {
-    DEFAULT_DOCX_PAGE_SIZE,
-    type PreviewPageSize
-} from './previewPageMetadata';
-import { applyPageSizeStyle } from './shared/pageStyle';
+import { LETTER_PAGE_SIZE } from './pageSizes';
+import { applyPageSize } from './shared/pageStyle';
+import { PreviewPager } from './shared/previewPager';
 import type { PreviewRenderRequest } from './types';
 
 interface EpubFactory {
@@ -44,10 +41,13 @@ export async function renderEpubPreview(request: PreviewRenderRequest): Promise<
             if (cfi) void rendition.display(cfi);
         }
     });
-    const viewport = createScrollablePage(pager, DEFAULT_DOCX_PAGE_SIZE, 'pem-pandoc-epub-viewport');
-    rendition = book.renderTo(viewport, {
-        width: DEFAULT_DOCX_PAGE_SIZE.widthPx,
-        height: DEFAULT_DOCX_PAGE_SIZE.heightPx,
+    // An EPUB file has no page size.
+    const page = pager.stage.createDiv({ cls: 'pem-pandoc-scrollable-page pem-pandoc-epub-viewport' });
+    applyPageSize(page, LETTER_PAGE_SIZE);
+    pager.setPageSize(LETTER_PAGE_SIZE);
+    rendition = book.renderTo(page, {
+        width: LETTER_PAGE_SIZE.widthPx,
+        height: LETTER_PAGE_SIZE.heightPx,
         spread: 'none'
     });
     await rendition.display();
@@ -55,17 +55,4 @@ export async function renderEpubPreview(request: PreviewRenderRequest): Promise<
     await book.locations.generate(1000);
     locationCount = Math.max(1, book.locations.length());
     pager.setPageCount(locationCount);
-}
-
-function createScrollablePage(
-    pager: PreviewPager,
-    pageSize: PreviewPageSize,
-    cls: string
-): HTMLElement {
-    const page = pager.stage.createDiv({ cls: `pem-pandoc-scrollable-page ${cls}` });
-    applyPageSizeStyle(page, pageSize);
-    page.style.width = `${pageSize.widthPx}px`;
-    page.style.height = `${pageSize.heightPx}px`;
-    pager.setPageSize(pageSize);
-    return page;
 }

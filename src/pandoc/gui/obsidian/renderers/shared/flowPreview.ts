@@ -1,15 +1,10 @@
-export function createFlowPreview(
-    container: HTMLElement,
-    cls: string,
-    noticeText?: string
-): HTMLElement {
-    const preview = container.createDiv({
-        cls: `pem-pandoc-flow-preview ${cls}${noticeText ? ' has-notice' : ''}`
-    });
-    if (noticeText) {
+/** Makes the place for a preview without pages, and returns the element which scrolls. */
+export function createFlowPreview(container: HTMLElement, notice?: string): HTMLElement {
+    const preview = container.createDiv({ cls: `pem-pandoc-flow-preview${notice ? ' has-notice' : ''}` });
+    if (notice) {
         preview.createEl('div', {
             cls: 'pem-pandoc-flow-preview-notice',
-            text: noticeText,
+            text: notice,
             attr: { 'aria-live': 'polite' }
         });
     }

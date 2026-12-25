@@ -1,24 +1,17 @@
 import { showOdtInFrame } from './odtFrame';
-import { PreviewPager } from './previewControls';
-import {
-    DEFAULT_ODT_PAGE_SIZE,
-    extractOdtPageSizes,
-    pageSizeAt
-} from './previewPageMetadata';
-import { applyPageSizeStyle } from './shared/pageStyle';
+import { DEFAULT_ODT_PAGE_SIZE, extractOdtPageSizes, pageSizeAt } from './pageSizes';
+import { applyPageSize } from './shared/pageStyle';
+import { PreviewPager } from './shared/previewPager';
 import type { OdtFramePages } from './odtFrame';
-import type { WebOdfScript } from './odtFrameSource';
 import type { PreviewRenderRequest } from './types';
 
 export async function renderOdtPreview(request: PreviewRenderRequest): Promise<void> {
-    const installPath = request.artifact.addonInstallPath;
-    if (!installPath) {
-        throw new Error('ODT preview add-on path is missing.');
-    }
+    const { filePath, webOdfPath } = request.artifact;
+    if (!webOdfPath) throw new Error('ODT preview add-on path is missing.');
 
-    const script = await readWebOdfScript(installPath, request.artifact.addonVersion, request.readText);
-    const data = await request.readBinary(request.artifact.filePath);
-    const pageSize = pageSizeAt(extractOdtPageSizes(data), 0, DEFAULT_ODT_PAGE_SIZE);
+    const webOdf = { source: await request.readText(webOdfPath), path: webOdfPath };
+    const odt = await request.readBinary(filePath);
+    const pageSize = pageSizeAt(extractOdtPageSizes(odt), 0, DEFAULT_ODT_PAGE_SIZE);
     let pages: OdtFramePages | undefined;
     const pager = new PreviewPager(request, { onPageChange: pageIndex => pages?.show(pageIndex) });
     const frame = pager.stage.createEl('iframe', {
@@ -28,38 +21,10 @@ export async function renderOdtPreview(request: PreviewRenderRequest): Promise<v
             title: 'Odt preview'
         }
     });
-    applyPageSizeStyle(frame, pageSize);
-    frame.style.width = `${pageSize.widthPx}px`;
-    frame.style.height = `${pageSize.heightPx}px`;
+    applyPageSize(frame, pageSize);
     pager.setPageSize(pageSize);
 
-    pages = await showOdtInFrame(frame, script, data, pageSize);
+    pages = await showOdtInFrame(frame, webOdf, odt, pageSize);
     pager.setPageCount(pages.count);
     pages.show(pager.currentPageIndex);
-}
-
-function webOdfScriptCandidates(installPath: string, version?: string): string[] {
-    const candidates = version ?
-        [`${installPath}/webodf.js-${version}/webodf.js`] :
-        [];
-    return [...candidates, `${installPath}/webodf.js`];
-}
-
-async function readWebOdfScript(
-    installPath: string,
-    version: string | undefined,
-    readText: (path: string) => Promise<string>
-): Promise<WebOdfScript> {
-    const errors: string[] = [];
-    for (const scriptPath of webOdfScriptCandidates(installPath, version)) {
-        try {
-            return {
-                source: await readText(scriptPath),
-                path: scriptPath
-            };
-        } catch (error) {
-            errors.push(error instanceof Error ? error.message : String(error));
-        }
-    }
-    throw new Error(`Failed to load WebODF add-on. ${errors.join(' ')}`);
 }

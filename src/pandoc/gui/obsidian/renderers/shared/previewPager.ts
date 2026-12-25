@@ -1,8 +1,7 @@
 import { setTooltip } from 'obsidian';
 
-import { calculateViewportFitScale } from './previewSizing';
-import type { PreviewPageSize } from './previewPageMetadata';
-import type { PreviewArea } from './types';
+import type { PreviewPageSize } from '../pageSizes';
+import type { PreviewArea } from '../types';
 
 export interface PreviewPagerOptions {
     pageLabel?: string;
@@ -153,13 +152,13 @@ export class PreviewPager {
         if (!this.pageSize) return;
 
         const style = window.getComputedStyle(this.viewport);
-        this.fitScale = calculateViewportFitScale({
-            // The client size would change with the scroll bars, which depend on this scale.
-            availableWidth: this.viewport.offsetWidth - cssPixels(style.paddingLeft) - cssPixels(style.paddingRight),
-            availableHeight: this.viewport.offsetHeight - cssPixels(style.paddingTop) - cssPixels(style.paddingBottom),
-            contentWidth: this.pageSize.widthPx,
-            contentHeight: this.pageSize.heightPx
-        });
+        // Not the client size, as this changes with the scroll bars, which depend on the scale.
+        const width = this.viewport.offsetWidth - cssPixels(style.paddingLeft) - cssPixels(style.paddingRight);
+        const height = this.viewport.offsetHeight - cssPixels(style.paddingTop) - cssPixels(style.paddingBottom);
+        // Before the dialog has a layout, the viewport has no size.
+        this.fitScale = width > 0 && height > 0 ?
+            Math.min(width / this.pageSize.widthPx, height / this.pageSize.heightPx) :
+            1;
         this.update();
     }
 
@@ -169,7 +168,6 @@ export class PreviewPager {
     }
 
     private update(): void {
-        this.host.style.setProperty('--pem-pandoc-preview-fit-scale', this.fitScale.toFixed(4));
         if (this.pageSize) {
             const stageScale = this.fitScale * this.zoom;
             this.host.style.setProperty('--pem-pandoc-preview-zoom', stageScale.toFixed(4));

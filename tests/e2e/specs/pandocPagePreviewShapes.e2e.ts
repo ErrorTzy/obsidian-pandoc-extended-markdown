@@ -128,7 +128,6 @@ interface SideNavButtonState {
 
 interface PreviewFitState {
     zoomValue: string;
-    fitScale: string;
     appliedZoom: string;
     overflowsX: boolean;
     overflowsY: boolean;
@@ -1294,7 +1293,6 @@ async function getPreviewFitState(): Promise<PreviewFitState> {
 
         return {
             zoomValue: zoomInput.value,
-            fitScale: host.style.getPropertyValue('--pem-pandoc-preview-fit-scale'),
             appliedZoom: host.style.getPropertyValue('--pem-pandoc-preview-zoom'),
             overflowsX: viewport.scrollWidth > viewport.clientWidth + 2,
             overflowsY: viewport.scrollHeight > viewport.clientHeight + 2,

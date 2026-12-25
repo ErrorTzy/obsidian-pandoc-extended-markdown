@@ -1,9 +1,6 @@
-import type {
-    PreviewPageSize
-} from '../previewPageMetadata';
+import type { PreviewPageSize } from '../pageSizes';
 
-export function applyPageSizeStyle(element: HTMLElement, pageSize: PreviewPageSize): void {
-    element.style.setProperty('--pem-pandoc-page-width', `${pageSize.widthPx}px`);
-    element.style.setProperty('--pem-pandoc-page-height', `${pageSize.heightPx}px`);
-    element.style.aspectRatio = `${pageSize.widthPx} / ${pageSize.heightPx}`;
+export function applyPageSize(element: HTMLElement, { widthPx, heightPx }: PreviewPageSize): void {
+    element.style.width = `${widthPx}px`;
+    element.style.height = `${heightPx}px`;
 }

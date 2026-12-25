@@ -126,18 +126,8 @@
     min-height: 100%;
 }
 
-.pem-pandoc-paged-preview-topbar {
-    align-items: center;
-    border-bottom: 1px solid var(--background-modifier-border);
-    display: grid;
-    gap: 8px;
-    grid-template-columns: minmax(0, 1fr) max-content;
-    padding: 8px;
-}
-
 .pem-pandoc-paged-preview-zoom,
-.pem-pandoc-paged-preview-page-controls,
-.pem-pandoc-paged-preview-bottombar {
+.pem-pandoc-paged-preview-page-controls {
     align-items: center;
     display: flex;
     gap: 8px;
@@ -272,13 +262,6 @@
     overflow: auto;
 }
 
-.pem-pandoc-paged-preview-stage > .pem-pandoc-odt-preview {
-    height: var(--pem-pandoc-page-height);
-    max-width: none;
-    overflow: hidden;
-    width: var(--pem-pandoc-page-width);
-}
-
 .pem-pandoc-paged-preview .is-hidden {
     display: none !important;
 }
@@ -354,20 +337,7 @@
     opacity: 0.72 !important;
 }
 
-.pem-pandoc-paged-preview-stage > .pem-pandoc-docx-preview {
-    background: transparent;
-    overflow: visible;
-    padding: 0;
-}
-
-.pem-pandoc-paged-preview .pem-pandoc-pptx-page-shell {
-    max-width: none;
-    width: var(--pem-pandoc-page-width);
-}
-
-.pem-pandoc-preview-frame,
-.pem-pandoc-preview-object,
-.pem-pandoc-odt-preview {
+.pem-pandoc-preview-frame {
     border: 0;
     box-sizing: border-box;
     display: block;
@@ -392,60 +362,34 @@
     margin: 12px;
 }
 
-.pem-pandoc-pdf-pages,
-.pem-pandoc-docx-preview {
-    background: var(--background-secondary);
-    display: grid;
-    gap: 14px;
-    justify-content: center;
-    min-width: 0;
-    overflow-x: hidden;
-    padding: 14px;
-}
-
 .pem-pandoc-pdf-page,
-.pem-pandoc-docx-page-shell {
+.pem-pandoc-docx-page-shell,
+.pem-pandoc-pptx-page-shell {
     background: white;
     box-shadow: 0 1px 8px rgba(0, 0, 0, 0.18);
-    height: auto;
+    display: block;
 }
 
-.pem-pandoc-pdf-page {
-    max-width: 100%;
+/* The style of docx-preview puts gray space around its pages. */
+.pem-pandoc-docx-preview .pem-pandoc-docx-wrapper {
+    background: transparent !important;
+    display: block !important;
+    padding: 0 !important;
 }
 
 .pem-pandoc-docx-preview section.pem-pandoc-docx {
     box-sizing: border-box;
-    max-width: none;
-}
-
-.pem-pandoc-docx-preview .pem-pandoc-docx-wrapper {
-    background: transparent !important;
-    box-sizing: border-box;
-    display: grid !important;
-    gap: 14px;
-    justify-content: center;
-    max-width: 100%;
-    min-width: 0;
-    padding: 0 !important;
-    width: 100%;
 }
 
 .pem-pandoc-docx-page-shell {
-    display: flex;
-    justify-content: center;
-    max-width: 100%;
     overflow: hidden;
 }
 
 .pem-pandoc-docx-page-fragment {
     background: white;
     box-sizing: border-box;
-    flex: 0 0 auto;
     overflow: hidden;
     position: relative;
-    transform: scale(var(--pem-pandoc-docx-page-scale, 1));
-    transform-origin: top center;
 }
 
 .pem-pandoc-docx-page-viewport {
@@ -456,69 +400,19 @@
 }
 
 .pem-pandoc-docx-page-viewport > section.pem-pandoc-docx {
-    flex: 0 0 auto;
     margin-bottom: 0 !important;
     position: absolute;
 }
 
-.pem-pandoc-preview-controls {
-    align-items: center;
-    border-bottom: 1px solid var(--background-modifier-border);
-    display: flex;
-    gap: 8px;
-    padding: 8px;
-}
-
-.pem-pandoc-preview-counter {
-    color: var(--text-muted);
-    font-size: var(--font-ui-smaller);
-}
-
-.pem-pandoc-epub-preview,
-.pem-pandoc-pptx-preview {
-    display: grid;
-    grid-template-rows: auto minmax(420px, 1fr);
-    min-height: 100%;
-}
-
-.pem-pandoc-epub-viewport {
-    min-height: 520px;
-    overflow: hidden;
-}
-
-.pem-pandoc-pptx-pages {
-    background: var(--background-secondary);
-    display: grid;
-    gap: 14px;
-    justify-content: center;
-    min-width: 0;
-    overflow-x: hidden;
-    padding: 14px;
-}
-
-.pem-pandoc-pptx-page-shell {
-    background: white;
-    box-shadow: 0 1px 8px rgba(0, 0, 0, 0.18);
-    display: flex;
-    justify-content: center;
-    max-width: 100%;
-    overflow: hidden;
-    width: min(100%, var(--pem-pandoc-page-width));
-}
-
 .pem-pandoc-pptx-canvas {
-    align-self: start;
-    background: white;
     display: block;
-    height: auto;
-    justify-self: center;
-    max-width: none;
-    transform: scale(var(--pem-pandoc-pptx-page-scale, 1));
-    transform-origin: top center;
 }
 
+.pem-pandoc-epub-viewport,
 .pem-pandoc-odt-preview {
-    background: white;
+    border: 0;
+    display: block;
+    overflow: hidden;
 }
 
 .pem-pandoc-export-builder {

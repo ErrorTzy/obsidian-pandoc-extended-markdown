@@ -1,4 +1,4 @@
-import type { PreviewPageSize } from './previewPageMetadata';
+import type { PreviewPageSize } from './pageSizes';
 
 interface PageLayout {
     page: { width: number; height: number };
@@ -360,7 +360,7 @@ function frameScript(
         if (rect.bottom <= viewportRect.top || rect.top >= viewportRect.bottom) return false;
         return rect.top < viewportRect.top - 0.5 || rect.bottom > viewportRect.bottom + 0.5;
     };
-    // From here to naturalPageBoundary, this is the same as in previewSizing.ts, which it cannot import.
+    // From here to naturalPageBoundary, this is the same as in docxPagination.ts, which it cannot import.
     const calculateNaturalPageSlices = options => {
         const flowStart = Math.max(0, options.flowStart);
         const flowEnd = Math.max(flowStart, options.flowEnd);

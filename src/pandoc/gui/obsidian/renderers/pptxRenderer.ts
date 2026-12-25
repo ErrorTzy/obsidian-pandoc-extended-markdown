@@ -1,9 +1,6 @@
-import { PreviewPager } from './previewControls';
-import {
-    DEFAULT_PPTX_PAGE_SIZE,
-    extractPptxPageSize
-} from './previewPageMetadata';
-import { applyPageSizeStyle } from './shared/pageStyle';
+import { DEFAULT_PPTX_PAGE_SIZE, extractPptxPageSize } from './pageSizes';
+import { applyPageSize } from './shared/pageStyle';
+import { PreviewPager } from './shared/previewPager';
 import type { PreviewRenderRequest } from './types';
 
 export async function renderPptxPreview(request: PreviewRenderRequest): Promise<void> {
@@ -25,11 +22,9 @@ export async function renderPptxPreview(request: PreviewRenderRequest): Promise<
     const renderSlide = async (slideIndex: number) => {
         pager.stage.empty();
         const shell = pager.stage.createDiv({ cls: 'pem-pandoc-pptx-page-shell' });
-        applyPageSizeStyle(shell, pageSize);
+        applyPageSize(shell, pageSize);
         const canvas = shell.createEl('canvas', { cls: 'pem-pandoc-pptx-canvas' });
-        applyPageSizeStyle(canvas, pageSize);
-        canvas.style.width = `${pageSize.widthPx}px`;
-        canvas.style.height = `${pageSize.heightPx}px`;
+        applyPageSize(canvas, pageSize);
         await viewer.render(canvas, { quality: 'high', slideIndex });
     };
     pager.setPageCount(viewer.getSlideCount());

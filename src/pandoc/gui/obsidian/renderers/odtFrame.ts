@@ -1,6 +1,6 @@
 import { webOdfFrameSource } from './odtFrameSource';
 import type { WebOdfScript } from './odtFrameSource';
-import type { PreviewPageSize } from './previewPageMetadata';
+import type { PreviewPageSize } from './pageSizes';
 
 const RENDER_TIMEOUT_MS = 30000;
 

@@ -1,6 +1,6 @@
 import { describe, expect, it, jest } from '@jest/globals';
 
-import { PreviewPager } from '../../../src/pandoc/gui/obsidian/renderers/previewControls';
+import { PreviewPager } from '../../../src/pandoc/gui/obsidian/renderers/shared/previewPager';
 import { createPreviewArea, notifyResize } from './guiFixture';
 
 describe('PreviewPager', () => {
@@ -19,6 +19,16 @@ describe('PreviewPager', () => {
 
         expect(zoom()).toBe(0.42);
         expect(zoomInput.value).toBe('100%');
+    });
+
+    it('shows a page in its own size while the viewport has no size', () => {
+        const { pager, resize, zoom } = createPager();
+
+        pager.setPageSize({ widthPx: 800, heightPx: 1000 });
+        expect(zoom()).toBe(1);
+
+        resize({ width: 400, height: 1000 });
+        expect(zoom()).toBe(0.5);
     });
 
     it('applies edited zoom percentages relative to the fitted size', () => {

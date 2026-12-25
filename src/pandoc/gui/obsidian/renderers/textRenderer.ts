@@ -3,7 +3,7 @@ import type { PreviewRenderRequest } from './types';
 
 export async function renderTextPreview({ container, artifact, readText }: PreviewRenderRequest): Promise<void> {
     const text = await readText(artifact.filePath);
-    createFlowPreview(container, 'pem-pandoc-text-flow-preview')
+    createFlowPreview(container)
         .createEl('pre', { cls: 'pem-pandoc-preview-text pem-pandoc-flow-preview-text' })
         .createEl('code')
         .setText(text);

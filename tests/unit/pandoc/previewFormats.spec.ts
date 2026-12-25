@@ -56,8 +56,7 @@ describe('preview formats', () => {
         expect(await firstArtifact('odt', '.odt', INSTALLED_ADDON)).toEqual({
             rendererId: 'odt-webodf',
             filePath: '/tmp/preview',
-            addonInstallPath: '/addons/webodf',
-            addonVersion: '0.5.9'
+            webOdfPath: '/addons/webodf/webodf.js-0.5.9/webodf.js'
         });
         expect(await firstArtifact('odt', '.odt', { ...INSTALLED_ADDON, enabled: false })).toBeUndefined();
         expect(await firstArtifact('odt', '.odt', { ...INSTALLED_ADDON, status: 'failed' })).toBeUndefined();

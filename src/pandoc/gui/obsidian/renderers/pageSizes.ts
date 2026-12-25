@@ -1,7 +1,4 @@
-import {
-    strFromU8,
-    unzipSync
-} from 'fflate';
+import { strFromU8, unzipSync } from 'fflate';
 
 export interface PreviewPageSize {
     widthPx: number;
@@ -22,9 +19,13 @@ const CSS_PX_PER_INCH = 96;
 const EMU_PER_INCH = 914400;
 const TWIPS_PER_INCH = 1440;
 
-export const DEFAULT_DOCX_PAGE_SIZE: PreviewPageSize = {
+export const LETTER_PAGE_SIZE: PreviewPageSize = {
     widthPx: 8.5 * CSS_PX_PER_INCH,
-    heightPx: 11 * CSS_PX_PER_INCH,
+    heightPx: 11 * CSS_PX_PER_INCH
+};
+
+export const DEFAULT_DOCX_PAGE_SIZE: PreviewPageSize = {
+    ...LETTER_PAGE_SIZE,
     marginsPx: {
         top: CSS_PX_PER_INCH,
         right: CSS_PX_PER_INCH,

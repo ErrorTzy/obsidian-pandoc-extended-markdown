@@ -30,8 +30,7 @@ jest.mock('docx-preview', () => ({ renderAsync: (...args: [ArrayBuffer, HTMLElem
 const ODT_ARTIFACT: PandocPreviewArtifact = {
     rendererId: 'odt-webodf',
     filePath: '/tmp/preview.odt',
-    addonInstallPath: '/addons/webodf-0.5.9',
-    addonVersion: '0.5.9'
+    webOdfPath: '/addons/webodf.js'
 };
 
 describe('ObsidianPandocPreviewRendererPort', () => {
@@ -133,18 +132,13 @@ describe('ObsidianPandocPreviewRendererPort', () => {
     });
 
     it('loads WebODF and the ODT file into a sandboxed frame', async () => {
-        const readPaths: string[] = [];
         const { container, port } = createPort({
-            readText: async path => {
-                readPaths.push(path);
-                return 'window.odf = { OdfCanvas: function () {} };';
-            },
+            readText: async path => `source of ${path}`,
             readBinary: async () => new Uint8Array([1, 2, 3])
         });
 
         await port.render(ODT_ARTIFACT);
 
-        expect(readPaths).toEqual(['/addons/webodf-0.5.9/webodf.js-0.5.9/webodf.js']);
         const frames = Array.from(container.querySelectorAll('iframe'));
         expect(frames).toHaveLength(1);
         expect(frames[0].getAttribute('sandbox')).toBe('allow-scripts allow-same-origin');
@@ -152,7 +146,7 @@ describe('ObsidianPandocPreviewRendererPort', () => {
         expect(frames[0].classList.contains('pem-pandoc-scrollable-page')).toBe(true);
         expect(frames[0].parentElement?.classList.contains('pem-pandoc-paged-preview-stage')).toBe(true);
         expect(frames[0].srcdoc).toContain('AQID');
-        expect(frames[0].srcdoc).toContain('file:///addons/webodf-0.5.9/webodf.js-0.5.9/webodf.js');
+        expect(frames[0].srcdoc).toContain('source of /addons/webodf.js\\n//# sourceURL=file:///addons/webodf.js');
     });
 
     it('hears an ODT frame in a pop-out window', async () => {

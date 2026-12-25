@@ -18,8 +18,8 @@ export interface PandocPreviewArtifact {
     filePath: string;
     /** Shown above the preview. */
     notice?: string;
-    addonInstallPath?: string;
-    addonVersion?: string;
+    /** The script of the WebODF add-on, for ODT files. */
+    webOdfPath?: string;
 }
 
 export interface PandocPreviewFormat {

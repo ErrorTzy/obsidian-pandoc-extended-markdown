@@ -1,3 +1,4 @@
+import { joinPath } from '../utils/pathUtils';
 import type { PandocPreviewFormat, PandocPreviewStageRequest } from './types';
 
 /** Shows an ODT file with the WebODF add-on, or as the HTML which Pandoc makes of it. */
@@ -8,14 +9,14 @@ export const ODT_PREVIEW: PandocPreviewFormat = {
         {
             continueOnRenderError: true,
             createArtifact: async ({ outputPath, odtAddon }) => {
-                const isInstalled = odtAddon.status === 'installed' && Boolean(odtAddon.installPath);
-                if (!odtAddon.enabled || !isInstalled) return undefined;
+                const { enabled, installPath, status, version } = odtAddon;
+                if (!enabled || status !== 'installed' || !installPath) return undefined;
 
                 return {
                     rendererId: 'odt-webodf',
                     filePath: outputPath,
-                    addonInstallPath: odtAddon.installPath,
-                    addonVersion: odtAddon.version
+                    // The archive of WebODF has one folder with this name.
+                    webOdfPath: joinPath(installPath, `webodf.js-${version}`, 'webodf.js')
                 };
             }
         },
