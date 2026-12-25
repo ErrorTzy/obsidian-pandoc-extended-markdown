@@ -227,6 +227,32 @@ describe('fenced div live-preview pipeline', () => {
         expect(getWidgetNames()).toContain('FencedDivHeaderWidget');
     });
 
+    it.each([
+        ['a setext heading', 'Heading\n======='],
+        ['a closing HTML tag', '<div>\ntext\n</div>'],
+        ['a link definition', '[link]: https://example.com']
+    ])('renders a fenced div immediately after %s', (_name, before) => {
+        updateView(`${before}\n::: {.note}\ncontent\n:::`);
+
+        expect(getWidgetNames()).toEqual(['FencedDivHeaderWidget', 'FencedDivClosingWidget']);
+    });
+
+    it('does not render a fenced div in an HTML comment', () => {
+        updateView('<!--\n\n::: note\ntext\n:::\n\n-->');
+
+        expect(getWidgetNames()).toEqual([]);
+        expect(getLineClasses()).toEqual([]);
+    });
+
+    it('does not end a fenced div in its code', () => {
+        updateView('::: note\n```\n:::\n```\nmore\n:::');
+
+        const lines = listDecorations(pipeline.process(view, settings))
+            .filter(({ spec }) => spec.class?.includes('cm-pem-fenced-div-line'))
+            .map(({ from }) => view.state.doc.lineAt(from).number);
+        expect(lines).toEqual([1, 5, 6]);
+    });
+
     it('does not render a fenced div immediately after inline HTML span text', () => {
         updateView('<span>x</span>\n::: {.note}\ncontent\n:::');
 

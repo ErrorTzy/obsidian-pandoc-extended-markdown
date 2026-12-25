@@ -5,7 +5,8 @@ import { App, Component } from 'obsidian';
 import { PandocExtendedMarkdownSettings } from '../../core/settings';
 import { PlaceholderContext } from '../../shared/utils/placeholderProcessor';
 import type { DocumentDivs } from '../../shared/utils/documentDivs';
-import { FencedDivReference, FencedDivStackItem } from '../../shared/types/fencedDivTypes';
+import type { FencedDivReference } from '../../shared/types/fencedDivTypes';
+import type { DefinitionLines } from './context/definitionLines';
 import type { ResolvedOrderedListItem } from '../../shared/utils/orderedListMarkers';
 
 /**
@@ -65,8 +66,8 @@ export interface ProcessingContext {
     rawToProcessed: Map<string, string>;
     duplicateCustomLabels: Set<string>;
     duplicateCustomLineInfo?: Map<string, { firstLine: number; firstContent: string }>;
-    /** The divs of the document, which have numbers. */
-    fencedDivs?: DocumentDivs;
+    fencedDivs: DocumentDivs;
+    definitions: DefinitionLines;
     fencedDivLabels?: Map<string, FencedDivReference>;
     placeholderContext: PlaceholderContext;
     invalidLines: Set<number>;
@@ -81,19 +82,12 @@ export interface ProcessingContext {
     // State tracking
     /** The numbers of items like `#. x`, by the indexes of their lines. */
     hashMarkers: ReadonlyMap<number, string>;
-    definitionState: {
-        lastWasItem: boolean;
-        pendingBlankLine: boolean;
-    };
     listContext?: {
         isInList: boolean;
         contentStartColumn: number;
         listLevel: number;
         parentStructure?: ListStructure;
     };
-    fencedDivStack?: FencedDivStackItem[];
-    fencedDivCanOpenAtCurrentLine?: boolean;
-    fencedDivBoundaryLine?: number;
     
     // Code regions to skip
     codeRegions?: Array<{from: number, to: number, type: string}>;

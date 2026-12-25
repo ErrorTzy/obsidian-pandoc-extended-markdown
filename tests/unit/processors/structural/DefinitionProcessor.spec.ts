@@ -1,343 +1,104 @@
-import { EditorView } from '@codemirror/view';
-import { EditorState, EditorSelection } from '@codemirror/state';
+import type { PandocExtendedMarkdownSettings } from '../../../../src/shared/types/settingsTypes';
+
+import { EditorSelection, EditorState, SelectionRange } from '@codemirror/state';
 import { DefinitionProcessor } from '../../../../src/live-preview/pipeline/structural/DefinitionProcessor';
-import { ProcessingContext } from '../../../../src/live-preview/pipeline/types';
-import { PandocExtendedMarkdownSettings } from '../../../../src/core/settings';
-import { PlaceholderContext } from '../../../../src/shared/utils/placeholderProcessor';
 import { createRenderedView } from '../../../helpers/codemirror';
+import { createProcessingContext } from '../../../helpers/processingContext';
 
 describe('DefinitionProcessor', () => {
-    let processor: DefinitionProcessor;
-    let view: EditorView;
-    let context: ProcessingContext;
-    let container: HTMLElement;
-    
-    const createContext = (doc: string, settings?: Partial<PandocExtendedMarkdownSettings>): ProcessingContext => {
-        if (view && view.dom?.parentNode) {
-            view.dom.parentNode.removeChild(view.dom);
+    const processor = new DefinitionProcessor();
+
+    /** Show each line with `T{` and `}` around a term, `•` for a marker, and `|` before other content. */
+    const show = (
+        text: string,
+        settings: Partial<PandocExtendedMarkdownSettings> = {},
+        selection: SelectionRange[] = []
+    ): string[] => {
+        const view = createRenderedView(text, { extensions: EditorState.allowMultipleSelections.of(true) });
+        if (selection.length > 0) {
+            view.dispatch({ selection: EditorSelection.create(selection) });
         }
-        
-        view = createRenderedView(doc, {
-            parent: container,
-            extensions: EditorState.allowMultipleSelections.of(true)
-        });
-        
-        return {
-            document: view.state.doc,
-            view,
-            settings: {
-                enableListsWithoutPrecedingBlankline: true,
-                ...settings
-            } as PandocExtendedMarkdownSettings,
-            exampleLabels: new Map(),
-            exampleContent: new Map(),
-            exampleLineNumbers: new Map(),
-            duplicateExampleLabels: new Map(),
-            duplicateExampleContent: new Map(),
-            customLabels: new Map(),
-            rawToProcessed: new Map(),
-            duplicateCustomLabels: new Set(),
-            placeholderContext: new PlaceholderContext(),
-            invalidLines: new Set(),
-            contentRegions: [],
-            structuralDecorations: [],
-            inlineDecorations: [],
-            hashMarkers: new Map(),
-            definitionState: {
-                lastWasItem: false,
-                pendingBlankLine: false
+        const context = createProcessingContext(view, settings);
+        return text.split('\n').map((source, index) => {
+            const line = context.document.line(index + 1);
+            if (!processor.canProcess(line, context)) {
+                return source;
             }
-        };
+            const { decorations } = processor.process(line, context);
+            let shown = source;
+            let isContent = false;
+            for (const { from, to, decoration: { spec } } of [...decorations].sort((a, b) => b.from - a.from)) {
+                const [start, end] = [from - line.from, to - line.from];
+                if (spec.widget) {
+                    shown = `${shown.slice(0, start)}•${shown.slice(end)}`;
+                } else if (spec.class.includes('cm-strong')) {
+                    shown = `${shown.slice(0, start)}T{${shown.slice(start, end)}}${shown.slice(end)}`;
+                } else if (from === to && spec.class.includes('cm-pem-definition-paragraph')) {
+                    isContent = true;
+                }
+            }
+            return isContent && !shown.includes('•') ? `|${shown}` : shown;
+        });
     };
-    
-    beforeEach(() => {
-        processor = new DefinitionProcessor();
-        container = document.createElement('div');
-        document.body.appendChild(container);
+
+    it('shows terms and definitions', () => {
+        expect(show('Term\n: one\n~ two\n\nOther\n\n  : three')).toEqual([
+            'T{Term}', '•one', '•two', '', 'T{Other}', '', '  •three'
+        ]);
     });
-    
-    afterEach(() => {
-        if (view && view.dom?.parentNode) {
-            view.dom.parentNode.removeChild(view.dom);
-        }
+
+    it('needs a term of one line, like Pandoc', () => {
+        expect(show(': one')).toEqual([': one']);
+        expect(show('a\nb\n: one')).toEqual(['a', 'b', ': one']);
+        expect(show('Term\n\n\n: one')).toEqual(['Term', '', '', ': one']);
+        expect(show('::: title\n: one\n:::')).toEqual(['::: title', ': one', ':::']);
+        expect(show('::: title\nTerm\n: one\n:::')).toEqual(['::: title', 'T{Term}', '•one', ':::']);
     });
-    
-    describe('canProcess', () => {
-        it('should return true for definition items with colon', () => {
-            context = createContext(': Definition item');
-            const line = context.document.line(1);
-            expect(processor.canProcess(line, context)).toBe(true);
-        });
-        
-        it('should return true for definition items with tilde', () => {
-            context = createContext('~ Another definition');
-            const line = context.document.line(1);
-            expect(processor.canProcess(line, context)).toBe(true);
-        });
-        
-        it('should return true for indented definition items', () => {
-            context = createContext('  : Indented definition');
-            const line = context.document.line(1);
-            expect(processor.canProcess(line, context)).toBe(true);
-        });
-        
-        it('should return true for definition terms', () => {
-            context = createContext('Term\n: Definition');
-            const line = context.document.line(1);
-            expect(processor.canProcess(line, context)).toBe(true);
-        });
 
-        it('should not treat marker-only fenced div content as a definition item', () => {
-            context = createContext('::: title\n: text\n:::');
-            context.fencedDivStack = [{
-                classes: ['title'],
-                openingLine: 1
-            }];
-
-            const line = context.document.line(2);
-
-            expect(processor.canProcess(line, context)).toBe(false);
-        });
-
-        it('should still process definition lists inside fenced div content when a term is present', () => {
-            context = createContext('::: title\nTerm\n: Definition\n:::');
-            context.fencedDivStack = [{
-                classes: ['title'],
-                openingLine: 1
-            }];
-
-            const termLine = context.document.line(2);
-            const definitionLine = context.document.line(3);
-
-            expect(processor.canProcess(termLine, context)).toBe(true);
-            expect(processor.canProcess(definitionLine, context)).toBe(true);
-        });
-        
-        it('should return true for terms with blank line before definition', () => {
-            context = createContext('Term\n\n: Definition');
-            const line = context.document.line(1);
-            expect(processor.canProcess(line, context)).toBe(true);
-        });
-        
-        it('should return false for regular text', () => {
-            context = createContext('Regular text');
-            const line = context.document.line(1);
-            expect(processor.canProcess(line, context)).toBe(false);
-        });
-        
-        it('should return true for indented content after definition', () => {
-            context = createContext(': Definition\n    Indented content');
-            context.definitionState.lastWasItem = true;
-            const line = context.document.line(2);
-            expect(processor.canProcess(line, context)).toBe(true);
-        });
+    it('marks the paragraphs of a definition, but not its code', () => {
+        expect(show('Term\n: one\n  two\n\n    three\n\n        code\n\n    four')).toEqual([
+            'T{Term}', '•one', '|  two', '', '|    three', '', '        code', '', '|    four'
+        ]);
     });
-    
-    describe('process', () => {
-        describe('definition items', () => {
-            it('should create bullet widget for colon marker', () => {
-                context = createContext(': Definition item');
-                const line = context.document.line(1);
-                const result = processor.process(line, context);
-                const widgetDecoration = result.decorations.find(item =>
-                    item.decoration.spec?.widget?.constructor.name === 'DefinitionBulletWidget'
-                );
-                
-                expect(widgetDecoration).toBeDefined();
-                expect(widgetDecoration?.from).toBe(0);
-                expect(widgetDecoration?.to).toBe(2); // ": "
-            });
-            
-            it('should create bullet widget for tilde marker', () => {
-                context = createContext('~ Definition item');
-                const line = context.document.line(1);
-                const result = processor.process(line, context);
-                const widgetDecoration = result.decorations.find(item =>
-                    item.decoration.spec?.widget?.constructor.name === 'DefinitionBulletWidget'
-                );
-                
-                expect(widgetDecoration).toBeDefined();
-            });
-            
-            it('should create content region for inline processing', () => {
-                context = createContext(': Definition with (@ref)');
-                const line = context.document.line(1);
-                const result = processor.process(line, context);
-                
-                expect(result.contentRegion).toBeDefined();
-                expect(result.contentRegion?.from).toBe(2); // After ": "
-                expect(result.contentRegion?.to).toBe(24); // End of line
-                expect(result.contentRegion?.type).toBe('definition-content');
-                expect(result.contentRegion?.parentStructure).toBe('definition');
-            });
-            
-            it('should not replace marker when cursor is inside it', () => {
-                context = createContext(': Definition');
-                view.dispatch({ selection: EditorSelection.cursor(1) }); // Cursor in marker
-                context.view = view; // Update context with new view state
-                
-                const line = context.document.line(1);
-                const result = processor.process(line, context);
-                const cursorDecoration = result.decorations.find(item =>
-                    item.decoration.spec?.class === 'cm-pem-definition-marker-cursor'
-                );
-                
-                // When cursor is in marker, we create a mark decoration instead of replace
-                expect(cursorDecoration).toBeDefined();
-            });
 
-            it('should not replace marker when any selection range includes it', () => {
-                context = createContext(': Definition');
-                view.dispatch({
-                    selection: EditorSelection.create([
-                        EditorSelection.range(0, 2),
-                        EditorSelection.cursor(8)
-                    ], 1)
-                });
-                context.view = view;
-
-                const line = context.document.line(1);
-                const result = processor.process(line, context);
-                const cursorDecoration = result.decorations.find(item =>
-                    item.decoration.spec?.class === 'cm-pem-definition-marker-cursor'
-                );
-
-                expect(cursorDecoration).toBeDefined();
-            });
-            
-            it('should update definition state', () => {
-                context = createContext(': Definition');
-                const line = context.document.line(1);
-                processor.process(line, context);
-                
-                expect(context.definitionState.lastWasItem).toBe(true);
-                expect(context.definitionState.pendingBlankLine).toBe(false);
-            });
-
-            it('should decorate nested definition items as structural list lines at the source depth', () => {
-                context = createContext('Term\n: Parent\n    : Nested definition');
-                const line = context.document.line(3);
-                const result = processor.process(line, context);
-                const lineDecoration = result.decorations.find(item => item.from === line.from && item.to === line.from);
-                const lineClass = lineDecoration?.decoration.spec?.class ?? '';
-
-                expect(lineClass).toContain('cm-pem-definition-paragraph');
-                expect(lineClass).toContain('HyperMD-list-line');
-                expect(lineClass).toContain('HyperMD-list-line-2');
-                expect(lineClass).toContain('pem-list-line');
-            });
-            
-            it('should skip processing when Pandoc list validation marks a line invalid', () => {
-                context = createContext(': Definition', { enableListsWithoutPrecedingBlankline: false });
-                context.invalidLines.add(1);
-                
-                const line = context.document.line(1);
-                const result = processor.process(line, context);
-                
-                expect(result.decorations).toHaveLength(0);
-                expect(result.contentRegion).toBeUndefined();
-            });
-        });
-        
-        describe('definition terms', () => {
-            it('should mark term line with strong style', () => {
-                context = createContext('Term\n: Definition');
-                const line = context.document.line(1);
-                const result = processor.process(line, context);
-                const termDecoration = result.decorations.find(item =>
-                    item.decoration.spec?.class?.includes('cm-strong')
-                );
-                
-                expect(termDecoration).toBeDefined();
-                expect(termDecoration?.from).toBe(0);
-                expect(termDecoration?.to).toBe(4); // "Term"
-                expect(termDecoration?.decoration.spec?.class).toContain('cm-strong');
-                expect(termDecoration?.decoration.spec?.class).toContain('cm-pem-definition-term');
-            });
-            
-            it('should handle terms with blank line before definition', () => {
-                context = createContext('Term\n\n: Definition');
-                const line = context.document.line(1);
-                const result = processor.process(line, context);
-                const termDecoration = result.decorations.find(item =>
-                    item.decoration.spec?.class?.includes('cm-pem-definition-term')
-                );
-                
-                expect(termDecoration).toBeDefined();
-            });
-
-            it('does not decorate a term whose definition marker is invalid in Pandoc', () => {
-                context = createContext('Term one\nterm two\n: Definition');
-                context.invalidLines.add(3);
-                const line = context.document.line(2);
-
-                expect(processor.canProcess(line, context)).toBe(false);
-                expect(processor.process(line, context).decorations).toHaveLength(0);
-            });
-            
-            it('should mark the term as content, as it can have inline syntax', () => {
-                context = createContext('Term\n: Definition');
-                const line = context.document.line(1);
-                const result = processor.process(line, context);
-                
-                expect(result.contentRegion).toMatchObject({ from: 0, to: 4, type: 'definition-content' });
-            });
-            
-            it('should set skipFurtherProcessing', () => {
-                context = createContext('Term\n: Definition');
-                const line = context.document.line(1);
-                const result = processor.process(line, context);
-                
-                expect(result.skipFurtherProcessing).toBe(true);
-            });
-        });
-        
-        describe('indented content', () => {
-            it('should mark indented content with paragraph style', () => {
-                context = createContext(': Definition\n    Indented paragraph');
-                context.definitionState.lastWasItem = true;
-                
-                const line = context.document.line(2);
-                const result = processor.process(line, context);
-                
-                expect(result.decorations).toHaveLength(1);
-                expect(result.decorations[0].decoration.spec?.class).toContain('cm-pem-definition-paragraph');
-            });
-            
-            it('should create content region for indented content', () => {
-                context = createContext(': Definition\n    Indented with (@ref)');
-                context.definitionState.lastWasItem = true;
-                
-                const line = context.document.line(2);
-                const result = processor.process(line, context);
-                
-                expect(result.contentRegion).toBeDefined();
-                expect(result.contentRegion?.type).toBe('definition-content');
-                expect(result.contentRegion?.parentStructure).toBe('definition');
-            });
-            
-            it('should handle pending blank line state', () => {
-                context = createContext(': Definition\n\n    Indented content');
-                context.definitionState.pendingBlankLine = true;
-                
-                const line = context.document.line(3);
-                const result = processor.process(line, context);
-                
-                expect(result.decorations).toHaveLength(1);
-                expect(result.contentRegion).toBeDefined();
-            });
-        });
+    it('ends with the definition', () => {
+        expect(show('Term\n: one\n\nText\n\n    code\n\n- a\n    - b')).toEqual([
+            'T{Term}', '•one', '', 'Text', '', '    code', '', '- a', '    - b'
+        ]);
     });
-    
-    describe('priority', () => {
-        it('should have correct priority', () => {
-            expect(processor.priority).toBe(20);
-        });
+
+    it('shows definitions in definitions and lists', () => {
+        expect(show('Term\n: Parent\n    : one')).toEqual(['T{Term}', '•T{Parent}', '    •one']);
+        expect(show('Term\n: one\n\n\tInner\n\t: two')).toEqual(['T{Term}', '•one', '', '|\tT{Inner}', '\t•two']);
+        expect(show('- Term\n  : one')).toEqual(['- T{Term}', '  •one']);
     });
-    
-    describe('name', () => {
-        it('should have correct name', () => {
-            expect(processor.name).toBe('definition-list');
-        });
+
+    it('has a level for each four columns of indentation', () => {
+        const view = createRenderedView('Term\n: Parent\n    : one');
+        const context = createProcessingContext(view);
+        const classes = [2, 3].map(line =>
+            processor.process(context.document.line(line), context).decorations[0].decoration.spec.class);
+        expect(classes).toEqual([
+            'HyperMD-list-line HyperMD-list-line-1 pem-list-line cm-pem-definition-paragraph',
+            'HyperMD-list-line HyperMD-list-line-2 pem-list-line cm-pem-definition-paragraph'
+        ]);
+    });
+
+    it('lets inline syntax be rendered in the text after the marker', () => {
+        const context = createProcessingContext(createRenderedView('Term\n: one'));
+        const { contentRegion } = processor.process(context.document.line(2), context);
+        expect(contentRegion).toMatchObject({ from: 7, to: 10 });
+    });
+
+    it('shows the source of a marker within any selection', () => {
+        const { cursor, range } = EditorSelection;
+        expect(show('Term\n: one', {}, [cursor(5)])[1]).toBe('|: one');
+        expect(show('Term\n: one', {}, [cursor(7)])[1]).toBe('•one');
+        expect(show('Term\n: one', {}, [range(0, 6), cursor(9)])[1]).toBe('|: one');
+    });
+
+    it('does nothing if definition lists are turned off', () => {
+        expect(show('Term\n: one\n\n    two', { enableDefinitionLists: false }))
+            .toEqual(['Term', ': one', '', '    two']);
     });
 });

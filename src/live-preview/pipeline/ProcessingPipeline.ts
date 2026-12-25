@@ -1,6 +1,6 @@
 // External libraries
 import { EditorView, DecorationSet, Decoration } from '@codemirror/view';
-import { Line, RangeSetBuilder } from '@codemirror/state';
+import { Line, RangeSetBuilder, Text } from '@codemirror/state';
 import { App, Component } from 'obsidian';
 
 // Types
@@ -22,25 +22,26 @@ import { ListPatterns } from '../../shared/patterns';
 
 // Utils
 import { handleError } from '../../shared/utils/errorHandler';
-import {
-    getMarkdownCodeFenceMarker,
-    isCodeRegionEndLine,
-    isLineInCodeRegion,
-    isMarkdownCodeFenceClosing,
-    isRangeInCodeRegion
-} from './utils/codeDetection';
-import { allowsFencedDivOpeningAfterLine } from './structural/fencedDiv/parser';
+import { isLineInCodeRegion, isRangeInCodeRegion } from './utils/codeDetection';
 
 // Internal modules
 import { PluginStateManager } from '../../core/state/pluginStateManager';
 import { ProcessingContextFactory } from './context/ProcessingContextFactory';
-import { primeContextBetweenLines } from './context/contextPriming';
 
 const MAX_INLINE_MATCHES_PER_LINE = 1000;
 
 function isNativeListLine(line: string): boolean {
     return ListPatterns.UNORDERED_LIST.test(line) ||
         ListPatterns.NUMBERED_LIST_WITH_SPACE.test(line);
+}
+
+function hasBlankLine(doc: Text, startLine: number, endLine: number): boolean {
+    for (let line = startLine; line <= endLine; line++) {
+        if (doc.line(line).text.trim() === '') {
+            return true;
+        }
+    }
+    return false;
 }
 
 /**
@@ -102,13 +103,8 @@ export class ProcessingPipeline {
 
         for (let index = 0; index < lineRanges.length; index++) {
             const range = lineRanges[index];
-            if (index > 0) {
-                primeContextBetweenLines(
-                    context,
-                    lineRanges[index - 1].endLine + 1,
-                    range.startLine - 1,
-                    codeRegions as CodeRegion[]
-                );
+            if (index > 0 && hasBlankLine(doc, lineRanges[index - 1].endLine + 1, range.startLine - 1)) {
+                context.listContext = undefined;
             }
             this.processStructuralRange(context, range.startLine, range.endLine, codeRegions as CodeRegion[]);
         }
@@ -121,16 +117,11 @@ export class ProcessingPipeline {
         codeRegions: CodeRegion[]
     ): void {
         const doc = context.document;
-        let fencedDivCanOpenAtCurrentLine = context.fencedDivCanOpenAtCurrentLine ?? true;
-        let fallbackCodeFenceMarker: string | undefined;
-        
         for (let lineNum = startLine; lineNum <= endLine; lineNum++) {
             const line = doc.line(lineNum);
-            context.fencedDivCanOpenAtCurrentLine = fencedDivCanOpenAtCurrentLine;
 
             if (context.tableLines?.has(lineNum)) {
                 this.decorateTableLine(line, context);
-                fencedDivCanOpenAtCurrentLine = true;
                 continue;
             }
             
@@ -144,27 +135,9 @@ export class ProcessingPipeline {
             
             // Skip lines that are inside code regions
             if (isLineInCodeRegion(lineNum, doc, codeRegions)) {
-                fencedDivCanOpenAtCurrentLine = isCodeRegionEndLine(line, codeRegions);
                 continue;
             }
 
-            if (fallbackCodeFenceMarker) {
-                if (isMarkdownCodeFenceClosing(line.text, fallbackCodeFenceMarker)) {
-                    fallbackCodeFenceMarker = undefined;
-                    fencedDivCanOpenAtCurrentLine = true;
-                } else {
-                    fencedDivCanOpenAtCurrentLine = false;
-                }
-                continue;
-            }
-
-            const openingCodeFenceMarker = getMarkdownCodeFenceMarker(line.text);
-            if (openingCodeFenceMarker) {
-                fallbackCodeFenceMarker = openingCodeFenceMarker;
-                fencedDivCanOpenAtCurrentLine = false;
-                continue;
-            }
-            
             // Clear list context if we encounter a blank line
             if (line.text.trim() === '' && context.listContext) {
                 context.listContext = undefined;
@@ -200,12 +173,7 @@ export class ProcessingPipeline {
                     type: 'normal'
                 });
             }
-
-            fencedDivCanOpenAtCurrentLine = allowsFencedDivOpeningAfterLine(line.text) ||
-                context.fencedDivBoundaryLine === lineNum;
         }
-
-        context.fencedDivCanOpenAtCurrentLine = fencedDivCanOpenAtCurrentLine;
     }
 
     /** Table source only receives the styling of its surrounding containers. */

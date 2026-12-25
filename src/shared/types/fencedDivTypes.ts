@@ -24,10 +24,3 @@ export interface FencedDivReference {
     classes: string[];
     content: string;
 }
-
-export interface FencedDivStackItem {
-    label?: string;
-    classes: string[];
-    openingLine: number;
-    displayName?: string;
-}

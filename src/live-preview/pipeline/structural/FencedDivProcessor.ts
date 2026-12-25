@@ -1,235 +1,89 @@
-import { Decoration } from '@codemirror/view';
-import { Line } from '@codemirror/state';
-import { CSS_CLASSES } from '../../../core/constants';
-import {
-    isFencedDivExtrasEnabled,
-    isSyntaxFeatureEnabled
-} from '../../../shared/types/settingsTypes';
-import { FencedDivAttributes, FencedDivStackItem } from '../../../shared/types/fencedDivTypes';
-import { ProcessingContext, StructuralResult } from '../types';
-import { BaseStructuralProcessor } from './BaseStructuralProcessor';
-import {
-    getFencedDivCssClasses,
-    isFencedDivClosing,
-    parseFencedDivOpening
-} from './fencedDiv/parser';
-import { FencedDivClosingWidget, FencedDivHeaderWidget } from '../../widgets';
-import {
-    createFencedDivReferenceMetadata,
-    getFencedDivTitle
-} from '../../../shared/utils/fencedDivReferenceMetadata';
+import type { Line } from '@codemirror/state';
+import type { WidgetType } from '@codemirror/view';
+import type { DocumentDiv } from '../../../shared/utils/documentDivs';
+import type { ProcessingContext, StructuralResult } from '../types';
 
+import { Decoration } from '@codemirror/view';
+import { CSS_CLASSES } from '../../../core/constants';
+import { FencedDivClosingWidget, FencedDivHeaderWidget } from '../../widgets';
+import { BaseStructuralProcessor } from './BaseStructuralProcessor';
+import { getFencedDivCssClasses } from './fencedDiv/parser';
+
+/** The styles only tell this many nested divs apart. */
+const MAX_DEPTH_CLASS = 6;
+
+/** Frames the lines of fenced divs, whose content other processors render. */
 export class FencedDivProcessor extends BaseStructuralProcessor {
     name = 'fenced-div';
-    priority = 18;
+    priority = 1;
     readonly decoratesTableLines = true;
-    private readonly maxDepthClass = 6;
 
     canProcess(line: Line, context: ProcessingContext): boolean {
-        if (!isSyntaxFeatureEnabled(context.settings, 'enableFencedDivs')) {
-            return false;
-        }
-
-        if (this.canOpenAtCurrentLine(context) && parseFencedDivOpening(line.text, context.settings)) {
-            return true;
-        }
-
-        const stack = context.fencedDivStack || [];
-        return stack.length > 0;
+        return getInnermostDiv(line, context) !== null;
     }
 
     process(line: Line, context: ProcessingContext): StructuralResult {
-        const opening = this.canOpenAtCurrentLine(context)
-            ? parseFencedDivOpening(line.text, context.settings)
-            : null;
-        if (opening) {
-            return this.processOpeningFence(line, context, {
-                label: opening.id,
-                classes: opening.classes,
-                openingLine: line.number,
-                displayName: this.getBlockTitle(line, opening, context)
-            });
+        const div = getInnermostDiv(line, context);
+        if (!div) {
+            return { decorations: [] };
         }
-
-        if (isFencedDivClosing(line.text) && (context.fencedDivStack || []).length > 0) {
-            return this.processClosingFence(line, context);
+        if (div.startLine === line.number - 1) {
+            const { blockTitleText } = div.reference;
+            return this.processFence(line, context, div, 'cm-pem-fenced-div-open',
+                new FencedDivHeaderWidget(div.attributes.id, blockTitleText, context.view, line.from));
         }
-
-        return this.processContentLine(line, context);
-    }
-
-    /** Get the title of a div, whose number only the whole document tells. */
-    private getBlockTitle(
-        line: Line,
-        opening: FencedDivAttributes,
-        context: ProcessingContext
-    ): string | undefined {
-        if (!isFencedDivExtrasEnabled(context.settings)) {
-            return undefined;
+        if (isClosingFence(line.number, div)) {
+            return this.processFence(line, context, div, 'cm-pem-fenced-div-close',
+                new FencedDivClosingWidget(context.view, line.from));
         }
-        const div = context.fencedDivs?.getAt(line.number - 1);
-        return div?.reference.blockTitleText ??
-            createFencedDivReferenceMetadata(getFencedDivTitle(opening), opening.classes, new Map()).blockTitleText;
-    }
-
-    private processOpeningFence(
-        line: Line,
-        context: ProcessingContext,
-        stackItem: FencedDivStackItem
-    ): StructuralResult {
-        this.resetDefinitionState(context);
-        context.fencedDivStack = context.fencedDivStack || [];
-        context.fencedDivStack.push(stackItem);
-        context.fencedDivBoundaryLine = line.number;
-
-        const renderDepth = context.fencedDivStack.length;
-        const decorations = [
-            this.createFenceLineDecoration(line, 'cm-pem-fenced-div-open', stackItem.classes, renderDepth),
-            this.createOpeningMarkerDecoration(line, context, stackItem.label, stackItem.displayName || '')
-        ];
-
-        return {
-            decorations,
-            skipFurtherProcessing: true
-        };
-    }
-
-    private processClosingFence(line: Line, context: ProcessingContext): StructuralResult {
-        this.resetDefinitionState(context);
-        const stack = context.fencedDivStack || [];
-        const renderDepth = stack.length;
-        const closingItem = stack.pop();
-        context.fencedDivBoundaryLine = line.number;
-        const decorations = [
-            this.createFenceLineDecoration(line, 'cm-pem-fenced-div-close', closingItem?.classes || [], renderDepth),
-            this.createClosingMarkerDecoration(line, context)
-        ];
-
-        return {
-            decorations,
-            skipFurtherProcessing: true
-        };
-    }
-
-    private processContentLine(line: Line, context: ProcessingContext): StructuralResult {
-        const activeItem = this.getActiveItem(context);
-        const renderDepth = (context.fencedDivStack || []).length;
-        const stateClass = this.isBeforeClosingFence(line, context)
+        const contentClass = isClosingFence(line.number + 1, div)
             ? 'cm-pem-fenced-div-content cm-pem-fenced-div-content-end'
             : 'cm-pem-fenced-div-content';
-        const decorations = [
-            this.createFenceLineDecoration(line, stateClass, activeItem?.classes || [], renderDepth)
-        ];
-
-        return {
-            decorations,
-            skipFurtherProcessing: false
-        };
+        return { decorations: [this.createFrame(line, div, contentClass)], skipFurtherProcessing: false };
     }
 
-    private createOpeningMarkerDecoration(
+    private processFence(
         line: Line,
         context: ProcessingContext,
-        label: string | undefined,
-        titleText: string
-    ): { from: number; to: number; decoration: Decoration } {
-        if (this.isCursorOnFenceLine(line, context)) {
-            return {
-                from: line.from,
-                to: line.to,
-                decoration: Decoration.mark({
-                    class: 'cm-pem-fenced-div-marker-cursor'
-                })
-            };
-        }
-
+        div: DocumentDiv,
+        fenceClass: string,
+        widget: WidgetType
+    ): StructuralResult {
+        const { head } = context.view.state.selection.main;
+        const isEdited = head >= line.from && head <= line.to;
+        const marker = isEdited
+            ? Decoration.mark({ class: 'cm-pem-fenced-div-marker-cursor' })
+            : Decoration.replace({ widget, inclusive: false });
         return {
-            from: line.from,
-            to: line.to,
-            decoration: Decoration.replace({
-                widget: new FencedDivHeaderWidget(
-                    label,
-                    titleText,
-                    context.view,
-                    line.from
-                ),
-                inclusive: false
-            })
+            decorations: [
+                this.createFrame(line, div, fenceClass),
+                { from: line.from, to: line.to, decoration: marker }
+            ],
+            skipFurtherProcessing: true
         };
     }
 
-    private createClosingMarkerDecoration(
+    private createFrame(
         line: Line,
-        context: ProcessingContext
-    ): { from: number; to: number; decoration: Decoration } {
-        if (this.isCursorOnFenceLine(line, context)) {
-            return {
-                from: line.from,
-                to: line.to,
-                decoration: Decoration.mark({
-                    class: 'cm-pem-fenced-div-marker-cursor'
-                })
-            };
-        }
-
-        return {
-            from: line.from,
-            to: line.to,
-            decoration: Decoration.replace({
-                widget: new FencedDivClosingWidget(context.view, line.from),
-                inclusive: false
-            })
-        };
-    }
-
-    private createFenceLineDecoration(
-        line: Line,
-        stateClass: string,
-        classes: string[],
-        renderDepth: number
-    ): { from: number; to: number; decoration: Decoration } {
-        const semanticClasses = getFencedDivCssClasses(classes)
-            .map(className => `cm-pem-fenced-div-${className}`);
-        const depthClass = Math.min(renderDepth, this.maxDepthClass);
-        const className = [
+        { attributes, depth }: DocumentDiv,
+        lineClass: string
+    ): StructuralResult['decorations'][number] {
+        const classes = [
             CSS_CLASSES.FENCED_DIV_LINE,
-            stateClass,
-            renderDepth > 1 ? 'cm-pem-fenced-div-inner' : undefined,
-            renderDepth > 1 ? `cm-pem-fenced-div-depth-${depthClass}` : undefined,
-            ...semanticClasses
-        ].filter(Boolean).join(' ');
-
-        return {
-            from: line.from,
-            to: line.from,
-            decoration: Decoration.line({ class: className })
-        };
+            lineClass,
+            ...depth > 0
+                ? ['cm-pem-fenced-div-inner', `cm-pem-fenced-div-depth-${Math.min(depth + 1, MAX_DEPTH_CLASS)}`]
+                : [],
+            ...getFencedDivCssClasses(attributes.classes).map(name => `cm-pem-fenced-div-${name}`)
+        ];
+        return { from: line.from, to: line.from, decoration: Decoration.line({ class: classes.join(' ') }) };
     }
+}
 
-    private getActiveItem(context: ProcessingContext): FencedDivStackItem | undefined {
-        const stack = context.fencedDivStack || [];
-        return stack[stack.length - 1];
-    }
+function getInnermostDiv(line: Line, { fencedDivs }: ProcessingContext): DocumentDiv | null {
+    return fencedDivs.getInnermost(line.number - 1);
+}
 
-    private isCursorOnFenceLine(line: Line, context: ProcessingContext): boolean {
-        const cursorPos = context.view.state.selection?.main?.head;
-        return cursorPos !== undefined && cursorPos >= line.from && cursorPos <= line.to;
-    }
-
-    private canOpenAtCurrentLine(context: ProcessingContext): boolean {
-        return context.fencedDivCanOpenAtCurrentLine ?? true;
-    }
-
-    private isBeforeClosingFence(line: Line, context: ProcessingContext): boolean {
-        if (line.number >= context.document.lines) {
-            return false;
-        }
-
-        return isFencedDivClosing(context.document.line(line.number + 1).text);
-    }
-
-    private resetDefinitionState(context: ProcessingContext): void {
-        context.definitionState.lastWasItem = false;
-        context.definitionState.pendingBlankLine = false;
-    }
+function isClosingFence(lineNumber: number, { endLine, isClosed }: DocumentDiv): boolean {
+    return isClosed && endLine === lineNumber - 1;
 }

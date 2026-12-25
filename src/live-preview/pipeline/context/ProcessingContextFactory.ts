@@ -13,7 +13,6 @@ import { detectInlineCodeAndMathRegionsInRange } from '../utils/codeDetection';
 
 // Internal modules
 import { PluginStateManager } from '../../../core/state/pluginStateManager';
-import { primeContextBeforeRange } from './contextPriming';
 import { DocumentScan } from './documentScan';
 import { getProcessingRange } from './processingRange';
 import { resolveOrderedListItemsByLine } from './orderedListContext';
@@ -47,7 +46,7 @@ export class ProcessingContextFactory {
             updateFencedDivLabels(counters.fencedDivLabels, scan.fencedDivs);
         }
 
-        const context = this.buildContext({
+        return this.buildContext({
             view,
             settings,
             scan,
@@ -55,10 +54,6 @@ export class ProcessingContextFactory {
             tableLines,
             codeRegions
         });
-        if (scan.hasPrecedingState) {
-            primeContextBeforeRange(context, processingRange.startLine, codeRegions);
-        }
-        return context;
     }
 
     private getDocumentPath(): string | null {
@@ -88,7 +83,7 @@ export class ProcessingContextFactory {
         tableLines?: ReadonlySet<number>;
         codeRegions: CodeRegion[];
     }): ProcessingContext {
-        const { customLabels, examples, fencedDivs, hashMarkers, invalidLines, lines } = args.scan;
+        const { customLabels, definitions, examples, fencedDivs, hashMarkers, invalidLines, lines } = args.scan;
         return {
             document: args.view.state.doc,
             documentLines: lines,
@@ -108,6 +103,7 @@ export class ProcessingContextFactory {
             rawToProcessed: customLabels.rawToProcessed,
             duplicateCustomLabels: customLabels.duplicateLabels,
             duplicateCustomLineInfo: customLabels.duplicateLineInfo,
+            definitions,
             fencedDivs,
             fencedDivLabels: fencedDivs.labels,
             placeholderContext: customLabels.placeholderContext,
@@ -117,12 +113,6 @@ export class ProcessingContextFactory {
             structuralDecorations: [],
             inlineDecorations: [],
             hashMarkers,
-            definitionState: {
-                lastWasItem: false,
-                pendingBlankLine: false
-            },
-            fencedDivStack: [],
-            fencedDivCanOpenAtCurrentLine: true,
             codeRegions: args.codeRegions
         };
     }

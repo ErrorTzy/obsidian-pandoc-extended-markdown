@@ -28,12 +28,9 @@ describe('CodeRegionIndex', () => {
             expect(index.overlaps(from, to))
                 .toBe(regions.some(region => region.from < to && region.to > from));
         });
-        ranges.forEach(range => {
-            const { from, to } = range;
+        ranges.forEach(({ from, to }) => {
             expect(index.isInCodeBlock(from, to))
                 .toBe(blocks.some(block => block.from <= from && block.to >= to));
-            expect(index.isCodeBlockEnd(range))
-                .toBe(blocks.some(block => block.from <= from && block.to === to));
         });
     });
 });

@@ -250,16 +250,6 @@ export function isLineInCodeBlock(lineNumber: number, doc: Text, codeRegions: Co
 }
 
 /**
- * Check if a line is the last one of a code block
- */
-export function isCodeRegionEndLine(
-    line: { from: number; to: number },
-    codeRegions: CodeRegion[]
-): boolean {
-    return CodeRegionIndex.of(codeRegions).isCodeBlockEnd(line);
-}
-
-/**
  * Check if a line is inside a code region (code block or inline code)
  * This is kept for backward compatibility but should be used carefully
  */

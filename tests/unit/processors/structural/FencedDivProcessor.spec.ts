@@ -1,334 +1,101 @@
-import { EditorView } from '@codemirror/view';
+import type { PandocExtendedMarkdownSettings } from '../../../../src/shared/types/settingsTypes';
+
 import { EditorSelection } from '@codemirror/state';
 import { FencedDivProcessor } from '../../../../src/live-preview/pipeline/structural/FencedDivProcessor';
-import { ProcessingContext } from '../../../../src/live-preview/pipeline/types';
-import { PandocExtendedMarkdownSettings } from '../../../../src/core/settings';
-import { PlaceholderContext } from '../../../../src/shared/utils/placeholderProcessor';
 import { createRenderedView } from '../../../helpers/codemirror';
+import { createProcessingContext } from '../../../helpers/processingContext';
 
 describe('FencedDivProcessor', () => {
-    let processor: FencedDivProcessor;
-    let view: EditorView;
-    let container: HTMLElement;
+    const processor = new FencedDivProcessor();
 
-    const createContext = (
-        doc: string,
-        settings?: Partial<PandocExtendedMarkdownSettings>
-    ): ProcessingContext => {
-        if (view && view.dom?.parentNode) {
-            view.dom.parentNode.removeChild(view.dom);
+    /** Process some lines, or all of them, optionally with the cursor at a position. */
+    const process = (
+        text: string,
+        settings: Partial<PandocExtendedMarkdownSettings> = {},
+        cursor?: number
+    ) => {
+        const view = createRenderedView(text);
+        if (cursor !== undefined) {
+            view.dispatch({ selection: EditorSelection.cursor(cursor) });
         }
-
-        view = createRenderedView(doc, { parent: container });
-
-        return {
-            document: view.state.doc,
-            view,
-            settings: {
-                enableListsWithoutPrecedingBlankline: true,
-                enableFencedDivs: true,
-                ...settings
-            } as PandocExtendedMarkdownSettings,
-            exampleLabels: new Map(),
-            exampleContent: new Map(),
-            exampleLineNumbers: new Map(),
-            duplicateExampleLabels: new Map(),
-            duplicateExampleContent: new Map(),
-            customLabels: new Map(),
-            rawToProcessed: new Map(),
-            duplicateCustomLabels: new Set(),
-            placeholderContext: new PlaceholderContext(),
-            invalidLines: new Set(),
-            contentRegions: [],
-            structuralDecorations: [],
-            inlineDecorations: [],
-            hashMarkers: new Map(),
-            definitionState: {
-                lastWasItem: false,
-                pendingBlankLine: false
-            },
-            fencedDivLabels: new Map([
-                ['thm:label', {
-                    label: 'thm:label',
-                    title: '',
-                    displayName: 'Theorem',
-                    typeLabel: 'Theorem',
-                    typeKey: 'theorem',
-                    number: 0,
-                    referenceText: 'Theorem',
-                    blockTitleText: 'Theorem',
-                    lineNumber: 1,
-                    classes: ['theorem'],
-                    content: 'content'
-                }],
-                ['thm', {
-                    label: 'thm',
-                    title: '',
-                    displayName: 'Theorem',
-                    typeLabel: 'Theorem',
-                    typeKey: 'theorem',
-                    number: 0,
-                    referenceText: 'Theorem',
-                    blockTitleText: 'Theorem',
-                    lineNumber: 1,
-                    classes: ['Theorem'],
-                    content: 'content'
-                }]
-            ]),
-            fencedDivStack: []
-        };
+        const context = createProcessingContext(view, settings);
+        return text.split('\n').map((_, index) => {
+            const line = context.document.line(index + 1);
+            if (!processor.canProcess(line, context)) {
+                return null;
+            }
+            const { decorations, skipFurtherProcessing } = processor.process(line, context);
+            return {
+                classes: decorations[0].decoration.spec.class as string,
+                marker: decorations[1]?.decoration.spec,
+                title: decorations[1]?.decoration.spec.widget?.toDOM(view) as HTMLElement | undefined,
+                skipFurtherProcessing
+            };
+        });
     };
 
-    beforeEach(() => {
-        processor = new FencedDivProcessor();
-        container = document.createElement('div');
-        document.body.appendChild(container);
+    it('frames a div and hides its fences', () => {
+        const [opening, content, closing, after] = process('::: {.theorem #thm:label}\ntext\n:::\nafter');
+
+        expect(opening?.classes).toBe('cm-pem-fenced-div-line cm-pem-fenced-div-open cm-pem-fenced-div-theorem');
+        expect(opening?.marker.widget.constructor.name).toBe('FencedDivHeaderWidget');
+        expect(opening?.title?.className).toContain('pem-fenced-div-title');
+        expect(opening?.title?.textContent).toBe('Theorem');
+        expect(opening?.title?.dataset.pandocDivId).toBe('thm:label');
+        expect(content?.classes).toContain('cm-pem-fenced-div-content');
+        expect(closing?.classes).toContain('cm-pem-fenced-div-close');
+        expect(closing?.marker.widget.constructor.name).toBe('FencedDivClosingWidget');
+        expect(closing?.title?.textContent).toBe('');
+        expect(after).toBeNull();
     });
 
-    afterEach(() => {
-        if (view && view.dom?.parentNode) {
-            view.dom.parentNode.removeChild(view.dom);
+    it('lets other processors render the content', () => {
+        expect(process('::: note\ntext\n:::').map(line => line?.skipFurtherProcessing)).toEqual([true, false, true]);
+    });
+
+    it('marks the last line of the content', () => {
+        expect(process('::: note\na\n\nb\n:::').map(line => line?.classes.includes('content-end')))
+            .toEqual([false, false, false, true, false]);
+    });
+
+    it('adds a class for each class of the div', () => {
+        for (const line of process('::: {.class1 .class2 #multi}\ntext\n:::')) {
+            expect(line?.classes).toContain('cm-pem-fenced-div-class1 cm-pem-fenced-div-class2');
         }
     });
 
-    describe('canProcess', () => {
-        it('recognizes a Pandoc braced fenced div opening', () => {
-            const context = createContext('::: {.theorem #thm:label}\ncontent\n:::');
-            expect(processor.canProcess(context.document.line(1), context)).toBe(true);
-        });
-
-        it('recognizes a Pandoc unbraced class opening with trailing colons', () => {
-            const context = createContext('::: Warning ::::::\ncontent\n:::');
-            expect(processor.canProcess(context.document.line(1), context)).toBe(true);
-        });
-
-        it('recognizes readable shorthand when readable shorthand is enabled', () => {
-            const context = createContext('::: Theorem #thm data=1\ncontent\n:::');
-            expect(processor.canProcess(context.document.line(1), context)).toBe(true);
-        });
-
-        it('does not recognize readable shorthand when readable shorthand is disabled', () => {
-            const context = createContext(
-                '::: Theorem #thm data=1\ncontent\n:::',
-                { enableReadableFencedDivSyntax: false }
-            );
-            expect(processor.canProcess(context.document.line(1), context)).toBe(false);
-        });
-
-        it('does not recognize comma-separated attributes rejected by Pandoc', () => {
-            const context = createContext('::: {.theorem, #thm:label}\ncontent\n:::');
-            expect(processor.canProcess(context.document.line(1), context)).toBe(false);
-        });
-
-        it('does not recognize a colon fence without attributes as an opening', () => {
-            const context = createContext('::::\ncontent\n::::');
-            expect(processor.canProcess(context.document.line(1), context)).toBe(false);
-        });
-
-        it('recognizes closing fences only while inside a fenced div', () => {
-            const context = createContext('::: {.note}\ncontent\n:::');
-            context.fencedDivStack = [{ classes: ['note'], openingLine: 1 }];
-
-            expect(processor.canProcess(context.document.line(3), context)).toBe(true);
-        });
+    it('tells nested divs apart by their depth', () => {
+        const depths = process('::: outer\n::: inner\ntext\n:::\ntext\n:::')
+            .map(line => line?.classes.match(/fenced-div-inner cm-pem-fenced-div-depth-(\d)/)?.[1]);
+        expect(depths).toEqual([undefined, '2', '2', '2', undefined, undefined]);
     });
 
-    describe('process', () => {
-        it('replaces an opening fence with a header widget', () => {
-            const context = createContext('::: {.theorem #thm:label}\ncontent\n:::');
-            const result = processor.process(context.document.line(1), context);
-            const headerDom = result.decorations[1].decoration.spec?.widget?.toDOM();
-
-            expect(result.decorations[0].decoration.spec?.class).toContain('cm-pem-fenced-div-open');
-            expect(result.decorations[1].decoration.spec?.widget?.constructor.name).toBe('FencedDivHeaderWidget');
-            expect(headerDom?.classList.contains('pem-fenced-div-title')).toBe(true);
-            expect(headerDom?.querySelector('.pem-fenced-div-source-handle')).toBeNull();
-            expect(headerDom?.textContent).toBe('Theorem');
-            expect(context.fencedDivStack).toHaveLength(1);
-            expect(context.fencedDivStack?.[0].label).toBe('thm:label');
-        });
-
-        it('renders an unbraced fenced div shortcut with class-derived title text', () => {
-            const context = createContext('::: Label\nThis is an example\n:::');
-            const result = processor.process(context.document.line(1), context);
-            const headerDom = result.decorations[1].decoration.spec?.widget?.toDOM();
-
-            expect(headerDom?.classList.contains('pem-fenced-div-title')).toBe(true);
-            expect(headerDom?.textContent).toBe('Label');
-        });
-
-        it('renders readable shorthand with a reference label', () => {
-            const context = createContext('::: Theorem #thm data=1\nThis is an example\n:::');
-            const result = processor.process(context.document.line(1), context);
-            const headerDom = result.decorations[1].decoration.spec?.widget?.toDOM();
-
-            expect(headerDom?.classList.contains('pem-fenced-div-title')).toBe(true);
-            expect(headerDom?.dataset.pandocDivId).toBe('thm');
-            expect(headerDom?.textContent).toBe('Theorem');
-            expect(context.fencedDivStack?.[0].label).toBe('thm');
-        });
-
-        it('renders title placeholders with generated number text', () => {
-            const context = createContext('::: {.theorem #thm:label title="Theorem &"}\ncontent\n:::');
-            context.fencedDivLabels = new Map();
-            const result = processor.process(context.document.line(1), context);
-            const headerDom = result.decorations[1].decoration.spec?.widget?.toDOM();
-
-            expect(headerDom?.classList.contains('pem-fenced-div-title')).toBe(true);
-            expect(headerDom?.textContent).toBe('Theorem 1');
-        });
-
-        it('renders the base fenced div block without generated title text when extras are disabled', () => {
-            const context = createContext(
-                '::: {.theorem #thm:label title="Theorem &"}\ncontent\n:::',
-                { enableFencedDivExtras: false }
-            );
-            const result = processor.process(context.document.line(1), context);
-            const headerDom = result.decorations[1].decoration.spec?.widget?.toDOM();
-
-            expect(result.decorations[0].decoration.spec?.class).toContain('cm-pem-fenced-div-open');
-            expect(result.decorations[1].decoration.spec?.widget?.constructor.name).toBe('FencedDivHeaderWidget');
-            expect(headerDom?.textContent).toBe('');
-            expect(context.fencedDivStack?.[0].label).toBe('thm:label');
-        });
-
-        it('does not replace an opening fence while the cursor is editing it', () => {
-            const context = createContext('::: {.theorem #thm:label}\ncontent\n:::');
-            view.dispatch({ selection: EditorSelection.cursor(2) });
-            context.view = view;
-
-            const result = processor.process(context.document.line(1), context);
-
-            expect(result.decorations[1].decoration.spec?.class).toContain('cm-pem-fenced-div-marker-cursor');
-        });
-
-        it('does not replace an opening fence when the cursor is at the end of the line', () => {
-            const context = createContext('::: example\ncontent\n:::');
-            const line = context.document.line(1);
-            view.dispatch({ selection: EditorSelection.cursor(line.to) });
-            context.view = view;
-
-            const result = processor.process(line, context);
-
-            expect(result.decorations[1].decoration.spec?.class).toContain('cm-pem-fenced-div-marker-cursor');
-            expect(result.decorations[1].decoration.spec?.widget).toBeUndefined();
-        });
-
-        it('marks content lines without blocking other processors', () => {
-            const context = createContext('::: {.theorem #thm:label}\ncontent with ^sup^\n:::');
-            context.fencedDivStack = [{
-                label: 'thm:label',
-                classes: ['theorem'],
-                openingLine: 1
-            }];
-
-            const result = processor.process(context.document.line(2), context);
-
-            expect(result.decorations[0].decoration.spec?.class).toContain('cm-pem-fenced-div-content');
-            expect(result.contentRegion).toBeUndefined();
-            expect(result.skipFurtherProcessing).toBe(false);
-        });
-
-        it('adds every semantic fenced div class to decorated lines', () => {
-            const context = createContext('::: {.class1 .class2 #multi}\ncontent\n:::');
-
-            const opening = processor.process(context.document.line(1), context);
-            const content = processor.process(context.document.line(2), context);
-            const closing = processor.process(context.document.line(3), context);
-
-            for (const result of [opening, content, closing]) {
-                const className = result.decorations[0].decoration.spec?.class;
-                expect(className).toContain('cm-pem-fenced-div-class1');
-                expect(className).toContain('cm-pem-fenced-div-class2');
-            }
-        });
-
-        it('adds nested depth classes to inner fenced div lines', () => {
-            const context = createContext('::: {.outer}\n::: {.inner}\ncontent\n:::\n:::');
-
-            const outerOpen = processor.process(context.document.line(1), context);
-            const innerOpen = processor.process(context.document.line(2), context);
-            const innerContent = processor.process(context.document.line(3), context);
-            const innerClose = processor.process(context.document.line(4), context);
-            const outerClose = processor.process(context.document.line(5), context);
-
-            expect(outerOpen.decorations[0].decoration.spec?.class).not.toContain('cm-pem-fenced-div-inner');
-            expect(innerOpen.decorations[0].decoration.spec?.class).toContain('cm-pem-fenced-div-inner');
-            expect(innerOpen.decorations[0].decoration.spec?.class).toContain('cm-pem-fenced-div-depth-2');
-            expect(innerContent.decorations[0].decoration.spec?.class).toContain('cm-pem-fenced-div-depth-2');
-            expect(innerClose.decorations[0].decoration.spec?.class).toContain('cm-pem-fenced-div-depth-2');
-            expect(outerClose.decorations[0].decoration.spec?.class).not.toContain('cm-pem-fenced-div-inner');
-        });
-
-        it('treats blank content lines as normal fenced div content', () => {
-            const context = createContext('::: {.theorem #thm:label}\n\nEvery compact metric space is complete.\n\n:::');
-            context.fencedDivStack = [{
-                label: 'thm:label',
-                classes: ['theorem'],
-                openingLine: 1
-            }];
-
-            const afterOpening = processor.process(context.document.line(2), context);
-            const beforeClosing = processor.process(context.document.line(4), context);
-
-            expect(afterOpening.decorations[0].decoration.spec?.class).toContain('cm-pem-fenced-div-content');
-            expect(beforeClosing.decorations[0].decoration.spec?.class).toContain('cm-pem-fenced-div-content');
-            expect(afterOpening.decorations[0].decoration.spec?.class).not.toContain('cm-pem-fenced-div-blank');
-            expect(beforeClosing.decorations[0].decoration.spec?.class).not.toContain('cm-pem-fenced-div-blank');
-            expect(afterOpening.skipFurtherProcessing).toBe(false);
-        });
-
-        it('marks the final visible content line before a closing fence', () => {
-            const context = createContext('::: {.theorem #thm:label}\ncontent\n:::');
-            context.fencedDivStack = [{
-                label: 'thm:label',
-                classes: ['theorem'],
-                openingLine: 1
-            }];
-
-            const result = processor.process(context.document.line(2), context);
-
-            expect(result.decorations[0].decoration.spec?.class).toContain('cm-pem-fenced-div-content-end');
-        });
-
-        it('replaces a closing fence and pops the active fenced div', () => {
-            const context = createContext('::: {.theorem #thm:label}\ncontent\n:::');
-            context.fencedDivStack = [{
-                label: 'thm:label',
-                classes: ['theorem'],
-                openingLine: 1
-            }];
-
-            const result = processor.process(context.document.line(3), context);
-
-            expect(result.decorations[0].decoration.spec?.class).toContain('cm-pem-fenced-div-close');
-            expect(result.decorations[1].decoration.spec?.widget?.constructor.name).toBe('FencedDivClosingWidget');
-            expect(result.decorations[1].decoration.spec?.widget?.toDOM().textContent).toBe('');
-            expect(context.fencedDivStack).toHaveLength(0);
-        });
-
-        it('does not replace a closing fence when the cursor is at the end of the line', () => {
-            const context = createContext('::: {.theorem #thm:label}\ncontent\n:::');
-            context.fencedDivStack = [{
-                label: 'thm:label',
-                classes: ['theorem'],
-                openingLine: 1
-            }];
-            const line = context.document.line(3);
-            view.dispatch({ selection: EditorSelection.cursor(line.to) });
-            context.view = view;
-
-            const result = processor.process(line, context);
-
-            expect(result.decorations[1].decoration.spec?.class).toContain('cm-pem-fenced-div-marker-cursor');
-            expect(result.decorations[1].decoration.spec?.widget).toBeUndefined();
-        });
+    it.each([
+        ['numbers', '::: {.theorem title="Theorem &"}', {}, 'Theorem 1'],
+        ['class names', '::: Label', {}, 'Label'],
+        ['readable shorthand', '::: Theorem #thm data=1', {}, 'Theorem'],
+        ['no text without the extras', '::: {.theorem title="Theorem &"}', { enableFencedDivExtras: false }, '']
+    ])('shows a title with %s', (_name, opening, settings, title) => {
+        expect(process(`${opening}\ntext\n:::`, settings)[0]?.title?.textContent).toBe(title);
     });
 
-    describe('metadata', () => {
-        it('has the expected processor identity', () => {
-            expect(processor.name).toBe('fenced-div');
-            expect(processor.priority).toBe(18);
-        });
+    it('shows the source of the fence with the cursor, including its ends', () => {
+        const text = '::: note\ntext\n:::';
+        const isSource = (cursor: number): boolean[] => process(text, {}, cursor)
+            .map(line => line?.marker?.class === 'cm-pem-fenced-div-marker-cursor');
+
+        expect(isSource(0)).toEqual([true, false, false]);
+        expect(isSource('::: note'.length)).toEqual([true, false, false]);
+        expect(isSource('::: note\nte'.length)).toEqual([false, false, false]);
+        expect(isSource(text.length)).toEqual([false, false, true]);
+    });
+
+    it.each([
+        ['readable shorthand which is turned off', '::: Theorem #thm data=1', { enableReadableFencedDivSyntax: false }],
+        ['attributes with commas', '::: {.theorem, #thm:label}', {}],
+        ['a fence without attributes', '::::', {}],
+        ['fenced divs which are turned off', '::: note', { enableFencedDivs: false }]
+    ])('ignores %s', (_name, opening, settings) => {
+        expect(process(`${opening}\ntext\n:::`, settings)).toEqual([null, null, null]);
     });
 });

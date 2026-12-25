@@ -19,6 +19,7 @@ import { detectMarkdownCodeBlockRegions } from '../utils/codeDetection';
 
 // Internal modules
 import { CustomLabelScanResult, createCustomLabelScanResult } from '../../scanners/customLabelScanner';
+import { DefinitionLines, readDefinitionLines } from './definitionLines';
 import { createExampleScanResult, ExampleScanResult } from './exampleLabelScan';
 
 /**
@@ -38,10 +39,9 @@ export class DocumentScan {
     readonly documentLabels: DocumentLabels;
     readonly customLabels: CustomLabelScanResult;
     readonly fencedDivs: DocumentDivs;
+    readonly definitions: DefinitionLines;
     /** The numbers which items like `#. x` get, by the indexes of their lines. */
     readonly hashMarkers: ReadonlyMap<number, string>;
-    /** Whether something before a line can change how it is shown. */
-    readonly hasPrecedingState: boolean;
     private readonly orderedItems = new Map<string, ResolvedOrderedListItem[]>();
 
     private constructor(doc: Text, private readonly settings: PandocExtendedMarkdownSettings) {
@@ -63,10 +63,10 @@ export class DocumentScan {
         );
         this.customLabels = createCustomLabelScanResult(this.documentLabels);
         this.fencedDivs = DocumentDivs.read(this.lines, settings);
+        this.definitions = readDefinitionLines(this.lines, settings);
         this.hashMarkers = isSyntaxFeatureEnabled(settings, 'enableHashAutoNumber')
             ? readHashMarkers(this.lines, createTableOptions(settings))
             : new Map<number, string>();
-        this.hasPrecedingState = text.includes(':::');
     }
 
     static of(doc: Text, settings: PandocExtendedMarkdownSettings): DocumentScan {
