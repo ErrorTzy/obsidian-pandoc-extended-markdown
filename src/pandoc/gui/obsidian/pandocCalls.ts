@@ -1,4 +1,4 @@
-import { buildPandocEnv, PandocCatalogService } from '../../core';
+import { buildPandocEnv, loadPandocOptionCatalog } from '../../core';
 import { getPluginVariables } from './workspace/exportVariables';
 import type { PandocCommandOptions, PandocOptionCatalog } from '../../core';
 import type { ObsidianPandocGuiDependencies } from './dependencies';
@@ -26,8 +26,9 @@ export function loadPandocCatalog(
     plugin: PandocExportPlugin,
     dependencies: ObsidianPandocGuiDependencies
 ): Promise<PandocOptionCatalog> {
-    return new PandocCatalogService({
-        service: dependencies.catalogProcess,
-        shellRunner: dependencies.catalogShellRunner
-    }).loadCatalog(getPandocCallOptions(plugin, dependencies));
+    return loadPandocOptionCatalog(
+        dependencies.catalogProcess,
+        dependencies.catalogShellRunner,
+        getPandocCallOptions(plugin, dependencies)
+    );
 }

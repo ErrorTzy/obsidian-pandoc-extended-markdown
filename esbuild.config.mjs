@@ -36,6 +36,7 @@ const context = await esbuild.context({
 	target: "es2018",
 	loader: {
 		".lua": "text",
+		".txt": "text",
 	},
 	logLevel: "info",
 	sourcemap: prod ? false : "inline",

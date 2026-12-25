@@ -22,7 +22,7 @@ import type {
  */
 const chosenAlternatives = new WeakMap<ProfileOptionRow, OptionValueAlternative['id']>();
 
-interface ValueWidget {
+interface EditedValue {
     row: ProfileOptionRow;
     spec: OptionSpec | undefined;
     /** What the value is: the option itself, or one of the types which it takes. */
@@ -32,7 +32,7 @@ interface ValueWidget {
 }
 
 export function optionHasValueControl(spec: OptionSpec | undefined): boolean {
-    return resolvePandocValueWidget(spec).widgetType !== 'noneWidget' || Boolean(hybridAlternatives(spec));
+    return resolvePandocValueWidget(spec).type !== 'noneWidget' || Boolean(hybridAlternatives(spec));
 }
 
 export function renderValueControl(
@@ -95,33 +95,33 @@ function renderHybridValueControl(
     });
 }
 
-function renderValueWidget(container: HTMLElement, widget: ValueWidget): void {
-    const { row, spec, source, actions, onInput } = widget;
-    const route = resolvePandocValueWidget(source);
+function renderValueWidget(container: HTMLElement, value: EditedValue): void {
+    const { row, spec, source, actions, onInput } = value;
+    const widget = resolvePandocValueWidget(source);
 
-    switch (route.widgetType) {
+    switch (widget.type) {
         case 'noneWidget':
             return;
         case 'numberWidget':
-            createInput(container, row.value, onInput, 'number', route.placeholder);
+            createInput(container, row.value, onInput, 'number', widget.placeholder);
             return;
         case 'selectWidget':
-            renderValueSelect(container, widget, route.placeholder);
+            renderValueSelect(container, value, widget.placeholder);
             return;
         case 'keyValueWidget':
-            renderKeyValueControl(container, row.value, route.separator ?? '=', onInput);
+            renderKeyValueControl(container, row.value, widget.separator ?? '=', onInput);
             return;
         case 'outputFileWidget':
-            renderOutputFileControl(container, widget);
+            renderOutputFileControl(container, value);
             return;
         case 'formatWidget':
-            createRowInput(container, widget, route.placeholder);
+            createRowInput(container, value, widget.placeholder);
             createButton(container, '...', () => {
                 if (spec) actions.openFormatEditor(row, spec);
             }, 'Edit pandoc format');
             return;
         default: {
-            const input = createRowInput(container, widget, route.placeholder);
+            const input = createRowInput(container, value, widget.placeholder);
             const browseKind = browseKindForValue(source?.valueKind);
             if (browseKind) addBrowseButton(container, browseKind, input, onInput, actions.pathBrowser);
         }
@@ -130,7 +130,7 @@ function renderValueWidget(container: HTMLElement, widget: ValueWidget): void {
 
 function createRowInput(
     container: HTMLElement,
-    { row, actions, onInput }: ValueWidget,
+    { row, actions, onInput }: EditedValue,
     placeholder: string
 ): HTMLInputElement {
     return createTemplateValueInput(container, {
@@ -144,7 +144,7 @@ function createRowInput(
 
 function renderValueSelect(
     container: HTMLElement,
-    { row, source, onInput }: ValueWidget,
+    { row, source, onInput }: EditedValue,
     placeholder: string
 ): void {
     if (!source?.values?.length) {
@@ -172,7 +172,7 @@ function renderKeyValueControl(
 }
 
 /** Shows the path of the output file as a folder and a file name, which are joined on every change. */
-function renderOutputFileControl(container: HTMLElement, { row, actions, onInput }: ValueWidget): void {
+function renderOutputFileControl(container: HTMLElement, { row, actions, onInput }: EditedValue): void {
     const control = container.createDiv({ cls: 'pem-pandoc-output-file-control' });
     const parts = splitOutputFileValue(row.value);
     const createPart = (part: 'folder' | 'fileName', cls: string, placeholder: string) => {
@@ -259,7 +259,7 @@ function selectedAlternative(
     if (value) {
         const freeText = alternatives.filter(isFreeTextAlternative);
         const paths = alternatives.filter(alternative =>
-            resolvePandocValueWidget(alternative).widgetType === 'pathWidget');
+            resolvePandocValueWidget(alternative).type === 'pathWidget');
         const editable = freeText.find(belongs) ?? paths.find(belongs) ?? freeText[0] ?? paths[0];
         if (editable) return editable;
     }
@@ -272,23 +272,23 @@ function valueBelongsToAlternative(
     alternative: OptionValueAlternative,
     alternatives: OptionValueAlternative[]
 ): boolean {
-    const route = resolvePandocValueWidget(alternative);
+    const widget = resolvePandocValueWidget(alternative);
     if (!value) return true;
-    if (route.widgetType === 'noneWidget') return false;
+    if (widget.type === 'noneWidget') return false;
     if (alternative.values) return alternative.values.includes(value);
     if (alternatives.some(item => item.values?.includes(value))) return false;
     if (alternative.id === 'URL') return looksLikeUrlValue(value);
-    if (route.widgetType === 'numberWidget') return !Number.isNaN(Number(value));
-    if (route.widgetType === 'keyValueWidget') return true;
-    if (route.widgetType === 'keyWidget') return !knownKeyValueSeparators(alternatives)
+    if (widget.type === 'numberWidget') return !Number.isNaN(Number(value));
+    if (widget.type === 'keyValueWidget') return true;
+    if (widget.type === 'keyWidget') return !knownKeyValueSeparators(alternatives)
         .some(separator => value.includes(separator));
-    if (route.widgetType === 'pathWidget') return looksLikePathValue(value);
+    if (widget.type === 'pathWidget') return looksLikePathValue(value);
     return true;
 }
 
 function isFreeTextAlternative(alternative: OptionValueAlternative): boolean {
     return !['noneWidget', 'selectWidget', 'pathWidget']
-        .includes(resolvePandocValueWidget(alternative).widgetType);
+        .includes(resolvePandocValueWidget(alternative).type);
 }
 
 function knownKeyValueSeparators(alternatives: OptionValueAlternative[]): string[] {

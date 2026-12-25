@@ -1,7 +1,7 @@
-import { findOptionSpec, isCoreOption } from './catalog';
+import { findOptionSpec, isCoreOption } from './catalog/optionSpecs';
 import { readDraftCommandRows } from './profileDraft';
+import { looksLikePathValue, looksLikeUrlValue } from './catalog/valueWidgets';
 import { getExportTemplateVariableNames } from './templates/template';
-import { looksLikePathValue, looksLikeUrlValue } from './valueWidgets';
 import type {
     OptionField,
     OptionSpec,
@@ -218,7 +218,7 @@ function validatePathTemplateValue(
 function takesOnlyNumbers(spec: OptionSpec): boolean {
     // --number-offset also takes a list like 1,4.
     const kinds = spec.valueAlternatives?.map(alternative => alternative.valueKind) ?? [];
-    return [spec.valueKind, ...kinds].every(kind => kind === 'integer' || kind === 'number');
+    return [spec.valueKind, ...kinds].every(kind => kind === 'integer');
 }
 
 function validateNumberValue(
@@ -227,11 +227,7 @@ function validateNumberValue(
     issues: ValidationIssue[],
     rowId: string
 ): void {
-    const valid = spec.valueKind === 'integer' ?
-        /^-?\d+$/.test(value) :
-        /^-?\d+(\.\d+)?$/.test(value);
-
-    if (!valid) {
+    if (!/^-?\d+$/.test(value)) {
         addError(issues, `${spec.key} requires a ${spec.valueKind} value.`, 'optionRows', rowId);
     }
 }

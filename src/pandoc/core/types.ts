@@ -4,7 +4,6 @@ export type OptionValueKind =
     | 'none'
     | 'string'
     | 'integer'
-    | 'number'
     | 'enum'
     | 'format'
     | 'file'
@@ -13,14 +12,12 @@ export type OptionValueKind =
     | 'pathList'
     | 'keyValue';
 
-export type OptionValueAlternativeId = string;
-
+/** One of several types of values which an option takes, like `STYLE` or `FILE`. */
 export interface OptionValueAlternative {
-    id: OptionValueAlternativeId;
+    /** The placeholder in the manual, or `ENUM` for the values which it lists. */
+    id: string;
     label: string;
     valueKind: OptionValueKind;
-    placeholder?: string;
-    valuePlaceholder?: string;
     values?: string[];
 }
 
@@ -31,22 +28,17 @@ export type OptionField =
     | 'standalone'
     | 'resourcePath'
     | 'luaFilter'
-    | 'metadata'
-    | 'variable'
-    | 'extraArg';
+    | 'metadata';
 
 export interface OptionSpec {
     key: string;
     aliases: string[];
     name: string;
     description: string;
-    descriptionBlocks?: PandocDescriptionBlock[];
-    groupId?: number;
-    signature?: string;
-    sectionId?: string;
     valueKind: OptionValueKind;
+    /** As in the manual, with optional parts written as alternatives: `NONE|FORMAT`. */
     valuePlaceholder?: string;
-    valueSeparator?: 'space' | 'equals';
+    /** What stands between each name and its value, for the names which take one. */
     valueSeparators?: Record<string, 'space' | 'equals'>;
     valueAlternatives?: OptionValueAlternative[];
     values?: string[];
@@ -54,78 +46,17 @@ export interface OptionSpec {
     mapsTo?: OptionField;
 }
 
-export type PandocDescriptionBlockType = 'paragraph' | 'bullet';
-
-export interface PandocDescriptionBlock {
-    type: PandocDescriptionBlockType;
-    text: string;
-}
-
-export interface PandocValueType {
-    id: OptionValueKind;
-    name: string;
-}
-
-export interface PandocOptionsMetadata {
-    schemaVersion: 1;
-    pandocVersion?: string;
-    sourceCommand: string;
-    normalizedOptionsText: string;
-    valueTypes: PandocValueType[];
-    sections: PandocOptionSection[];
-    optionGroups: PandocOptionGroup[];
-    optionNames: PandocOptionName[];
-}
-
-export interface PandocOptionSection {
-    id: string;
-    title: string;
-    order: number;
-    descriptionBlocks?: PandocDescriptionBlock[];
-}
-
-export interface PandocOptionGroup {
-    id: number;
-    sectionId: string;
-    order: number;
-    signature: string;
-    descriptionBlocks: PandocDescriptionBlock[];
-    valueTypeId: OptionValueKind;
-    valuePlaceholder?: string;
-    valueAlternatives?: OptionValueAlternative[];
-    valueTokens?: PandocValueToken[];
-    repeatable: boolean;
-    mapsTo?: OptionField;
-}
-
-export interface PandocOptionName {
-    name: string;
-    groupId: number;
-    order: number;
-    valueSyntax?: string;
-}
-
-export interface PandocValueToken {
-    value: string;
-    kind: 'literal' | 'placeholder';
-}
-
 export interface PandocOptionCatalog {
-    version?: string;
-    source: 'runtime' | 'fallback' | 'hybrid';
     options: OptionSpec[];
     inputFormats: string[];
     outputFormats: string[];
-    markdownExtensions: string[];
     extensionDescriptions: Record<string, string>;
     formatExtensions: Record<string, FormatExtensionSpec[]>;
-    highlightStyles: string[];
 }
 
 export interface FormatExtensionSpec {
     name: string;
     defaultEnabled: boolean;
-    description?: string;
 }
 
 export interface ProfileOptionRow {

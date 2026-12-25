@@ -5,7 +5,7 @@ import type {
 import type {
     PandocCatalogProcess,
     PandocCatalogShellRunner
-} from '../../core/catalog';
+} from '../../core';
 import type {
     OdtPreviewAddonSettings
 } from '../../core';
@@ -17,8 +17,8 @@ import type {
 } from './modals/PandocPathBrowse';
 
 export interface ObsidianPandocGuiDependencies {
-    catalogProcess?: PandocCatalogProcess;
-    catalogShellRunner?: PandocCatalogShellRunner;
+    catalogProcess: PandocCatalogProcess;
+    catalogShellRunner: PandocCatalogShellRunner;
     exportSystem: PandocSystemPort;
     exportUser: PandocExportWorkflowUserPort;
     installOdtPreviewAddon(

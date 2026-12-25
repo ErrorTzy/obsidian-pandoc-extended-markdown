@@ -3,8 +3,7 @@ import { App, Modal, Setting } from 'obsidian';
 import {
     getFormatExtensionChoices,
     parsePandocFormatValue,
-    renderExportTemplate,
-    selectedCompatibleExtensions
+    renderExportTemplate
 } from '../../../core';
 import { createSelect } from './controls';
 import type {
@@ -50,7 +49,9 @@ export class PandocFormatEditorModal extends Modal {
         this.baseToken = raw.baseFormat && raw.baseFormat !== resolved.baseFormat ?
             raw.baseFormat :
             resolved.baseFormat;
-        this.selectedExtensions = new Set(selectedCompatibleExtensions(config.catalog, resolvedValue));
+        this.selectedExtensions = new Set(getFormatExtensionChoices(config.catalog, resolvedValue)
+            .filter(choice => choice.editable && choice.checked)
+            .map(choice => choice.name));
         this.lockedModifiers = this.getLockedModifiers(resolved.baseFormat, resolved.modifiers);
     }
 

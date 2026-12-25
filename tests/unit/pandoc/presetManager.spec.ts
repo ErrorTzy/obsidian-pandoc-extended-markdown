@@ -2,11 +2,11 @@ import { describe, expect, it } from '@jest/globals';
 
 import {
     DEFAULT_EXPORT_PROFILES,
-    FALLBACK_PANDOC_CATALOG,
     PandocPresetManager,
     validateProfileDraftNames
 } from '../../../src/pandoc';
 import type { ExportProfile } from '../../../src/pandoc/core/export/types';
+import { BUNDLED_CATALOG } from './catalogFixture';
 
 describe('Pandoc preset manager', () => {
     it('creates new presets with unique user-facing names and hidden ids', () => {
@@ -43,7 +43,7 @@ describe('Pandoc preset manager', () => {
         manager.select('docx');
         manager.selectedDraft()!.name = 'Saved DOCX';
 
-        const profiles = manager.saveSelected(FALLBACK_PANDOC_CATALOG);
+        const profiles = manager.saveSelected(BUNDLED_CATALOG);
 
         expect(profiles.find(item => item.id === 'html')?.name).toBe('HTML');
         expect(profiles.find(item => item.id === 'docx')?.name).toBe('Saved DOCX');
@@ -57,9 +57,9 @@ describe('Pandoc preset manager', () => {
 
         manager.select('html');
         expect(manager.deleteSelected()).toBe(true);
-        expect(manager.saveSelected(FALLBACK_PANDOC_CATALOG).map(item => item.id))
+        expect(manager.saveSelected(BUNDLED_CATALOG).map(item => item.id))
             .toEqual(['html', 'docx']);
-        expect(manager.saveAll(FALLBACK_PANDOC_CATALOG).map(item => item.id))
+        expect(manager.saveAll(BUNDLED_CATALOG).map(item => item.id))
             .toEqual(['docx']);
     });
 
@@ -74,7 +74,7 @@ describe('Pandoc preset manager', () => {
         manager.select('docx');
         manager.deleteSelected();
 
-        expect(manager.saveDeletions(FALLBACK_PANDOC_CATALOG).map(item => item.name)).toEqual(['HTML', 'PDF']);
+        expect(manager.saveDeletions(BUNDLED_CATALOG).map(item => item.name)).toEqual(['HTML', 'PDF']);
         expect(manager.visibleDrafts()[0].name).toBe('');
         manager.select('html');
         expect(manager.canResetSelected()).toBe(true);
@@ -87,9 +87,9 @@ describe('Pandoc preset manager', () => {
         ]);
         manager.select('docx');
         manager.deleteSelected();
-        manager.saveDeletions(FALLBACK_PANDOC_CATALOG);
+        manager.saveDeletions(BUNDLED_CATALOG);
 
-        expect(manager.saveSelected(FALLBACK_PANDOC_CATALOG).map(item => item.id)).toEqual(['html']);
+        expect(manager.saveSelected(BUNDLED_CATALOG).map(item => item.id)).toEqual(['html']);
     });
 
     it('resets a saved preset to the last saved snapshot', () => {
@@ -114,7 +114,7 @@ describe('Pandoc preset manager', () => {
 
         expect(manager.canRestoreSelected()).toBe(true);
         expect(manager.restoreSelected()).toBe(true);
-        expect(manager.saveAll(FALLBACK_PANDOC_CATALOG)[0]).toMatchObject({
+        expect(manager.saveAll(BUNDLED_CATALOG)[0]).toMatchObject({
             id: 'html',
             name: 'HTML',
             extraArgs: defaultHtml.extraArgs

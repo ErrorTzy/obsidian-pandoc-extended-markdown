@@ -8,10 +8,9 @@ import { PandocFormatEditorModal } from '../../../src/pandoc/gui/obsidian/modals
 import { renderPandocRows } from '../../../src/pandoc/gui/obsidian/modals/PandocCommandRows';
 import { PandocOptionSearchModal } from '../../../src/pandoc/gui/obsidian/modals/PandocOptionSearchModal';
 import { buildTemplateVariableContext } from '../../../src/pandoc/core/templates/templateVariables';
-import { FALLBACK_PANDOC_CATALOG } from '../../../src/pandoc/core';
 import type { ProfileDraft } from '../../../src/pandoc/core';
 import type { ExportVariables } from '../../../src/pandoc/core/export/types';
-import { FORMAT_EXTENSION_FIXTURE_CATALOG } from './formatExtensionFixture';
+import { BUNDLED_CATALOG, FORMAT_EXTENSION_CATALOG } from './catalogFixture';
 
 const variables: ExportVariables = {
     vaultDir: '/vault',
@@ -53,7 +52,7 @@ describe('Pandoc command rows', () => {
         const container = createContainer();
         const draft = createDraft();
 
-        renderPandocRows(container, draft, FALLBACK_PANDOC_CATALOG, {
+        renderPandocRows(container, draft, BUNDLED_CATALOG, {
             nextOptionIndex: () => 1,
             getTemplateContext: () => buildTemplateVariableContext(variables),
             openFormatEditor: () => undefined,
@@ -90,7 +89,7 @@ describe('Pandoc command rows', () => {
 
     it('can fold command options by default for compact panels', () => {
         const openContainer = createContainer();
-        renderPandocRows(openContainer, createDraft(), FALLBACK_PANDOC_CATALOG, commandActions());
+        renderPandocRows(openContainer, createDraft(), BUNDLED_CATALOG, commandActions());
 
         expect(openContainer.querySelector<HTMLDetailsElement>('.pem-pandoc-option-section')?.open)
             .toBe(true);
@@ -100,7 +99,7 @@ describe('Pandoc command rows', () => {
         renderPandocRows(
             foldedContainer,
             createDraft(),
-            FALLBACK_PANDOC_CATALOG,
+            BUNDLED_CATALOG,
             commandActions(),
             { open: false, onToggle }
         );
@@ -124,7 +123,7 @@ describe('Pandoc command rows', () => {
             { id: 'highlight', key: '--syntax-highlighting', value: 'default', enabled: true }
         ];
 
-        renderPandocRows(presetContainer, presetDraft, FALLBACK_PANDOC_CATALOG, commandActions());
+        renderPandocRows(presetContainer, presetDraft, BUNDLED_CATALOG, commandActions());
 
         const presetRow = findRow(presetContainer, '--syntax-highlighting');
         const presetSelects = Array.from(presetRow.querySelectorAll('.pem-pandoc-value-cell select')) as HTMLSelectElement[];
@@ -144,7 +143,7 @@ describe('Pandoc command rows', () => {
             }
         ];
 
-        renderPandocRows(fileContainer, fileDraft, FALLBACK_PANDOC_CATALOG, commandActions());
+        renderPandocRows(fileContainer, fileDraft, BUNDLED_CATALOG, commandActions());
 
         const fileRow = findRow(fileContainer, '--syntax-highlighting');
         const typeSelect = fileRow.querySelector('.pem-pandoc-value-type-select') as HTMLSelectElement;
@@ -163,7 +162,7 @@ describe('Pandoc command rows', () => {
             { id: 'metadata-short', key: '-M', value: 'author=Jane Doe', enabled: true }
         ];
 
-        renderPandocRows(container, draft, FALLBACK_PANDOC_CATALOG, {
+        renderPandocRows(container, draft, BUNDLED_CATALOG, {
             ...commandActions(),
             onChange
         });
@@ -196,7 +195,7 @@ describe('Pandoc command rows', () => {
         keyOnlyDraft.optionRows = [
             { id: 'metadata', key: '--metadata', value: 'title', enabled: true }
         ];
-        renderPandocRows(keyOnlyContainer, keyOnlyDraft, FALLBACK_PANDOC_CATALOG, commandActions());
+        renderPandocRows(keyOnlyContainer, keyOnlyDraft, BUNDLED_CATALOG, commandActions());
         const keyOnlyRow = findRow(keyOnlyContainer, '--metadata');
         const keyOnlyTypeSelect = keyOnlyRow.querySelector('.pem-pandoc-value-type-select') as HTMLSelectElement;
         keyOnlyTypeSelect.value = 'KEY:VAL';
@@ -209,7 +208,7 @@ describe('Pandoc command rows', () => {
         const container = createContainer();
         const draft = createDraft();
         const onChange = jest.fn();
-        renderPandocRows(container, draft, FALLBACK_PANDOC_CATALOG, { ...commandActions(), onChange });
+        renderPandocRows(container, draft, BUNDLED_CATALOG, { ...commandActions(), onChange });
 
         const input = findValueInput(container, '--columns');
         input.value = '72';
@@ -224,7 +223,7 @@ describe('Pandoc command rows', () => {
         const container = createContainer();
         const draft = createDraft();
         draft.optionRows = [{ id: 'offset', key: '--number-offset', value: '1,4', enabled: true }];
-        renderPandocRows(container, draft, FALLBACK_PANDOC_CATALOG, commandActions());
+        renderPandocRows(container, draft, BUNDLED_CATALOG, commandActions());
 
         const input = findValueInput(container, '--number-offset');
         expect(input.type).toBe('text');
@@ -243,7 +242,7 @@ describe('Pandoc command rows', () => {
             customToolDir: '/custom/tool'
         };
 
-        renderPandocRows(container, draft, FALLBACK_PANDOC_CATALOG, {
+        renderPandocRows(container, draft, BUNDLED_CATALOG, {
             nextOptionIndex: () => 1,
             getTemplateContext: () => buildTemplateVariableContext(availableVariables),
             openFormatEditor: () => undefined,
@@ -291,7 +290,7 @@ describe('Pandoc command rows', () => {
         const container = createContainer();
         const draft = createDraft();
 
-        renderPandocRows(container, draft, FALLBACK_PANDOC_CATALOG, {
+        renderPandocRows(container, draft, BUNDLED_CATALOG, {
             nextOptionIndex: () => 1,
             getTemplateContext: () => buildTemplateVariableContext(variables, {
                 includeRuntimeEnv: true,
@@ -325,7 +324,7 @@ describe('Pandoc command rows', () => {
         const container = createContainer();
         const draft = createDraft();
 
-        renderPandocRows(container, draft, FALLBACK_PANDOC_CATALOG, {
+        renderPandocRows(container, draft, BUNDLED_CATALOG, {
             nextOptionIndex: () => 1,
             getTemplateContext: () => buildTemplateVariableContext(absoluteFolderVariables),
             fadeVaultDir: true,
@@ -367,7 +366,7 @@ describe('Pandoc command rows', () => {
         const draft = createDraft();
         const onChange = jest.fn();
 
-        renderPandocRows(container, draft, FALLBACK_PANDOC_CATALOG, {
+        renderPandocRows(container, draft, BUNDLED_CATALOG, {
             ...commandActions(),
             onChange
         });
@@ -400,7 +399,7 @@ describe('Pandoc command rows', () => {
         const container = createContainer();
         const draft = createDraft();
 
-        renderPandocRows(container, draft, FALLBACK_PANDOC_CATALOG, commandActions());
+        renderPandocRows(container, draft, BUNDLED_CATALOG, commandActions());
 
         const [folderInput, fileInput] = outputFileInputs(container);
         folderInput.focus();
@@ -422,7 +421,7 @@ describe('Pandoc command rows', () => {
         const container = createContainer();
         const draft = createDraft();
 
-        renderPandocRows(container, draft, FALLBACK_PANDOC_CATALOG, {
+        renderPandocRows(container, draft, BUNDLED_CATALOG, {
             nextOptionIndex: () => 1,
             getTemplateContext: () => buildTemplateVariableContext(variables),
             fadeVaultDir: true,
@@ -448,7 +447,7 @@ describe('Pandoc command rows', () => {
         draft.optionRows.find(row => row.key === '-f')!.value = '${fromFormat}';
         draft.optionRows.find(row => row.key === '-t')!.value = 'commonmark_x-attributes';
 
-        renderPandocRows(container, draft, FORMAT_EXTENSION_FIXTURE_CATALOG, {
+        renderPandocRows(container, draft, FORMAT_EXTENSION_CATALOG, {
             nextOptionIndex: () => 1,
             getTemplateContext: () => buildTemplateVariableContext(variables),
             openFormatEditor,
@@ -477,7 +476,7 @@ describe('Pandoc command rows', () => {
         const draft = createDraft();
         draft.optionRows.push({ id: 'custom', key: '', value: '', enabled: true });
 
-        renderPandocRows(container, draft, FALLBACK_PANDOC_CATALOG, {
+        renderPandocRows(container, draft, BUNDLED_CATALOG, {
             nextOptionIndex: () => 1,
             getTemplateContext: () => buildTemplateVariableContext(variables),
             openFormatEditor: () => undefined,
@@ -502,7 +501,7 @@ describe('Pandoc command rows', () => {
     it('renders option search column headers and bare argument types', () => {
         const modal = new PandocOptionSearchModal(
             new App(),
-            FALLBACK_PANDOC_CATALOG,
+            BUNDLED_CATALOG,
             () => undefined
         );
 
@@ -520,7 +519,7 @@ describe('Pandoc command rows', () => {
     it('highlights matching option search text', () => {
         const modal = new PandocOptionSearchModal(
             new App(),
-            FALLBACK_PANDOC_CATALOG,
+            BUNDLED_CATALOG,
             () => undefined
         );
 
@@ -549,7 +548,7 @@ describe('Pandoc command rows', () => {
         const modal = new PandocFormatEditorModal(new App(), {
             row,
             spec: { key: '-f', aliases: [], name: 'from', description: '', valueKind: 'format', mapsTo: 'from' },
-            catalog: FORMAT_EXTENSION_FIXTURE_CATALOG,
+            catalog: FORMAT_EXTENSION_CATALOG,
             variables,
             onApply: () => undefined
         });

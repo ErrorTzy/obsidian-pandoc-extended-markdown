@@ -2,7 +2,6 @@ import { describe, expect, it } from '@jest/globals';
 
 import {
     buildExportVariables,
-    FALLBACK_PANDOC_CATALOG,
     PandocCoreExportController
 } from '../../../src/pandoc/core';
 import type {
@@ -11,6 +10,7 @@ import type {
     PandocControllerPreviewRequest,
     PandocExportRequest
 } from '../../../src/pandoc/core';
+import { BUNDLED_CATALOG } from './catalogFixture';
 
 const profiles: ExportProfile[] = [{
     id: 'html',
@@ -32,7 +32,7 @@ describe('PandocCoreExportController', () => {
     it('loads the catalog and selects profile drafts', async () => {
         const controller = createController();
 
-        await expect(controller.loadCatalog()).resolves.toBe(FALLBACK_PANDOC_CATALOG);
+        await expect(controller.loadCatalog()).resolves.toBe(BUNDLED_CATALOG);
         await expect(controller.selectProfile('docx')).resolves.toMatchObject({
             id: 'docx',
             type: 'pandoc'
@@ -228,7 +228,7 @@ function createController(
 ): PandocCoreExportController {
     return new PandocCoreExportController({
         profiles,
-        catalog: FALLBACK_PANDOC_CATALOG,
+        catalog: BUNDLED_CATALOG,
         currentFileBaseName: 'note',
         initialOutputFolder: '/exports',
         initialOverwrite: false,

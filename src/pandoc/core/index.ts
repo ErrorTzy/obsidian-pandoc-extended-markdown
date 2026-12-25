@@ -1,12 +1,10 @@
-export {
-    PandocCatalogService,
-    findOptionSpec,
-    isCoreOption,
-    mergeOptionSpecs,
-    parseListOutput,
-    parsePandocHelp,
-    parsePandocManPage
-} from './catalog';
+export { createBundledCatalog } from './catalog/bundledCatalog';
+export { getFormatExtensionChoices, parsePandocFormatValue } from './catalog/formatExtensions';
+export { loadPandocOptionCatalog } from './catalog/loadCatalog';
+export type { PandocCatalogProcess, PandocCatalogShellRunner } from './catalog/loadCatalog';
+export { findOptionSpec, isCoreOption, optionLabel, optionValueTypeText } from './catalog/optionSpecs';
+export { searchOptionKeys, searchOptions } from './catalog/search';
+export { looksLikePathValue, looksLikeUrlValue, resolvePandocValueWidget } from './catalog/valueWidgets';
 export {
     splitCommandLineArgs
 } from './args/argParser';
@@ -109,20 +107,6 @@ export type {
     ExportVariableVault
 } from './export/variables';
 export {
-    FALLBACK_OPTIONS,
-    FALLBACK_PANDOC_CATALOG
-} from './fallbackCatalog';
-export {
-    applyExtensionDescriptions,
-    buildPandocFormatValue,
-    getFormatExtensionChoices,
-    parseExtensionListOutput,
-    parsePandocExtensionDescriptions,
-    parsePandocFormatValue,
-    selectedCompatibleExtensions,
-    stripFormatExtensions
-} from './formatExtensions';
-export {
     buildProfileDraftPreview,
     quoteToken,
     quoteTokenForPlatform
@@ -181,30 +165,6 @@ export {
     parseKeyValueLines,
     renderKeyValueLines
 } from './profileDraft';
-export {
-    optionLabel,
-    searchOptionKeys,
-    searchOptions
-} from './search';
-export {
-    optionValueTypeText
-} from './optionValueTypes';
-export {
-    looksLikePathValue,
-    looksLikeUrlValue,
-    pandocValueWidgetTypeMap,
-    resolvePandocValueWidget
-} from './valueWidgets';
-export type {
-    PandocValueWidgetRoute,
-    PandocValueWidgetSource,
-    PandocValueWidgetType
-} from './valueWidgets';
-export {
-    metadataToOptionSpecs,
-    parsePandocOptionsMetadata,
-    rebuildPandocOptionsText
-} from './optionsMetadata';
 export {
     hasValidationErrors,
     validateProfileDraft,
@@ -271,12 +231,7 @@ export type {
     OptionField,
     OptionSpec,
     OptionValueAlternative,
-    OptionValueAlternativeId,
     OptionValueKind,
-    PandocDescriptionBlock,
-    PandocOptionGroup,
-    PandocOptionName,
-    PandocOptionsMetadata,
     PandocOptionCatalog,
     ProfileDraft,
     ProfileOptionRow,

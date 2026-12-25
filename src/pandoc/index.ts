@@ -33,20 +33,16 @@ export {
     runPandocProcess
 } from './os/common';
 export {
-    PandocCatalogService,
     buildProfileDraftPreview,
     compileProfileDraft,
     compileProfileDrafts,
     createEmptyOptionRow,
     createProfileDraft,
     createProfileDrafts,
-    findOptionSpec,
     hasValidationErrors,
-    optionLabel,
     PandocPresetManager,
     parseKeyValueLines,
     renderKeyValueLines,
-    searchOptions,
     validateProfileDraft,
     validateProfileDraftNames
 } from './core';

@@ -1,13 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 
 import {
-    FALLBACK_PANDOC_CATALOG,
     PandocExportDraftController
 } from '../../../src/pandoc/core';
 import type {
     ExportProfile,
     ExportVariables
 } from '../../../src/pandoc/core';
+import { BUNDLED_CATALOG } from './catalogFixture';
 
 const profiles: ExportProfile[] = [{
     id: 'html',
@@ -106,7 +106,7 @@ function createController(
 ): PandocExportDraftController {
     return new PandocExportDraftController({
         profiles,
-        catalog: FALLBACK_PANDOC_CATALOG,
+        catalog: BUNDLED_CATALOG,
         currentFileBaseName: 'note',
         initialOutputFolder: '/exports',
         initialOverwrite: false,

@@ -3,7 +3,7 @@ import type {
     ExportProfile
 } from './export/types';
 import { inferOutputExtension } from './export/outputExtension';
-import { findOptionSpec } from './catalog';
+import { findOptionSpec } from './catalog/optionSpecs';
 import type {
     OptionSpec,
     PandocOptionCatalog,
@@ -258,7 +258,7 @@ function compileOptionRow(
 
     if (spec?.valueKind === 'none' && !hasArgumentAlternative) return [key];
     if (!value) return [key];
-    if (valueSeparatorForKey(spec, key) === 'equals') return [`${key}=${value}`];
+    if (spec?.valueSeparators?.[key] === 'equals') return [`${key}=${value}`];
     return [key, value];
 }
 
@@ -270,13 +270,6 @@ function normalizeRowKey(key: string, spec?: OptionSpec): string {
         return tokens.includes(requested) ? requested : spec.key;
     }
     return splitEqualsOption(trimmed).key;
-}
-
-function valueSeparatorForKey(
-    spec: OptionSpec | undefined,
-    key: string
-): 'space' | 'equals' | undefined {
-    return spec?.valueSeparators?.[key] ?? spec?.valueSeparator;
 }
 
 function applyMappedRow(

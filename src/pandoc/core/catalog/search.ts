@@ -1,4 +1,5 @@
-import type { OptionSpec, PandocOptionCatalog } from './types';
+import { optionNames } from './optionSpecs';
+import type { OptionSpec, PandocOptionCatalog } from '../types';
 
 export interface OptionSearchResult {
     option: OptionSpec;
@@ -8,8 +9,7 @@ export interface OptionSearchResult {
 export function searchOptions(
     catalog: PandocOptionCatalog,
     query: string,
-    limit = 20,
-    fuzzy = false
+    { limit, fuzzy }: { limit: number; fuzzy: boolean }
 ): OptionSearchResult[] {
     const normalizedQuery = normalize(query);
     if (!normalizedQuery) {
@@ -26,7 +26,7 @@ export function searchOptions(
 export function searchOptionKeys(
     catalog: PandocOptionCatalog,
     query: string,
-    limit = 8
+    limit: number
 ): OptionSearchResult[] {
     const normalizedQuery = normalizeKey(query);
     if (!normalizedQuery) return [];
@@ -38,13 +38,8 @@ export function searchOptionKeys(
         .slice(0, limit);
 }
 
-export function optionLabel(option: OptionSpec): string {
-    const tokens = [option.key, ...option.aliases];
-    return tokens.join(', ');
-}
-
 function scoreOptionKeys(option: OptionSpec, query: string): number {
-    const tokens = [option.key, ...option.aliases].map(normalizeKey);
+    const tokens = optionNames(option).map(normalizeKey);
     const scores = tokens.map(token => {
         if (token === query) return 100;
         if (token.startsWith(query)) return 80;
@@ -55,7 +50,7 @@ function scoreOptionKeys(option: OptionSpec, query: string): number {
 }
 
 function scoreOption(option: OptionSpec, query: string, fuzzy: boolean): number {
-    const tokens = [option.key, ...option.aliases, option.name];
+    const tokens = [...optionNames(option), option.name];
     const tokenScore = Math.max(...tokens.map(token => scoreToken(normalize(token), query, fuzzy)));
     const descriptionScore = scoreText(normalize(option.description), query, fuzzy);
 

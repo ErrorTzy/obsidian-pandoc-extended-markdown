@@ -75,7 +75,7 @@ export class PandocOptionSearchModal extends Modal {
         if (!this.resultsEl) return;
         this.resultsEl.empty();
         this.renderHeader(this.resultsEl);
-        const results = searchOptions(this.catalog, this.query, 120, this.fuzzy)
+        const results = searchOptions(this.catalog, this.query, { limit: 120, fuzzy: this.fuzzy })
             .filter(result => !isCoreOption(result.option))
             .slice(0, 80);
 
