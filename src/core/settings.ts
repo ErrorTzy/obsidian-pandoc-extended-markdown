@@ -534,22 +534,22 @@ export class PandocExtendedMarkdownSettingTab extends PluginSettingTab {
     private setupPanelOrderEventHandlers(listEl: HTMLElement, buttons: PanelOrderButtons): void {
         // Move up
         buttons.moveUp.addEventListener('click', () => {
-            void this.movePanelUp();
+            void this.movePanel(this.getCurrentPanelIndex() - 1);
         });
 
         // Move down
         buttons.moveDown.addEventListener('click', () => {
-            void this.movePanelDown();
+            void this.movePanel(this.getCurrentPanelIndex() + 1);
         });
 
         // Move to top
         buttons.moveTop.addEventListener('click', () => {
-            void this.movePanelToTop();
+            void this.movePanel(0);
         });
 
         // Move to bottom
         buttons.moveBottom.addEventListener('click', () => {
-            void this.movePanelToBottom();
+            void this.movePanel(this.getVisiblePanels().length - 1);
         });
 
         // Reset default
@@ -570,50 +570,21 @@ export class PandocExtendedMarkdownSettingTab extends PluginSettingTab {
         });
     }
 
-    private async movePanelUp(): Promise<void> {
-        const i = this.plugin.settings.panelOrder.indexOf(this.selectedPanelId!);
-        if (i > 0) {
-            const arr = this.plugin.settings.panelOrder;
-            [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]];
-            await this.plugin.saveSettings();
-            this.refreshListPanels();
-            this.display();
+    /** Move the selected panel to the place of another shown one, past any hidden ones. */
+    private async movePanel(targetIndex: number): Promise<void> {
+        const visiblePanels = this.getVisiblePanels();
+        const index = this.getCurrentPanelIndex();
+        const target = visiblePanels[targetIndex];
+        if (index < 0 || target === undefined || targetIndex === index) {
+            return;
         }
-    }
-
-    private async movePanelDown(): Promise<void> {
-        const i = this.plugin.settings.panelOrder.indexOf(this.selectedPanelId!);
-        const arr = this.plugin.settings.panelOrder;
-        if (i >= 0 && i < arr.length - 1) {
-            [arr[i + 1], arr[i]] = [arr[i], arr[i + 1]];
-            await this.plugin.saveSettings();
-            this.refreshListPanels();
-            this.display();
-        }
-    }
-
-    private async movePanelToTop(): Promise<void> {
-        const i = this.plugin.settings.panelOrder.indexOf(this.selectedPanelId!);
-        if (i > 0) {
-            const arr = this.plugin.settings.panelOrder;
-            const [item] = arr.splice(i, 1);
-            arr.unshift(item);
-            await this.plugin.saveSettings();
-            this.refreshListPanels();
-            this.display();
-        }
-    }
-
-    private async movePanelToBottom(): Promise<void> {
-        const i = this.plugin.settings.panelOrder.indexOf(this.selectedPanelId!);
-        const arr = this.plugin.settings.panelOrder;
-        if (i >= 0 && i < arr.length - 1) {
-            const [item] = arr.splice(i, 1);
-            arr.push(item);
-            await this.plugin.saveSettings();
-            this.refreshListPanels();
-            this.display();
-        }
+        const panelId = visiblePanels[index];
+        const order = this.plugin.settings.panelOrder.filter(id => id !== panelId);
+        order.splice(order.indexOf(target) + (targetIndex > index ? 1 : 0), 0, panelId);
+        this.plugin.settings.panelOrder = order;
+        await this.plugin.saveSettings();
+        this.refreshListPanels();
+        this.display();
     }
 
     private async resetPanelOrder(): Promise<void> {
