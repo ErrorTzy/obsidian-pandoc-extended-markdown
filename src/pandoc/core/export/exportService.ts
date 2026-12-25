@@ -4,9 +4,6 @@ import {
 import {
     normalizePandocExecutable
 } from '../args/pandocPath';
-import {
-    overridePandocOutputArgs
-} from '../args/previewOutput';
 import type {
     PandocShellRequest,
     PandocSystemPort
@@ -37,18 +34,14 @@ export interface PandocExportExecutionServiceConfig {
 export interface ExecutePandocProfileRequest {
     profile: PandocExportProfile;
     variables: ExportVariables;
+    outputPath: string;
     env?: Record<string, string>;
-    extraArgs?: string[];
 }
 
 export interface ExecuteCustomProfileRequest {
     profile: CustomExportProfile;
     variables: ExportVariables;
     env?: Record<string, string>;
-}
-
-export interface PreviewPandocProfileRequest extends ExecutePandocProfileRequest {
-    previewOutputPath: string;
 }
 
 export interface ConvertPreviewFileRequest {
@@ -67,18 +60,9 @@ export class PandocExportExecutionService {
         this.config = config;
     }
 
-    exportPandocProfile(request: ExecutePandocProfileRequest): Promise<PandocRunResult> {
+    runPandocProfile(request: ExecutePandocProfileRequest): Promise<PandocRunResult> {
         return this.runPandoc(
             buildPandocProfileArgs(request),
-            request.variables.currentDir,
-            request.env
-        );
-    }
-
-    previewPandocProfile(request: PreviewPandocProfileRequest): Promise<PandocRunResult> {
-        const args = buildPandocProfileArgs(request);
-        return this.runPandoc(
-            overridePandocOutputArgs(args, request.previewOutputPath),
             request.variables.currentDir,
             request.env
         );
@@ -99,7 +83,7 @@ export class PandocExportExecutionService {
         );
     }
 
-    exportCustomProfile(request: ExecuteCustomProfileRequest): Promise<PandocRunResult> {
+    runCustomProfile(request: ExecuteCustomProfileRequest): Promise<PandocRunResult> {
         const { profile } = request;
         if (profile.shell !== true) {
             return Promise.resolve(createCustomShellDisabledResult(profile.commandTemplate));

@@ -22,7 +22,6 @@ const outputDir = resolve(workDir, 'out');
 const outputFilePath = resolve(outputDir, 'pandoc-export-conversion.html');
 const inputFixturePath = resolve(fixtureDir, 'extended-syntax.md');
 const expectedFixturePath = resolve(fixtureDir, 'extended-syntax.html');
-const profileId = 'e2e-html-fragment';
 
 describe('Pandoc export conversion', () => {
     after(async () => {
@@ -45,7 +44,6 @@ describe('Pandoc export conversion', () => {
             settings: normalizePandocExportSettings({
                 enabled: true,
                 pandocPath,
-                profiles: [createHtmlFixtureProfile()],
                 showOverwriteConfirmation: false,
                 openOutputFile: false,
                 revealOutputFile: false
@@ -57,7 +55,7 @@ describe('Pandoc export conversion', () => {
             currentFileName: 'pandoc-export-conversion.md',
             currentFileBaseName: 'pandoc-export-conversion',
             outputFolder: outputDir,
-            profileId
+            profile: createHtmlFixtureProfile()
         });
 
         expect(result.ok).toBe(true);
@@ -97,7 +95,7 @@ function createApp() {
 
 function createHtmlFixtureProfile(): ExportProfile {
     return {
-        id: profileId,
+        id: 'e2e-html-fragment',
         name: 'E2E HTML fragment',
         type: 'pandoc',
         from: [

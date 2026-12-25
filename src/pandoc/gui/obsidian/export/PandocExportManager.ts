@@ -55,16 +55,9 @@ export class PandocExportManager {
         this.workspace = new ObsidianPandocWorkspacePort({
             app: config.app,
             manifest: config.manifest,
-            settings: config.settings,
-            saveSettings: async () => {
-                await config.saveSettings?.();
-            }
+            settings: config.settings
         });
         this.workflow = this.createWorkflowService();
-    }
-
-    getLastExportRequest(): PandocExportRequest | undefined {
-        return this.workflow.getLastExportRequest();
     }
 
     async exportFile(request: PandocExportRequest): Promise<PandocExportResult> {
@@ -114,17 +107,16 @@ export class PandocExportManager {
         );
 
         return {
-            variables,
+            variables: buildTemplateVariableContext(variables, {
+                includeRuntimeEnv: this.config.settings.suggestRuntimeEnvVariables,
+                runtimeEnv: this.config.runtimeEnv
+            }).variables,
             env: buildPandocEnv(
                 this.config.settings.env,
                 variables,
                 this.config.platformEnvDefaults ?? {},
                 this.config.runtimeEnv
-            ),
-            templateVariables: buildTemplateVariableContext(variables, {
-                includeRuntimeEnv: this.config.settings.suggestRuntimeEnvVariables,
-                runtimeEnv: this.config.runtimeEnv
-            }).variables
+            )
         };
     }
 
@@ -145,7 +137,7 @@ export class PandocExportManager {
                 openOutput: path => this.user.openOutput(path),
                 revealOutput: path => this.user.revealOutput(path)
             },
-            saveSettings: settings => this.workspace.saveSettings(settings),
+            saveSettings: this.config.saveSettings,
             onPostExportError: (label, error) => {
                 console.warn(`Failed to ${label}.`, error);
             }
@@ -159,13 +151,13 @@ export class PandocExportManager {
 
 export function createPandocExportRequestFromFile(
     file: TFile,
-    partial: Partial<PandocExportRequest> = {}
+    options: Omit<PandocExportRequest, 'currentFilePath' | 'currentFileName' | 'currentFileBaseName'>
 ): PandocExportRequest {
     return {
         currentFilePath: file.path,
         currentFileName: file.name,
         currentFileBaseName: file.basename,
-        ...partial
+        ...options
     };
 }
 

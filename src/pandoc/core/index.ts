@@ -25,9 +25,6 @@ export type {
     BuildProfileArgsRequest
 } from './args/profileArgs';
 export {
-    overridePandocOutputArgs
-} from './args/previewOutput';
-export {
     getPathExtension,
     inferOutputExtension
 } from './export/outputExtension';
@@ -58,7 +55,6 @@ export {
 export {
     createCustomShellDisabledResult,
     resolveDefaultOutputFolder,
-    resolveExportOutputPath,
     selectExportProfile
 } from './export/exportPlan';
 export type {
@@ -72,8 +68,7 @@ export type {
     ExecuteCustomProfileRequest,
     ExecutePandocProfileRequest,
     PandocExportExecutionServiceConfig,
-    PandocExportSystemPort,
-    PreviewPandocProfileRequest
+    PandocExportSystemPort
 } from './export/exportService';
 export {
     PandocCoreExportController
@@ -90,8 +85,7 @@ export {
 } from './export/exportDraftController';
 export type {
     PandocExportDraftCurrentFile,
-    PandocExportDraftControllerConfig,
-    PandocExportOutputTarget
+    PandocExportDraftControllerConfig
 } from './export/exportDraftController';
 export {
     PandocExportWorkflowService

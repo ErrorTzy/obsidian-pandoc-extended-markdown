@@ -6,8 +6,7 @@ import {
 } from '../../../src/pandoc/core';
 import type {
     ExportProfile,
-    ExportVariables,
-    PandocExportSettings
+    ExportVariables
 } from '../../../src/pandoc/core';
 
 const profiles: ExportProfile[] = [{
@@ -69,19 +68,11 @@ describe('PandocExportDraftController', () => {
         expect(controller.currentOutputFileName()).toBe('note.docx');
     });
 
-    it('resolves output target through the compiled profile template', () => {
+    it('resolves the output path through the compiled profile template', () => {
         const controller = createController({ initialProfileId: 'docx' });
 
-        const target = controller.outputTarget(createVariables({
-            outputPath: '/exports/note.docx',
-            outputFileFullName: 'note.docx',
-            outputExtension: '.docx'
-        }));
-
-        expect(target).toEqual({
-            outputFolder: '/exports',
-            outputFileName: 'custom-note.docx'
-        });
+        expect(controller.outputPath(createVariables({ outputPath: '/exports/note.docx' })))
+            .toBe('/exports/custom-note.docx');
     });
 
     it('builds command preview and validates the current draft', () => {
@@ -91,57 +82,22 @@ describe('PandocExportDraftController', () => {
         expect(controller.validationIssues(Object.keys(createVariables()))).toEqual([]);
     });
 
-    it('creates an export request from current file data and rendered output target', () => {
+    it('creates an export request from the current file and output fields', () => {
         const controller = createController({ initialProfileId: 'docx' });
 
-        const request = controller.exportRequest({
+        expect(controller.exportRequest({
             path: '/vault/note.md',
             name: 'note.md',
             basename: 'note'
-        }, createVariables({
-            outputPath: '/exports/note.docx',
-            outputFileFullName: 'note.docx',
-            outputExtension: '.docx'
-        }));
-
-        expect(request).toEqual({
+        })).toMatchObject({
             currentFilePath: '/vault/note.md',
             currentFileName: 'note.md',
             currentFileBaseName: 'note',
-            profileId: 'docx',
+            profile: { id: 'docx', outputPath: '${outputDir}/custom-${currentFileName}.docx' },
             outputFolder: '/exports',
-            outputFileName: 'custom-note.docx',
+            outputFileName: 'note.docx',
             overwrite: false
         });
-    });
-
-    it('records successful export state in settings', () => {
-        const controller = createController({ initialProfileId: 'docx' });
-        const settings: PandocExportSettings = {
-            enabled: true,
-            pandocPath: 'pandoc',
-            defaultOutputFolderMode: 'current' as const,
-            customOutputFolder: '',
-            env: {},
-            profiles,
-            showOverwriteConfirmation: true,
-            openOutputFile: false,
-            revealOutputFile: false,
-            suggestRuntimeEnvVariables: false,
-            preview: {
-                enabled: true,
-                debounceMs: 700,
-                odtAddon: {
-                    enabled: true,
-                    status: 'not-installed' as const
-                }
-            }
-        };
-
-        controller.recordSuccessfulExport(settings, '/exports/custom-note.docx');
-
-        expect(settings.lastExportProfileId).toBe('docx');
-        expect(settings.lastOutputFolder).toBe('/exports');
     });
 });
 

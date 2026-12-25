@@ -2,6 +2,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 
 import {
     normalizePandocExportSettings,
+    PandocExportRequest,
     PandocPreviewRendererPort,
     PandocRunResult
 } from '../../../src/pandoc';
@@ -21,12 +22,12 @@ function resultFor(args: string[] = []): PandocRunResult {
     };
 }
 
-function request() {
+function request(): PandocExportRequest {
     return {
         currentFilePath: 'note.md',
         currentFileName: 'note.md',
         currentFileBaseName: 'note',
-        profileId: 'html'
+        profile: { id: 'html', name: 'HTML', type: 'pandoc', to: 'html', extension: '.html' }
     };
 }
 

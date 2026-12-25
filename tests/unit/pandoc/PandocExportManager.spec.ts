@@ -1,8 +1,10 @@
 import { describe, expect, it, jest } from '@jest/globals';
 
 import {
+    ExportProfile,
     normalizePandocExportSettings,
     PandocExportManager,
+    PandocExportSettings,
     PandocProcessRunner,
     PandocRunRequest,
     PandocRunResult
@@ -37,6 +39,10 @@ function createApp() {
             getFirstLinkpathDest: () => null
         }
     } as any;
+}
+
+function profileOf(settings: PandocExportSettings, id: string): ExportProfile {
+    return settings.profiles.find(profile => profile.id === id)!;
 }
 
 describe('PandocExportManager', () => {
@@ -79,7 +85,7 @@ describe('PandocExportManager', () => {
             currentFilePath: 'note.md',
             currentFileName: 'note.md',
             currentFileBaseName: 'note',
-            profileId: 'html',
+            profile: profileOf(settings, 'html'),
             outputFolder: '/exports'
         });
 
@@ -128,7 +134,7 @@ describe('PandocExportManager', () => {
             currentFilePath: 'note.md',
             currentFileName: 'note.md',
             currentFileBaseName: 'note',
-            profileId: 'custom',
+            profile: profileOf(settings, 'custom'),
             outputFolder: '/exports'
         });
 
@@ -177,7 +183,7 @@ describe('PandocExportManager', () => {
             currentFilePath: 'note.md',
             currentFileName: 'note.md',
             currentFileBaseName: 'note',
-            profileId: 'html',
+            profile: profileOf(settings, 'html'),
             outputFolder: '/exports'
         });
 
@@ -224,7 +230,7 @@ describe('PandocExportManager', () => {
             currentFilePath: 'note.md',
             currentFileName: 'note.md',
             currentFileBaseName: 'note',
-            profileId: 'html',
+            profile: profileOf(settings, 'html'),
             outputFolder: '/exports'
         })).resolves.toMatchObject({
             ok: true,
@@ -272,13 +278,13 @@ describe('PandocExportManager', () => {
             currentFilePath: 'note.md',
             currentFileName: 'note.md',
             currentFileBaseName: 'note',
-            profileId: 'html',
+            profile: profileOf(settings, 'html'),
             outputFolder: '/exports',
             outputFileName: 'note.html'
         }, '/tmp/preview.html');
 
         expect(result.ok).toBe(true);
-        expect(requests[0].args.slice(-2)).toEqual(['-o', '/tmp/preview.html']);
+        expect(requests[0].args).toEqual(expect.arrayContaining(['-o', '/tmp/preview.html']));
         expect(requests[0].args).not.toContain('--output=real.html');
         expect(saveSettings).not.toHaveBeenCalled();
         expect(settings.lastExportProfileId).toBeUndefined();

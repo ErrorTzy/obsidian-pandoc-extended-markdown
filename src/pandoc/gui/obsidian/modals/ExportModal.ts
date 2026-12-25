@@ -44,7 +44,6 @@ import {
     ObsidianPandocUserInteractionPort
 } from '../notices/userInteractionPort';
 import type {
-    ExportProfile,
     PandocOptionCatalog,
     PandocExportRequest,
     ProfileDraft,
@@ -84,7 +83,6 @@ export class PandocExportModal extends Modal {
             dependencies,
             getController: () => this.controller,
             getPreviewBodyEl: () => this.previewBodyEl,
-            getProfile: () => this.currentProfile(),
             setPreviewStatus: text => this.setPreviewStatus(text),
             setPreviewMessage: text => this.setPreviewMessage(text),
             close: () => this.close()
@@ -128,7 +126,6 @@ export class PandocExportModal extends Modal {
             initialOverwrite: !settings?.showOverwriteConfirmation,
             commandPreviewPlatform: this.commandPreviewPlatform(),
             runtime: {
-                settings: settings!,
                 user: new ObsidianPandocUserInteractionPort({
                     createNotice: (message, timeout) => new Notice(message, timeout)
                 }),
@@ -137,16 +134,11 @@ export class PandocExportModal extends Modal {
                 },
                 getExportRequest: () => this.currentExportRequest(),
                 getValidationIssues: () => this.currentValidationIssues(),
+                getVariables: () =>
+                    this.buildTemplateContext(this.controller!.currentDraft()).variables,
                 renderPreview: request => this.actions.renderPreview(request),
                 runExport: request =>
-                    createModalExportManager(
-                        this.plugin,
-                        this.currentProfile(),
-                        false,
-                        this.dependencies
-                    )
-                        .exportFile(request),
-                saveSettings: () => this.plugin.saveSettings()
+                    createModalExportManager(this.plugin, this.dependencies).exportFile(request)
             }
         });
         this.render();
@@ -289,28 +281,8 @@ export class PandocExportModal extends Modal {
         return this.controller.commandPreview(this.buildTemplateContext(draft).variables).display;
     }
 
-    private currentProfile(): ExportProfile {
-        if (!this.controller || !this.catalog) {
-            throw new Error('Pandoc export draft is not ready.');
-        }
-
-        return this.controller.currentProfile();
-    }
-
     private currentExportRequest(): PandocExportRequest {
-        const outputFileName = this.controller?.outputFileNameForProfile() ??
-            `${this.currentFile.basename}${this.currentProfile().extension}`;
-        const variables = buildTemplateVariableContext(buildModalVariables(
-            this.plugin,
-            this.currentFile,
-            this.controller?.currentOutputFolder() ?? currentFileFolder(this.plugin, this.currentFile),
-            outputFileName,
-            this.pathDelimiter()
-        ), {
-            includeRuntimeEnv: this.plugin.settings.pandocExport?.suggestRuntimeEnvVariables === true,
-            runtimeEnv: this.dependencies.runtimeEnv
-        }).variables;
-        return this.controller!.exportRequest(this.currentFile, variables);
+        return this.controller!.exportRequest(this.currentFile);
     }
 
     private currentValidationIssues(): ValidationIssue[] {

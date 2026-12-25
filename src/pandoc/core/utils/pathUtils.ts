@@ -36,6 +36,15 @@ export function joinPath(...parts: string[]): string {
         .join('/');
 }
 
+export function isAbsolutePath(filePath: string): boolean {
+    return /^(?:[\\/]|[A-Za-z]:[\\/])/.test(filePath);
+}
+
+/** Resolves a relative path against `baseDir`. */
+export function toAbsolutePath(filePath: string, baseDir: string): string {
+    return isAbsolutePath(filePath) || !baseDir ? filePath : joinPath(baseDir, filePath);
+}
+
 function trimTrailingSeparators(filePath: string): string {
     return filePath.replace(/[\\/]+$/, '');
 }

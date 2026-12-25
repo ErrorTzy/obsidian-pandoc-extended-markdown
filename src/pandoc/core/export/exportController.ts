@@ -21,8 +21,7 @@ import type {
     ExportProfile,
     ExportVariables,
     PandocExportRequest,
-    PandocExportResult,
-    PandocExportSettings
+    PandocExportResult
 } from './types';
 import {
     PandocExportDraftController
@@ -45,14 +44,13 @@ export interface PandocControllerPreviewRequest {
 }
 
 export interface PandocExportControllerRuntime {
-    settings: PandocExportSettings;
     user?: Pick<PandocUserInteractionPort, 'showError' | 'showProgress' | 'showSuccess'>;
     cleanupPreview?: () => Promise<void>;
     getExportRequest?: () => PandocExportRequest;
     getValidationIssues?: () => ValidationIssue[];
+    getVariables?: () => ExportVariables;
     renderPreview?: (request: PandocControllerPreviewRequest) => Promise<PandocPreviewPlan>;
     runExport?: (request: PandocExportRequest) => Promise<PandocExportResult>;
-    saveSettings?: () => Promise<void>;
 }
 
 export interface PandocCoreExportControllerConfig extends PandocExportDraftControllerConfig {
@@ -124,15 +122,15 @@ export class PandocCoreExportController implements PandocExportController {
         if (profile.type !== 'pandoc') {
             return { profile, error: 'Preview is available for Pandoc profiles only.' };
         }
-        if (!this.runtime.renderPreview || !this.runtime.getExportRequest) {
+        if (!this.runtime.renderPreview || !this.runtime.getExportRequest || !this.runtime.getVariables) {
             return { profile, error: 'Pandoc preview is not configured.' };
         }
 
-        const request = this.runtime.getExportRequest();
+        const outputPath = this.draftController.outputPath(this.runtime.getVariables());
         return this.runtime.renderPreview({
-            request,
+            request: this.runtime.getExportRequest(),
             to: profile.to,
-            extension: extname(request.outputFileName ?? '') || profile.extension
+            extension: extname(outputPath) || profile.extension
         });
     }
 
@@ -162,8 +160,6 @@ export class PandocCoreExportController implements PandocExportController {
                 return this.failExport(result.error ?? 'Pandoc export failed.', result);
             }
 
-            this.recordSuccessfulExport(this.runtime.settings, result.outputPath);
-            await this.runtime.saveSettings?.();
             this.runtime.user?.showSuccess(`Exported ${result.outputPath}`);
             return result;
         } finally {
@@ -247,11 +243,8 @@ export class PandocCoreExportController implements PandocExportController {
         return this.draftController.currentProfile();
     }
 
-    exportRequest(
-        currentFile: PandocExportDraftCurrentFile,
-        variables: ExportVariables
-    ): PandocExportRequest {
-        return this.draftController.exportRequest(currentFile, variables);
+    exportRequest(currentFile: PandocExportDraftCurrentFile): PandocExportRequest {
+        return this.draftController.exportRequest(currentFile);
     }
 
     nextOptionIndex(): number {
@@ -260,10 +253,6 @@ export class PandocCoreExportController implements PandocExportController {
 
     outputFileNameForProfile(): string {
         return this.draftController.outputFileNameForProfile();
-    }
-
-    recordSuccessfulExport(settings: PandocExportSettings, outputPath?: string): void {
-        this.draftController.recordSuccessfulExport(settings, outputPath);
     }
 
     validationIssues(knownTemplateNames: string[]): ValidationIssue[] {

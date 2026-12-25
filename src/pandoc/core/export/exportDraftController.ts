@@ -20,17 +20,12 @@ import {
     validateProfileDraft
 } from '../validation';
 import {
-    renderExportTemplate
-} from '../templates/template';
-import {
-    basename,
-    dirname
-} from '../utils/pathUtils';
+    resolveProfileOutputPath
+} from '../args/profileArgs';
 import type {
     ExportProfile,
     ExportVariables,
-    PandocExportRequest,
-    PandocExportSettings
+    PandocExportRequest
 } from './types';
 
 export interface PandocExportDraftControllerConfig {
@@ -41,11 +36,6 @@ export interface PandocExportDraftControllerConfig {
     initialOutputFolder: string;
     initialOverwrite: boolean;
     commandPreviewPlatform?: PandocCommandPreviewPlatform;
-}
-
-export interface PandocExportOutputTarget {
-    outputFolder: string;
-    outputFileName: string;
 }
 
 export interface PandocExportDraftCurrentFile {
@@ -184,42 +174,21 @@ export class PandocExportDraftController {
         return profiles;
     }
 
-    outputTarget(variables: ExportVariables): PandocExportOutputTarget {
-        const profile = this.currentProfile();
-        const outputPath = renderExportTemplate(
-            profile.type === 'pandoc' ? profile.outputPath ?? '${outputPath}' : '${outputPath}',
-            variables
-        );
-
-        return {
-            outputFolder: dirname(outputPath),
-            outputFileName: basename(outputPath)
-        };
+    /** The file which an export with these variables writes. */
+    outputPath(variables: ExportVariables): string {
+        return resolveProfileOutputPath(this.currentProfile(), variables);
     }
 
-    exportRequest(
-        currentFile: PandocExportDraftCurrentFile,
-        variables: ExportVariables
-    ): PandocExportRequest {
-        const profile = this.currentProfile();
-        const target = this.outputTarget(variables);
-
+    exportRequest(currentFile: PandocExportDraftCurrentFile): PandocExportRequest {
         return {
             currentFilePath: currentFile.path,
             currentFileName: currentFile.name,
             currentFileBaseName: currentFile.basename,
-            profileId: profile.id,
-            outputFolder: target.outputFolder,
-            outputFileName: target.outputFileName,
+            profile: this.currentProfile(),
+            outputFolder: this.outputFolder,
+            outputFileName: this.outputFileNameForProfile(),
             overwrite: this.overwrite
         };
-    }
-
-    recordSuccessfulExport(settings: PandocExportSettings, outputPath?: string): void {
-        if (!outputPath) return;
-
-        settings.lastExportProfileId = this.currentProfile().id;
-        settings.lastOutputFolder = dirname(outputPath);
     }
 
     outputFileNameForProfile(): string {

@@ -31,7 +31,7 @@ function request(): PandocExportRequest {
         currentFilePath: 'note.md',
         currentFileName: 'note.md',
         currentFileBaseName: 'note',
-        profileId: 'html'
+        profile: { id: 'html', name: 'HTML', type: 'pandoc', to: 'html', extension: '.html' }
     };
 }
 

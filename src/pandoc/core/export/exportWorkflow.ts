@@ -1,20 +1,21 @@
 import type {
     PandocUserInteractionPort
 } from '../ports';
-import {
-    dirname
-} from '../utils/pathUtils';
-import {
-    resolveExportOutputPath,
-    selectExportProfile
-} from './exportPlan';
 import type {
     ExportProfile,
     ExportVariables,
     PandocExportRequest,
     PandocExportResult,
-    PandocExportSettings
+    PandocExportSettings,
+    PandocRunResult
 } from './types';
+import {
+    resolveProfileOutputPath
+} from '../args/profileArgs';
+import {
+    outputFolderToRemember,
+    resolveRequestedOutputPath
+} from './exportPlan';
 import type {
     PandocExportExecutionService,
     PandocExportSystemPort
@@ -27,7 +28,6 @@ export type PandocExportWorkflowUserPort = Pick<
 
 export interface PandocExportVariableContext {
     variables: ExportVariables;
-    templateVariables: ExportVariables;
     env: Record<string, string>;
 }
 
@@ -36,21 +36,21 @@ export interface PandocExportWorkflowConfig {
     execution: PandocExportExecutionService;
     system: Pick<PandocExportSystemPort, 'exists'>;
     user?: Partial<PandocExportWorkflowUserPort>;
-    saveSettings?: (settings: PandocExportSettings) => Promise<void>;
+    saveSettings?: () => Promise<void>;
     onPostExportError?: (label: string, error: unknown) => void;
 }
 
 export interface RunPandocExportWorkflowRequest {
     request: PandocExportRequest;
     defaultOutputFolder: string;
-    createVariableContext(outputPath: string): PandocExportVariableContext;
+    createVariableContext: (outputPath: string) => PandocExportVariableContext;
 }
 
 export interface RunPandocPreviewWorkflowRequest {
     request: PandocExportRequest;
     defaultOutputFolder: string;
     previewOutputPath: string;
-    createVariableContext(outputPath: string): PandocExportVariableContext;
+    createVariableContext: (outputPath: string) => PandocExportVariableContext;
 }
 
 export interface ConvertPandocPreviewWorkflowRequest {
@@ -63,99 +63,75 @@ export interface ConvertPandocPreviewWorkflowRequest {
 
 export class PandocExportWorkflowService {
     private readonly config: PandocExportWorkflowConfig;
-    private lastExportRequest?: PandocExportRequest;
 
     constructor(config: PandocExportWorkflowConfig) {
         this.config = config;
     }
 
-    getLastExportRequest(): PandocExportRequest | undefined {
-        return this.lastExportRequest ? { ...this.lastExportRequest } : undefined;
-    }
-
     async exportFile(
         workflowRequest: RunPandocExportWorkflowRequest
     ): Promise<PandocExportResult> {
-        const { request } = workflowRequest;
-        const profile = this.selectProfile(request.profileId);
-        if (!profile) {
-            return { ok: false, error: 'Pandoc export profile not found.' };
-        }
-
-        const outputPath = this.resolveOutputPath(workflowRequest, profile);
-        const finalOutputPath = await this.resolveOverwritePath(outputPath, request);
-        if (!finalOutputPath) {
+        const { request, createVariableContext } = workflowRequest;
+        const { profile } = request;
+        const requestedPath = resolveRequestedOutputPath(
+            request,
+            workflowRequest.defaultOutputFolder
+        );
+        let context = createVariableContext(requestedPath);
+        const profilePath = resolveProfileOutputPath(profile, context.variables);
+        const outputPath = await this.confirmOutputPath(profilePath, request);
+        if (!outputPath) {
             return { ok: false, profile, error: 'Export cancelled.' };
         }
+        if (outputPath !== profilePath && profilePath === requestedPath) {
+            // The user now asks for this file, so `${outputPath}` and its parts follow.
+            context = createVariableContext(outputPath);
+        }
 
-        const context = workflowRequest.createVariableContext(finalOutputPath);
-        await this.config.execution.ensureOutputDir(finalOutputPath);
-        const result = profile.type === 'pandoc' ?
-            await this.config.execution.exportPandocProfile({
-                profile,
-                variables: context.templateVariables,
-                env: context.env,
-                extraArgs: request.extraArgs
-            }) :
-            await this.config.execution.exportCustomProfile({
-                profile,
-                variables: context.templateVariables,
-                env: context.env
-            });
-
+        await this.config.execution.ensureOutputDir(outputPath);
+        const result = await this.runProfile(profile, context, outputPath);
         if (!result.ok) {
             return {
                 ok: false,
                 profile,
-                outputPath: finalOutputPath,
+                outputPath,
                 result,
                 error: result.error || result.stderr
             };
         }
 
-        await this.afterSuccessfulExport(profile, finalOutputPath, request);
+        await this.rememberExport(profile, outputFolderToRemember(profile, {
+            requested: requestedPath,
+            profile: profilePath,
+            written: outputPath
+        }));
+        this.showOutput(profile, outputPath);
 
-        return { ok: true, profile, outputPath: finalOutputPath, result };
+        return { ok: true, profile, outputPath, result };
     }
 
     async previewFile(
         workflowRequest: RunPandocPreviewWorkflowRequest
     ): Promise<PandocExportResult> {
-        const { request } = workflowRequest;
-        const profile = this.selectProfile(request.profileId);
-        if (!profile) {
-            return { ok: false, error: 'Pandoc export profile not found.' };
-        }
+        const { request, previewOutputPath } = workflowRequest;
+        const { profile } = request;
         if (profile.type !== 'pandoc') {
             return { ok: false, profile, error: 'Preview is available for Pandoc profiles only.' };
         }
 
-        const outputPath = this.resolveOutputPath(workflowRequest, profile);
-        const context = workflowRequest.createVariableContext(outputPath);
-        await this.config.execution.ensureOutputDir(workflowRequest.previewOutputPath);
-        const result = await this.config.execution.previewPandocProfile({
-            profile,
-            variables: context.templateVariables,
-            env: context.env,
-            previewOutputPath: workflowRequest.previewOutputPath,
-            extraArgs: request.extraArgs
-        });
-
-        if (!result.ok) {
-            return {
-                ok: false,
-                profile,
-                outputPath: workflowRequest.previewOutputPath,
-                result,
-                error: result.error || result.stderr
-            };
-        }
+        const context = workflowRequest.createVariableContext(resolveRequestedOutputPath(
+            request,
+            workflowRequest.defaultOutputFolder
+        ));
+        await this.config.execution.ensureOutputDir(previewOutputPath);
+        const result = await this.runProfile(profile, context, previewOutputPath);
 
         return {
-            ok: true,
+            ok: result.ok,
             profile,
-            outputPath: workflowRequest.previewOutputPath,
-            result
+            outputPath: previewOutputPath,
+            result,
+            error: result.ok ? undefined : result.error || result.stderr
         };
     }
 
@@ -180,22 +156,19 @@ export class PandocExportWorkflowService {
         return { ok: true, outputPath: request.outputPath, result };
     }
 
-    private selectProfile(profileId?: string): ExportProfile | undefined {
-        return selectExportProfile(this.config.settings, profileId);
+    private runProfile(
+        profile: ExportProfile,
+        context: PandocExportVariableContext,
+        outputPath: string
+    ): Promise<PandocRunResult> {
+        const { variables, env } = context;
+
+        return profile.type === 'pandoc' ?
+            this.config.execution.runPandocProfile({ profile, variables, env, outputPath }) :
+            this.config.execution.runCustomProfile({ profile, variables, env });
     }
 
-    private resolveOutputPath(
-        workflowRequest: Pick<RunPandocExportWorkflowRequest, 'request' | 'defaultOutputFolder'>,
-        profile: ExportProfile
-    ): string {
-        return resolveExportOutputPath(
-            workflowRequest.request,
-            profile,
-            workflowRequest.defaultOutputFolder
-        );
-    }
-
-    private async resolveOverwritePath(
+    private async confirmOutputPath(
         outputPath: string,
         request: PandocExportRequest
     ): Promise<string | undefined> {
@@ -209,24 +182,17 @@ export class PandocExportWorkflowService {
         return this.config.user?.confirmOverwrite?.(outputPath);
     }
 
-    private async afterSuccessfulExport(
-        profile: ExportProfile,
-        outputPath: string,
-        request: PandocExportRequest
-    ): Promise<void> {
-        this.lastExportRequest = {
-            ...request,
-            outputFolder: request.outputFolder,
-            profileId: profile.id
-        };
+    private async rememberExport(profile: ExportProfile, outputFolder: string): Promise<void> {
         this.config.settings.lastExportProfileId = profile.id;
-        this.config.settings.lastOutputFolder = dirname(outputPath);
+        this.config.settings.lastOutputFolder = outputFolder;
 
         await this.runPostExportAction(
-            () => this.config.saveSettings?.(this.config.settings),
+            () => this.config.saveSettings?.(),
             'save Pandoc export settings'
         );
+    }
 
+    private showOutput(profile: ExportProfile, outputPath: string): void {
         if (profile.revealOutputFile ?? this.config.settings.revealOutputFile) {
             void this.runPostExportAction(
                 () => this.config.user?.revealOutput?.(outputPath),

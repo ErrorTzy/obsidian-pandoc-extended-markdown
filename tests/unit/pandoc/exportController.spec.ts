@@ -1,14 +1,15 @@
 import { describe, expect, it } from '@jest/globals';
 
 import {
-    DEFAULT_PANDOC_EXPORT_SETTINGS,
+    buildExportVariables,
     FALLBACK_PANDOC_CATALOG,
     PandocCoreExportController
 } from '../../../src/pandoc/core';
 import type {
     ExportProfile,
-    PandocExportRequest,
-    PandocExportSettings
+    ExportVariables,
+    PandocControllerPreviewRequest,
+    PandocExportRequest
 } from '../../../src/pandoc/core';
 
 const profiles: ExportProfile[] = [{
@@ -132,28 +133,29 @@ describe('PandocCoreExportController', () => {
         });
     });
 
-    it('ignores stale disabled preview settings and blocks preview through validation', async () => {
-        const staleDisabled = createController({
+    it('previews a PDF when the output path of the profile ends in .pdf', async () => {
+        const requests: PandocControllerPreviewRequest[] = [];
+        const controller = createController({
+            profiles: [{ ...profiles[0], outputPath: '${outputDir}/${currentFileName}.pdf' } as ExportProfile],
             runtime: {
-                settings: createSettings({ preview: { enabled: false } }),
                 getExportRequest: createRequest,
                 getValidationIssues: () => [],
-                renderPreview: async () => ({
-                    artifact: {
-                        filePath: '/tmp/preview.html',
-                        kind: 'html',
-                        label: 'HTML preview'
-                    }
-                })
+                getVariables: () => createVariables(),
+                renderPreview: async request => {
+                    requests.push(request);
+                    return {};
+                }
             }
         });
-        await expect(staleDisabled.refreshPreview()).resolves.toMatchObject({
-            artifact: { kind: 'html' }
-        });
 
+        await controller.refreshPreview();
+
+        expect(requests[0]).toMatchObject({ to: 'html', extension: '.pdf' });
+    });
+
+    it('blocks the preview of an invalid command', async () => {
         const invalid = createController({
             runtime: {
-                settings: createSettings(),
                 getExportRequest: createRequest,
                 getValidationIssues: () => [{ severity: 'error', message: 'Invalid option' }],
                 renderPreview: async () => ({})
@@ -164,12 +166,10 @@ describe('PandocCoreExportController', () => {
         });
     });
 
-    it('coordinates export runtime hooks, persistence, progress, and notices', async () => {
+    it('coordinates export runtime hooks, progress, and notices', async () => {
         const events: string[] = [];
-        const settings = createSettings();
         const controller = createController({
             runtime: {
-                settings,
                 user: {
                     showError: message => events.push(`error:${message}`),
                     showSuccess: message => events.push(`success:${message}`),
@@ -184,8 +184,7 @@ describe('PandocCoreExportController', () => {
                 cleanupPreview: async () => events.push('cleanup'),
                 getExportRequest: createRequest,
                 getValidationIssues: () => [],
-                runExport: async () => ({ ok: true, outputPath: '/exports/note.html' }),
-                saveSettings: async () => events.push('save')
+                runExport: async () => ({ ok: true, outputPath: '/exports/note.html' })
             }
         });
 
@@ -193,12 +192,9 @@ describe('PandocCoreExportController', () => {
             ok: true,
             outputPath: '/exports/note.html'
         });
-        expect(settings.lastExportProfileId).toBe('html');
-        expect(settings.lastOutputFolder).toBe('/exports');
         expect(events).toEqual([
             'cleanup',
             'progress:Exporting with Pandoc...',
-            'save',
             'success:Exported /exports/note.html',
             'progress:close'
         ]);
@@ -208,7 +204,6 @@ describe('PandocCoreExportController', () => {
         const events: string[] = [];
         const controller = createController({
             runtime: {
-                settings: createSettings(),
                 user: {
                     showError: message => events.push(message),
                     showProgress: () => ({ update: () => undefined, close: () => undefined }),
@@ -241,21 +236,13 @@ function createController(
     });
 }
 
-function createSettings(
-    overrides: Partial<PandocExportSettings> & {
-        preview?: Partial<PandocExportSettings['preview']>;
-    } = {}
-): PandocExportSettings {
-    return {
-        ...DEFAULT_PANDOC_EXPORT_SETTINGS,
-        enabled: true,
-        profiles,
-        ...overrides,
-        preview: {
-            ...DEFAULT_PANDOC_EXPORT_SETTINGS.preview,
-            ...overrides.preview
-        }
-    };
+function createVariables(): ExportVariables {
+    return buildExportVariables({
+        vault: { adapter: { getBasePath: () => '/vault' } },
+        currentFile: { path: 'note.md' },
+        outputPath: '/exports/note.html',
+        pluginDir: '/vault/.obsidian/plugins/pem'
+    });
 }
 
 function createRequest(): PandocExportRequest {
@@ -265,6 +252,6 @@ function createRequest(): PandocExportRequest {
         currentFileBaseName: 'note',
         outputFolder: '/exports',
         outputFileName: 'note.html',
-        profileId: 'html'
+        profile: profiles[0]
     };
 }

@@ -96,11 +96,12 @@ describe('export profiles', () => {
         expect(args).toContain('/plugin/lua_filter/FencedDivExtendedSyntax.lua');
     });
 
-    it('adds the label filter after a fenced-div filter supplied in export extra args', () => {
+    it('adds the label filter after a fenced-div filter supplied in extra args', () => {
         const args = buildPandocProfileArgs({
             profile: {
-                id: 'html', name: 'HTML', type: 'pandoc', to: 'html', extension: '.html'
-            }, variables, extraArgs: ['--lua-filter=/plugin/lua_filter/FencedDivExtendedSyntax.lua']
+                id: 'html', name: 'HTML', type: 'pandoc', to: 'html', extension: '.html',
+                extraArgs: ['--lua-filter=/plugin/lua_filter/FencedDivExtendedSyntax.lua']
+            }, variables
         });
         expect(args.filter(arg => arg.includes('FencedDivExtendedSyntax.lua'))).toHaveLength(1);
         expect(args.indexOf('--lua-filter=/plugin/lua_filter/FencedDivExtendedSyntax.lua'))
@@ -147,8 +148,9 @@ describe('export profiles', () => {
         const args = buildPandocProfileArgs({
             profile: {
                 id: 'saved', name: 'Saved', type: 'pandoc', to: 'html', extension: '.html',
-                luaFilters: ['${luaFilterDir}/CustomLabelList.lua']
-            }, variables, extraArgs: ['--from=html']
+                luaFilters: ['${luaFilterDir}/CustomLabelList.lua'],
+                extraArgs: ['--from=html']
+            }, variables
         });
         expect(args.at(-1)).toBe('--from=html');
     });
@@ -200,14 +202,10 @@ describe('export profiles', () => {
             resourcePaths: ['${currentDir}', '${attachmentFolderPath}'],
             luaFilters: ['${luaFilterDir}/FencedDivExtendedSyntax.lua'],
             metadata: { title: '${currentFileName}' },
-            extraArgs: ['--embed-resources']
+            extraArgs: ['--embed-resources', '--toc']
         };
 
-        expect(buildPandocProfileArgs({
-            profile,
-            variables,
-            extraArgs: ['--toc']
-        })).toEqual([
+        expect(buildPandocProfileArgs({ profile, variables })).toEqual([
             '/vault/note.md',
             '-f',
             '/plugin/lua_filter/CustomLabelReader.lua+wikilinks_title_after_pipe',

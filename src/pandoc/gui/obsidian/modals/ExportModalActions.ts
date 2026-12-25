@@ -5,7 +5,6 @@ import type {
     ObsidianPandocGuiDependencies
 } from '../dependencies';
 import {
-    type ExportProfile,
     type PandocControllerPreviewRequest,
     type PandocCoreExportController,
     type PandocExportSettings,
@@ -22,7 +21,6 @@ interface ExportModalActionsConfig {
     dependencies: ObsidianPandocGuiDependencies;
     getController(): PandocCoreExportController | undefined;
     getPreviewBodyEl(): HTMLElement | undefined;
-    getProfile(): ExportProfile;
     setPreviewStatus(text: string): void;
     setPreviewMessage(text: string): void;
     close(): void;
@@ -122,20 +120,10 @@ export class PandocExportModalActions {
             this.previewManager = new PandocPreviewManager({
                 exportManager: {
                     previewFile: (request, outputPath) =>
-                        createModalExportManager(
-                            this.config.plugin,
-                            this.config.getProfile(),
-                            false,
-                            this.config.dependencies
-                        )
+                        createModalExportManager(this.config.plugin, this.config.dependencies)
                             .previewFile(request, outputPath),
                     convertPreviewFile: (inputPath, outputPath, to, cwd, extraArgs) =>
-                        createModalExportManager(
-                            this.config.plugin,
-                            this.config.getProfile(),
-                            false,
-                            this.config.dependencies
-                        )
+                        createModalExportManager(this.config.plugin, this.config.dependencies)
                             .convertPreviewFile(inputPath, outputPath, to, cwd, extraArgs)
                 },
                 settings: this.settings(),

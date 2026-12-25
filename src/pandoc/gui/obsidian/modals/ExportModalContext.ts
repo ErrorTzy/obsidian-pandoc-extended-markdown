@@ -130,16 +130,13 @@ export function outputExtension(fileName: string, fallback: string): string {
 
 export function createModalExportManager(
     plugin: PandocExportPluginLike,
-    profile: ExportProfile,
-    persist: boolean,
     dependencies: ObsidianPandocGuiDependencies
 ): PandocExportManager {
-    const settings = plugin.settings.pandocExport!;
     return new PandocExportManager({
         app: plugin.app,
         manifest: plugin.manifest,
-        settings: { ...settings, profiles: [profile] },
-        saveSettings: persist ? () => plugin.saveSettings() : undefined,
+        settings: plugin.settings.pandocExport!,
+        saveSettings: () => plugin.saveSettings(),
         system: dependencies.exportSystem,
         platformEnvDefaults: dependencies.platformEnvDefaults,
         runtimeEnv: dependencies.runtimeEnv,

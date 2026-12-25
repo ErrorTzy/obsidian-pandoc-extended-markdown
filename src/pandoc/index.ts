@@ -10,7 +10,6 @@ export {
     createPandocExportRequestFromFile
 } from './gui/obsidian/export';
 export { buildPandocProfileArgs } from './core/args/profileArgs';
-export { overridePandocOutputArgs } from './core/args/previewOutput';
 export { normalizePandocExportSettings } from './core/settings/settings';
 export {
     buildExportVariables

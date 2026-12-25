@@ -1,10 +1,12 @@
-import { dirname, joinPath } from '../utils/pathUtils';
 import type {
     ExportProfile,
     PandocExportRequest,
     PandocExportSettings,
     PandocRunResult
 } from './types';
+import { outputPathTemplate } from '../args/profileArgs';
+import { getExportTemplateVariableNames } from '../templates/template';
+import { dirname, joinPath } from '../utils/pathUtils';
 
 export interface ResolveDefaultOutputFolderRequest {
     settings: PandocExportSettings;
@@ -14,23 +16,36 @@ export interface ResolveDefaultOutputFolderRequest {
 }
 
 export function selectExportProfile(
-    settings: PandocExportSettings,
-    profileId?: string
+    settings: PandocExportSettings
 ): ExportProfile | undefined {
-    const id = profileId ?? settings.lastExportProfileId;
-    return settings.profiles.find(profile => profile.id === id) ?? settings.profiles[0];
+    return settings.profiles.find(profile => profile.id === settings.lastExportProfileId) ??
+        settings.profiles[0];
 }
 
-export function resolveExportOutputPath(
+/** The file which the user asks for: the value of `${outputPath}` in templates. */
+export function resolveRequestedOutputPath(
     request: PandocExportRequest,
-    profile: ExportProfile,
     defaultOutputFolder: string
 ): string {
     const outputFolder = request.outputFolder ?? defaultOutputFolder;
     const outputFileName = request.outputFileName ||
-        `${request.currentFileBaseName}${profile.extension}`;
+        `${request.currentFileBaseName}${request.profile.extension}`;
 
     return joinPath(outputFolder, outputFileName);
+}
+
+/** The folder which "last used" offers for the next export. */
+export function outputFolderToRemember(
+    profile: ExportProfile,
+    paths: { requested: string; profile: string; written: string }
+): string {
+    const writtenFolder = dirname(paths.written);
+    const chosenInDialog = writtenFolder !== dirname(paths.profile);
+    const addsToRequestedFolder = getExportTemplateVariableNames(outputPathTemplate(profile))
+        .some(name => name === 'outputDir' || name === 'outputPath');
+
+    // The template would add its own folders, like `${outputDir}/build`, once more.
+    return addsToRequestedFolder && !chosenInDialog ? dirname(paths.requested) : writtenFolder;
 }
 
 export function resolveDefaultOutputFolder(request: ResolveDefaultOutputFolderRequest): string {

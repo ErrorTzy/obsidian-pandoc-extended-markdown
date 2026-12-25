@@ -152,12 +152,10 @@ export interface PandocExportRequest {
     currentFilePath: string;
     currentFileName: string;
     currentFileBaseName: string;
+    profile: ExportProfile;
     outputFolder?: string;
     outputFileName?: string;
-    profileId?: string;
     overwrite?: boolean;
-    extraArgs?: string[];
-    options?: Record<string, unknown>;
 }
 
 export interface PandocExportResult {

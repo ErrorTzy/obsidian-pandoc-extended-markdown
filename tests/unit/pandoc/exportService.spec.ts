@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { splitOutputOption } from '../../../src/pandoc/core/args/outputOption';
 import {
     PandocExportExecutionService,
     PandocExportSystemPort
@@ -47,7 +48,7 @@ function createResult(request: PandocRunRequest): PandocRunResult {
 }
 
 describe('PandocExportExecutionService', () => {
-    it('automatically applies bundled syntax to export and preview without configured filters', async () => {
+    it('automatically applies bundled syntax without configured filters', async () => {
         const requests: PandocRunRequest[] = [];
         const service = new PandocExportExecutionService({
             system: createSystemPort({
@@ -60,19 +61,15 @@ describe('PandocExportExecutionService', () => {
         const request = {
             profile: {
                 id: 'saved', name: 'Saved', type: 'pandoc' as const, extension: '.html', to: 'html'
-            }, variables: createVariables()
+            }, variables: createVariables(), outputPath: '/exports/note.html'
         };
-        await service.exportPandocProfile(request);
-        await service.previewPandocProfile({ ...request, previewOutputPath: '/tmp/preview.html' });
-        for (const processRequest of requests) {
-            expect(processRequest.args[2]).toBe('/vault/.obsidian/plugins/pem/lua_filter/CustomLabelReader.lua');
-            expect(processRequest.args).toContain('--preserve-tabs');
-            expect(processRequest.args).toEqual(expect.arrayContaining([
-                '/vault/.obsidian/plugins/pem/lua_filter/FencedDivExtendedSyntax.lua',
-                '/vault/.obsidian/plugins/pem/lua_filter/CustomLabelList.lua'
-            ]));
-        }
-        expect(requests[1].args.slice(-2)).toEqual(['-o', '/tmp/preview.html']);
+        await service.runPandocProfile(request);
+        expect(requests[0].args[2]).toBe('/vault/.obsidian/plugins/pem/lua_filter/CustomLabelReader.lua');
+        expect(requests[0].args).toContain('--preserve-tabs');
+        expect(requests[0].args).toEqual(expect.arrayContaining([
+            '/vault/.obsidian/plugins/pem/lua_filter/FencedDivExtendedSyntax.lua',
+            '/vault/.obsidian/plugins/pem/lua_filter/CustomLabelList.lua'
+        ]));
     });
 
     it('runs pandoc profiles through the process port', async () => {
@@ -87,18 +84,19 @@ describe('PandocExportExecutionService', () => {
             })
         });
 
-        const result = await service.exportPandocProfile({
+        const result = await service.runPandocProfile({
             profile: {
                 id: 'html',
                 name: 'HTML',
                 type: 'pandoc',
                 extension: '.html',
                 to: 'html',
-                standalone: true
+                standalone: true,
+                extraArgs: ['--toc']
             },
             variables: createVariables(),
-            env: { PATH: '/bin' },
-            extraArgs: ['--toc']
+            outputPath: '/exports/note.html',
+            env: { PATH: '/bin' }
         });
 
         expect(result.ok).toBe(true);
@@ -125,7 +123,7 @@ describe('PandocExportExecutionService', () => {
         });
     });
 
-    it('overrides preview output without mutating profile args', async () => {
+    it('writes to the requested file instead of the one in the profile', async () => {
         const requests: PandocRunRequest[] = [];
         const service = new PandocExportExecutionService({
             system: createSystemPort({
@@ -136,7 +134,7 @@ describe('PandocExportExecutionService', () => {
             })
         });
 
-        await service.previewPandocProfile({
+        await service.runPandocProfile({
             profile: {
                 id: 'html',
                 name: 'HTML',
@@ -146,11 +144,11 @@ describe('PandocExportExecutionService', () => {
                 extraArgs: ['--output=real.html']
             },
             variables: createVariables(),
-            previewOutputPath: '/tmp/preview.html'
+            outputPath: '/tmp/preview.html'
         });
 
         expect(requests[0].args).not.toContain('--output=real.html');
-        expect(requests[0].args.slice(-2)).toEqual(['-o', '/tmp/preview.html']);
+        expect(splitOutputOption(requests[0].args).outputPath).toBe('/tmp/preview.html');
     });
 
     it('adds extra args when converting preview files', async () => {
@@ -204,7 +202,7 @@ describe('PandocExportExecutionService', () => {
             })
         });
 
-        const result = await service.exportCustomProfile({
+        const result = await service.runCustomProfile({
             profile: {
                 id: 'custom',
                 name: 'Custom',
@@ -225,7 +223,7 @@ describe('PandocExportExecutionService', () => {
             system: createSystemPort()
         });
 
-        const result = await service.exportCustomProfile({
+        const result = await service.runCustomProfile({
             profile: {
                 id: 'custom',
                 name: 'Custom',

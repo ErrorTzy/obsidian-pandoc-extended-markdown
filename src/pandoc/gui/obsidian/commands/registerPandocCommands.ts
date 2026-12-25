@@ -7,8 +7,9 @@ import {
     TFile
 } from 'obsidian';
 
-import { COMMANDS, MESSAGES } from '../../../../core/constants';
 import { PandocExtendedMarkdownSettings } from '../../../../shared/types/settingsTypes';
+import { COMMANDS, MESSAGES } from '../../../../core/constants';
+import { selectExportProfile } from '../../../core';
 import {
     createPandocExportRequestFromFile,
     PandocExportManager
@@ -83,7 +84,8 @@ async function exportActiveFileWithPreviousSettings(
         new Notice('Pandoc export is disabled.');
         return;
     }
-    if (!settings?.lastExportProfileId || !settings.lastOutputFolder) {
+    const profile = settings ? selectExportProfile(settings) : undefined;
+    if (!settings?.lastExportProfileId || !settings.lastOutputFolder || !profile) {
         new PandocExportModal(plugin, file, dependencies).open();
         return;
     }
@@ -99,7 +101,7 @@ async function exportActiveFileWithPreviousSettings(
         user: dependencies.exportUser
     });
     const result = await manager.exportFile(createPandocExportRequestFromFile(file, {
-        profileId: settings.lastExportProfileId,
+        profile,
         outputFolder: settings.lastOutputFolder
     }));
 
