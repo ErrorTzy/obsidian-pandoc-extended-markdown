@@ -51,7 +51,7 @@ export function openTable(
     return {
         located,
         editor,
-        map: new TableSourceMap(doc, located.table.startLine + 1, located.contained)
+        map: new TableSourceMap(doc, located.startLine + 1, located.contained)
     };
 }
 

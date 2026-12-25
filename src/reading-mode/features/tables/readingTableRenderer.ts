@@ -1,7 +1,6 @@
 import { App, Component, MarkdownRenderer, getLinkpath } from 'obsidian';
 
 import type { DocumentTable } from '../../../shared/tables/documentTables';
-import type { PandocTable } from '../../../shared/tables/types';
 import type { PandocDefinitionListBlock } from '../../../shared/utils/definitionListParser';
 import type { NumberedExample } from '../../../shared/utils/exampleNumbers';
 import type { ReadingModeContext } from '../../pipeline/types';
@@ -196,11 +195,11 @@ export class ReadingTableRenderer {
         }
     }
 
-    private renderTable({ table }: DocumentTable): HTMLTableElement {
+    private renderTable({ table, startLine, endLine }: DocumentTable): HTMLTableElement {
         const { lines, options, document: { linkDefinitions, noteLabels } } = this.source;
-        const tableSource = lines.slice(table.startLine, table.endLine + 1).join('\n');
+        const tableSource = lines.slice(startLine, endLine + 1).join('\n');
         const hasNotes = tableSource.includes('[^') || tableSource.includes('^[');
-        const processCell = createTableCellProcessor(this.context, this.findExamples(table));
+        const processCell = createTableCellProcessor(this.context, this.findExamples(startLine));
         const renderer = new TableContentRenderer(
             {
                 app: this.context.app as App | undefined,
@@ -209,11 +208,11 @@ export class ReadingTableRenderer {
                 linkDefinitions: getUsedLinkDefinitions(linkDefinitions, tableSource),
                 noteLabels,
                 precedingNotes: hasNotes
-                    ? this.source.countPrecedingNotes(table.startLine)
+                    ? this.source.countPrecedingNotes(startLine)
                     : 0,
                 transformText: text => text,
                 divs: readSourceDivs(this.source.documentText, this.context.config)
-                    .getInTable(this.source.firstLine + table.startLine)
+                    .getInTable(this.source.firstLine + startLine)
             },
             this.component,
             () => undefined,
@@ -237,7 +236,7 @@ export class ReadingTableRenderer {
     }
 
     /** Get the examples in a table, unless they are those of an earlier version of the note. */
-    private findExamples({ startLine }: PandocTable): NumberedExample[] | undefined {
+    private findExamples(startLine: number): NumberedExample[] | undefined {
         const { examples, config } = this.context;
         const { documentText, firstLine } = this.source;
         const document = readDocumentExamples(documentText, config);

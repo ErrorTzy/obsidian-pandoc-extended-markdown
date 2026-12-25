@@ -73,24 +73,12 @@ describe('Pandoc tables', () => {
         });
     });
 
-    describe('source positions', () => {
-        it.each([
-            ['pipe', `Text\n\n${PIPE}`, { line: 4, column: 6 }],
-            ['simple', `Text\n\n${SIMPLE}`, { line: 4, column: 4 }],
-            ['grid', `Text\n\n${GRID}`, { line: 5, column: 6 }],
-            ['quoted pipe', `> ${PIPE.replace(/\n/g, '\n> ')}`, { line: 2, column: 8 }],
-            ['listed pipe', `- item\n\n  ${PIPE.replace(/\n/g, '\n  ')}`, { line: 4, column: 8 }]
-        ])('locates the cells of a %s table in the document', (_name, markdown, position) => {
-            const { table } = parse(markdown).tables[0];
-
-            expect(table.body[0][1]).toMatchObject({ source: '2', positions: [position] });
-        });
-
+    describe('place in the document', () => {
         it('describes the containers around a table', () => {
             const markdown = `::: note\n> ${PIPE.replace(/\n/g, '\n> ')}\n:::`;
 
             expect(parse(markdown).tables[0])
-                .toMatchObject({ containerColumns: 2, quoteDepth: 1, fencedDivDepth: 1 });
+                .toMatchObject({ startLine: 1, endLine: 3, containerColumns: 2, quoteDepth: 1, fencedDivDepth: 1 });
         });
     });
 

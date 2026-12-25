@@ -203,7 +203,7 @@ function findTables(
         state.field(editorInfoField, false)?.file?.path ?? ''
     );
     return document.tables.map(located => {
-        const { startLine, endLine } = located.table;
+        const { startLine, endLine } = located;
         const sourceLines = lines.slice(startLine, endLine + 1);
         const content = {
             located,

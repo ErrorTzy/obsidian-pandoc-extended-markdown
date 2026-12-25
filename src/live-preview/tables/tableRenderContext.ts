@@ -51,7 +51,7 @@ export class TableRenderContextFactory {
         this.countPrecedingNotes = createNoteCounter(lines, document);
     }
 
-    create({ table }: DocumentTable, source: string): TableRenderContext {
+    create({ startLine }: DocumentTable, source: string): TableRenderContext {
         const { noteLabels, linkDefinitions } = this.document;
         const hasNotes = source.includes('[^') || source.includes('^[');
         const transformText = source.includes('@') || source.includes('{::')
@@ -63,11 +63,11 @@ export class TableRenderContextFactory {
             options: this.options,
             linkDefinitions: getUsedLinkDefinitions(linkDefinitions, source),
             noteLabels,
-            precedingNotes: hasNotes ? this.countPrecedingNotes(table.startLine) : 0,
+            precedingNotes: hasNotes ? this.countPrecedingNotes(startLine) : 0,
             transformText,
-            examples: source.includes('(@') ? this.findExamples(table.startLine) : undefined,
+            examples: source.includes('(@') ? this.findExamples(startLine) : undefined,
             divs: source.includes(':::')
-                ? DocumentScan.of(this.doc, this.settings).fencedDivs.getInTable(table.startLine)
+                ? DocumentScan.of(this.doc, this.settings).fencedDivs.getInTable(startLine)
                 : undefined,
             textStyles: getEnabledTextStyles(this.settings)
         };

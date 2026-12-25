@@ -1,8 +1,4 @@
-import type {
-    PandocTable,
-    PandocTableCell,
-    PandocTablePosition
-} from './types';
+import type { PandocTable } from './types';
 
 import { parseFencedDivOpening } from '../fencedDivs/openingParser';
 import { walkPandocBlocks } from './blockWalker';
@@ -24,9 +20,13 @@ export interface ContainedTableLines {
     context: PandocContainerContext;
 }
 
-/** A table whose positions refer to raw document lines and columns. */
+/** A table with its place in a document. */
 export interface DocumentTable {
+    /** What to render. Its positions are those in its container. For edits, use `PandocTableEditor`. */
     table: PandocTable;
+    /** Lines of the document, including the caption. */
+    startLine: number;
+    endLine: number;
     contained: ContainedTableLines;
     /** Columns of container markup or indentation before the table. */
     containerColumns: number;
@@ -66,7 +66,9 @@ export function parseTableDocument(
             }
         },
         onTable: (container, table) => result.tables.push({
-            table: locateTable(table, container, documentLines),
+            table,
+            startLine: container.lines[table.startLine].line,
+            endLine: container.lines[table.endLine].line,
             contained: getContainedLines(container, table),
             containerColumns: container.lines[table.gridStartLine].offset,
             quoteDepth: container.quoteDepth,
@@ -80,7 +82,7 @@ export function parseTableDocument(
         },
         onNote: ({ label }) => result.noteLabels.add(label)
     });
-    result.tables.sort((left, right) => left.table.startLine - right.table.startLine);
+    result.tables.sort((left, right) => left.startLine - right.startLine);
     return result;
 }
 
@@ -141,7 +143,7 @@ export function createNoteCounter(
     const countAll = (): Map<number, number> => {
         let count = 0;
         let previousLine = 0;
-        return new Map(tables.map(({ table: { startLine } }) => {
+        return new Map(tables.map(({ startLine }) => {
             const text = lines.slice(previousLine, startLine).join('\n');
             count += countNoteReferences(text, noteLabels);
             previousLine = startLine;
@@ -182,42 +184,6 @@ function getFrontMatterEnd(lines: readonly string[]): number {
     }
     const closing = lines.findIndex((line, index) => index > 0 && line.trimEnd() === '---');
     return closing + 1;
-}
-
-/** Convert a table's container-relative positions to raw document positions. */
-function locateTable(
-    table: PandocTable,
-    container: PandocBlockContainer,
-    documentLines: readonly string[]
-): PandocTable {
-    const locateLine = (line: number): number => container.lines[line].line;
-    const locate = (position: PandocTablePosition): PandocTablePosition => {
-        const { line, offset } = container.lines[position.line];
-        return { line, column: getRawColumn(documentLines[line], offset + position.column) };
-    };
-    const locateRows = (rows: PandocTableCell[][]): PandocTableCell[][] =>
-        rows.map(row => row.map(cell => ({
-            ...cell,
-            positions: cell.positions.map(locate),
-            area: null
-        })));
-
-    return {
-        ...table,
-        head: locateRows(table.head),
-        body: locateRows(table.body),
-        foot: locateRows(table.foot),
-        caption: table.caption && {
-            ...table.caption,
-            position: locate(table.caption.position),
-            startLine: locateLine(table.caption.startLine),
-            endLine: locateLine(table.caption.endLine)
-        },
-        startLine: locateLine(table.startLine),
-        endLine: locateLine(table.endLine),
-        gridStartLine: locateLine(table.gridStartLine),
-        gridEndLine: locateLine(table.gridEndLine)
-    };
 }
 
 /** Convert a column in tab-expanded text to an offset in the original line. */

@@ -76,8 +76,8 @@ function createTableSource(
     const tables = document.tables
         .filter(({ inDefinition, note }) => !inDefinition && !note)
         .map((table): SourceBlock => ({
-            startLine: table.table.startLine,
-            endLine: table.table.endLine,
+            startLine: table.startLine,
+            endLine: table.endLine,
             offset: table.contained.offsets[0],
             content: { table }
         }));
@@ -86,8 +86,8 @@ function createTableSource(
         includesDivs: kind === 'part',
         // Obsidian splits a definition with a table into sections which its processor cannot tell.
         includesDefinitions: (startLine, endLine) => kind !== 'sections' ||
-            document.tables.some(({ inDefinition, table }) =>
-                inDefinition && table.startLine >= startLine && table.endLine <= endLine)
+            document.tables.some(table =>
+                table.inDefinition && table.startLine >= startLine && table.endLine <= endLine)
     }, {
         inList,
         firstExample: readDocumentExamples(documentText, config).getFirstBefore(lines, firstLine)

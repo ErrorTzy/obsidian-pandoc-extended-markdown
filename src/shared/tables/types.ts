@@ -4,7 +4,7 @@ export type PandocTableKind = 'pipe' | 'simple' | 'multiline' | 'grid';
 
 export type PandocTableAlignment = 'left' | 'right' | 'center' | 'default';
 
-/** Zero-based source location. `line` indexes the parsed line array. */
+/** Zero-based location in the lines which were parsed. */
 export interface PandocTablePosition {
     line: number;
     column: number;
@@ -35,6 +35,7 @@ export interface PandocTableCell {
     colSpan: number;
     /** Where each line of `source` starts. Empty if the source has no such cell. */
     positions: PandocTablePosition[];
+    /** Null if the source has no such cell. */
     area: PandocTableArea | null;
 }
 

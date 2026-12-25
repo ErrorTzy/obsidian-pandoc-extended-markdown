@@ -9,7 +9,7 @@ const UNESCAPED_PIPE = /(?<!\\)\|/;
  * those tables alone keeps its cell editor, which offers more than a static table.
  */
 export function isRenderedNatively(
-    { table, containerColumns }: DocumentTable,
+    { table, startLine, endLine, containerColumns }: DocumentTable,
     documentLines: readonly string[]
 ): boolean {
     if (table.kind !== 'pipe' || table.caption || containerColumns > 0 ||
@@ -17,10 +17,10 @@ export function isRenderedNatively(
         return false;
     }
 
-    const [header, delimiter, ...body] = documentLines.slice(table.startLine, table.endLine + 1);
+    const [header, delimiter, ...body] = documentLines.slice(startLine, endLine + 1);
     const rows = [...table.head, ...table.body];
     // GFM ends a table at a blank line, while Pandoc ends it at a line without pipes.
-    return (documentLines[table.endLine + 1] ?? '').trim() === '' &&
+    return (documentLines[endLine + 1] ?? '').trim() === '' &&
         NATIVE_ROW.test(header) && NATIVE_ROW.test(delimiter) &&
         splitNativeRow(header).length === table.columns.length &&
         splitNativeRow(delimiter).length === table.columns.length &&
