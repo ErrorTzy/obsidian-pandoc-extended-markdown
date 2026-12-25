@@ -10,6 +10,7 @@ export const CSS_CLASSES = {
     FANCY_LIST_UPPER_ROMAN: 'pem-list-upper-roman',
     FANCY_LIST_LOWER_ROMAN: 'pem-list-lower-roman',
     FANCY_LIST_PAREN: 'pem-list-paren',
+    FANCY_LIST_TWO_PARENS: 'pem-list-two-parens',
 
     // Definition List Classes
     DEFINITION_LIST: 'pem-definition-list',

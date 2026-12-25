@@ -39,6 +39,30 @@ describe('orderedListMarkers', () => {
         });
     });
 
+    it.each([
+        ['(1) x', 'decimal-two-parens', 1],
+        ['  (b) x', 'lower-alpha-two-parens', 2],
+        ['(iv) x', 'lower-roman-two-parens', 4],
+        ['(C)', 'upper-alpha-two-parens', 3],
+        ['(XI) x', 'upper-roman-two-parens', 11]
+    ])('parses and formats the marker of %s', (line, style, ordinal) => {
+        const marker = parseOrderedListMarker(line);
+        expect(marker).toMatchObject({ style, ordinal, delimiter: '()' });
+        expect(formatOrderedListMarker(marker!.style, marker!.ordinal)).toBe(line.trim().split(' ')[0]);
+    });
+
+    it.each(['(see) x', '(a)x', '(a.) x', '(a x', '(12a) x', '()'])('takes %s for text', line => {
+        expect(parseOrderedListMarker(line)).toBeNull();
+    });
+
+    it('tells lists apart by their delimiters', () => {
+        const lines = ['(a) x', '(i) y', '', 'h) x', 'i) y', '(i) z', '(ii) z'];
+        expect(resolveOrderedListItems(lines, settings).map(({ styleId }) => styleId)).toEqual([
+            'lower-alpha-two-parens', 'lower-alpha-two-parens', 'lower-alpha-one-paren',
+            'lower-alpha-one-paren', 'lower-roman-two-parens', 'lower-roman-two-parens'
+        ]);
+    });
+
     it('formats ordered markers from style and ordinal', () => {
         expect(formatOrderedListMarker('decimal-period', 3)).toBe('3.');
         expect(formatOrderedListMarker('lower-alpha-period', 2)).toBe('b.');

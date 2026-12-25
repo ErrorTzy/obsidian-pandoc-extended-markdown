@@ -1,6 +1,7 @@
 import { CSS_CLASSES } from '../../../core/constants';
 import { pluginStateManager } from '../../../core/state/pluginStateManager';
 import { ListPatterns } from '../../../shared/patterns';
+import { isInlineParagraph } from '../../../shared/rendering/inlineParagraphs';
 import { ProcessorConfig } from '../../../shared/types/processorConfig';
 import { findPandocDefinitionListBlocks } from '../../features/definition-lists/sourceParser';
 import { renderPandocDefinitionSource } from '../../features/definition-lists/sourceRenderer';
@@ -245,7 +246,7 @@ function getCandidateTextContainers(element: HTMLElement): Element[] {
     // An embedded note is processed on its own, with its own examples.
     const hasEmbeds = element.querySelector('.internal-embed') !== null;
     const descendants = findTextCandidates(element, 'p, li')
-        .filter(candidate => !hasEmbeds || !isInEmbed(candidate, element));
+        .filter(candidate => !isInlineParagraph(candidate) && (!hasEmbeds || !isInEmbed(candidate, element)));
     if (element.matches('p, li')) {
         return [element, ...descendants];
     }

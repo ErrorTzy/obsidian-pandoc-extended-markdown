@@ -366,6 +366,35 @@ describe('List Autocompletion', () => {
         });
     });
 
+    describe('markers with two parentheses', () => {
+        const press = (key: string, text: string): string => {
+            const view = createMockView(`${text}\n\nnext`, text.length);
+            expect(keybindings.find(kb => kb.key === key).run(view)).toBe(true);
+            return view.state.doc.toString().replace('\n\nnext', '');
+        };
+
+        it('continues the list with the same delimiters', () => {
+            mockSettings.autoRenumberLists = true;
+            keybindings = createListAutocompletionKeymap(mockSettings);
+            expect(press('Enter', '(a) x')).toBe('(a) x\n(b) ');
+            expect(press('Enter', '(1) x\n(2) y')).toBe('(1) x\n(2) y\n(3) ');
+            expect(press('Enter', '(iv) x')).toBe('(iv) x\n(v) ');
+            expect(press('Enter', '(A) [x] y')).toBe('(A) [x] y\n(B) [ ] ');
+        });
+
+        it('ends the list at an empty item', () => {
+            expect(press('Enter', '(a) x\n(b) ')).toBe('(a) x\n');
+        });
+
+        it('indents an item with the next marker of the cycle', () => {
+            mockSettings.autoRenumberLists = true;
+            keybindings = createListAutocompletionKeymap(mockSettings);
+            expect(press('Tab', '(a) x\n(b) ')).toBe('(a) x\n    i. ');
+            expect(press('Tab', '(1) x\n(2) y')).toBe('(1) x\n    a. y');
+            expect(press('Shift-Tab', '(a) x\n    i. y')).toBe('(a) x\n(b) y');
+        });
+    });
+
     describe('Tab key handling for unordered lists', () => {
         it('should cycle within unordered markers when indenting without target-depth evidence', () => {
             const listText = '- item 1\n- ';

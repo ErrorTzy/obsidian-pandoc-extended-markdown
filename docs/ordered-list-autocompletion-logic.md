@@ -37,6 +37,11 @@ The configured order controls which ordered style is selected when resolving an
 ordered depth that has no explicit marker type in the current list chunk. The
 default order is the list above.
 
+Markers with two parentheses, such as `(1)`, `(a)`, or `(iv)`, are ordered styles as well
+(`decimal-two-parens`, `lower-alpha-two-parens`, and so on). They continue, renumber, and return
+to their depth like the others, but are not part of the configured order. A new depth below them
+gets the style which follows the one with a period, so that `i.` comes below `(a)`.
+
 Unordered markers are `-`, `+`, and `*`. They are standard Markdown markers, not
 ordered styles, and are never inserted into the ordered-style cycle. They can
 still participate in chunk-local depth preferences.

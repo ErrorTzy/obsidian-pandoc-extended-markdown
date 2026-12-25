@@ -6,10 +6,11 @@ import {
     PandocExtendedMarkdownSettings,
     isSyntaxFeatureEnabled
 } from '../types/settingsTypes';
+import { PARENTHESIZED_MARKER } from '../patterns';
 import { getListIndentColumns, parseStandardListItem } from './listContext';
 import { intToRoman, letterToNumber, romanToInt } from './listHelpers';
 
-export type OrderedListMarkerDelimiter = '.' | ')';
+export type OrderedListMarkerDelimiter = '.' | ')' | '()';
 export type OrderedListOwnership = 'native' | 'extended' | 'bridge';
 
 export interface ParsedOrderedListMarker {
@@ -39,7 +40,13 @@ interface ListAncestor {
     ownership: OrderedListOwnership;
 }
 
-const ORDERED_LINE = /^(\s*)(\d+|[A-Za-z]+)([.)])(\s*)(.*)$/;
+const ORDERED_LINE = new RegExp(
+    String.raw`^(\s*)(${PARENTHESIZED_MARKER}|(?:\d+|[A-Za-z]+)[.)])(\s*)(.*)$`);
+const DELIMITER_NAMES: Record<OrderedListMarkerDelimiter, string> = {
+    '.': 'period',
+    ')': 'one-paren',
+    '()': 'two-parens'
+};
 const DECIMAL_STYLES = new Set<OrderedListMarkerStyle>([
     'decimal-period',
     'decimal-one-paren'
@@ -67,14 +74,15 @@ export function parseOrderedListMarker(
         return null;
     }
 
-    const [, indent, token, delimiter, spaces, content] = match;
+    const [, indent, marker, spaces, content] = match;
+    const { numeral: token, delimiter } = splitOrderedMarker(marker);
     if (spaces.length === 0 && content.length > 0) {
         cacheParsedMarker(cache, lineIndex, null);
         return null;
     }
 
     const standardItem = parseStandardListItem(line);
-    const style = getStyleForToken(token, delimiter as OrderedListMarkerDelimiter, indent, lines, lineIndex, cache);
+    const style = getStyleForToken(token, delimiter, indent, lines, lineIndex, cache);
     const ordinal = getOrdinalForToken(token, style);
 
     if (ordinal < 1) {
@@ -87,7 +95,7 @@ export function parseOrderedListMarker(
         indentColumns: getIndentColumns(indent),
         style,
         ordinal,
-        delimiter: delimiter as OrderedListMarkerDelimiter,
+        delimiter,
         spaces: standardItem?.spaces ?? spaces,
         content: standardItem?.content ?? content
     };
@@ -96,17 +104,31 @@ export function parseOrderedListMarker(
 }
 
 export function formatOrderedListMarker(style: OrderedListMarkerStyle, ordinal: number): string {
-    const delimiter = style.endsWith('one-paren') ? ')' : '.';
+    const delimiter = getDelimiterOfStyle(style);
 
     if (style.startsWith('decimal')) {
-        return `${ordinal}${delimiter}`;
+        return joinOrderedMarker(String(ordinal), delimiter);
     }
 
-    if (style.includes('roman')) {
-        return `${intToRoman(ordinal, style.startsWith('upper'))}${delimiter}`;
-    }
+    const toNumeral = style.includes('roman') ? intToRoman : numberToAlpha;
+    return joinOrderedMarker(toNumeral(ordinal, style.startsWith('upper')), delimiter);
+}
 
-    return `${numberToAlpha(ordinal, style.startsWith('upper'))}${delimiter}`;
+/** Split a marker such as `a.` or `(a)`. */
+export function splitOrderedMarker(
+    marker: string
+): { numeral: string; delimiter: OrderedListMarkerDelimiter } {
+    return marker.startsWith('(')
+        ? { numeral: marker.slice(1, -1), delimiter: '()' }
+        : { numeral: marker.slice(0, -1), delimiter: marker.endsWith(')') ? ')' : '.' };
+}
+
+export function joinOrderedMarker(numeral: string, delimiter: string): string {
+    return delimiter === '()' ? `(${numeral})` : `${numeral}${delimiter}`;
+}
+
+function getDelimiterOfStyle(style: OrderedListMarkerStyle): OrderedListMarkerDelimiter {
+    return style.endsWith('two-parens') ? '()' : style.endsWith('one-paren') ? ')' : '.';
 }
 
 export function getAvailableOrderedMarkerStyles(
@@ -250,15 +272,15 @@ function getStyleForToken(
     lineIndex: number | undefined,
     cache: ParsedMarkerCache
 ): OrderedListMarkerStyle {
+    const suffix = DELIMITER_NAMES[delimiter];
     if (/^\d+$/.test(token)) {
-        return delimiter === ')' ? 'decimal-one-paren' : 'decimal-period';
+        return `decimal-${suffix}` as OrderedListMarkerStyle;
     }
 
     const isUpper = token[0] === token[0].toUpperCase();
     const isRoman = isRomanToken(token, indent, delimiter, lines, lineIndex, cache);
     const family = isRoman ? 'roman' : 'alpha';
     const prefix = isUpper ? 'upper' : 'lower';
-    const suffix = delimiter === ')' ? 'one-paren' : 'period';
 
     return `${prefix}-${family}-${suffix}` as OrderedListMarkerStyle;
 }
@@ -400,11 +422,12 @@ function hasFollowingRomanEvidenceAtIndent(
             break;
         }
 
-        if (!match || indentColumns !== targetIndentColumns || match[3] !== delimiter) {
+        const marker = match && splitOrderedMarker(match[2]);
+        if (indentColumns !== targetIndentColumns || marker?.delimiter !== delimiter) {
             continue;
         }
 
-        const token = match[2];
+        const token = marker.numeral;
         if (!ROMAN_CHARS.test(token)) {
             return false;
         }

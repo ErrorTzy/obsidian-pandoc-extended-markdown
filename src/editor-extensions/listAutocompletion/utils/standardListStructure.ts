@@ -669,7 +669,10 @@ function resolveDefaultOrderedStyle(
         .sort((left, right) => right.depth - left.depth)[0];
 
     if (deepestOrdered?.markerType.kind === 'ordered') {
-        const startIndex = fallbackOrder.indexOf(deepestOrdered.markerType.style);
+        // Markers with two parentheses are not in the order, so those below them follow `a.`.
+        const { style } = deepestOrdered.markerType;
+        const startIndex = fallbackOrder.indexOf(
+            style.replace('two-parens', 'period') as OrderedListMarkerStyle);
         const normalizedStartIndex = startIndex >= 0 ? startIndex : 0;
         return fallbackOrder[
             (normalizedStartIndex + targetDepth - deepestOrdered.depth) % fallbackOrder.length

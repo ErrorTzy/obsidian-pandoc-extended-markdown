@@ -7,6 +7,7 @@ import { ListPatterns } from '../../../shared/patterns';
 import { walkPandocBlocks } from '../../../shared/tables/blockWalker';
 import { createDocumentLines } from '../../../shared/tables/documentTables';
 import { isBlankLine, isFencedDivEnd } from '../../../shared/tables/sourceLines';
+import { splitOrderedMarker } from '../../../shared/utils/orderedListMarkers';
 import { isNativeOrderedMarker, readOrderedListMarker } from '../../../shared/utils/pandocOrderedLists';
 import { createTableOptions } from '../../../shared/utils/tableOptions';
 import { getDocumentLines, getDocumentListAnalysis } from '../../utils/documentAnalysis';
@@ -118,7 +119,7 @@ export class ListFinder {
                     list: {
                         type,
                         start: number + items.indexOf(part[0]),
-                        hasParen: text.endsWith(')') && type !== 'example',
+                        delimiter: splitOrderedMarker(text).delimiter,
                         items: part
                     }
                 }));
@@ -177,7 +178,7 @@ export const getTextMarkerLines = createDocumentCache((text: string, config: Pro
 
 /** A quick check of whether a text can have lists which Obsidian does not know. */
 export function mayContainExtendedLists(text: string): boolean {
-    return /^(?:[ \t>]|[-+*:~][ \t]|\d+[.)][ \t]|\[\^[^\]\s]+\]:)*(?:\(@[^\s)]*\)|#[.)]|[A-Za-z]{1,9}[.)])(?:\s|$)/m
+    return /^(?:[ \t>]|[-+*:~][ \t]|\d+[.)][ \t]|\[\^[^\]\s]+\]:)*(?:\((?:@[^\s)]*|#|\d+|[A-Za-z]{1,9})\)|#[.)]|[A-Za-z]{1,9}[.)])(?:\s|$)/m
         .test(text);
 }
 
@@ -188,7 +189,7 @@ function getListType({ text, group }: OrderedListMarker): ExtendedListType | nul
     if (ListPatterns.isHashList(`${text} `)) {
         return 'hash';
     }
-    return text.startsWith('(') || text.startsWith('#') || text.startsWith('@')
+    return text.includes('#') || text.includes('@')
         ? null
         : group.split(':')[0] as ExtendedListType;
 }

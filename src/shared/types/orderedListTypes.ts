@@ -1,4 +1,13 @@
+/** Pandoc also knows markers with two parentheses, which Tab does not cycle through. */
 export type OrderedListMarkerStyle =
+    | CycledOrderedListMarkerStyle
+    | 'decimal-two-parens'
+    | 'lower-alpha-two-parens'
+    | 'lower-roman-two-parens'
+    | 'upper-alpha-two-parens'
+    | 'upper-roman-two-parens';
+
+type CycledOrderedListMarkerStyle =
     | 'decimal-period'
     | 'decimal-one-paren'
     | 'lower-alpha-period'

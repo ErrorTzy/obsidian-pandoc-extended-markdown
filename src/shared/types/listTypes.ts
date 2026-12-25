@@ -70,7 +70,7 @@ export interface FancyListMarker {
     indent: string;
     marker: string;
     type: FancyListType;
-    delimiter: '.' | ')' | '';
+    delimiter: '.' | ')' | '()' | '';
     value?: string;
 }
 

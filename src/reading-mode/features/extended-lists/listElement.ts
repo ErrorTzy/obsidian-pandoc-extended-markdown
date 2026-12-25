@@ -1,4 +1,5 @@
 import type { FancyListType } from '../../../shared/types/listTypes';
+import type { OrderedListMarkerDelimiter } from '../../../shared/utils/orderedListMarkers';
 
 import { CSS_CLASSES, getFancyListClass } from '../../../core/constants';
 
@@ -9,8 +10,8 @@ export interface ExtendedListStyle {
     type: ExtendedListType;
     /** The number of the first item, which examples have on their own. */
     start: number;
-    /** Whether a parenthesis follows the numbers, and not a period. */
-    hasParen: boolean;
+    /** What is around the numbers, which are always in parentheses for examples. */
+    delimiter: OrderedListMarkerDelimiter;
 }
 
 const TYPE_ATTRIBUTES: Partial<Record<ExtendedListType, string>> = {
@@ -22,7 +23,7 @@ const TYPE_ATTRIBUTES: Partial<Record<ExtendedListType, string>> = {
     'lower-roman': 'i'
 };
 
-export function createExtendedList({ type, start, hasParen }: ExtendedListStyle): HTMLOListElement {
+export function createExtendedList({ type, start, delimiter }: ExtendedListStyle): HTMLOListElement {
     const list = document.createElement('ol');
     const typeAttribute = TYPE_ATTRIBUTES[type];
     if (typeAttribute) {
@@ -38,8 +39,8 @@ export function createExtendedList({ type, start, hasParen }: ExtendedListStyle)
     if (start !== 1) {
         list.setAttribute('start', String(start));
     }
-    if (hasParen) {
-        list.classList.add(CSS_CLASSES.FANCY_LIST_PAREN);
+    if (delimiter !== '.') {
+        list.classList.add(delimiter === ')' ? CSS_CLASSES.FANCY_LIST_PAREN : CSS_CLASSES.FANCY_LIST_TWO_PARENS);
     }
     return list;
 }

@@ -2,6 +2,7 @@ import { MarkdownView, Notice, MarkdownRenderer, Component, App, Editor, EditorP
 
 import { CustomLabel } from '../../../shared/extractors/customLabelExtractor';
 import { processContent, ProcessingContext } from '../../../shared/rendering/ContentProcessorRegistry';
+import { INLINE_START } from '../../../shared/rendering/inlineParagraphs';
 
 import { CSS_CLASSES, MESSAGES, UI_CONSTANTS } from '../../../core/constants';
 import { withErrorBoundary, withAsyncErrorBoundary } from '../../../shared/utils/errorHandler';
@@ -193,6 +194,10 @@ export function renderContentWithMath(
     let contentToRender = truncatedContent;
     if (context) {
         contentToRender = processContent(truncatedContent, context);
+        if (/^\s*\(@/.test(truncatedContent) && contentToRender !== truncatedContent) {
+            // The number of a reference would look like the marker of a list.
+            contentToRender = `${INLINE_START}${contentToRender}`;
+        }
     }
     
     // Use MarkdownRenderer for proper math and markdown rendering

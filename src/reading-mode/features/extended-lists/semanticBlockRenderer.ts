@@ -22,7 +22,7 @@ import { appendExtendedListItemContent } from './taskListItem';
 import { ReadingModeContext } from '../../pipeline/types';
 import { numberExample } from '../example-lists/exampleItems';
 import { changeManyNodes } from '../../../shared/utils/documentChanges';
-import { getIndentColumns } from '../../../shared/utils/orderedListMarkers';
+import { getIndentColumns, splitOrderedMarker } from '../../../shared/utils/orderedListMarkers';
 import { ListBlockValidator } from '../../../shared/utils/listBlockValidator';
 
 export function tryRenderSemanticListParagraph(
@@ -224,13 +224,13 @@ function getParsedLineIndentColumns(parsedLine: ParsedLine): number {
 
 function createListElement({ metadata, type }: ParsedLine): HTMLOListElement {
     if (type !== 'fancy') {
-        return createExtendedList({ type: type === 'example' ? type : 'hash', start: 1, hasParen: false });
+        return createExtendedList({ type: type === 'example' ? type : 'hash', start: 1, delimiter: '.' });
     }
     const data = metadata as FancyListData;
     return createExtendedList({
         type: data.type as FancyListType,
         start: getFancyListStart(data),
-        hasParen: data.marker.endsWith(')')
+        delimiter: splitOrderedMarker(data.marker).delimiter
     });
 }
 
@@ -356,7 +356,7 @@ function getRenderedContent(
 }
 
 function getFancyListStart(data: FancyListData): number {
-    const value = data.marker.slice(0, -1);
+    const value = splitOrderedMarker(data.marker).numeral;
 
     if (data.type === 'decimal') {
         return Number.parseInt(value, 10);

@@ -11,7 +11,8 @@ import {
     ResolvedOrderedListItem,
     isPluginOwnedOrderedListItem,
     resolveOrderedListItems,
-    resolveOrderedListLine
+    resolveOrderedListLine,
+    splitOrderedMarker
 } from '../../../shared/utils/orderedListMarkers';
 import {
     parseTaskCheckboxPrefix,
@@ -112,7 +113,7 @@ export class ReadingModeParser {
                 marker: orderedItem.markerText,
                 type: getFancyTypeFromStyle(orderedItem.style),
                 delimiter: orderedItem.delimiter,
-                value: orderedItem.markerText.slice(0, -1)
+                value: splitOrderedMarker(orderedItem.markerText).numeral
             }
             : config?.enableFancyLists !== false
             ? parseFancyListMarker(line)

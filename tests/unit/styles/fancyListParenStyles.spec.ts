@@ -14,10 +14,15 @@ describe('parenthesized ordered list markers', () => {
             `.pem-list-paren.pem-list-${listClass} > li::marker {\n` +
             `    content: counter(list-item, ${counterStyle}) ") ";`
         );
+        expect(styles).toContain(
+            `.pem-list-two-parens.pem-list-${listClass} > li::marker {\n` +
+            `    content: "(" counter(list-item, ${counterStyle}) ") ";`
+        );
     });
 
     it('uses native decimal numbering and marker layout', () => {
         expect(styles).toContain('content: counter(list-item) ") ";');
+        expect(styles).toContain('content: "(" counter(list-item) ") ";');
         expect(styles).not.toMatch(/\.pem-list-paren\s*\{[^}]*counter-reset/s);
         expect(styles).not.toMatch(/\.pem-list-paren > li::before/);
     });

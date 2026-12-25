@@ -13,12 +13,11 @@ import { joinInlineLines, prepareBlockContent } from '../tables/cellSource';
 import { replaceNoteReferences } from '../tables/noteReferences';
 import { renderBlockTextStyles, renderInlineTextStyles } from '../textStyles/textStyleMarkup';
 import { handleError } from '../utils/errorHandler';
+import { INLINE_START, isInlineParagraph } from './inlineParagraphs';
 import { renderPandocTable } from './tableRenderer';
 
 /** Text without any character which could start Markdown or plugin syntax. */
 const PLAIN_TEXT = /^(?:[\p{L}\p{M}\p{N} ,.;?()'"%/+]|-(?!-)|:(?!\/))*$/u;
-/** Starts a paragraph, so that list or heading markers in a cell stay literal. */
-const INLINE_START = '<span></span> ';
 /**
  * May affect the paragraphs after it, or only loads later. Other inline content ends
  * with its paragraph.
@@ -240,8 +239,4 @@ function getInlineNodes(paragraph: Element): Node[] {
         return leading.textContent ? nodes : nodes.slice(1);
     }
     return nodes;
-}
-
-function isInlineParagraph({ nodeName, firstChild }: Element): boolean {
-    return nodeName === 'P' && firstChild?.nodeName === 'SPAN' && !firstChild.hasChildNodes();
 }

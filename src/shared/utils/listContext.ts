@@ -1,4 +1,5 @@
 import { INDENTATION } from '../../core/constants';
+import { PARENTHESIZED_MARKER } from '../patterns';
 
 export type StandardListMarkerKind = 'ordered' | 'unordered';
 export type TaskState = 'unchecked' | 'checked' | null;
@@ -25,8 +26,9 @@ export interface ParsedStandardListItem {
     lineText?: string;
 }
 
-const STANDARD_LIST_ITEM = /^(\s*)((?:\d+|[A-Za-z]+)[.)]|[-+*])(\s*)(.*)$/;
-const ORDERED_MARKER = /^(?:\d+|[A-Za-z]+)[.)]$/;
+const STANDARD_LIST_ITEM = new RegExp(
+    String.raw`^(\s*)(${PARENTHESIZED_MARKER}|(?:\d+|[A-Za-z]+)[.)]|[-+*])(\s*)(.*)$`);
+const UNORDERED_MARKER = /^[-+*]$/;
 const TASK_CHECKBOX_PREFIX = /^(\s+)\[([ xX])\](?:(\s+)(.*))?$/;
 
 export function getListIndentColumns(indent: string): number {
@@ -53,7 +55,7 @@ export function parseStandardListItem(line: string): ParsedStandardListItem | nu
     const taskPrefix = parseTaskCheckboxPrefix(spaces, content);
 
     return {
-        kind: ORDERED_MARKER.test(marker) ? 'ordered' : 'unordered',
+        kind: UNORDERED_MARKER.test(marker) ? 'unordered' : 'ordered',
         indent,
         indentColumns: getListIndentColumns(indent),
         marker,

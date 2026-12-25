@@ -71,6 +71,9 @@ B.  Next item
 a) Lowercase alpha
 b) Next item
 
+(1) Number in parentheses
+(2) Next item
+
 i. Lowercase Roman
 ii. Next item
 
@@ -80,12 +83,14 @@ ii. Next item
 
 Supported ordered markers include:
 
-- Decimal: `1.`, `1)`
-- Lowercase letters: `a.`, `a)`
-- Uppercase letters: `A.`, `A)`
-- Lowercase Roman numerals: `i.`, `i)`
-- Uppercase Roman numerals: `I.`, `I)`
+- Decimal: `1.`, `1)`, `(1)`
+- Lowercase letters: `a.`, `a)`, `(a)`
+- Uppercase letters: `A.`, `A)`, `(A)`
+- Lowercase Roman numerals: `i.`, `i)`, `(i)`
+- Uppercase Roman numerals: `I.`, `I)`, `(I)`
 - Hash auto-numbering: `#.`
+
+Items with other delimiters start another list, as `b)` does after `a.`. A paragraph which starts with a marker such as `(1)` or `(a)` and a space is a list as well. To keep it as text, write `\(1)`.
 
 List items can contain any other blocks, which are indented as far as the text of the item, or by four columns in example lists:
 

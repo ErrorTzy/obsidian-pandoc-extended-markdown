@@ -3,9 +3,14 @@ import { StructuralResult, ProcessingContext } from '../types';
 import { isSyntaxFeatureEnabled } from '../../../shared/types/settingsTypes';
 import {
     isPluginOwnedOrderedListItem,
-    resolveOrderedListItem
+    resolveOrderedListItem,
+    splitOrderedMarker
 } from '../../../shared/utils/orderedListMarkers';
-import { getListIndentColumns, parseTaskCheckboxPrefix } from '../../../shared/utils/listContext';
+import {
+    getListIndentColumns,
+    parseStandardListItem,
+    parseTaskCheckboxPrefix
+} from '../../../shared/utils/listContext';
 import { FancyListMarkerWidget } from '../../widgets';
 import { BaseStructuralProcessor } from './BaseStructuralProcessor';
 
@@ -38,30 +43,29 @@ export class FancyListProcessor extends BaseStructuralProcessor {
             return { decorations: [] };
         }
 
-        const markerMatch = line.text.match(/^(\s*)(\d+|[A-Za-z]+)([.)])(\s*)/);
-        if (!markerMatch) {
+        const standardItem = parseStandardListItem(line.text);
+        if (!standardItem) {
             return { decorations: [] };
         }
 
-        const indent = item.indent;
-        const marker = markerMatch[2];               // e.g., "A"
-        const delimiter = markerMatch[3];            // e.g., "."
-        const markerSpaces = markerMatch[4];
-        const markerContent = line.text.slice(markerMatch[0].length);
+        const { indent, marker } = standardItem;
+        const { numeral, delimiter } = splitOrderedMarker(marker);
+        const afterMarker = line.text.slice(indent.length + marker.length);
+        const markerContent = afterMarker.trimStart();
+        const markerSpaces = afterMarker.slice(0, afterMarker.length - markerContent.length);
         const taskPrefix = parseTaskCheckboxPrefix(markerSpaces, markerContent);
         const renderedSpaces = taskPrefix?.leadingSpaces ?? markerSpaces;
 
         const markerStart = line.from + indent.length;
-        const markerEnd = markerStart + marker.length + delimiter.length + renderedSpaces.length;
-        const checkboxStart = markerStart + marker.length + delimiter.length +
-            (taskPrefix?.checkboxOffset ?? 0);
+        const markerEnd = markerStart + marker.length + renderedSpaces.length;
+        const checkboxStart = markerStart + marker.length + (taskPrefix?.checkboxOffset ?? 0);
         const contentStart = taskPrefix
             ? checkboxStart + 3 + taskPrefix.trailingSpaces.length
             : markerEnd;
         const listLevel = getListLevel(indent);
 
         // Create the widget for the marker
-        const widget = new FancyListMarkerWidget(marker, delimiter, context.view, markerStart, listLevel);
+        const widget = new FancyListMarkerWidget(numeral, delimiter, context.view, markerStart, listLevel);
 
         // Use the base class method for standard list processing
         return this.processStandardList(

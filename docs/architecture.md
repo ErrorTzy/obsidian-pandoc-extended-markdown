@@ -429,7 +429,7 @@ Obsidian renders `[*a* b]{.smallcaps}` as text with brackets around other elemen
 | **DefinitionListNormalizationProcessor** | 40 | Schedules delayed normalization/rebuild of rendered definition lists, using full source when available |
 | **FencedDivBlockProcessor** | 60 | Tells the preview of a section that its fenced divs may have changed, or schedules the DOM-based rendering if there is none |
 | **NativeListSpacingProcessor** | 70 | Reconciles assembled container DOM with Pandoc's `lists_without_preceding_blankline` block behavior |
-| **ExtendedListBlockProcessor** | 120 | Preserves existing rendered behavior for hash, fancy, example, and source-backed definition list paragraphs. It leaves lines alone which Pandoc does not take for list items (`getTextMarkerLines()`), and notes without sections, whose lists are rendered from their source |
+| **ExtendedListBlockProcessor** | 120 | Preserves existing rendered behavior for hash, fancy, example, and source-backed definition list paragraphs. It leaves lines alone which Pandoc does not take for list items (`getTextMarkerLines()`), and notes without sections, whose lists are rendered from their source. Cells and captions with inline content only have no lists either: their paragraphs start with an empty span (`isInlineParagraph()`) |
 | **CustomLabelListProcessor** | 130 | Shows the markers of custom label items, and gives each item in a paragraph its own one. Any label which is left is a reference for the inline processors |
 | **InlineTextEngineProcessor** | 300 | Runs registered inline processors through the shared text-node replacement engine |
 | **TextStyleProcessor** | 450 | Shows underlined text and small caps, after all processors which match their syntax in single text nodes |
@@ -966,7 +966,10 @@ A callback fills the cells. Both modes pass `/shared/rendering/tableContentRende
 which renders cells and captions with Obsidian's `MarkdownRenderer`; Reading mode adds
 hooks for footnote references and for the syntax of this plugin. `renderTable()` renders up
 to 200 cells in one call. Only cells whose text could affect others, such as those with
-footnotes, math, comments, or embeds, are rendered on their own.
+footnotes, math, comments, or embeds, are rendered on their own. Cells of pipe and simple tables
+only have inline content, so what looks like a list marker is text there. `INLINE_START` in
+`inlineParagraphs` tells this to Obsidian and to the post-processor of this plugin. A reference
+in the hover previews of the list panel uses it too, as `(@a) x` becomes `(1) x`.
 `createTableOptions()` in `/shared/utils/tableOptions` turns settings into parser options.
 
 #### Text Styles (`/shared/textStyles/`)

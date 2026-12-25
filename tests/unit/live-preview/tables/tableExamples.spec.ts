@@ -78,6 +78,11 @@ describe('examples in tables of the editor', () => {
         expectNoExamples();
     });
 
+    it('takes the marker of a list in a pipe table cell for text', async () => {
+        const table = '| #. x *k* | (a) y *k* |\n|---|---|\n| a. z *k* | (1) w *k* |\n\nTable: Cap';
+        expect(await showTable(table)).toEqual(['a. z k', '(1) w k']);
+    });
+
     it('numbers the examples in grid table cells along with the others', async () => {
         const table = [
             '+-----------+-------------+',

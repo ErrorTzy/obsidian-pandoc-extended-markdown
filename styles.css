@@ -1447,6 +1447,26 @@
     content: counter(list-item, upper-roman) ") ";
 }
 
+.pem-list-two-parens > li::marker {
+    content: "(" counter(list-item) ") ";
+}
+
+.pem-list-two-parens.pem-list-lower-alpha > li::marker {
+    content: "(" counter(list-item, lower-alpha) ") ";
+}
+
+.pem-list-two-parens.pem-list-upper-alpha > li::marker {
+    content: "(" counter(list-item, upper-alpha) ") ";
+}
+
+.pem-list-two-parens.pem-list-lower-roman > li::marker {
+    content: "(" counter(list-item, lower-roman) ") ";
+}
+
+.pem-list-two-parens.pem-list-upper-roman > li::marker {
+    content: "(" counter(list-item, upper-roman) ") ";
+}
+
 /* Definition Lists Styles */
 :where(.pem-definition-list, .cm-pem-definition-term, .cm-pem-definition-paragraph) {
     --pem-definition-list-bg: transparent;

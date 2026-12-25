@@ -6,10 +6,14 @@
 /** Letters and numbers of any script, where `_` and `-` have to be followed by one. */
 export const EXAMPLE_LABEL = String.raw`(?:[_-]?[\p{L}\p{N}])+`;
 
+/** The marker of an ordered list with two parentheses, in which a word is just text. */
+export const PARENTHESIZED_MARKER = String.raw`\((?:\d+|[A-Za-z]|[IVXLCDM]+|[ivxlcdm]+)\)`;
+
 export class ListPatterns {
     // Base patterns as static readonly properties
     static readonly HASH_LIST = /^(\s*)(#\.)(\s+)/;
-    static readonly FANCY_LIST = /^(\s*)(([A-Z]+|[a-z]+|[IVXLCDM]+|[ivxlcdm]+)([.)]))(\s+)/;
+    static readonly FANCY_LIST = new RegExp(
+        String.raw`^(\s*)(${PARENTHESIZED_MARKER}|(?:[A-Z]+|[a-z]+)[.)])(\s+)`);
     static readonly EXAMPLE_LIST = new RegExp(
         String.raw`^(\s*)(\(@((?:${EXAMPLE_LABEL})?)\))(\s+)`, 'u');
     static readonly EXAMPLE_LIST_WITH_CONTENT = new RegExp(
@@ -32,7 +36,8 @@ export class ListPatterns {
     static readonly UNLABELED_EXAMPLE_LIST = /^(\s*)\(@\)\s+/;
     
     // Combined fancy list pattern for validation (includes numbers)
-    static readonly FANCY_LIST_WITH_NUMBERS = /^(\s*)(([A-Z]+|[a-z]+|[IVXLCDM]+|[ivxlcdm]+|[0-9]+|#)([.)]))(\s+)/;
+    static readonly FANCY_LIST_WITH_NUMBERS = new RegExp(
+        String.raw`^(\s*)(${PARENTHESIZED_MARKER}|(?:[A-Z]+|[a-z]+|[0-9]+|#)[.)])(\s+)`);
     static readonly ROMAN_NUMERALS = /^[IVXLCDM]+$/;
     static readonly LOWER_ROMAN_NUMERALS = /^[ivxlcdm]+$/;
     
@@ -47,10 +52,6 @@ export class ListPatterns {
     static readonly CODE_BLOCK_FENCE = /^(```|~~~).*$/gm;
     
     // Autocompletion patterns
-    static readonly LETTER_OR_ROMAN_LIST = /^(\s*)([A-Za-z]+|[ivxlcdmIVXLCDM]+)([.)])(\s+)/;
-    static readonly LETTER_OR_ROMAN_LIST_WITH_CONTENT = /^(\s*)([A-Za-z]+|[ivxlcdmIVXLCDM]+)([.)])(\s+)(.*)$/;
-    static readonly LETTER_OR_ROMAN_OR_HASH_LIST = /^(\s*)([A-Za-z]+|[ivxlcdmIVXLCDM]+|#)([.)])(\s+)/;
-    static readonly LETTER_OR_ROMAN_OR_HASH_LIST_WITH_CONTENT = /^(\s*)([A-Za-z]+|[ivxlcdmIVXLCDM]+|#)([.)])(\s+)(.*)$/;
     static readonly VALID_ROMAN_NUMERAL = /^M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/i;
     static readonly SINGLE_I = /^[Ii]$/;
     static readonly SINGLE_H = /^[Hh]$/;
@@ -58,15 +59,14 @@ export class ListPatterns {
     static readonly SINGLE_ROMAN_CHAR = /^[IVXLCDM]$/i;
     static readonly ANY_ROMAN_CHARS = /^[ivxlcdmIVXLCDM]+$/i;
     static readonly ALPHABETIC_CHARS = /^[A-Za-z]+$/;
-    static readonly EXAMPLE_LIST_OPTIONAL_SPACE = new RegExp(
-        String.raw`^(\s*)\(@((?:${EXAMPLE_LABEL})?)\)(\s*)`, 'u');
     static readonly NUMBERED_LIST_WITH_SPACE = /^\s*\d+[.)]\s/;
     static readonly DEFINITION_MARKER_ONLY = /^[~:]$/;
     
     // Empty list item patterns
     static readonly EMPTY_HASH_LIST = /^(\s*)(#\.)(\s*)$/;
     static readonly EMPTY_DECIMAL_ORDERED_LIST = /^(\s*)\d+[.)](\s*)$/;
-    static readonly EMPTY_FANCY_LIST = /^(\s*)([A-Za-z]+|[ivxlcdmIVXLCDM]+)([.)])(\s*)$/;
+    static readonly EMPTY_FANCY_LIST = new RegExp(
+        String.raw`^(\s*)(${PARENTHESIZED_MARKER}|[A-Za-z]+[.)])(\s*)$`);
     static readonly EMPTY_UNORDERED_LIST = /^(\s*)([-+*])(\s*)$/;
     static readonly EMPTY_EXAMPLE_LIST = new RegExp(
         String.raw`^(\s*)\(@((?:${EXAMPLE_LABEL})?)\)(\s*)$`, 'u');
@@ -76,16 +76,7 @@ export class ListPatterns {
     static readonly EMPTY_CUSTOM_LABEL_LIST_NO_LABEL = /^(\s*)(\{::\})(\s*)$/;
     
     // Complex list patterns for autocompletion
-    static readonly ANY_LIST_MARKER = new RegExp(
-        String.raw`^(\s*)(#\.|[A-Za-z]+[.)]|[ivxlcdmIVXLCDM]+[.)]|\(@(?:${EXAMPLE_LABEL})?\)|[~:]|\{::[a-zA-Z][a-zA-Z0-9_']*\})`, 'u');
-    static readonly ANY_LIST_MARKER_WITH_SPACE = new RegExp(
-        String.raw`^(\s*)(#\.|[A-Za-z]+[.)]|[ivxlcdmIVXLCDM]+[.)]|\(@(?:${EXAMPLE_LABEL})?\)|[~:]|\{::[a-zA-Z][a-zA-Z0-9_']*\})(\s+)`, 'u');
-    static readonly ANY_LIST_MARKER_WITH_INDENT_AND_SPACE = new RegExp(
-        String.raw`^(\s+)(#\.|[A-Za-z]+[.)]|[ivxlcdmIVXLCDM]+[.)]|\(@(?:${EXAMPLE_LABEL})?\)|[~:]|\{::[a-zA-Z][a-zA-Z0-9_']*\})(\s+)`, 'u');
     static readonly UNORDERED_LIST_MARKER_WITH_SPACE = /^(\s*)([-+*])(\s+)/;
-    static readonly UNORDERED_LIST_MARKER_WITH_INDENT_AND_SPACE = /^(\s+)([-+*])(\s+)/;
-    static readonly ORDERED_LIST_MARKER_WITH_SPACE = /^(\s*)(\d+[.)]|[A-Za-z]+[.)])(\s+)/;
-    static readonly ORDERED_LIST_MARKER_WITH_INDENT_AND_SPACE = /^(\s+)(\d+[.)]|[A-Za-z]+[.)])(\s+)/;
     
     // Indentation patterns
     static readonly INDENT_ONLY = /^(\s*)/;

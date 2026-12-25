@@ -1,5 +1,6 @@
 import { EditorView } from '@codemirror/view';
 import { CSS_CLASSES, COMPOSITE_CSS, DECORATION_STYLES } from '../../core/constants';
+import { joinOrderedMarker } from '../../shared/utils/orderedListMarkers';
 import { BaseWidget } from './BaseWidget';
 
 // Widget for rendering fancy list markers
@@ -26,7 +27,7 @@ export class FancyListMarkerWidget extends BaseWidget {
 
     protected setContent(element: HTMLElement): void {
         const innerSpan = this.createElement('span', CSS_CLASSES.LIST_NUMBER,
-            this.marker + this.delimiter + ' '); // Include delimiter and space
+            `${joinOrderedMarker(this.marker, this.delimiter)} `);
         element.appendChild(innerSpan);
     }
 

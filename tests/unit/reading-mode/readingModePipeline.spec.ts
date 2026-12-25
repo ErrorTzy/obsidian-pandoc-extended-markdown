@@ -445,6 +445,23 @@ describe('reading mode pipeline', () => {
         expect(list?.classList.contains('pem-list-paren')).toBe(true);
     });
 
+    it.each([
+        ['(1) x<br>(2) y', '1', 'pem-list-decimal', ['x', 'y']],
+        ['(a) x<br>(b) y', 'a', 'pem-list-lower-alpha', ['x', 'y']],
+        ['(A) x', 'A', 'pem-list-upper-alpha', ['x']],
+        ['(i) x', 'i', 'pem-list-lower-roman', ['x']]
+    ])('renders the list %s, whose markers have two parentheses', (html, type, className, items) => {
+        const element = document.createElement('div');
+        element.innerHTML = `<p>${html}</p>`;
+
+        processReadingMode(element, createPostProcessorContext(html.replace('<br>', '\n')), createConfig());
+
+        const list = element.querySelector('ol');
+        expect(list?.getAttribute('type')).toBe(type);
+        expect(Array.from(list?.classList ?? [])).toEqual([className, 'pem-list-two-parens']);
+        expect(Array.from(list?.children ?? [], ({ textContent }) => textContent)).toEqual(items);
+    });
+
     it('does not validate an interrupted extended list against an earlier duplicate line', () => {
         const markdown = [
             'A.  duplicate',
