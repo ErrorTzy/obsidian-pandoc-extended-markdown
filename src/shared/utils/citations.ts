@@ -1,7 +1,7 @@
 /**
- * Finds the citations which refer to something in the note. Pandoc replaces those of examples,
- * as in `(@good)`, and the Lua filter for fenced divs others, such as `@thm` and `[@thm]`.
- * All others are only recognized to leave them alone.
+ * Finds what refers to something in the note. References to examples, as in `(@good)`, are those
+ * of Pandoc. References to fenced divs, as in `@thm`, are an extension of this plugin: they look
+ * like citations, but can be anywhere in the text.
  */
 import { EXAMPLE_LABEL } from '../patterns';
 import { BracketReader } from '../tables/bracketReader';
@@ -33,8 +33,8 @@ const ELLIPSIS = '...';
 const LOCATOR_SPACING = /[ \t]*(?:\n[ \t]*)?(?=\[(?!\^))/y;
 
 /**
- * Find citations without any text of their own, like that in `[see @thm]` or `@thm [p. 3]`,
- * in one run of inline content.
+ * Find all keys which can refer to a fenced div in one run of inline content. Brackets with
+ * nothing but a key belong to it, as in the Lua filter.
  */
 export function findCitations(text: string, isSource = true): Citation[] {
     return text.includes('@') ? new CitationReader(text, isSource).read().citations : [];
@@ -123,18 +123,21 @@ class CitationReader {
         }
         const citation = this.readKey(offset);
         if (!citation) {
+            this.addKeyAfterWord(offset);
             return this.readExampleLabel(offset) ?? offset + 1;
         }
         this.keyEnd = citation.end;
         if (LABEL_ONLY.test(citation.key)) {
             this.readExampleLabel(citation.end - citation.key.length - 1);
         }
-        const locatorEnd = this.getLocatorEnd(citation.end);
-        const locator = this.text.slice(citation.end, locatorEnd ?? citation.end);
-        if (!/[^[\]\s]/.test(locator)) {
-            this.citations.push({ ...citation, end: citation.end + locator.length });
+        const locatorEnd = this.getLocatorEnd(citation.end) ?? citation.end;
+        if (/[^[\]\s]/.test(this.text.slice(citation.end, locatorEnd))) {
+            this.citations.push(citation);
+            this.addKeys(citation.end, locatorEnd);
+        } else {
+            this.citations.push({ ...citation, end: locatorEnd });
         }
-        return citation.end + locator.length;
+        return locatorEnd;
     }
 
     /** Skip what only looks like a citation, such as code. */
@@ -162,6 +165,8 @@ class CitationReader {
         }
         if (list.only) {
             this.citations.push({ start: offset, end, key: list.only });
+        } else {
+            this.addKeys(offset + 1, end - 1);
         }
         return end;
     }
@@ -195,9 +200,34 @@ class CitationReader {
         return partCount === 1 && affixes.trim() === '' ? { only: citation.key } : {};
     }
 
+    private addKeys(from: number, to: number): void {
+        for (let offset = from; offset < to;) {
+            const key = this.readKey(offset);
+            if (key) {
+                this.citations.push(key);
+            }
+            offset = key?.end ?? this.addKeyAfterWord(offset) ?? this.getHiddenEnd(offset) ?? offset + 1;
+        }
+    }
+
+    /** Add a key which is no citation for Pandoc, as in `见@thm`, and return its end. */
+    private addKeyAfterWord(at: number): number | undefined {
+        const key = this.text[at] === '@' && !(this.isSource && isEscaped(this.text, at))
+            ? this.readKeyAt(at)
+            : null;
+        if (key) {
+            this.citations.push(key);
+        }
+        return key?.end;
+    }
+
     private readKey(start: number): Citation | null {
+        return this.canStartAt(start) ? this.readKeyAt(start) : null;
+    }
+
+    private readKeyAt(start: number): Citation | null {
         const { text } = this;
-        if ((text[start] !== '@' && !text.startsWith('-@', start)) || !this.canStartAt(start)) {
+        if (text[start] !== '@' && !text.startsWith('-@', start)) {
             return null;
         }
         KEY.lastIndex = start;

@@ -1037,7 +1037,7 @@ contains. `tests/unit/shared/textStyles/longDocuments.spec.ts` checks that this 
 | **texEnvironments** | Last `\end` of each TeX environment in a text | Block scanners |
 | **blockContent** | Lines of nested blocks, which are kept once and only joined to read them | Fenced divs |
 | **documentChanges** | `changeManyNodes()` changes many nodes of an element without a layout for each | Reading mode inline processors, text styles |
-| **citations** | Finds the references to examples and the citations which the Lua filter for fenced divs replaces, and leaves other citations alone | References to fenced divs and examples in both modes, hover previews |
+| **citations** | Finds the references to examples like Pandoc, and the ids of fenced divs wherever they are in the text | References to fenced divs and examples in both modes, hover previews |
 | **inlineContent** | Reads the text of rendered paragraphs, which can be in many nodes | Reading mode inline processors, text styles |
 | **placeholderProcessor** | Process `#a`, `#b` | Custom labels |
 | **cursorUtils** | Cursor position calculations | Inline processors |

@@ -49,9 +49,9 @@ function show(text: string): string {
 describe('inline syntax in Live Preview', () => {
     it.each([
         ['see @thm, [@thm], and @{thm}.', 'see «T», «T», and «T».'],
-        ['a@thm [see @thm] @thm [p. 3] \\@thm @thm.x', 'a@thm [see @thm] @thm [p. 3] \\@thm @thm.x'],
+        ['a@thm [see @thm] @thm [p. 3] \\@thm @thm.x', 'a«T» [see «T»] «T» [p. 3] \\@thm @thm.x'],
         ['[see @thm](u) # @thm: -@thm', '[see «T»](u) # «T»: «T»']
-    ])('reads the citations in %s like Pandoc', (text, expected) => {
+    ])('finds the references to fenced divs in %s', (text, expected) => {
         expect(show(text)).toBe(expected);
     });
 

@@ -8,7 +8,7 @@ import {
 const LABELS: Record<string, string> = { thm: 'T', 'a.b': 'AB', 'a:b': 'ACB' };
 const show = (source: string): string => replaceCitations(source, key => LABELS[key]);
 
-/** All of this is what Pandoc shows with the Lua filter for fenced divs. */
+/** A known key refers to its fenced div wherever it is, which goes beyond the citations of Pandoc. */
 describe('citations', () => {
     it.each([
         ['@thm. @thm, @thm: @thm; @thm! @thm?', 'T. T, T: T; T! T?'],
@@ -23,13 +23,15 @@ describe('citations', () => {
         expect(show(source)).toBe(expected);
     });
 
-    it.each(['a@thm', '1@thm', '.@thm', '..@thm', 'é@thm', '中@thm', 'x@thm.com', '\\@thm'])(
-        'takes %s for text', source => {
-            expect(findCitations(source)).toEqual([]);
-        });
+    it.each([
+        ['a@thm 1@thm .@thm ..@thm é@thm 见@thm。', 'aT 1T .T ..T éT 见T。'],
+        ['x@thm.com 见@thm文 \\@thm x\\@thm', 'x@thm.com 见@thm文 \\@thm x\\@thm']
+    ])('reads keys after words in %s', (source, expected) => {
+        expect(show(source)).toBe(expected);
+    });
 
     it.each([
-        ['中@thm文 (a)@thm )@thm ...@thm &@thm', '中@thm文 (a)T )T ...T &T'],
+        ['(a)@thm )@thm ...@thm &@thm', '(a)T )T ...T &T'],
         ['\\\\@thm', '\\\\T']
     ])('reads those after other characters in %s', (source, expected) => {
         expect(show(source)).toBe(expected);
@@ -38,7 +40,7 @@ describe('citations', () => {
     it.each([
         ['[@thm] [ @thm ] [-@thm] [@{thm}] [@thm\n]', 'T T T T T'],
         ['[@thm]x x[@thm] [@thm] [p]', 'Tx xT T [p]'],
-        ['[a@thm] see [@thm', '[a@thm] see [T'],
+        ['[a@thm] see [@thm', '[aT] see [T'],
         ['[a; b @thm] [@thm; b]', '[a; b T] [T; b]'],
         ['[a [@thm] b]', '[a T b]']
     ])('replaces brackets with nothing but a key in %s', (source, expected) => {
@@ -46,11 +48,13 @@ describe('citations', () => {
     });
 
     it.each([
-        '[@thm; @a.b]', '[see @thm]', '[@thm p. 3]', '[@thm, p. 3]', '[see *x* @thm]', '[(@thm)]',
-        '[a [b] @thm]', '[a @thm [b] c]', '[a `]` @thm]', '[a \\] @thm]', '[a\n@thm]', '[see @thm]: y',
-        '[a @thm. @thm]', '@thm [p. 3]', '@thm[p]', '@thm\n[p]', '@thm [@a.b]'
-    ])('keeps the citation %s, which has text of its own', source => {
-        expect(show(source)).toBe(source);
+        ['[@thm; @a.b] [see @thm] [@thm p. 3] [@thm, p. 3]', '[T; AB] [see T] [T p. 3] [T, p. 3]'],
+        ['[see *x* @thm] [(@thm)] [a [b] @thm] [a [@thm] @a.b]', '[see *x* T] [(T)] [a [b] T] [a [T] AB]'],
+        ['[a `]@thm` @thm] [a \\] @thm] [a\n@thm]', '[a `]@thm` T] [a \\] T] [a\nT]'],
+        ['[a @thm. @thm x@thm \\@thm]', '[a T. T xT \\@thm]'],
+        ['@thm [p. 3] @thm[p] @thm\n[p] @thm [@a.b] @thm [see @a.b]', 'T [p. 3] T[p] T\n[p] T [AB] T [see AB]']
+    ])('keeps the other text of the citations in %s', (source, expected) => {
+        expect(show(source)).toBe(expected);
     });
 
     it.each([
@@ -71,7 +75,7 @@ describe('citations', () => {
 
     it('reads rendered text as it is', () => {
         expect(findCitations('`@thm` $ @thm $ [see @thm]', false)).toEqual([
-            { start: 1, end: 5, key: 'thm' }, { start: 9, end: 13, key: 'thm' }
+            { start: 1, end: 5, key: 'thm' }, { start: 9, end: 13, key: 'thm' }, { start: 21, end: 25, key: 'thm' }
         ]);
     });
 

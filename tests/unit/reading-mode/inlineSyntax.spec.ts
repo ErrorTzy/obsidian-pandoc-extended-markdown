@@ -33,9 +33,9 @@ describe('inline syntax in Reading mode', () => {
     });
 
     it.each([
-        ['see @thm, [@thm], and @{thm}. x@thm', 'see T, T, and T. x@thm'],
-        ['[see @thm] @thm [p. 3] @thm.x @thm:', '[see @thm] @thm [p. 3] @thm.x T:']
-    ])('reads the citations in %s like Pandoc', async (text, expected) => {
+        ['see @thm, [@thm], and @{thm}. x@thm', 'see T, T, and T. xT'],
+        ['[see @thm] @thm [p. 3] @thm.x @thm:', '[see T] T [p. 3] @thm.x T:']
+    ])('finds the references to fenced divs in %s', async (text, expected) => {
         expect(await show(text, text)).toBe(expected);
     });
 
@@ -43,7 +43,7 @@ describe('inline syntax in Reading mode', () => {
         const source = '[see *x* @thm] @thm [*p*] @thm[^1]';
         expect(await show('[see <em>x</em> @thm] @thm [<em>p</em>] @thm' +
             '<sup class="footnote-ref"><a>[1]</a></sup>', source))
-            .toBe('[see x @thm] @thm [p] T[1]');
+            .toBe('[see x T] T [p] T[1]');
     });
 
     it.each([
