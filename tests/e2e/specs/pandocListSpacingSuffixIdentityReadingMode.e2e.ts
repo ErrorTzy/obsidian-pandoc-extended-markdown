@@ -211,13 +211,9 @@ async function getSemanticBlockState(): Promise<{
             if (!(child instanceof HTMLElement)) {
                 return [];
             }
-            if (child.matches('.el-p, .el-ul, .el-ol, .el-blockquote')) {
-                const semantic = Array.from(child.children).find(candidate =>
-                    candidate.matches('p, ul, ol, blockquote')
-                );
-                return semantic instanceof HTMLElement ? [semantic] : [];
-            }
-            return child.matches('p, ul, ol, blockquote') ? [child] : [];
+            return Array.from(child.querySelectorAll<HTMLElement>(
+                ':scope > :is(p, ul, ol, blockquote)'
+            ));
         });
         const text = section?.textContent ?? '';
         const count = (target: string): number => text.split(target).length - 1;
