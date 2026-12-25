@@ -8,7 +8,7 @@ import type { ContentPiece } from './inlineContent';
 import { CSS_CLASSES } from '../../core/constants';
 import { createFragmentLines } from '../blocks/sourceLines';
 import { changeManyNodes } from '../rendering/manyNodeChanges';
-import { getInlineContent, isText } from './inlineContent';
+import { getInlineContent, isText, LINK_ELEMENTS, OPAQUE_ELEMENTS } from './inlineContent';
 import { findFirstIndex } from './textSearch';
 import { findInlineSources } from '../document/inlineSources';
 import { getShownTexts, ShownText } from './shownText';
@@ -19,9 +19,8 @@ const ESCAPED_SYNTAX = /\\[\^~\-@()[\]{}.#]/;
 const MARKER_CHARACTERS = /[.#)]/;
 const MARKER_START = /^\s*\(?(?:#|@[\p{L}\p{N}_-]*|[\p{L}\p{N}]*)$/u;
 const WORD_CHARACTER = /[\p{L}\p{N}]/u;
-const LINK = 'a.internal-link, a.external-link';
-const OPAQUE_ELEMENTS = `code, pre, .math, mjx-container, svg, img, button, .footnote-ref, .internal-embed, .${
-    CSS_CLASSES.ESCAPED_TEXT}`;
+/** Also leave out what is marked already. */
+const UNREAD_ELEMENTS = `${OPAQUE_ELEMENTS}, .${CSS_CLASSES.ESCAPED_TEXT}`;
 /** The marker of an item or definition, which is a line of a paragraph for Obsidian. */
 const RENDERED_MARKER = /^\s*(?:\(?[@#\p{L}\p{N}_-]+[.)]|\(@\)|[:~])\s/u;
 /** What Obsidian or the plugin does not show as text. */
@@ -73,8 +72,8 @@ export function markEscapedText(element: HTMLElement, sources: readonly string[]
     const takeSource = createSourceMatcher(
         [...texts.map(([lines]) => lines), ...texts.flatMap(([, ...notes]) => notes)].flat());
     const marked = getInlineContent(element, {
-        isOpaque: child => child.matches(OPAQUE_ELEMENTS),
-        hasBrackets: child => child.matches(LINK)
+        isOpaque: child => child.matches(UNREAD_ELEMENTS),
+        hasBrackets: child => child.matches(LINK_ELEMENTS)
     }).flatMap(pieces => splitLines(pieces.map(({ text }) => text).join('')).flatMap(line => {
         const match = takeSource(line);
         return match

@@ -14,7 +14,8 @@ import { findRenderedStyledSpans, findStyledSpans } from '../../../shared/textSt
 import { getShownTexts } from '../../../shared/inline/shownText';
 import { getEnabledTextStyles, mayContainStyledAttributes } from '../../../shared/textStyles/textStyles';
 import { withErrorBoundary } from '../../../shared/errorHandler';
-import { findLineIndex, getLineStarts } from '../../../shared/inline/lineStarts';
+import { findLineIndex } from '../../../shared/inline/lineStarts';
+import { getLineOffsets } from '../../../shared/inline/textSearch';
 import { createBlockOptions } from '../../../shared/blocks/blockOptions';
 import { createDocumentCache } from '../../utils/documentCache';
 
@@ -53,7 +54,7 @@ function findSpansOfSource(
     styles: readonly TextStyle[]
 ): SourceSpan[] {
     const styled = new Map(findStyledSpans(text, styles).map(span => [span.from, span]));
-    const lineStarts = getLineStarts(text.split('\n'));
+    const lineStarts = getLineOffsets(text);
     return getShownTexts(text).flatMap((rendered, index) =>
         findRenderedStyledSpans(rendered.text, styles).map((span): SourceSpan => {
             const offset = rendered.offsets[span.from];

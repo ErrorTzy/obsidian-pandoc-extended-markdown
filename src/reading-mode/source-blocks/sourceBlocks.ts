@@ -10,11 +10,13 @@ import type {
 } from '../../shared/blocks/blockWalker';
 import type { DocumentTable } from '../../shared/document/documentTables';
 import type { DefinitionList } from '../../shared/document/documentDefinitions';
+import type { OuterDiv } from '../../shared/document/containedBlocks';
 import type { SourceList, SourceListItem } from '../features/extended-lists/sourceLists';
 import type { ExtendedListStyle } from '../features/extended-lists/listElement';
 
 import { walkPandocBlocks } from '../../shared/blocks/blockWalker';
 import { createDocumentLines, createFragmentLines, isBlankLine } from '../../shared/blocks/sourceLines';
+import { findOuterBlocks, getDivContent, OuterDivFinder } from '../../shared/document/containedBlocks';
 import { DefinitionListFinder } from '../../shared/document/documentDefinitions';
 import { ListFinder, mayContainExtendedLists } from '../features/extended-lists/sourceLists';
 
@@ -139,28 +141,19 @@ export function getPlacedBlocks(blocks: readonly SourceBlock[]): PlacedBlock[] {
 
 /** Get the blocks which are not in another one, as that one renders all of its lines. */
 export function selectOuterBlocks(blocks: readonly SourceBlock[]): SourceBlock[] {
-    const outer: SourceBlock[] = [];
-    [...blocks]
-        .sort((left, right) => left.lineStart - right.lineStart ||
-            left.offset - right.offset || right.lineEnd - left.lineEnd)
-        .forEach(block => {
-            const last = outer[outer.length - 1];
+    return findOuterBlocks(blocks, ({ content }, block) => {
+        if ('rewritten' in content && isPlaced(block)) {
+            const last = content.rewritten[content.rewritten.length - 1];
             if (!last || block.lineStart > last.lineEnd) {
-                outer.push(block);
-            } else if ('rewritten' in last.content && isPlaced(block)) {
-                const { rewritten } = last.content;
-                if (rewritten.length === 0 || block.lineStart > rewritten[rewritten.length - 1].lineEnd) {
-                    rewritten.push(block);
-                }
+                content.rewritten.push(block);
             }
-        });
-    return outer;
+        }
+    });
 }
 
 class BlockFinder implements PandocBlockVisitor {
     private readonly found: FoundBlock[] = [];
-    /** Where the outermost open div of each container starts. */
-    private readonly openDivs = new Map<PandocBlockContainer, number>();
+    private readonly divs = new OuterDivFinder();
     private readonly definitions = new DefinitionListFinder();
     private readonly lists: ListFinder;
 
@@ -187,13 +180,8 @@ class BlockFinder implements PandocBlockVisitor {
     readonly onFencedDiv = (container: PandocBlockContainer, index: number, isOpening: boolean): void => {
         // Others show the divs of a note, whose sections they move.
         const isShown = container.depth === 0 && this.part.isWholeNote;
-        if (isShown || container.inDefinition || !this.config.enableFencedDivs) {
-            return;
-        }
-        if (isOpening && container.openDivCount === 0) {
-            this.openDivs.set(container, index);
-        } else if (!isOpening && container.openDivCount === 1) {
-            this.addDiv(container, index, index);
+        if (!isShown && !container.inDefinition && this.config.enableFencedDivs) {
+            this.divs.addFence(container, index, isOpening);
         }
     };
 
@@ -210,9 +198,9 @@ class BlockFinder implements PandocBlockVisitor {
         }
     };
 
-    /** Add what ends with its container, and return all blocks. */
+    /** Get all blocks, also those in others, which can have footnotes with blocks in them. */
     finish(): FoundBlock[] {
-        this.openDivs.forEach((_, container) => this.addDiv(container, container.lines.length));
+        this.divs.divs.forEach(div => this.addDiv(div));
         if (this.config.enableDefinitionLists) {
             this.definitions.lists.forEach(list => this.addDefinitions(list));
         }
@@ -220,16 +208,14 @@ class BlockFinder implements PandocBlockVisitor {
         return this.found;
     }
 
-    /** Add the open div of a container, whose body ends before a line. */
-    private addDiv(container: PandocBlockContainer, bodyEnd: number, closing?: number): void {
-        const start = this.openDivs.get(container) ?? 0;
-        this.openDivs.delete(container);
+    private addDiv(div: OuterDiv): void {
+        const { container, start, end } = div;
         const startLine = this.getDocumentLine(container, start);
-        this.add(container, { start, end: closing ?? bodyEnd - 1 }, {
+        this.add(container, { start, end }, {
             div: {
                 startLine,
                 body: {
-                    text: container.texts.slice(start + 1, bodyEnd).join('\n'),
+                    text: getDivContent(div),
                     firstLine: startLine + 1,
                     inList: container.inList
                 }

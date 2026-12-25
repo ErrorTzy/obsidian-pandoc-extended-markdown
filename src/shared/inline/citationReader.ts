@@ -5,6 +5,7 @@
 import { EXAMPLE_LABEL } from '../lists/markerPatterns';
 import { BracketReader, MAX_BRACKET_DEPTH } from './bracketReader';
 import { getWikilinkEnd, readInlineChunk } from './inlineChunks';
+import { getNoteReferenceEnd } from './noteReferences';
 import { parseAttributes } from './attributes';
 import { isEscaped } from './escapes';
 import { TextSearch } from './textSearch';
@@ -78,8 +79,6 @@ const LOCATOR_SPACING = /[ \t]*(?:\n[ \t]*)?(?=\[(?!\^))/y;
 const JOINED_MARK = /[,;:.!?，；：。、！？（]/;
 const SEPARATOR = /^;\s+$/;
 const ENTITY = /&(?:#\d+|#x[\da-f]+|[a-z][\da-z]*);/iy;
-/** A reference to a footnote, whether or not there is one. */
-const NOTE_REFERENCE = /\[\^[^\s\]]+\]/y;
 const NESTED_START = /(?:\*{1,3}(?!\*)|_{1,3}(?!_)|~~|["'])(?!\s)/y;
 /** The ends of emphasis and quotes, some with the last character of the content. */
 const NESTED_ENDS: Record<string, RegExp> = {
@@ -176,9 +175,9 @@ export class CitationReader {
 
     /** Read a list of citations, as in `[see @thm; @lem, p. 3]`. */
     private readBrackets(offset: number): number {
-        NOTE_REFERENCE.lastIndex = offset;
-        if (NOTE_REFERENCE.test(this.text)) {
-            return NOTE_REFERENCE.lastIndex;
+        const noteEnd = getNoteReferenceEnd(this.text, offset);
+        if (noteEnd !== null) {
+            return noteEnd;
         }
         const end = this.brackets.getBracketEnd(offset);
         if (end === null || this.text[offset - 1] === '^') {

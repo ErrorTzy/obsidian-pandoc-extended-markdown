@@ -77,7 +77,11 @@ export class PandocTableEditor {
         }
     }
 
-    /** Lines of the table with new text in one cell, or null if that is impossible. */
+    /**
+     * Lines of the table with new text in one cell, or null if that is impossible: either there is no
+     * place for the text (`writeSource()`), or Pandoc would read the table in another way
+     * (`isExpectedEdit()`). The latter is common for the first candidates, so it is no error.
+     */
     write(index: TableCellIndex, text: string): string[] | null {
         if (this.read(index)?.text === text) {
             return [...this.lines];
@@ -93,7 +97,10 @@ export class PandocTableEditor {
         return null;
     }
 
-    /** Lines of the table with an empty row below the given row, if one fits there. */
+    /**
+     * Lines of the table with an empty row below the given row, or null if there is no such row, or
+     * Pandoc would not read the result as the same table with an empty row.
+     */
     insertRow(rowIndex: number): string[] | null {
         const { lines, table } = this;
         const lastRow = table.head.length + table.body.length - 1;

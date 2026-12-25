@@ -1,36 +1,13 @@
-import type { PandocTable, PandocTableCell } from '../tables/types';
+import type { PandocTable, PandocTableCell, PandocTableContent } from '../tables/types';
 
 import { applyHtmlAttributes } from '../inline/htmlAttributes';
-import { getPandocTableCells } from '../tables/types';
-
-export interface PandocTableContent {
-    source: string;
-    blocks: boolean;
-    /**
-     * Content which is one paragraph is just text in a cell, but not in a fenced div. The first
-     * paragraph of others can be text too, as in a definition.
-     */
-    paragraphs?: 'keep' | 'plain';
-}
+import { getPandocCellContent } from '../tables/types';
 
 /** Fills a table cell or caption element with its rendered Markdown. */
 export type PandocTableContentRenderer = (
     element: HTMLElement,
     content: PandocTableContent
 ) => void;
-
-/** Contents of a table in the order in which they are rendered: its caption, then its cells. */
-export function getPandocTableContents(table: PandocTable): PandocTableContent[] {
-    const caption = table.caption?.source;
-    return [
-        ...caption ? [{ source: caption, blocks: false }] : [],
-        ...getPandocTableCells(table).map(cell => createCellContent(table, cell))
-    ];
-}
-
-function createCellContent({ kind }: PandocTable, { source }: PandocTableCell): PandocTableContent {
-    return { source, blocks: kind === 'grid' };
-}
 
 /** Build the same table markup as Pandoc's HTML5 writer. */
 export function renderPandocTable(
@@ -150,6 +127,6 @@ function createCellElement(
     if (alignment !== 'default') {
         element.style.textAlign = alignment;
     }
-    renderContent(element, createCellContent(table, cell));
+    renderContent(element, getPandocCellContent(table, cell));
     return element;
 }

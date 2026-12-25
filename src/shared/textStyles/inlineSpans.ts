@@ -7,7 +7,13 @@
 import type { SpanStyle, TextStyle } from './textStyles';
 
 import { BracketReader, MAX_BRACKET_DEPTH } from '../inline/bracketReader';
-import { getAutolinkEnd, getVerbatimHtmlEnd, readInlineChunk } from '../inline/inlineChunks';
+import {
+    getAutolinkEnd,
+    getVerbatimHtmlEnd,
+    getWikilinkEnd,
+    getWikilinkTextStart,
+    readInlineChunk
+} from '../inline/inlineChunks';
 import { parseAttributes } from '../inline/attributes';
 import { getSpanStyle, mayContainStyledText } from './textStyles';
 
@@ -39,7 +45,6 @@ interface InlineContext {
     depth: number;
 }
 
-export const WIKILINK = /^\[\[[^[\]|\n]+(\|)?[^[\]\n]*\]\]/;
 const CITATION_KEY = /(?:^|[^\p{L}\p{N}\\])@(?:[\p{L}\p{N}_*]|\{[^\s{}]+\})/u;
 
 /** Find spans in the order of their start, so that outer spans precede inner ones. */
@@ -180,10 +185,8 @@ class InlineSpanScanner {
             return this.skipAttributes(link.end, to);
         }
 
-        const wikilink = isImage ? null : text.slice(from, end).match(WIKILINK);
-        if (wikilink && context.inStyledText) {
-            const label = wikilink[1] ? text.indexOf('|', from) + 1 : from + 2;
-            this.addSpan('wikilink', from, label, end - 2, end, context);
+        if (context.inStyledText && !isImage && getWikilinkEnd(text, from) === end) {
+            this.addSpan('wikilink', from, getWikilinkTextStart(text, from, end), end - 2, end, context);
         }
 
         // `[a][b]` is read as a reference, even if there is no definition of `b`.

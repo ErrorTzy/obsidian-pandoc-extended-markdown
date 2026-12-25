@@ -1,4 +1,5 @@
 /** Reads the text of rendered paragraphs and other blocks, which can be in many nodes each. */
+import { CSS_CLASSES } from '../../core/constants';
 
 export interface ContentPiece {
     /** A text node, or an element whose content is not read. */
@@ -18,6 +19,14 @@ export interface InlineContentOptions {
 export const BLOCK_ELEMENTS =
     'p, div:not(.math), ul, ol, li, dl, dt, dd, blockquote, h1, h2, h3, h4, h5, h6, table, caption, tr, td, th, ' +
     'hr, section, details, summary, figure, figcaption';
+export const LINK_ELEMENTS = 'a.internal-link, a.external-link';
+/**
+ * Elements whose text is not read as Markdown of the note. An embed shows that of another note, and
+ * the title of a fenced div is an attribute, which Pandoc keeps as it is.
+ */
+export const OPAQUE_ELEMENTS =
+    'code, pre, .math, mjx-container, svg, img, button, .footnote-ref, .internal-embed, ' +
+    `.${CSS_CLASSES.FENCED_DIV_TITLE}`;
 /** Stands for an opaque element in the text. */
 export const OBJECT_REPLACEMENT = '\uFFFC';
 

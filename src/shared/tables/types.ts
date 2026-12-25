@@ -34,7 +34,10 @@ export interface PandocTableCell {
     source: string;
     rowSpan: number;
     colSpan: number;
-    /** Where each line of `source` starts. Empty if the source has no such cell. */
+    /**
+     * Where each line of `source` starts. Empty if the source has no such cell. Their columns are
+     * string offsets in every kind of table, unlike those of `area`.
+     */
     positions: PandocTablePosition[];
     /** Null if the source has no such cell. */
     area: PandocTableArea | null;
@@ -64,6 +67,17 @@ export interface PandocTable extends PandocTableGrid {
     /** Lines of the grid itself, excluding any caption. */
     gridStartLine: number;
     gridEndLine: number;
+}
+
+/** Markdown of a cell, a caption, or another part of a note which is rendered like one. */
+export interface PandocTableContent {
+    source: string;
+    blocks: boolean;
+    /**
+     * Content which is one paragraph is just text in a cell, but not in a fenced div. The first
+     * paragraph of others can be text too, as in a definition.
+     */
+    paragraphs?: 'keep' | 'plain';
 }
 
 /** Mirrors the reader extensions which control table syntax. */
@@ -105,6 +119,23 @@ export function getPandocTableCells(
     { head, body, foot }: Pick<PandocTableGrid, 'head' | 'body' | 'foot'>
 ): PandocTableCell[] {
     return [...head, ...body, ...foot].flat();
+}
+
+/** Only the cells of grid tables contain blocks. */
+export function getPandocCellContent(
+    { kind }: PandocTable,
+    { source }: PandocTableCell
+): PandocTableContent {
+    return { source, blocks: kind === 'grid' };
+}
+
+/** Contents of a table in the order in which they are rendered: its caption, then its cells. */
+export function getPandocTableContents(table: PandocTable): PandocTableContent[] {
+    const caption = table.caption?.source;
+    return [
+        ...caption ? [{ source: caption, blocks: false }] : [],
+        ...getPandocTableCells(table).map(cell => getPandocCellContent(table, cell))
+    ];
 }
 
 /**

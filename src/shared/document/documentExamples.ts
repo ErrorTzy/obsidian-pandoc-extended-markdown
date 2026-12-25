@@ -3,10 +3,11 @@ import type { PandocTable } from '../tables/types';
 import type { FirstExample } from '../lists/pandocOrderedLists';
 
 import { EXAMPLE_LABEL } from '../lists/markerPatterns';
-import { getPandocTableContents } from '../rendering/tableRenderer';
+import { readOrderedListMarker } from '../lists/pandocOrderedLists';
+import { getPandocTableContents } from '../tables/types';
 import { walkPandocBlocks } from '../blocks/blockWalker';
 import { createDocumentLines, createFragmentLines } from '../blocks/sourceLines';
-import { parseTaskCheckboxPrefix, stripTaskCheckboxFromContent } from '../lists/taskCheckbox';
+import { stripTaskCheckboxFromContent } from '../lists/taskCheckbox';
 
 /** An item of an example list, with the number which Pandoc gives it. */
 export interface NumberedExample {
@@ -24,7 +25,12 @@ export interface NumberedExample {
 
 type TablePosition = Pick<NumberedExample, 'line' | 'cell'>;
 
-const EXAMPLE_ITEM = new RegExp(String.raw`^ {0,3}\(?@((?:${EXAMPLE_LABEL})?)[.)](\s+|$)`, 'u');
+const POSSIBLE_EXAMPLE = new RegExp(String.raw`@(?:${EXAMPLE_LABEL})?[.)](?:[\s|]|$)`, 'u');
+
+/** A quick check of whether a text can have examples, whose markers do not need parentheses. */
+export function mayContainExamples(text: string): boolean {
+    return POSSIBLE_EXAMPLE.test(text);
+}
 
 /** The examples of a document, by their positions and labels. */
 export class DocumentExamples {
@@ -40,7 +46,7 @@ export class DocumentExamples {
 
     /** Number the examples, which only have an order in the source. */
     static read(text: string, options: PandocBlockOptions): DocumentExamples {
-        return new DocumentExamples(text.includes('(@')
+        return new DocumentExamples(mayContainExamples(text)
             ? new ExampleCounter(options).read(text.split('\n'))
             : []);
     }
@@ -86,14 +92,13 @@ class ExampleCounter {
     private walk(lines: PandocContainerLine[], position?: TablePosition): void {
         walkPandocBlocks(lines, this.options, {
             onListItem: (container, start) => {
-                const match = container.texts[start].match(EXAMPLE_ITEM);
-                if (match) {
-                    const [marker, label, space] = match;
-                    const content = container.texts[start].slice(marker.length);
+                const text = container.texts[start];
+                const marker = readOrderedListMarker(text);
+                if (marker && marker.label !== null) {
                     this.add({
                         ...position ?? { line: container.lines[start].line },
-                        label,
-                        content: (parseTaskCheckboxPrefix(space, content)?.content ?? content).trim()
+                        label: marker.label,
+                        content: stripTaskCheckboxFromContent(text.trimStart().slice(marker.text.length).trim())
                     });
                 }
             },

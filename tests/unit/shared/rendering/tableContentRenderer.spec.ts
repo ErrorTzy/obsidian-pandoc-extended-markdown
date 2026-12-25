@@ -30,7 +30,7 @@ async function renderCell(
 ): Promise<{ cell: HTMLElement; onRendered: jest.Mock }> {
     const cell = document.createElement('td');
     const onRendered = jest.fn();
-    new TableContentRenderer(createContext(context), new Component(), onRendered)
+    new TableContentRenderer(createContext(context), new Component(), { onRendered })
         .render(cell, { source, blocks });
     await new Promise(resolve => setTimeout(resolve));
     return { cell, onRendered };
@@ -78,7 +78,7 @@ describe('TableContentRenderer', () => {
         });
         const cell = document.createElement('td');
         const shown: string[] = [];
-        new TableContentRenderer(createContext(), new Component(), jest.fn(), () => true, {
+        new TableContentRenderer(createContext(), new Component(), {
             finishContent: element => {
                 shown.push(element.innerHTML.replace(/<span class="pem-escaped-text">(.)<\/span>/g, '‹$1›')
                     .replace(/<[^>]*>/g, ''));
@@ -183,7 +183,7 @@ describe('TableContentRenderer', () => {
         const renderCells = async (cells: string[]) => {
             const finished: string[] = [];
             const renderer = new TableContentRenderer(
-                createContext(), new Component(), jest.fn(), () => true,
+                createContext(), new Component(),
                 { finishContent: (_element, source) => finished.push(source) }
             );
             const table = renderer.renderTable(createTable(cells));

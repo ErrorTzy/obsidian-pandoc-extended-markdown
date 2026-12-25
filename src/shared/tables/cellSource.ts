@@ -6,6 +6,7 @@ import type { DefinitionItem } from '../document/documentDefinitions';
 import type { PandocBlockContainer, PandocBlockKind, PandocBlockOptions, PandocBlockVisitor } from '../blocks/blockWalker';
 import type { PandocTable } from './types';
 
+import { findOuterBlocks, getDivContent, OuterDivFinder } from '../document/containedBlocks';
 import { DefinitionListFinder } from '../document/documentDefinitions';
 import { readHashMarkers } from '../lists/hashListMarkers';
 import { walkPandocBlocks } from '../blocks/blockWalker';
@@ -29,7 +30,7 @@ export type NestedBlock =
     | { kind: 'div'; body: string }
     | { kind: 'definitions'; items: readonly DefinitionItem[] };
 
-interface LocatedBlock {
+interface FoundBlock {
     container: PandocBlockContainer;
     /** Indexes of its lines in the container. */
     start: number;
@@ -108,7 +109,7 @@ export function prepareBlockContent(
     const sourceLines = numberHashItems(source.split('\n'), options);
     const lines: Array<string | null> = [...sourceLines];
     let paragraphs = 0;
-    let firstParagraph = '';
+    let firstParagraph = { source: '', joined: '' };
     const replaceLines = (
         container: PandocBlockContainer,
         start: number,
@@ -126,8 +127,9 @@ export function prepareBlockContent(
     const finder = new NestedBlockFinder(options, (container, start, end) => {
         const paragraph = container.texts.slice(start, end + 1).join('\n').trim();
         const joined = joinInlineLines(paragraph, transformText);
-        paragraphs++;
-        firstParagraph = paragraph;
+        if (paragraphs++ === 0) {
+            firstParagraph = { source: paragraph, joined };
+        }
         replaceLines(container, start, end, () => joined);
     });
     walkPandocBlocks(createFragmentLines(sourceLines), options, finder);
@@ -138,10 +140,10 @@ export function prepareBlockContent(
             `${placeholder(index)}\n${prefix.replace(/[^>\s]/g, ' ').trimEnd()}`));
     const nestedBlocks = nested.map(({ block }) => block);
 
-    if (paragraphs === 1 && firstParagraph === source.trim()) {
+    if (paragraphs === 1 && firstParagraph.source === source.trim()) {
         return {
             inline: true,
-            markdown: joinInlineLines(firstParagraph, transformText),
+            markdown: firstParagraph.joined,
             nestedBlocks
         };
     }
@@ -169,9 +171,8 @@ function numberHashItems(lines: string[], options: PandocBlockOptions): string[]
 
 /** Finds the blocks of a cell which Obsidian does not know. */
 class NestedBlockFinder implements PandocBlockVisitor {
-    private readonly found: LocatedBlock[] = [];
-    /** Where the outermost open div of each container starts. */
-    private readonly openDivs = new Map<PandocBlockContainer, number>();
+    private readonly tables: FoundBlock[] = [];
+    private readonly divs = new OuterDivFinder();
     private readonly definitions = new DefinitionListFinder();
 
     constructor(
@@ -181,17 +182,12 @@ class NestedBlockFinder implements PandocBlockVisitor {
 
     readonly onTable = (container: PandocBlockContainer, table: PandocTable): void => {
         const { startLine: start, endLine: end } = table;
-        this.found.push({ container, start, end, block: { kind: 'table', table } });
+        this.tables.push({ container, start, end, block: { kind: 'table', table } });
     };
 
     readonly onFencedDiv = (container: PandocBlockContainer, index: number, isOpening: boolean): void => {
-        if (!this.options.fencedDivs) {
-            return;
-        }
-        if (isOpening && container.openDivCount === 0) {
-            this.openDivs.set(container, index);
-        } else if (!isOpening && container.openDivCount === 1) {
-            this.addDiv(container, index);
+        if (this.options.fencedDivs) {
+            this.divs.addFence(container, index, isOpening);
         }
     };
 
@@ -210,41 +206,26 @@ class NestedBlockFinder implements PandocBlockVisitor {
     ): void => this.definitions.addBlock(container, start, end, kind);
 
     /** Get the blocks which are not in another one, as that one shows all of its lines. */
-    finish(): LocatedBlock[] {
-        this.openDivs.forEach((_, container) => this.addDiv(container));
-        if (this.options.definitionLists) {
-            this.definitions.lists.forEach(({ container, items }) => this.found.push({
-                container,
-                start: items[0].start,
-                end: items[items.length - 1].end,
-                block: { kind: 'definitions', items }
-            }));
-        }
-        const located = this.found.map(found => {
-            const { lines } = found.container;
-            const { line: firstLine, offset } = lines[found.start];
-            return { ...found, firstLine, offset, lastLine: lines[found.end].line };
-        });
-        let shownLines = 0;
-        return located
-            .sort((left, right) => left.firstLine - right.firstLine || left.offset - right.offset)
-            .filter(({ firstLine, lastLine }) => {
-                const isOuter = firstLine >= shownLines;
-                shownLines = Math.max(shownLines, lastLine + 1);
-                return isOuter;
-            });
+    finish(): FoundBlock[] {
+        const found = [...this.tables, ...this.getDivs(), ...this.getDefinitions()];
+        return findOuterBlocks(found.map(block => {
+            const { lines } = block.container;
+            const { line: lineStart, offset } = lines[block.start];
+            return { ...block, lineStart, offset, lineEnd: lines[block.end].line };
+        }));
     }
 
-    /** Add the open div of a container, which ends with it if there is no closing fence. */
-    private addDiv(container: PandocBlockContainer, closing?: number): void {
-        const start = this.openDivs.get(container) ?? 0;
-        this.openDivs.delete(container);
-        const bodyEnd = closing ?? container.lines.length;
-        this.found.push({
+    private getDivs(): FoundBlock[] {
+        return this.divs.divs.map(div => ({ ...div, block: { kind: 'div', body: getDivContent(div) } }));
+    }
+
+    private getDefinitions(): FoundBlock[] {
+        const lists = this.options.definitionLists ? this.definitions.lists : [];
+        return lists.map(({ container, items }) => ({
             container,
-            start,
-            end: closing ?? bodyEnd - 1,
-            block: { kind: 'div', body: container.texts.slice(start + 1, bodyEnd).join('\n') }
-        });
+            start: items[0].start,
+            end: items[items.length - 1].end,
+            block: { kind: 'definitions', items }
+        }));
     }
 }

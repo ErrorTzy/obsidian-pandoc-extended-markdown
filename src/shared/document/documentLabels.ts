@@ -2,7 +2,7 @@ import type { PandocBlockContainer, PandocBlockOptions, PandocContainerLine } fr
 
 import { matchCustomLabelItem } from '../lists/customLabels';
 
-import { getPandocTableContents } from '../rendering/tableRenderer';
+import { getPandocTableContents } from '../tables/types';
 import { MAX_CONTAINER_DEPTH, walkPandocBlocks } from '../blocks/blockWalker';
 import { createDocumentLines, createFragmentLines } from '../blocks/sourceLines';
 import { readInlineChunk } from '../inline/inlineChunks';

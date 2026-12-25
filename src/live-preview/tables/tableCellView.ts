@@ -1,6 +1,6 @@
 import { Component } from 'obsidian';
 
-import type { PandocTableContent } from '../../shared/rendering/tableRenderer';
+import type { PandocTableContent } from '../../shared/tables/types';
 import type { TableRenderContext } from '../../shared/rendering/tableContentRenderer';
 
 import { CSS_CLASSES } from '../../core/constants';
@@ -84,19 +84,21 @@ export class TableCellView {
         const component = this.parent.addChild(new Component());
         this.component = component;
         const isCurrent = (): boolean => this.component === component && !this.wrapper;
-        new TableContentRenderer(context, component, this.onRendered, () => {
-            if (isCurrent()) {
-                return true;
-            }
-            // Opening the cell discarded this content, so it is rendered again afterwards.
-            if (this.component === component) {
-                this.renderedKey = null;
-            }
-            return false;
-        }, {
+        new TableContentRenderer(context, component, {
             createTarget: () => context.examples
                 ? createExampleFragment(context.examples)
-                : document.createElement('div')
+                : document.createElement('div'),
+            isCurrent: () => {
+                if (isCurrent()) {
+                    return true;
+                }
+                // Opening the cell discarded this content, so it is rendered again afterwards.
+                if (this.component === component) {
+                    this.renderedKey = null;
+                }
+                return false;
+            },
+            onRendered: this.onRendered
         }).render(this.element, content);
     }
 }

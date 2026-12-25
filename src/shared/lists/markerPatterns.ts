@@ -16,4 +16,11 @@ export const ORDERED_NUMERAL = String.raw`(?:\d+|[A-Za-z]|(?=[IVXLCDM])${ROMAN_N
 export const PAGE_NUMBER = String.raw`p\.[ \t]\d`;
 
 /** The marker of an ordered list, so that words such as `Dr.` and `(see)` are just text. */
-export const ORDERED_MARKER = String.raw`(?:\(${ORDERED_NUMERAL}\)|(?!${PAGE_NUMBER})${ORDERED_NUMERAL}[.)])`;
+export const ORDERED_MARKER = createMarkerPattern(ORDERED_NUMERAL);
+
+/** Also the markers whose numbers Pandoc counts itself: `#.`, and those of examples, such as `(@a)`. */
+export const ANY_ORDERED_MARKER = createMarkerPattern(`(?:@(?:${EXAMPLE_LABEL})?|#|${ORDERED_NUMERAL})`);
+
+function createMarkerPattern(numeral: string): string {
+    return String.raw`(?:\(${numeral}\)|(?!${PAGE_NUMBER})${numeral}[.)])`;
+}

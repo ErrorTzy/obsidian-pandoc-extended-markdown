@@ -9,6 +9,7 @@ import type { PandocBlockOptions } from '../../shared/blocks/blockWalker';
 import type { DocumentTable, TableDocument } from '../../shared/document/documentTables';
 
 import { replaceReferences } from '../../shared/rendering/references';
+import { mayContainExamples } from '../../shared/document/documentExamples';
 import { createNoteCounter, getUsedLinkDefinitions } from '../../shared/document/documentTables';
 import { getEnabledTextStyles } from '../../shared/textStyles/textStyles';
 import { DocumentScan } from '../document/documentScan';
@@ -65,7 +66,7 @@ export class TableRenderContextFactory {
             noteLabels,
             precedingNotes: hasNotes ? this.countPrecedingNotes(startLine) : 0,
             transformText,
-            examples: source.includes('(@') ? this.findExamples(startLine) : undefined,
+            examples: mayContainExamples(source) ? this.findExamples(startLine) : undefined,
             divs: source.includes(':::')
                 ? DocumentScan.of(this.doc, this.settings).fencedDivs.getInTable(startLine)
                 : undefined,

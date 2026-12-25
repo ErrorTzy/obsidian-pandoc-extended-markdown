@@ -43,7 +43,7 @@ const LATE_CONTENT = '.internal-embed, .math, pre > code[class]';
 
 /** Renders the blocks of one source text for reading mode. */
 export class SourceBlockRenderer {
-    private readonly pending: Array<() => Promise<unknown>> = [];
+    private readonly pending: Promise<unknown>[] = [];
 
     constructor(
         private readonly context: ReadingModeContext,
@@ -125,7 +125,7 @@ export class SourceBlockRenderer {
             this.sectionStart
         );
         renderer.renderAll(place, lineBreaks);
-        this.pending.push(() => renderer.whenRendered());
+        this.pending.push(renderer.whenRendered());
     }
 
     /**
@@ -151,7 +151,7 @@ export class SourceBlockRenderer {
         if (content.hasChildNodes() || text.trim() === '') {
             showContent();
         } else {
-            this.pending.push(() => loaded.then(showContent));
+            this.pending.push(loaded.then(showContent));
         }
     }
 
@@ -180,7 +180,7 @@ export class SourceBlockRenderer {
             this.context.sourcePath,
             this.component
         );
-        this.pending.push(() => loaded);
+        this.pending.push(loaded);
         return { content, loaded };
     }
 
@@ -194,7 +194,7 @@ export class SourceBlockRenderer {
     async whenRendered(): Promise<void> {
         // Content which was loaded late can have blocks which are still to be rendered.
         while (this.pending.length > 0) {
-            await Promise.all(this.pending.splice(0).map(wait => wait()));
+            await Promise.all(this.pending.splice(0));
         }
     }
 
@@ -226,8 +226,6 @@ export class SourceBlockRenderer {
                     .getInTable(this.source.firstLine + startLine)
             },
             this.component,
-            () => undefined,
-            () => true,
             {
                 renderNote: this.notes.render,
                 createTarget: createInternalFragmentTarget,
@@ -240,7 +238,7 @@ export class SourceBlockRenderer {
         );
         const element = renderer.renderTable(table);
         element.classList.add(CSS_CLASSES.TABLE);
-        this.pending.push(() => renderer.whenRendered());
+        this.pending.push(renderer.whenRendered());
         return element;
     }
 

@@ -1,15 +1,16 @@
 import type { ProcessorConfig } from '../../../shared/types/processorConfig';
 import type { PandocBlockContainer, PandocBlockKind } from '../../../shared/blocks/blockWalker';
 import type { OrderedListMarker } from '../../../shared/lists/pandocOrderedLists';
-import type { PandocOrderedStyle } from '../../../shared/lists/pandocListMarkers';
 import type { ExtendedListStyle } from './listElement';
 
-import { EXAMPLE_LABEL } from '../../../shared/lists/markerPatterns';
+import { ANY_ORDERED_MARKER } from '../../../shared/lists/markerPatterns';
 import { endsParagraph, isBlankLine } from '../../../shared/blocks/sourceLines';
 import { splitOrderedMarker } from '../../../shared/lists/orderedListMarkers';
 import { isNativeOrderedMarker, readOrderedListMarker } from '../../../shared/lists/pandocOrderedLists';
 
-const EXAMPLE_MARKER = new RegExp(String.raw`^\(@(?:${EXAMPLE_LABEL})?\)$`, 'u');
+/** A marker which Obsidian does not know, also in quotes, items, definitions, and footnotes. */
+const EXTENDED_MARKER = new RegExp(
+    String.raw`^(?:[ \t>]|[-+*:~][ \t]|\d+[.)][ \t]|\[\^[^\]\s]+\]:)*(?!\d+[.)])${ANY_ORDERED_MARKER}(?:\s|$)`, 'mu');
 
 /** An item of a list, with the container which has its content. */
 export interface SourceListItem {
@@ -93,13 +94,12 @@ export class ListFinder {
     /** Return the lists with their containers. */
     finish(): { container: PandocBlockContainer; list: SourceList }[] {
         return this.lists.flatMap(({ container, items }) => {
-            const type = getListType(items[0].marker);
-            if (!type || !items.every(({ marker }) => this.isEnabled(marker)) ||
+            if (!items.every(({ marker }) => this.isEnabled(marker)) ||
                 items.every(({ marker }) => isNativeOrderedMarker(marker))) {
                 return [];
             }
             makeLastParagraphPlain(items);
-            const { marker: { number, text } } = items[0];
+            const { marker: { number, style: type, text } } = items[0];
             let start = number;
             // The items of a long list should not all be rendered along with one of them.
             const parts = this.isWholeNote && container.depth === 0
@@ -130,13 +130,7 @@ export class ListFinder {
 
 /** A quick check of whether a text can have lists which Obsidian does not know. */
 export function mayContainExtendedLists(text: string): boolean {
-    return /^(?:[ \t>]|[-+*:~][ \t]|\d+[.)][ \t]|\[\^[^\]\s]+\]:)*(?:\((?:@[^\s)]*|#|\d+|[A-Za-z]{1,9})\)|#[.)]|[A-Za-z]{1,9}[.)])(?:\s|$)/m
-        .test(text);
-}
-
-/** Get the type of a list from its first marker, unless the plugin does not show it, like `@a.`. */
-function getListType({ text, style }: OrderedListMarker): PandocOrderedStyle | null {
-    return style === 'example' && !EXAMPLE_MARKER.test(text) ? null : style;
+    return EXTENDED_MARKER.test(text);
 }
 
 /** Pandoc ignores a paragraph at the end of a list which has no other one. */

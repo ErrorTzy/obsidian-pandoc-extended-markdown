@@ -44,6 +44,7 @@ describe('lists in an element without a source', () => {
         ['ii) x<br>iii) y', '<ol type="i" start="2"><li>x</li><li>y</li></ol>'],
         ['(b) x', '<ol type="a" start="2"><li>x</li></ol>'],
         ['#. x<br>#. y', '<ol><li>x</li><li>y</li></ol>'],
+        ['@a. x<br>@b. y', '<ol type="1"><li>x</li><li>y</li></ol>'],
         ['(1) x<br>text', '<ol type="1"><li>x<br>text</li></ol>'],
         // As in `A. Smith`, a second space is missing.
         ['A. x', '<p>A. x</p>'],

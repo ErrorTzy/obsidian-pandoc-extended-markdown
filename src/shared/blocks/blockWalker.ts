@@ -30,17 +30,23 @@ import {
 } from './sourceLines';
 import { parsePandocTable } from '../tables/tableParser';
 
-export interface PandocBlockOptions extends PandocTableOptions {
+/** What decides how blocks are read. */
+export interface PandocReaderOptions extends PandocTableOptions {
     /** Mirrors `lists_without_preceding_blankline`; always in effect within lists. */
-    listsInterruptParagraphs?: boolean;
-    /** Whether definition lists are shown, which are always read. */
-    definitionLists?: boolean;
-    /** Whether list items with a `#` are shown, which are always read. */
-    hashLists?: boolean;
-    /** Whether fenced divs are shown, which are always read. */
-    fencedDivs?: boolean;
+    listsInterruptParagraphs: boolean;
     /** Recognizes fenced div openings, including any enabled shorthand. */
-    isFencedDivOpening?: (line: string) => boolean;
+    isFencedDivOpening: (line: string) => boolean;
+}
+
+/**
+ * Also tells which blocks the plugin shows. The walker reports them all, as the text around them
+ * is read in the same way, so that whoever shows them has to check this.
+ */
+export interface PandocBlockOptions extends PandocReaderOptions {
+    definitionLists: boolean;
+    /** List items with a `#`. */
+    hashLists: boolean;
+    fencedDivs: boolean;
 }
 
 /** One line of a container, with its container prefix removed. */
@@ -63,7 +69,10 @@ export interface PandocBlockContainer {
     texts: string[];
     /** The number of containers around the blocks, except fenced divs. */
     depth: number;
-    /** The number of open fenced divs, including those around the container. */
+    /**
+     * The number of open fenced divs, including those around the container. This and `openDivCount`
+     * change while the container is read, so a visitor cannot rely on them after its call.
+     */
     fencedDivDepth: number;
     /** The number of open fenced divs which start in the container, as no other ones can end there. */
     openDivCount: number;
@@ -89,7 +98,6 @@ const NOTE_PREFIX = /^ {0,3}\[\^[^\s^[\]]+\]:/;
 const HTML_DIV = /^ {0,3}<\/?div\b/i;
 /** Tags after which Pandoc also reads the spaces on the next line. */
 const SPACE_AFTER = /^ {0,3}<(?:\?|(?!div\b)[a-z])/i;
-const DIV_OPENING = /^:{3,} *(?:\{[^}]*\}|[^ :{}][^ {}]*) *$/;
 const LINE_BLOCK = /^\|(?: |$)/;
 const LINE_BLOCK_CONTINUATION = /^ +\S/;
 const INDENTED_CODE = /^ {4}/;
@@ -122,19 +130,25 @@ export interface PandocBlockVisitor {
         item: PandocBlockContainer,
         continuesList: boolean
     ): void;
-    /** Receives a line which starts a fenced div, or ends the innermost one of its container. */
+    /**
+     * Receives a line which starts a fenced div, or ends the innermost one of its container. The
+     * container still has the numbers of open divs before that line.
+     */
     onFencedDiv?(container: PandocBlockContainer, index: number, isOpening: boolean): void;
 }
 
 /** Container state which affects how the blocks inside are read. */
 export interface PandocContainerContext extends Pick<PandocBlockContainer, 'fencedDivDepth' | 'inList'> {
-    /** The first example before the blocks, or the first one in them as soon as it is known. */
+    /**
+     * The first example before the blocks. If its label is null, the walker sets it to that of the
+     * first one in them, so that the same object can be passed on to the next blocks.
+     */
     firstExample?: FirstExample;
 }
 
 export function walkPandocBlocks(
     lines: PandocContainerLine[],
-    options: PandocBlockOptions,
+    options: PandocReaderOptions,
     visitor: PandocBlockVisitor,
     { firstExample, ...context }: Partial<PandocContainerContext> = {}
 ): void {
@@ -142,12 +156,15 @@ export function walkPandocBlocks(
 }
 
 class PandocBlockWalker {
-    private readonly isDivOpening: (line: string) => boolean;
     /** The last ordered list of each container. */
     private readonly orderedLists = new WeakMap<PandocBlockContainer, OpenOrderedList>();
     /** The first line with text after the last definition in each container. */
     private readonly definitionEnds = new WeakMap<PandocBlockContainer, number>();
-    /** Reader precedence matters: a bullet precedes a table, a number follows it. */
+    /**
+     * In the order of `block` in Pandoc's Markdown reader, as a line can be the start of several
+     * blocks: a bullet precedes a table, a number follows it. A `<div>` precedes a fenced one, and
+     * other HTML follows headings, which is why `readHtml` is here twice.
+     */
     private readonly blockReaders: Array<{ kind?: PandocBlockKind; read: BlockReader }> = [
         // Any line can be the next term of a definition list.
         { kind: 'definition', read: (container, index) => this.definitionEnds.get(container) === index
@@ -175,12 +192,10 @@ class PandocBlockWalker {
     ];
 
     constructor(
-        private readonly options: PandocBlockOptions,
+        private readonly options: PandocReaderOptions,
         private readonly visitor: PandocBlockVisitor,
         private readonly firstExample: FirstExample = { label: null }
-    ) {
-        this.isDivOpening = options.isFencedDivOpening ?? (line => DIV_OPENING.test(line));
-    }
+    ) {}
 
     walk(container: PandocBlockContainer): void {
         if (container.depth > MAX_CONTAINER_DEPTH) {
@@ -226,7 +241,7 @@ class PandocBlockWalker {
             options: this.options,
             inFencedDiv: container.fencedDivDepth > 0,
             listsInterruptParagraphs: container.inList ||
-                this.options.listsInterruptParagraphs === true,
+                this.options.listsInterruptParagraphs,
             inList: container.inList,
             endsWithBlankLine: container.endsWithBlankLine
         };
@@ -267,7 +282,7 @@ class PandocBlockWalker {
             container.fencedDivDepth--;
             return index + 1;
         }
-        if (line.startsWith(':::') && this.isDivOpening(line)) {
+        if (line.startsWith(':::') && this.options.isFencedDivOpening(line)) {
             this.visitor.onFencedDiv?.(container, index, true);
             container.openDivCount++;
             container.fencedDivDepth++;

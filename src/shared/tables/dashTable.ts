@@ -21,6 +21,11 @@ import {
 } from '../blocks/sourceLines';
 import { getOffsetAtWidth, getTextWidth } from './textWidth';
 
+interface DashTableForm {
+    /** Whether the table starts with its rows, whose first one then sets the alignment. */
+    headless: boolean;
+}
+
 interface LineSegment {
     text: string;
     start: number;
@@ -30,8 +35,8 @@ interface LineSegment {
 export function parseSimpleTable(
     lines: string[],
     startLine: number,
-    headless: boolean,
-    context: PandocTableParseContext
+    context: PandocTableParseContext,
+    { headless }: DashTableForm
 ): PandocTableGrid | null {
     const dashLineIndex = headless ? startLine : startLine + 1;
     const dashLine = parseDashLine(lines[dashLineIndex]);
@@ -66,8 +71,8 @@ export function parseSimpleTable(
 export function parseMultilineTable(
     lines: string[],
     startLine: number,
-    headless: boolean,
-    context: PandocTableParseContext
+    context: PandocTableParseContext,
+    { headless }: DashTableForm
 ): PandocTableGrid | null {
     const headLines = headless ? [] : collectMultilineHeader(lines, startLine);
     if (!headLines) {
@@ -139,6 +144,16 @@ function collectRowLines(
     return rowLines;
 }
 
+/** Get the display column where each column of the table starts. */
+export function getColumnStarts({ indent, runs }: DashLine): number[] {
+    let next = indent;
+    return runs.map(({ extent }) => {
+        const start = next;
+        next += extent;
+        return start;
+    });
+}
+
 /** Split a line where the dashed line starts each column. */
 export function splitDashColumns(line: string, dashLine: DashLine): LineSegment[] {
     let offset = getOffsetAtWidth(line, 0, dashLine.indent);
@@ -157,12 +172,10 @@ function createRow(
     trimLeadingLines: boolean
 ): PandocTableCell[] {
     const segments = rowLines.map(line => splitDashColumns(lines[line], dashLine));
-    let right = dashLine.indent;
+    const starts = getColumnStarts(dashLine);
     return dashLine.runs.map((run, column) => {
         const texts = segments.map(row => row[column].text.trim());
         const content = getFirstParagraph(texts, trimLeadingLines);
-        const left = right;
-        right += run.extent;
         return createPandocTableCell(
             content.source,
             content.source.split('\n').map((text, index) => {
@@ -174,7 +187,12 @@ function createRow(
                     column: segment.start + (text ? leadingSpace : 0)
                 };
             }),
-            { top: rowLines[0], bottom: rowLines[rowLines.length - 1], left, right }
+            {
+                top: rowLines[0],
+                bottom: rowLines[rowLines.length - 1],
+                left: starts[column],
+                right: starts[column] + run.extent
+            }
         );
     });
 }

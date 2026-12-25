@@ -5,7 +5,7 @@ import type { SettingSwitches } from '../types/settingsTypes';
 import type { FencedDivTypeCounters } from '../fencedDivs/titles';
 
 import { parseFencedDivOpening } from '../fencedDivs/openingParser';
-import { getPandocTableContents } from '../rendering/tableRenderer';
+import { getPandocTableContents } from '../tables/types';
 import { walkPandocBlocks } from '../blocks/blockWalker';
 import { createDocumentLines, createFragmentLines, isBlankLine } from '../blocks/sourceLines';
 import { isFencedDivExtrasEnabled, isSyntaxFeatureEnabled } from '../types/settingsTypes';
@@ -14,7 +14,7 @@ import { createBlockOptions } from '../blocks/blockOptions';
 
 type TablePosition = Pick<DocumentDiv, 'startLine'> & Partial<Pick<DocumentDiv, 'cell'>>;
 
-/** A fenced div in the source. */
+/** A fenced div in the source. Line numbers here start with zero, but those of CodeMirror with one. */
 export class DocumentDiv {
     /** Its first line, or that of the table which it is in. */
     readonly startLine: number;
@@ -136,7 +136,7 @@ export class DocumentDivs {
         return this.hidden ?? this.documentLines;
     }
 
-    /** Get the innermost one of `divs` around a line, which its fences are part of. */
+    /** Get the innermost one of `divs` around a line, which its fences are part of. The first line is zero. */
     getInnermost(line: number): DocumentDiv | null {
         this.innermost ??= this.findInnermost();
         return this.innermost[line] ?? null;

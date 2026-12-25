@@ -32,6 +32,9 @@ describe('DocumentExamples', () => {
         ['not in a paragraph', 'text\n(@a) x\n\n(@b) y (@b)', 'b=1'],
         ['not in the item of another example', '(@a) x\n\n    (@b) y\n\n(@c) z', 'a=1 c=2'],
         ['in another list only as the first list', '- x\n\n    (@a) y\n    (@b) y\n\n- z\n\n    (@c) y\n\n(@d) z', 'a=1 b=2 d=3'],
+        ['without parentheses', '@a. x\n@. y\n\n@b) z\n\n(@c) z', 'a=1 =2 b=3 c=4'],
+        ['without parentheses in quotes and cells', '> @a. x\n\n+-------+\n|@b. x  |\n|       |\n|- z    |\n+-------+\n\n@c.', 'a=1 b=2 c=3'],
+        ['not in text with a label', 'see @a.\n\nme@b.c) x', ''],
         ['in a definition only as the first list', 'Term\n\n:   x\n\n    (@a) y\n\n:   z\n\n    (@b) y', 'a=1']
     ])('numbers examples %s', (_name, text, expected) => {
         expect(describeExamples(text)).toBe(expected);

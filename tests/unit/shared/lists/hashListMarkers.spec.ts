@@ -1,9 +1,12 @@
 import { createDocumentLines } from '../../../../src/shared/blocks/sourceLines';
 import { readHashMarkers } from '../../../../src/shared/lists/hashListMarkers';
+import { createBlockOptions } from '../../../../src/shared/blocks/blockOptions';
+
+const OPTIONS = createBlockOptions({ enableListsWithoutPrecedingBlankline: true });
 
 describe('readHashMarkers', () => {
     const read = (text: string): Record<string, string> => Object.fromEntries(
-        Array.from(readHashMarkers(createDocumentLines(text.split('\n')), { listsInterruptParagraphs: true }),
+        Array.from(readHashMarkers(createDocumentLines(text.split('\n')), OPTIONS),
             ([line, marker]) => [text.split('\n')[line].trim(), marker]));
 
     // The numbers are those of `pandoc -f markdown+lists_without_preceding_blankline -t native`.
@@ -24,6 +27,6 @@ describe('readHashMarkers', () => {
     });
 
     it('has no numbers for a note without such items', () => {
-        expect(readHashMarkers(createDocumentLines(['a # b', '1. c']), { listsInterruptParagraphs: true }).size).toBe(0);
+        expect(readHashMarkers(createDocumentLines(['a # b', '1. c']), OPTIONS).size).toBe(0);
     });
 });

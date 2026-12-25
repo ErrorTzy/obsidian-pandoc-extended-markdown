@@ -65,6 +65,10 @@ describe('markers of lists in Live Preview', () => {
         ]);
     });
 
+    it('need no parentheses', () => {
+        expect(show('@a. One\n@b) Two\n\nsee @a')).toEqual(['«1. »One', '«2) »Two', '', 'see «1»']);
+    });
+
     it('can be empty', () => {
         expect(show('A.  a\nB.\n\n#.')).toEqual(['«A. »a', '«B. »', '', '«C. »']);
     });

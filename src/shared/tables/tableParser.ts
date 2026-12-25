@@ -48,14 +48,14 @@ function parseTableGrid(
     const { options } = context;
     return (options.pipeTables ? parsePipeTable(lines, startLine) : null) ??
         (options.multilineTables
-            ? parseMultilineTable(lines, startLine, false, context)
+            ? parseMultilineTable(lines, startLine, context, { headless: false })
             : null) ??
         (options.simpleTables
-            ? parseSimpleTable(lines, startLine, true, context) ??
-                parseSimpleTable(lines, startLine, false, context)
+            ? parseSimpleTable(lines, startLine, context, { headless: true }) ??
+                parseSimpleTable(lines, startLine, context, { headless: false })
             : null) ??
         (options.multilineTables
-            ? parseMultilineTable(lines, startLine, true, context)
+            ? parseMultilineTable(lines, startLine, context, { headless: true })
             : null) ??
         (options.gridTables ? parseGridTable(lines, startLine) : null);
 }

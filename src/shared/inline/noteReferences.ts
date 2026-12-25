@@ -1,7 +1,8 @@
 import { BracketReader } from './bracketReader';
 import { readInlineChunk } from './inlineChunks';
 
-const NOTE_REFERENCE = /^\[\^([^\s^[\]]+)\](?!:)/;
+const NOTE_LABEL = /\[\^([^\s^[\]]+)\]/y;
+const CONTAINER_MARKUP = /^(?:[\s>]|(?:[-+*:~]|\d+[.)])\s)*$/;
 export const INLINE_NOTE_START = '^[';
 /** Characters which start a footnote reference, or an inline construct which hides one. */
 const POSSIBLE_START = /[[^`$<\\]/g;
@@ -11,6 +12,17 @@ export interface NoteReference {
     label: string | null;
     start: number;
     end: number;
+}
+
+/** Read the label of a footnote like `[^label]`, whether or not there is one. */
+export function readNoteLabel(source: string, offset: number): string | null {
+    NOTE_LABEL.lastIndex = offset;
+    return NOTE_LABEL.exec(source)?.[1] ?? null;
+}
+
+export function getNoteReferenceEnd(source: string, offset: number): number | null {
+    const label = readNoteLabel(source, offset);
+    return label === null ? null : offset + `[^${label}]`.length;
 }
 
 /**
@@ -58,17 +70,23 @@ function findPossibleStart(source: string, offset: number): number {
     return POSSIBLE_START.exec(source)?.index ?? -1;
 }
 
+/** Whether there are only the marks of quotes and lists before an offset in its line. */
+function startsBlock(source: string, offset: number): boolean {
+    const lineStart = source.lastIndexOf('\n', offset - 1) + 1;
+    return CONTAINER_MARKUP.test(source.slice(lineStart, offset));
+}
+
 function readNoteReference(
     source: string,
     start: number,
     noteLabels: ReadonlySet<string>,
     brackets: BracketReader
 ): NoteReference | null {
-    const label = source[start] === '['
-        ? source.slice(start).match(NOTE_REFERENCE)?.[1]
-        : undefined;
-    if (label !== undefined && noteLabels.has(label)) {
-        return { label, start, end: start + `[^${label}]`.length };
+    const label = readNoteLabel(source, start);
+    if (label !== null && noteLabels.has(label)) {
+        const labelEnd = start + `[^${label}]`.length;
+        const isDefinition = source[labelEnd] === ':' && startsBlock(source, start);
+        return isDefinition ? null : { label, start, end: labelEnd };
     }
     const end = source.startsWith(INLINE_NOTE_START, start) ? brackets.getBracketEnd(start + 1) : null;
     return end === null ? null : { label: null, start, end };

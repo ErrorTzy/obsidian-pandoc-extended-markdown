@@ -10,7 +10,7 @@ import {
 } from '../../../../src/shared/inline/noteReferences';
 import { ALL_TABLE_OPTIONS } from '../../../fixtures/pandocTables';
 
-const prepare = (source: string, options: PandocBlockOptions = {}) =>
+const prepare = (source: string, options: Partial<PandocBlockOptions> = {}) =>
     prepareBlockContent(source, { ...ALL_TABLE_OPTIONS, ...options }, index => `<placeholder-${index}>`);
 
 describe('joinInlineLines', () => {
@@ -42,7 +42,7 @@ describe('prepareBlockContent', () => {
     });
 
     it('gives numbers to items between rules', () => {
-        expect(prepare('---\n\n#. x\n\n---\n\n#. y', { hashLists: true }).markdown)
+        expect(prepare('---\n\n#. x\n\n---\n\n#. y').markdown)
             .toBe('---\n\n1. x\n\n---\n\n1. y');
     });
 
@@ -59,7 +59,7 @@ describe('prepareBlockContent', () => {
         ['a div without an end', 'a\n\n::: tip\nx', 'x'],
         ['the outermost div', '::: a\n::: b\nx\n:::\n:::', '::: b\nx\n:::']
     ])('replaces %s with a placeholder', (_name, source, body) => {
-        const content = prepare(source, { fencedDivs: true });
+        const content = prepare(source);
 
         expect(content.inline).toBe(false);
         expect(content.markdown).toContain('<placeholder-0>');
@@ -68,7 +68,7 @@ describe('prepareBlockContent', () => {
     });
 
     it('replaces definition lists with placeholders, also where they are loose', () => {
-        const content = prepare('a\n\nTerm\n\n:   Def\n\nb', { definitionLists: true });
+        const content = prepare('a\n\nTerm\n\n:   Def\n\nb');
 
         expect(content.markdown).toBe('a\n\n<placeholder-0>\n\nb');
         expect(content.nestedBlocks).toMatchObject([{
@@ -85,8 +85,8 @@ describe('prepareBlockContent', () => {
         ['but not where they are other text', 'a #. b\n\n`#. c`\n\n    #. d', 'a #. b\n\n`#. c`\n\n    #. d'],
         ['but not after letters', 'B.  a\n#.  b', 'B.  a\n#.  b']
     ])('numbers items with a # %s', (_name, source, markdown) => {
-        expect(prepare(source, { hashLists: true }).markdown).toBe(markdown);
-        expect(prepare(source).markdown).toBe(source);
+        expect(prepare(source).markdown).toBe(markdown);
+        expect(prepare(source, { hashLists: false }).markdown).toBe(source);
     });
 
     it.each([
@@ -109,6 +109,10 @@ describe('footnote references', () => {
     });
 
     it('ignores references in code and definitions', () => {
-        expect(countNoteReferences('`[^a]` [^a]: Text [^b]', labels)).toBe(1);
+        expect(countNoteReferences('`[^a]`\n\n[^a]: Text [^b]\n\n> - [^b]: Text', labels)).toBe(1);
+    });
+
+    it('knows a reference before a colon, unlike a definition', () => {
+        expect(countNoteReferences('see [^a]: x\n\n> b [^b]: x', labels)).toBe(2);
     });
 });

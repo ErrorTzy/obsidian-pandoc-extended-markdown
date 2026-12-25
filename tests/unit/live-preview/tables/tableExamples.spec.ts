@@ -98,4 +98,16 @@ describe('examples in tables of the editor', () => {
             .toEqual(['{3} y, {4} w', '{5} z']);
         expectNoExamples();
     });
+
+    it('numbers examples without parentheses', async () => {
+        const table = [
+            '+---------+----------+',
+            '| @a. *y* | @b) *z*  |',
+            '|         |          |',
+            '|         | text     |',
+            '+---------+----------+'
+        ].join('\n');
+        expect(await showTable(table)).toEqual(['{1} y', '{2} z']);
+        expect(await showTable(`@c. x\n\n${table}`)).toEqual(['{2} y', '{3} z']);
+    });
 });

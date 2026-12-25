@@ -33,6 +33,13 @@ describe('markEscapedBlocks', () => {
         expect(mark(source, html)).toBe(expected);
     });
 
+    it('leaves the title of a fenced div alone, which has the words of the text', () => {
+        const title = '<div class="pem-fenced-div-title">a^b^</div>';
+
+        expect(mark('::: {title="a^b^"}\na\\^b\\^\n:::', `<div>${title}<p>a^b^</p></div>`))
+            .toBe(`<div>${title}<p>a‹^›b‹^›</p></div>`);
+    });
+
     it('tells lines with the same words apart', () => {
         expect(mark('a -- b\na \\-- b\n\na -- b\n\na \\-- b',
             '<p>a -- b<br>a -- b</p><p>a -- b</p><p>a -- b</p>'.replace('<br>', '<br>\n')))

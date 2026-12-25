@@ -1,4 +1,4 @@
-import { EXAMPLE_LABEL, ORDERED_NUMERAL, PAGE_NUMBER } from './markerPatterns';
+import { ANY_ORDERED_MARKER } from './markerPatterns';
 import { letterToNumber, romanToNumber } from './numerals';
 import { getIndentColumns } from '../blocks/indentation';
 
@@ -26,9 +26,7 @@ export interface PandocOrderedMarker {
 }
 
 const UNORDERED_LIST_MARKER = /^([ \t]*)([-+*])(?:([ \t]+)|$)/;
-const NUMERAL = `(?:@(?:${EXAMPLE_LABEL})?|#|${ORDERED_NUMERAL})`;
-const ORDERED_LIST_MARKER = new RegExp(
-    String.raw`^([ \t]*)(\(${NUMERAL}\)|(?!${PAGE_NUMBER})${NUMERAL}[.)])([ \t]+|$)`, 'u');
+const ORDERED_LIST_MARKER = new RegExp(String.raw`^([ \t]*)(${ANY_ORDERED_MARKER})([ \t]+|$)`, 'u');
 const THEMATIC_BREAK = /^[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const DEFINITION_LIST_MARKER = /^([ \t]*)[:~]([ \t]+|$)/;
 const AMBIGUOUS_UPPER_ROMAN_VALUES = new Set([1, 5, 10, 50, 100, 500, 1000]);

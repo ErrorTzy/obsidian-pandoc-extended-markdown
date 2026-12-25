@@ -36,6 +36,18 @@ describe('inline spans', () => {
         ]);
     });
 
+    it.each([
+        ['[x [[a[b]c]] y]{.ul}', '[[a[b]c]]', 'a[b]c'],
+        ['[x [[|b]] y]{.ul}', '[[|b]]', '|b'],
+        ['[x [[a|b[c]d]] y]{.ul}', '[[a|b[c]d]]', 'b[c]d'],
+        ['[x [[a|b|c]] y]{.ul}', '[[a|b|c]]', 'b|c']
+    ])('reports the wikilink in %s', (text, link, shown) => {
+        const span = findInlineSpans(text, TEXT_STYLES).find(({ kind }) => kind === 'wikilink');
+
+        expect(text.slice(span?.from, span?.to)).toBe(link);
+        expect(text.slice(span?.contentFrom, span?.contentTo)).toBe(shown);
+    });
+
     it('reports a link around styled text', () => {
         const spans = findInlineSpans('[a [b]{.ul}](<my url> "title") [c](d)', TEXT_STYLES);
 

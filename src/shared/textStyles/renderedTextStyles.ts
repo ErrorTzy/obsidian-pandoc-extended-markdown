@@ -4,10 +4,15 @@ import type { InlineSpan } from './inlineSpans';
 import type { StyleElements } from './styleElements';
 import type { SpanStyle, TextStyle } from './textStyles';
 
-import { CSS_CLASSES } from '../../core/constants';
-
 import { changeManyNodes } from '../rendering/manyNodeChanges';
-import { BLOCK_ELEMENTS, getInlineContent, isElement, isText } from '../inline/inlineContent';
+import {
+    BLOCK_ELEMENTS,
+    getInlineContent,
+    isElement,
+    isText,
+    LINK_ELEMENTS,
+    OPAQUE_ELEMENTS
+} from '../inline/inlineContent';
 import { findRenderedStyledSpans } from './inlineSpans';
 import { createStyleElements } from './styleElements';
 import { mayContainStyledAttributes, mayContainStyledText } from './textStyles';
@@ -33,10 +38,6 @@ interface FoundSpan {
 interface ResolvedSpan extends FoundSpan {
     style: SpanStyle;
 }
-
-const OPAQUE_ELEMENTS =
-    `code, pre, .math, mjx-container, svg, img, button, .footnote-ref, .${CSS_CLASSES.FENCED_DIV_TITLE}`;
-const LINK = 'a.internal-link, a.external-link';
 
 /**
  * Style the text of an element. The renderer has already removed backslashes, so
@@ -85,7 +86,7 @@ export function styleRenderedContent(
 function mayContainRenderedSpan(element: HTMLElement): boolean {
     const text = element.textContent ?? '';
     return mayContainStyledText(text) ||
-        (mayContainStyledAttributes(text) && element.querySelector(LINK) !== null);
+        (mayContainStyledAttributes(text) && element.querySelector(LINK_ELEMENTS) !== null);
 }
 
 function getLineAt(text: string, offset: number): string {
@@ -225,7 +226,7 @@ function splitPiece(piece: ContentPiece, cuts: readonly number[]): ContentPiece[
 function getInlineRuns(element: HTMLElement, includesLinks: boolean): InlineRun[] {
     return getInlineContent(element, {
         isOpaque: child => child.matches(OPAQUE_ELEMENTS),
-        hasBrackets: child => includesLinks && child.matches(LINK) && hasAttributesAfter(child)
+        hasBrackets: child => includesLinks && child.matches(LINK_ELEMENTS) && hasAttributesAfter(child)
     }).map(pieces => new InlineRun(pieces));
 }
 

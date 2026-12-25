@@ -104,7 +104,8 @@ describe('citations', () => {
         ['@thm [x](u) @thm [a]{.underline} @thm [^1]', 'T [x](u) T [a]{.underline} T [^1]'],
         ['[see @thm](u) [@thm](u) [see @thm][x]', '[see T](u) [T](u) [see T][x]'],
         ['@thm [@a.b](u) @thm [@a.b] (u) [^@thm] [^a @thm]', 'T [AB](u) T; AB (u) [^@thm] ^a T'],
-        ['[@thm]{.underline} x^[see @thm]', '[T]{.underline} x^[see T]']
+        ['[@thm]{.underline} x^[see @thm]', '[T]{.underline} x^[see T]'],
+        ['[^a^@thm] [^a[@thm] [^a[@thm]]', '^a^T [^aT [^aT]']
     ])('reads other brackets as text in %s', (source, expected) => {
         expect(show(source)).toBe(expected);
     });

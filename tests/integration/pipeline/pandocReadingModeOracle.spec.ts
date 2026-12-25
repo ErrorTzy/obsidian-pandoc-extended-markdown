@@ -104,6 +104,7 @@ Text|A.  b||C.  c
 (a) *b|(b) c*
 (a) [x] b|(b) [ ] c
 (@) a|(@x) b||see (@x)||(@) c
+@a. a|@. b||@b) c||see @a and @b
 - (@) a|- (@) b
 (@x) a||- (@x) b
 (@x) a|(a) b

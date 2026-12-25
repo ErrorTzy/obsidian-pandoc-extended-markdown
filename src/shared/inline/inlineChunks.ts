@@ -26,9 +26,6 @@ const BLANK_LINE_BEFORE_LINE = /\n[ \t]*\n/g;
 /** An address, as in `<https://example.com>` and `<name@example.com>`. */
 const AUTOLINK = /^<(?:(?:https?|ftps?|file|mailto|obsidian|doi|tel|data):[^\s<>]*|[^\s<>@]+@[^\s<>@]+)>/i;
 
-/** The name of a wikilink ends before these. */
-const WIKILINK_NAME_END = /[\]\n]/g;
-
 /** What the constructs of `readInlineChunk` start with. */
 export const CHUNK_START = /[`$<\\]/;
 
@@ -51,10 +48,22 @@ export function getVerbatimHtmlEnd(text: string, offset: number): number | null 
     return text[offset] === '<' ? getReader(text).getVerbatimHtmlEnd(offset) : null;
 }
 
-/** Get the offset after a wikilink or an embed, as in `[[Note]]` and `![[Note]]`. */
+/**
+ * Get the offset after a wikilink or an embed, as in `[[Note]]` and `![[Note]]`. As in Reading mode,
+ * there can be single brackets in it, but neither a line break nor the start of another one.
+ */
 export function getWikilinkEnd(text: string, offset: number): number | null {
     const start = text[offset] === '!' ? offset + 1 : offset;
     return text.startsWith('[[', start) ? getReader(text).getWikilinkEnd(start + 2) : null;
+}
+
+/** Get where the shown text of the wikilink between two offsets starts, which is its alias if it has one. */
+export function getWikilinkTextStart(text: string, from: number, end: number): number {
+    const nameStart = from + 2;
+    const name = text.slice(nameStart, end - 2);
+    const separator = name.indexOf('|');
+    // Without a name before it, Obsidian shows the separator.
+    return name.slice(0, Math.max(separator, 0)).trim() === '' ? nameStart : nameStart + separator + 1;
 }
 
 /** Get the offset after an address in angle brackets. */
@@ -114,8 +123,10 @@ export class InlineChunkReader {
     }
 
     getWikilinkEnd(nameStart: number): number | null {
-        const nameEnd = this.search.find(WIKILINK_NAME_END, nameStart)?.start ?? nameStart;
-        return nameEnd > nameStart && this.text.startsWith(']]', nameEnd) ? nameEnd + 2 : null;
+        const closing = this.search.find(']]', nameStart + 1);
+        const isInterrupted = closing && ['\n', '[['].some(pattern =>
+            (this.search.find(pattern, nameStart)?.start ?? closing.start) < closing.start);
+        return closing && !isInterrupted ? closing.end : null;
     }
 
     getMathEnd(offset: number): number | null {

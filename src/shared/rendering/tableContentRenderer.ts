@@ -56,6 +56,10 @@ export interface TableContentHooks {
     createTarget?: () => HTMLElement;
     /** Completes Markdown content after it was placed in its element. */
     finishContent?: (element: HTMLElement, source: string) => void;
+    /** Whether nothing has replaced the content while it was being rendered. */
+    isCurrent?: () => boolean;
+    /** Called each time that some content is in place, which can change the size of the table. */
+    onRendered?: () => void;
 }
 
 /** An inline cell which is rendered along with others. */
@@ -76,9 +80,6 @@ export class TableContentRenderer {
     constructor(
         private readonly context: TableRenderContext,
         private readonly component: Component,
-        private readonly onRendered: () => void,
-        /** Whether nothing has replaced the content while it was being rendered. */
-        private readonly isCurrent: () => boolean = () => true,
         private readonly hooks: TableContentHooks = {}
     ) {
         this.noteNumber = context.precedingNotes;
@@ -239,7 +240,7 @@ export class TableContentRenderer {
             if (!target.hasChildNodes()) {
                 await loaded;
             }
-            if (!this.isCurrent()) {
+            if (this.hooks.isCurrent?.() === false) {
                 return;
             }
             show(target);
@@ -248,7 +249,7 @@ export class TableContentRenderer {
             showSource();
             handleError(error, 'Render table cell');
         }
-        this.onRendered();
+        this.hooks.onRendered?.();
     }
 }
 

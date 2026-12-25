@@ -7,12 +7,11 @@ import type { TableViewContent } from './tableModel';
 import { CSS_CLASSES, MESSAGES } from '../../core/constants';
 
 import {
-    getPandocTableContents,
     renderPandocTable,
     updatePandocTableWidths
 } from '../../shared/rendering/tableRenderer';
 import { countNoteReferences } from '../../shared/inline/noteReferences';
-import { getPandocTableCells } from '../../shared/tables/types';
+import { getPandocTableCells, getPandocTableContents } from '../../shared/tables/types';
 import { getFencedDivLineClasses } from '../decorations/lines/fencedDivs';
 import { isInCellEditor } from './cellEditorHost';
 import { TableCellView } from './tableCellView';

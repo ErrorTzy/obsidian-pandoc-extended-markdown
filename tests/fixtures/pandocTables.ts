@@ -6,6 +6,8 @@ import { EditorState } from '@codemirror/state';
 import type { PandocBlockOptions } from '../../src/shared/blocks/blockWalker';
 import type { DocumentTable } from '../../src/shared/document/documentTables';
 
+import { createBlockOptions } from '../../src/shared/blocks/blockOptions';
+import { DEFAULT_SETTINGS } from '../../src/shared/types/settingsTypes';
 import { TableSourceMap } from '../../src/live-preview/tables/tableSourceMap';
 import { renderPandocTable } from '../../src/shared/rendering/tableRenderer';
 import { parseTableDocument } from '../../src/shared/document/documentTables';
@@ -18,14 +20,11 @@ export interface PandocTableCase {
     html: string;
 }
 
-export const ALL_TABLE_OPTIONS: PandocBlockOptions = {
-    pipeTables: true,
-    simpleTables: true,
-    multilineTables: true,
-    gridTables: true,
-    tableCaptions: true,
-    tableAttributes: true
-};
+/** Reads all tables, with the extensions which Pandoc has turned on by default. */
+export const ALL_TABLE_OPTIONS: PandocBlockOptions = createBlockOptions({
+    ...DEFAULT_SETTINGS,
+    enableListsWithoutPrecedingBlankline: false
+});
 
 /** Read documents with the tables which Pandoc made of them. */
 export function readPandocTableCases(): PandocTableCase[] {

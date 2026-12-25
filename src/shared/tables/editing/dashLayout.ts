@@ -1,7 +1,7 @@
 /** Rewrites simple and multiline tables, whose columns are set by a dashed line. */
 import type { PandocTable, PandocTableAlignment, PandocTableCell } from '../types';
 
-import { findAligningText, splitDashColumns } from '../dashTable';
+import { findAligningText, getColumnStarts, splitDashColumns } from '../dashTable';
 import { isBlankLine, isDashLine, parseDashLine } from '../../blocks/sourceLines';
 import type { DashLine, DashRun } from '../../blocks/sourceLines';
 import { getOffsetAtWidth, getTextWidth } from '../textWidth';
@@ -121,13 +121,8 @@ function getLayout(lines: readonly string[], table: PandocTable): DashLayout {
     };
 }
 
-function findColumn({ indent, runs }: DashLine, cell: PandocTableCell): number {
-    let left = indent;
-    return runs.findIndex(run => {
-        const isMatch = left === cell.area?.left;
-        left += run.extent;
-        return isMatch;
-    });
+function findColumn(dashLine: DashLine, { area }: PandocTableCell): number {
+    return getColumnStarts(dashLine).findIndex(start => start === area?.left);
 }
 
 /** Make room for text, with dashes which still give the column its alignment. */

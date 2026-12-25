@@ -1,4 +1,4 @@
-/** Return the offset of each line in the text which the lines make up. */
+/** Return the offset of each line in the text which the lines make up. For a text, use `getLineOffsets()`. */
 export function getLineStarts(lines: readonly string[]): number[] {
     let start = 0;
     return lines.map(line => {
