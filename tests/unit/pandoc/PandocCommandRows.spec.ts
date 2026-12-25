@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { App } from 'obsidian';
 
 import { buildTemplateVariableContext } from '../../../src/pandoc/core/templates/templateVariables';
+import { validateProfileDraft } from '../../../src/pandoc/core/validation';
 import { renderPandocRows } from '../../../src/pandoc/gui/obsidian/modals/PandocCommandRows';
 import { PandocFormatEditorModal } from '../../../src/pandoc/gui/obsidian/modals/PandocFormatEditorModal';
 import { PandocOptionSearchModal } from '../../../src/pandoc/gui/obsidian/modals/PandocOptionSearchModal';
@@ -124,6 +125,20 @@ describe('Pandoc command rows', () => {
         expect(typeSelect.closest('.pem-pandoc-value-type-select-frame')).not.toBeNull();
         expect(fileRow.querySelector('.pem-pandoc-value-cell input')).not.toBeNull();
         expect(rowHasBrowseButton([fileRow], '--syntax-highlighting')).toBe(true);
+    });
+
+    it('edits a value which no list knows as text, although validation warns about it', () => {
+        const container = createContainer();
+        const draft = createDraft();
+        draft.optionRows = [{ key: '--syntax-highlighting', value: 'foo' }];
+
+        renderPandocRows(container, draft, createHost());
+
+        const row = findRow(container, '--syntax-highlighting');
+        expect(row.querySelector<HTMLSelectElement>('.pem-pandoc-value-cell select')?.value).toBe('FILE');
+        expect(row.querySelector<HTMLInputElement>('.pem-pandoc-value-cell input')?.value).toBe('foo');
+        expect(validateProfileDraft(draft, BUNDLED_CATALOG, Object.keys(VARIABLES)).map(({ message }) => message))
+            .toContain('"foo" is not a known value for --syntax-highlighting.');
     });
 
     it('routes KEY:VAL and KEY=VAL options to paired key and value inputs', () => {

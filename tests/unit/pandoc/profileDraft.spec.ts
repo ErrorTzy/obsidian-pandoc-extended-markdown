@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { buildPandocProfileArgs } from '../../../src/pandoc/core/args/profileArgs';
+import { buildPandocProfileArgs, outputPathTemplate } from '../../../src/pandoc/core/args/profileArgs';
 import { compileProfileDraft, createProfileDraft } from '../../../src/pandoc/core/profileDraft';
 import { DEFAULT_EXPORT_PROFILES } from '../../../src/pandoc/core/settings/defaultProfiles';
 import type { ExportProfile } from '../../../src/pandoc/core/export/types';
@@ -29,6 +29,25 @@ describe('drafts of profiles', () => {
         const compiled = compileProfileDraft(createProfileDraft(profile), BUNDLED_CATALOG);
 
         expect(profileArgs(compiled).sort()).toEqual(profileArgs(profile).sort());
+    });
+
+    it.each([
+        [['-o', 'last.html']],
+        [['--output', 'last.html']],
+        [['--output=last.html']],
+        [['-olast.html']],
+        [['-o', 'first.html', '--toc', '-o', 'last.html']]
+    ])('shows the output file which Pandoc would write for %j', extraArgs => {
+        const profile: ExportProfile = {
+            id: 'a', name: 'A', type: 'pandoc', extension: '.html', to: 'html', outputPath: 'path.html', extraArgs
+        };
+        const draft = createProfileDraft(profile);
+
+        expect(outputPathTemplate(profile)).toBe('last.html');
+        expect(draft.optionRows.filter(({ value }) => value.includes('.html'))).toEqual([
+            { key: '-o', value: 'last.html' }
+        ]);
+        expect(profileArgs(compileProfileDraft(draft, BUNDLED_CATALOG))).toEqual(profileArgs(profile));
     });
 
     it('makes a fragment of a profile which does not say more, like Pandoc', () => {

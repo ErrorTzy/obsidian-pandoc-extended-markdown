@@ -1,3 +1,4 @@
+import { splitProfileOutput } from './args/outputOption';
 import { findOptionSpec, optionNames } from './catalog/optionSpecs';
 import { inferOutputExtension, normalizeExtension } from './export/outputExtension';
 import type { CustomExportProfile, ExportProfile, PandocExportProfile } from './export/types';
@@ -113,19 +114,18 @@ function createCustomDraft(profile: CustomExportProfile): ProfileDraft {
 }
 
 function createPandocProfileRows(profile: PandocExportProfile): ProfileOptionRow[] {
-    const extraRows = parseExtraArgs(profile.extraArgs ?? []);
-    const outputRow = firstOutputRow(extraRows);
+    const { outputPath, extraArgs } = splitProfileOutput(profile);
 
     return [
         { key: 'input file', value: profile.inputPath ?? '${currentPath}', role: 'input' },
         { key: '-f', value: profile.from ?? '${fromFormat}' },
         { key: '-t', value: profile.to },
-        { key: '-o', value: profile.outputPath ?? outputRow?.value ?? defaultOutputPathTemplate() },
+        { key: '-o', value: outputPath ?? defaultOutputPathTemplate() },
         ...(profile.standalone ? [{ key: '-s', value: '' }] : []),
         ...(profile.resourcePaths ?? []).map(value => ({ key: '--resource-path', value })),
         ...(profile.luaFilters ?? []).map(value => ({ key: '-L', value })),
         ...Object.entries(profile.metadata ?? {}).map(([key, value]) => ({ key: '-M', value: `${key}=${value}` })),
-        ...extraRows.filter(row => !isOutputKey(row.key))
+        ...parseExtraArgs(extraArgs)
     ];
 }
 
@@ -255,14 +255,6 @@ function optionalList(values: string[]): string[] | undefined {
 function optionalString(value: string): string | undefined {
     const trimmed = value.trim();
     return trimmed.length > 0 ? trimmed : undefined;
-}
-
-function firstOutputRow(rows: ProfileOptionRow[]): ProfileOptionRow | undefined {
-    return rows.find(row => isOutputKey(row.key));
-}
-
-function isOutputKey(key: string): boolean {
-    return ['-o', '--output'].includes(key);
 }
 
 function defaultOutputPathTemplate(): string {

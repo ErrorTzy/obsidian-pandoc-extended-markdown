@@ -10,7 +10,7 @@ import {
 import { toAbsolutePath } from '../utils/pathUtils';
 import { inferOutputExtension } from '../export/outputExtension';
 import { resolveBundledSyntax } from './bundledSyntax';
-import { splitOutputOption } from './outputOption';
+import { splitProfileOutput } from './outputOption';
 
 export interface BuildProfileArgsRequest {
     profile: PandocExportProfile;
@@ -23,9 +23,7 @@ export interface BuildProfileArgsRequest {
 export function outputPathTemplate(profile: ExportProfile): string {
     if (profile.type === 'custom') return '${outputPath}';
 
-    return splitOutputOption(profile.extraArgs ?? []).outputPath ??
-        profile.outputPath ??
-        '${outputPath}';
+    return splitProfileOutput(profile).outputPath ?? '${outputPath}';
 }
 
 /**
@@ -49,10 +47,7 @@ export function buildPandocProfileArgs(request: BuildProfileArgsRequest): string
     const effectiveVariables = variablesForProfile(profile, request.variables);
     const to = renderExportTemplate(profile.to, effectiveVariables);
     const from = renderExportTemplate(profile.from ?? effectiveVariables.fromFormat, effectiveVariables);
-    const extraArgs = renderExportTemplates(
-        splitOutputOption(profile.extraArgs ?? []).otherArgs,
-        effectiveVariables
-    );
+    const extraArgs = renderExportTemplates(splitProfileOutput(profile).extraArgs, effectiveVariables);
     const { reader, filters, extraArgs: resolvedExtraArgs } = resolveBundledSyntax(
         from, renderExportTemplates(profile.luaFilters, effectiveVariables), extraArgs, effectiveVariables
     );
