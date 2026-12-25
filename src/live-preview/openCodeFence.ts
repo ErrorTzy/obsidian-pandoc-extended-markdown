@@ -1,6 +1,4 @@
-import { findFenceClosing } from '../shared/utils/pandocBlockBoundaries';
-
-const FENCE = /^( {0,3})(`{3,}(?=[^`]*$)|~{3,})/;
+import { getFencedCodeEnd, isFenceOpening } from '../shared/tables/fencedCode';
 
 /**
  * Find a code fence which is never closed. The editor shows everything below it as code, as while
@@ -9,19 +7,12 @@ const FENCE = /^( {0,3})(`{3,}(?=[^`]*$)|~{3,})/;
  */
 export function findOpenCodeFence(lines: string[]): number {
     for (let index = 0; index < lines.length; index++) {
-        const match = lines[index].match(FENCE);
-        if (match) {
-            const [, indent, marker] = match;
-            const fence = {
-                character: marker[0] as '`' | '~',
-                length: marker.length,
-                indentColumns: indent.length
-            };
-            const closing = findFenceClosing(lines, index, fence);
-            if (closing === null) {
+        if (isFenceOpening(lines[index])) {
+            const end = getFencedCodeEnd(lines, index);
+            if (end === null) {
                 return index;
             }
-            index = closing;
+            index = end;
         }
     }
     return lines.length;

@@ -4,12 +4,10 @@ import type {
     PandocTableParseContext
 } from './types';
 
-import { LineSearch } from '../utils/lineSearch';
-import { getFenceOpening, isHtmlBlockBoundary } from '../utils/pandocBlockBoundaries';
+import { isHtmlBlockBoundary } from '../utils/pandocBlockBoundaries';
 import { BracketReader } from './bracketReader';
 import { readInlineChunk } from './inlineChunks';
-import { isBlankLine, isFencedDivEnd, isListStart } from './sourceLines';
-import { findEndOutsideChunks } from './spanningChunks';
+import { getParagraphEndLine } from './paragraphEnd';
 import { createEmptyTableAttributes, parseTableAttributes } from './tableAttributes';
 
 const CAPTION_START = /^ {0,3}(?::(?!\p{P})|[Tt]able:)/u;
@@ -53,38 +51,6 @@ export function parseTableCaption(
             ? startLine + text.slice(0, trailing.end).split('\n').length - 1
             : paragraphEnd
     };
-}
-
-/** Find the last line reached by an inline sequence starting on `startLine`. */
-export function getParagraphEndLine(
-    lines: string[],
-    startLine: number,
-    context: PandocTableParseContext
-): number {
-    const { inFencedDiv, inList, listsInterruptParagraphs } = context;
-    const findEnd = (from: number): number => {
-        const next = LineSearch.of(lines).find(
-            `paragraph end ${inFencedDiv} ${listsInterruptParagraphs}`,
-            from,
-            (_, line) => endsParagraph(lines, line, context)
-        );
-        return next < 0 ? lines.length : next;
-    };
-    // In lists, Pandoc also ends inline code at a list marker, but no other construct.
-    return findEndOutsideChunks(lines, startLine, findEnd, (kind, line) =>
-        kind !== 'code' || !inList || !isListStart(lines[line])) - 1;
-}
-
-function endsParagraph(
-    lines: string[],
-    index: number,
-    context: PandocTableParseContext
-): boolean {
-    const line = lines[index];
-    return isBlankLine(line) ||
-        (context.inFencedDiv && isFencedDivEnd(line)) ||
-        (context.listsInterruptParagraphs && isListStart(line)) ||
-        (line.startsWith('```') && getFenceOpening(lines, index, line) !== null);
 }
 
 /** Attributes end the caption at the first line on which nothing follows them. */

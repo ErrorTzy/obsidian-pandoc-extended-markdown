@@ -59,6 +59,7 @@ describe('walkPandocBlocks', () => {
         ['code', 'a `b\n- c` d', 'a `b - c` d'],
         ['an HTML tag', 'a <b c="\n- d"> e', 'a <b c=" - d"> e'],
         ['the arguments of a command', 'a \\foo{\n- d} e', 'a \\foo{ - d} e'],
+        ['code after a paragraph', 'a\n```js\n- b\n```\nc', 'a | c'],
         ['the second one of two formulas', 'a $x$ $y\n- z$', 'a $x$ $y - z$']
     ])('finds no list in %s', (_name, text, expected) => {
         expect(describeBlocks(text)).toBe(expected);
@@ -71,6 +72,10 @@ describe('walkPandocBlocks', () => {
         ['code in a list item', '- a `b\n  - c` d', '- | >a `b | >- | >>c` d']
     ])('finds a list after %s', (_name, text, expected) => {
         expect(describeBlocks(text)).toBe(expected);
+    });
+
+    it('finds no code whose fence is only closed in a quote', () => {
+        expect(describeBlocks('a\n```js\nb\n> ```\nc')).toBe('a ```js b > ``` c');
     });
 
     it.each([

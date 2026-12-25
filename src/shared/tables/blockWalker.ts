@@ -13,12 +13,10 @@ import { LineSearch } from '../utils/lineSearch';
 import {
     getRawHtmlBlockEndIndex,
     getRawTexEnvironmentEndIndex,
-    isFenceClosing,
     isFencedDivOpening,
     isHtmlBlockBoundary,
     isLineBlockContinuation
 } from '../utils/pandocBlockBoundaries';
-import type { FenceState } from '../utils/pandocBlockBoundaries';
 import type { FirstExample, OpenOrderedList } from '../utils/pandocOrderedLists';
 import { isPandocThematicBreak, parsePandocListMarker } from '../utils/pandocListMarkers';
 import {
@@ -28,13 +26,14 @@ import {
 } from '../utils/pandocOrderedLists';
 import { getRawTexCommandBlockEndIndex } from '../utils/pandocRawTexBlocks';
 import { getReferenceDefinitionEndIndex } from '../utils/pandocReferenceDefinitions';
+import { getFencedCodeEnd } from './fencedCode';
+import { getParagraphEndLine, interruptsParagraph } from './paragraphEnd';
 import {
     isBlankLine,
     isFencedDivEnd,
     isListStart,
     skipBlankLines
 } from './sourceLines';
-import { getParagraphEndLine } from './tableCaption';
 import { parsePandocTable } from './tableParser';
 
 export interface PandocBlockOptions extends PandocTableOptions {
@@ -88,7 +87,6 @@ export type PandocBlockKind = 'paragraph' | 'definition' | 'code' | 'other';
 
 type BlockReader = (container: PandocBlockContainer, index: number) => number | null;
 
-const FENCE_OPENING = /^( {0,3})(`{3,}(?=[^`]*$)|~{3,})/;
 const ATX_HEADING = /^#{1,6}(?: |$)/;
 const SETEXT_UNDERLINE = /^(?:=+|-+) *$/;
 const METADATA_MAPPING = /^(?:#.*|[^\s:#][^:]*:(?: .*)?)$/;
@@ -368,12 +366,13 @@ class PandocBlockWalker {
         if (!QUOTE_PREFIX.test(texts[index])) {
             return null;
         }
+        const context = this.getContext(container);
         const quoted: PandocContainerLine[] = [];
         let end = index;
         for (; end < texts.length; end++) {
             const prefix = texts[end].match(QUOTE_PREFIX)?.[0];
             if (prefix === undefined &&
-                (isBlankLine(texts[end]) || this.endsLazyLine(container, end))) {
+                (isBlankLine(texts[end]) || interruptsParagraph(texts, end, context))) {
                 break;
             }
             // Unmarked lines lazily continue the quote, without their indentation.
@@ -384,13 +383,6 @@ class PandocBlockWalker {
             quoteDepth: container.quoteDepth + 1
         });
         return end;
-    }
-
-    private endsLazyLine(container: PandocBlockContainer, index: number): boolean {
-        const line = container.texts[index];
-        return (container.fencedDivDepth > 0 && isFencedDivEnd(line)) ||
-            (this.getContext(container).listsInterruptParagraphs && isListStart(line)) ||
-            (line.startsWith('```') && getFencedCodeEnd(container.texts, index) !== null);
     }
 
     private readListItem(
@@ -543,21 +535,6 @@ function stripColumns(line: PandocContainerLine, columns: number): PandocContain
         line: line.line,
         offset: line.offset + Math.min(columns, line.text.length)
     };
-}
-
-function getFencedCodeEnd(texts: string[], index: number): number | null {
-    const opening = texts[index].match(FENCE_OPENING);
-    if (!opening) {
-        return null;
-    }
-    const fence: FenceState = {
-        character: opening[2][0] as FenceState['character'],
-        length: opening[2].length,
-        indentColumns: opening[1].length
-    };
-    const closing = LineSearch.of(texts).find(`text fence ${opening[2]}`, index + 1, (_, line) =>
-        isFenceClosing(texts[line], fence));
-    return closing < 0 ? null : closing;
 }
 
 /** Follow `rawListItem` and `listContinuation` to the end of one list item. */
