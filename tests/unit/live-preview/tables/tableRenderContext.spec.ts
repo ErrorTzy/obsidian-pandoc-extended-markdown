@@ -3,11 +3,11 @@ import { Text } from '@codemirror/state';
 import { TableRenderContextFactory } from '../../../../src/live-preview/tables/tableRenderContext';
 import { parseTableDocument } from '../../../../src/shared/document/documentTables';
 import { DEFAULT_SETTINGS } from '../../../../src/shared/types/settingsTypes';
-import { createTableOptions } from '../../../../src/shared/blocks/blockOptions';
+import { createBlockOptions } from '../../../../src/shared/blocks/blockOptions';
 import { LookupCounter, createNoteTables } from '../../shared/tables/lookupCounter';
 
 describe('TableRenderContextFactory', () => {
-    const options = createTableOptions(DEFAULT_SETTINGS);
+    const options = createBlockOptions(DEFAULT_SETTINGS);
 
     function countPrecedingNotes(text: string, noteLabels: Set<string>): number[] {
         const lines = text.split('\n');

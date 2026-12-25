@@ -2,12 +2,12 @@ import type { FencedDivReference } from '../../../shared/types/fencedDivTypes';
 import type { ProcessorConfig } from '../../../shared/types/processorConfig';
 import type { DocumentDivs } from '../../../shared/document/documentDivs';
 import type { ReadingModeContext } from '../../pipeline/context';
-import type { DivContent } from './sectionSplitter';
+import type { DivTarget } from './sectionSplitter';
 
 import { createFencedDivElement } from '../../../shared/rendering/fencedDivElement';
 import { walkPandocBlocks } from '../../../shared/blocks/blockWalker';
 import { createDocumentLines } from '../../../shared/document/documentTables';
-import { createTableOptions } from '../../../shared/blocks/blockOptions';
+import { createBlockOptions } from '../../../shared/blocks/blockOptions';
 import { replaceInlineSyntax } from '../../pipeline/inline/inlineReplacement';
 import { isPrintWrapper, isPrintedDocument, wrapPrintedBlock } from '../../pipeline/shownSource';
 import { getLineSource, readRenderedLines } from '../../utils/renderedLines';
@@ -78,14 +78,14 @@ function splitAtFences(
     nodes: readonly Node[],
     lines: readonly string[],
     { fences }: DocumentDivs,
-    content: DivContent
+    content: DivTarget
 ): void {
     new SectionSplitter(content, new SectionLines(lines, 0, lines.length - 1), Array.from(fences.keys()))
         .split(nodes, 0);
 }
 
 /** Shows blocks in the divs which are open there. */
-class StaticContent implements DivContent {
+class StaticContent implements DivTarget {
     private readonly openDivs: HTMLElement[] = [];
 
     constructor(
@@ -119,7 +119,7 @@ class StaticContent implements DivContent {
 /** Get the lines of a note, without those which look like fences or comments in code. */
 function getTextLines(documentLines: readonly string[], config: ProcessorConfig): string[] {
     const textLines = new Set<number>();
-    walkPandocBlocks(createDocumentLines(documentLines), createTableOptions(config), {
+    walkPandocBlocks(createDocumentLines(documentLines), createBlockOptions(config), {
         onInlines: ({ lines }, start, end) =>
             lines.slice(start, end + 1).forEach(({ line }) => textLines.add(line)),
         onFencedDiv: ({ lines }, index) => void textLines.add(lines[index].line)

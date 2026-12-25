@@ -10,7 +10,7 @@ import { SourceNumbering, readDocumentExamples } from './features/example-lists/
 import { processExampleSection, refreshExamplePreviews } from './features/example-lists/examplePreviews';
 import { refreshFencedDivPreviews } from './features/fenced-divs/divPreviews';
 import { readSourceDivs } from './features/fenced-divs/sourceDivs';
-import { processWithTables, refreshTablePreviews } from './source-blocks/processor';
+import { processWithBlocks, refreshBlockPreviews } from './source-blocks/processor';
 import { refreshListMarkerPreviews } from './features/unordered-lists/markerPreviews';
 import { ReadingModeContext, createReadingModeContext } from './pipeline/context';
 import { isShownFromFile, readShownSource } from './pipeline/shownSource';
@@ -27,8 +27,8 @@ export function processReadingMode(
     processExampleSection(context);
     processLabelSection(context);
     return needsSource(context)
-        ? addSource(context).then(processWithTables)
-        : processWithTables(context);
+        ? addSource(context).then(processWithBlocks)
+        : processWithBlocks(context);
 }
 
 /**
@@ -37,7 +37,7 @@ export function processReadingMode(
  */
 export function refreshReadingPreviews(app: App, changedFile?: TFile): void {
     [
-        refreshTablePreviews,
+        refreshBlockPreviews,
         refreshFencedDivPreviews,
         refreshExamplePreviews,
         refreshLabelPreviews,

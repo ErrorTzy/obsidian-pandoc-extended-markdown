@@ -1,7 +1,7 @@
 import { setIcon } from 'obsidian';
 
 import type { SourceRange } from './sourceBlocks';
-import type { TableSource } from './parsedSource';
+import type { ParsedSource } from './parsedSource';
 
 import { walkPandocBlocks } from '../../shared/blocks/blockWalker';
 import { getElementNodes } from '../utils/domUtils';
@@ -14,12 +14,12 @@ const NATIVE_ITEM = /^ {0,3}(?:[-+*]|\d+[.)])(?=\s|$)/;
 const LISTS_IN_TEXT = /^(?: {0,3}(?!1[.)])\d+[.)] )*/;
 
 /** A list item which Obsidian rendered, with its line in the document. */
-export interface SourceListItem {
+export interface RenderedListItem {
     line: number;
 }
 
 /** Find the lines of list items, which Obsidian numbers from the start of their section. */
-export function getSourceListItems(nodes: readonly Node[], sectionStart: number): SourceListItem[] {
+export function getRenderedItems(nodes: readonly Node[], sectionStart: number): RenderedListItem[] {
     return getElementNodes(nodes)
         .flatMap(node => Array.from(node.querySelectorAll(`li[${LINE_ATTRIBUTE}]`)))
         .map(item => ({ line: sectionStart + Number(item.getAttribute(LINE_ATTRIBUTE)) }));
@@ -27,10 +27,10 @@ export function getSourceListItems(nodes: readonly Node[], sectionStart: number)
 
 /** Find the lines in the document of the list items which Obsidian makes of a source. */
 export function readSourceItems(
-    { blocks, firstLine, isWholeNote, lines, options }: TableSource,
+    { blocks, firstLine, isWholeNote, lines, options }: ParsedSource,
     { lineStart, lineEnd }: SourceRange = { lineStart: 0, lineEnd: lines.length - 1 }
-): SourceListItem[] {
-    const items: SourceListItem[] = [];
+): RenderedListItem[] {
+    const items: RenderedListItem[] = [];
     const placedBlocks = getPlacedBlocks(blocks);
     // Obsidian always accepts lists without a blank line before them.
     walkPandocBlocks(createSourceLines(
@@ -58,13 +58,13 @@ export function readSourceItems(
  */
 export function completeListItems(
     root: HTMLElement,
-    sourceItems: readonly SourceListItem[],
+    sourceItems: readonly RenderedListItem[],
     /** The first line of the section which shows the items, if they are in one. */
     sectionStart: number | undefined
 ): void {
     const items = Array.from(root.querySelectorAll('li'));
     items.forEach((item, index) => {
-        // The items are the same unless Obsidian found lists in the lines of a table.
+        // The items are the same unless Obsidian found lists in the lines of a block.
         if (sectionStart !== undefined && items.length === sourceItems.length) {
             const line = String(sourceItems[index].line - sectionStart);
             item.setAttribute(LINE_ATTRIBUTE, line);

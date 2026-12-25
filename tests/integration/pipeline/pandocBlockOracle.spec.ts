@@ -1,7 +1,7 @@
 import { walkPandocBlocks } from '../../../src/shared/blocks/blockWalker';
 import { createDocumentLines } from '../../../src/shared/document/documentTables';
 import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
-import { createTableOptions } from '../../../src/shared/blocks/blockOptions';
+import { createBlockOptions } from '../../../src/shared/blocks/blockOptions';
 import { convertNotes, describeWithPandoc } from '../../helpers/pandocOracle';
 
 const FORMAT = 'markdown-smart-auto_identifiers-implicit_figures-citations';
@@ -53,7 +53,7 @@ function describeBlocks(note: string, enableListsWithoutPrecedingBlankline: bool
     const blocks: string[] = [];
     const add = (depth: number, text: string): void =>
         void blocks.push(`${'>'.repeat(depth)}${text.replace(/\s+/g, ' ').trim()}`);
-    walkPandocBlocks(createDocumentLines(note.split('\n')), createTableOptions({
+    walkPandocBlocks(createDocumentLines(note.split('\n')), createBlockOptions({
         ...DEFAULT_SETTINGS,
         enableListsWithoutPrecedingBlankline
     }), {

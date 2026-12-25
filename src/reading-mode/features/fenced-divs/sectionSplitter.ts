@@ -12,7 +12,7 @@ const OPAQUE = '.internal-embed, table, dl, pre';
 const BLOCK = `p, ${LIST}, blockquote, .callout, pre, table, dl, div, hr`;
 
 /** Shows the content of a section in the divs which start and end in it. */
-export interface DivContent {
+export interface DivTarget {
     /** Show a node in the innermost open div, or in the section if none is open. */
     add(node: Node): void;
     /** Start or end the div of a fence. */
@@ -33,7 +33,7 @@ export class SectionSplitter {
     private readonly fenceLines: number[];
 
     constructor(
-        private readonly content: DivContent,
+        private readonly content: DivTarget,
         private readonly lines: SectionLines,
         fenceLines: readonly number[]
     ) {

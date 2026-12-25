@@ -1,5 +1,5 @@
 /** Gives rendered HTML the elements which Pandoc creates for the same source. */
-import type { PandocTableAttributes } from '../../../shared/tables/types';
+import type { ElementAttributes } from '../../../shared/inline/attributes';
 import type { TextStyle } from '../../../shared/textStyles/textStyles';
 
 import { CSS_CLASSES } from '../../../core/constants';
@@ -32,7 +32,7 @@ export function styleHtmlSpans(root: HTMLElement, styles: readonly TextStyle[]):
     });
 }
 
-function readAttributes(element: Element): PandocTableAttributes {
+function readAttributes(element: Element): ElementAttributes {
     return {
         id: element.id,
         // A repeated class counts twice, but is only once in the `classList`.

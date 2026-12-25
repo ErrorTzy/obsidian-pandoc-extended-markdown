@@ -1,8 +1,8 @@
 /** Reads the lines which start and end fenced divs, like Pandoc or as the shorthand of this plugin. */
-import type { PandocTableAttributes } from '../tables/types';
+import type { ElementAttributes } from '../inline/attributes';
 import type { FencedDivAttributes } from '../types/fencedDivTypes';
 
-import { parseTableAttributes } from '../inline/attributes';
+import { parseAttributes } from '../inline/attributes';
 import { synthesizeFencedDivTitleFromClasses } from './titles';
 import { getInlineText } from '../inline/inlineText';
 
@@ -15,6 +15,7 @@ const TITLE_CLASS = /^title=(.+)$/;
 const SHORTHAND_ID = /^#([^\s@,=]+)$/;
 const SHORTHAND_KEY_VALUE = /^([A-Za-z:][A-Za-z0-9_:.-]*)=(.*)$/;
 const SHORTHAND_CLASS = /^(?!:+$)[^\s#={},]+$/;
+
 interface FencedDivParserSettings {
     enableReadableFencedDivSyntax?: boolean;
 }
@@ -25,7 +26,7 @@ export function parseFencedDivOpening(
     settings?: FencedDivParserSettings
 ): FencedDivAttributes | null {
     const text = lineText.match(OPENING_FENCE)?.[1];
-    const attributes = text?.trim() ? parseAttributes(text, settings) : null;
+    const attributes = text?.trim() ? readAttributes(text, settings) : null;
     if (!attributes) {
         return null;
     }
@@ -38,7 +39,7 @@ export function parseFencedDivOpening(
 }
 
 /** Parse what follows the colons of an opening. */
-function parseAttributes(text: string, settings?: FencedDivParserSettings): FencedDivAttributes | null {
+function readAttributes(text: string, settings?: FencedDivParserSettings): FencedDivAttributes | null {
     const native = parsePandocAttributes(text.trim());
     if (settings?.enableReadableFencedDivSyntax === false) {
         return native;
@@ -56,7 +57,7 @@ function parseAttributes(text: string, settings?: FencedDivParserSettings): Fenc
 
 /** Pandoc reads other braces, if they have no spaces, as the name of a class like any word. */
 function parsePandocAttributes(text: string): FencedDivAttributes | null {
-    const braced = parseTableAttributes(text, 0);
+    const braced = parseAttributes(text, 0);
     if (braced) {
         return TRAILING_COLONS.test(text.slice(braced.end)) ? createAttributes(braced.attributes) : null;
     }
@@ -64,7 +65,7 @@ function parsePandocAttributes(text: string): FencedDivAttributes | null {
     return className ? { classes: [className], keyValues: new Map() } : null;
 }
 
-function createAttributes({ id, classes, keyValues }: PandocTableAttributes, title?: string): FencedDivAttributes {
+function createAttributes({ id, classes, keyValues }: ElementAttributes, title?: string): FencedDivAttributes {
     const attributes: FencedDivAttributes = { id: id || undefined, classes, keyValues: new Map() };
     keyValues.forEach(([key, value]) => addKeyValue(attributes, key, value));
     if (title) {
@@ -92,7 +93,7 @@ function readTitleClass(attributes: FencedDivAttributes | null): FencedDivAttrib
 
 /** Parse a shorthand like `::: {.theorem #a} Title`. */
 function parseBracesBeforeTitle(text: string): FencedDivAttributes | null {
-    const braced = parseTableAttributes(text, 0);
+    const braced = parseAttributes(text, 0);
     const title = braced && text.slice(braced.end).trim();
     return title ? createAttributes(braced.attributes, title) : null;
 }
@@ -100,7 +101,7 @@ function parseBracesBeforeTitle(text: string): FencedDivAttributes | null {
 /** Parse a shorthand like `::: Title {.theorem #a}`. */
 function parseBracesAfterTitle(text: string): FencedDivAttributes | null {
     for (let start = text.indexOf('{', 1); start >= 0; start = text.indexOf('{', start + 1)) {
-        const braced = parseTableAttributes(text, start);
+        const braced = parseAttributes(text, start);
         if (braced?.end === text.length) {
             return createAttributes(braced.attributes, text.slice(0, start).trim());
         }

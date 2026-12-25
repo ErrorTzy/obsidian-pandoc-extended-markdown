@@ -1,7 +1,7 @@
 import { walkPandocBlocks } from '../shared/blocks/blockWalker';
 import { createDocumentLines } from '../shared/document/documentTables';
 import { PandocExtendedMarkdownSettings } from '../shared/types/settingsTypes';
-import { createTableOptions } from '../shared/blocks/blockOptions';
+import { createBlockOptions } from '../shared/blocks/blockOptions';
 
 export interface FormattingIssue {
     /** The number of the line, from 1. */
@@ -112,7 +112,7 @@ function readStructure(lines: string[], settings: PandocExtendedMarkdownSettings
         definitions: new Set()
     };
     // Lists are found even where they interrupt a paragraph, to report exactly this.
-    const options = { ...createTableOptions(settings), listsInterruptParagraphs: true };
+    const options = { ...createBlockOptions(settings), listsInterruptParagraphs: true };
     walkPandocBlocks(createDocumentLines(lines), options, {
         onInlines(container, start, end) {
             for (const { line } of container.lines.slice(start, end + 1)) {

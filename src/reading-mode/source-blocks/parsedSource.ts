@@ -4,14 +4,14 @@ import type { TableDocument } from '../../shared/document/documentTables';
 import type { SourceBlock, SourcePart } from './sourceBlocks';
 
 import { createNoteCounter, findTables } from '../../shared/document/documentTables';
-import { createTableOptions } from '../../shared/blocks/blockOptions';
+import { createBlockOptions } from '../../shared/blocks/blockOptions';
 import { createDocumentCache } from '../utils/documentCache';
 import { readDocumentExamples } from '../features/example-lists/exampleNumbering';
 import { rewriteForObsidian } from './obsidianSource';
 import { createSourceLines, findSourceBlocks, selectOuterBlocks } from './sourceBlocks';
 
-/** A source text with its tables and other blocks, as needed to render any of them. */
-export interface TableSource {
+/** A source text with the blocks which the plugin renders, as needed to render any of them. */
+export interface ParsedSource {
     /** The text as Obsidian needs it, see `rewriteForObsidian()`. */
     text: string;
     /** The document which the text is a part of, and the line of its first one there. */
@@ -30,16 +30,16 @@ export interface TableSource {
 }
 
 /** Parse a source text, which the sections of a document share. */
-export const getTableSource = createDocumentCache((text: string, config: ProcessorConfig) =>
-    createTableSource({ text, firstLine: 0, inList: false, isWholeNote: true }, config));
+export const getParsedSource = createDocumentCache((text: string, config: ProcessorConfig) =>
+    createParsedSource({ text, firstLine: 0, inList: false, isWholeNote: true }, config));
 
 /** Parse a part of a document, whose content can refer to the rest of it. */
 export function createFragmentSource(
     part: SourcePart,
-    { document: { linkDefinitions, noteLabels }, documentText }: TableSource,
+    { document: { linkDefinitions, noteLabels }, documentText }: ParsedSource,
     config: ProcessorConfig
-): TableSource {
-    const source = createTableSource(part, config, documentText);
+): ParsedSource {
+    const source = createParsedSource(part, config, documentText);
     const document = { ...source.document, linkDefinitions, noteLabels };
     return {
         ...source,
@@ -48,13 +48,13 @@ export function createFragmentSource(
     };
 }
 
-function createTableSource(
+function createParsedSource(
     part: SourcePart,
     config: ProcessorConfig,
     documentText = part.text
-): TableSource {
+): ParsedSource {
     const { firstLine, inList, isWholeNote } = part;
-    const options = createTableOptions(config);
+    const options = createBlockOptions(config);
     options.listsInterruptParagraphs ||= inList;
     const context = {
         inList,

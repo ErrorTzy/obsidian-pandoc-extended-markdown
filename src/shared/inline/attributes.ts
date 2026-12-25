@@ -1,7 +1,11 @@
-import type { PandocTableAttributes } from '../tables/types';
+export interface ElementAttributes {
+    id: string;
+    classes: string[];
+    keyValues: Array<[string, string]>;
+}
 
 interface ParsedAttributes {
-    attributes: PandocTableAttributes;
+    attributes: ElementAttributes;
     end: number;
 }
 
@@ -11,17 +15,17 @@ const ATTRIBUTE_KEY = /^(\p{L}[\p{L}\p{N}_:.-]*)=/u;
 /** Spaces with at most one newline, which may not start a blank line. */
 const ATTRIBUTE_SPACING = /^[ \t]*(?:\n(?![ \t]*(?:\n|$))[ \t]*)?/;
 
-export function createEmptyTableAttributes(): PandocTableAttributes {
+export function createEmptyAttributes(): ElementAttributes {
     return { id: '', classes: [], keyValues: [] };
 }
 
 /** Parse Pandoc's `{#id .class key="value"}` attributes at an exact offset. */
-export function parseTableAttributes(text: string, offset: number): ParsedAttributes | null {
+export function parseAttributes(text: string, offset: number): ParsedAttributes | null {
     if (text[offset] !== '{') {
         return null;
     }
 
-    const attributes = createEmptyTableAttributes();
+    const attributes = createEmptyAttributes();
     let cursor = skipSpacing(text, offset + 1);
     while (cursor < text.length && text[cursor] !== '}') {
         const next = readAttribute(text, cursor, attributes);
@@ -40,7 +44,7 @@ function skipSpacing(text: string, offset: number): number {
 function readAttribute(
     text: string,
     offset: number,
-    attributes: PandocTableAttributes
+    attributes: ElementAttributes
 ): number | null {
     const remaining = text.slice(offset);
     const identifier = remaining.match(ATTRIBUTE_IDENTIFIER);
@@ -66,7 +70,7 @@ function readAttribute(
     return null;
 }
 
-function applyKeyValue(attributes: PandocTableAttributes, key: string, value: string): void {
+function applyKeyValue(attributes: ElementAttributes, key: string, value: string): void {
     if (key === 'id') {
         attributes.id = value;
     } else if (key === 'class') {

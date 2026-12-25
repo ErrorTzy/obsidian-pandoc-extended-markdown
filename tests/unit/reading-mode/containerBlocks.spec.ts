@@ -2,7 +2,7 @@ import { MarkdownRenderer } from 'obsidian';
 
 import { CSS_CLASSES } from '../../../src/core/constants';
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
-import { refreshTablePreviews } from '../../../src/reading-mode/source-blocks/processor';
+import { refreshBlockPreviews } from '../../../src/reading-mode/source-blocks/processor';
 import { createSections, renderMarkdown } from './fakeMarkdown';
 import { FakePreview, SectionInput } from './fakePreview';
 
@@ -108,7 +108,7 @@ describe('blocks in containers', () => {
             expect(preview.container.textContent).toContain('Theorem 1, Theorem 2, Theorem 3');
 
             await show(note.slice(note.indexOf('>')));
-            refreshTablePreviews(preview.app);
+            refreshBlockPreviews(preview.app);
             expect(getTitles()).toEqual(['Theorem 1', 'Theorem 2']);
             expect(preview.container.textContent).toContain('@a, Theorem 1, Theorem 2');
         });
@@ -277,7 +277,7 @@ describe('blocks in containers', () => {
         await show('> ::: note\n> T\n> :   d\n> :::\n\nafter');
         const renders = renderMock.mock.calls.length;
         const { html } = preview;
-        refreshTablePreviews(preview.app);
+        refreshBlockPreviews(preview.app);
         await show(text);
         expect(preview.html).toBe(html);
         expect(renderMock.mock.calls.length).toBe(renders);

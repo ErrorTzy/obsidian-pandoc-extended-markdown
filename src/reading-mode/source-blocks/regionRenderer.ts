@@ -1,16 +1,16 @@
 import { MarkdownRenderChild } from 'obsidian';
 
 import type { PreviewSection, RenderedRegion } from './previewSection';
-import type { ReadingTableRenderer } from './sourceBlockRenderer';
-import type { TableRegion } from './blockRegions';
-import type { TableSource } from './parsedSource';
+import type { SourceBlockRenderer } from './sourceBlockRenderer';
+import type { BlockRegion } from './blockRegions';
+import type { ParsedSource } from './parsedSource';
 
 import { getUsedLinkDefinitions } from '../../shared/document/documentTables';
 import { processElement } from '../pipeline/elementPipeline';
 import { replaceSectionContent } from '../utils/sectionContent';
 import { readSourceDivs } from '../features/fenced-divs/sourceDivs';
 import { createDocumentRenderer } from './documentRenderer';
-import { SourceListItem, completeListItems, getSourceListItems, readSourceItems } from './renderedListItems';
+import { RenderedListItem, completeListItems, getRenderedItems, readSourceItems } from './renderedListItems';
 import { RenderedNotes } from './renderedNotes';
 import { getPlacedBlocks, isPlaced } from './sourceBlocks';
 import { isStandaloneBlock } from './blockRegions';
@@ -18,18 +18,18 @@ import { isStandaloneBlock } from './blockRegions';
 /** A promise if some content is loaded later, which changes the height of a section. */
 export type Loading = Promise<void> | void;
 
-type PreviewRegion = TableRegion<PreviewSection>;
+type PreviewRegion = BlockRegion<PreviewSection>;
 
 /** Renders regions into the last of their sections, and empties the others. */
 export class RegionRenderer {
-    /** Tables in a fenced div whose section is gone, until their successor is known. */
+    /** Blocks in a fenced div whose section is gone, until their successor is known. */
     private displaced: RenderedRegion[] = [];
 
     constructor(
         private readonly findNoteReference: (label: string) => HTMLElement | null
     ) {}
 
-    show(region: PreviewRegion, source: TableSource): Loading {
+    show(region: PreviewRegion, source: ParsedSource): Loading {
         const { sections, sharedSection, blocks, lineStart } = region;
         const host = sections[sections.length - 1];
         const key = getRegionKey(region, source, host);
@@ -55,44 +55,44 @@ export class RegionRenderer {
             ),
             host.lineStart
         );
-        host.rendered = { key, component, startLine: lineStart, table: null };
+        host.rendered = { key, component, startLine: lineStart, block: null };
         const [block] = blocks;
         if (!isStandaloneBlock(region, source.lines) || !isPlaced(block)) {
             host.setLayoutClass(claims[0].layoutClass);
             return this.showWithSurroundings(region, source, host, renderer);
         }
-        const table = renderer.renderBlock(block);
-        host.rendered.table = table;
-        this.placeTable(host, table, lineStart);
-        return renderer.whenLateContentRendered(table, blocks);
+        const element = renderer.renderBlock(block);
+        host.rendered.block = element;
+        this.placeBlock(host, element, lineStart);
+        return renderer.whenLateContentRendered(element, blocks);
     }
 
     /** Remove what a section shows. */
     discard(section: PreviewSection): void {
-        this.keepMovedTable(section);
+        this.keepMovedBlock(section);
         section.clear();
     }
 
-    /** Leave a table where a fenced div put it, so that the next version can replace it. */
-    keepMovedTable({ movedRegion }: PreviewSection): boolean {
+    /** Leave a block where a fenced div put it, so that the next version can replace it. */
+    keepMovedBlock({ movedRegion }: PreviewSection): boolean {
         if (movedRegion) {
             this.displaced.push(movedRegion);
         }
         return movedRegion !== null;
     }
 
-    /** Remove tables which have no successor, once all regions are shown. */
-    removeDisplacedTables(): void {
-        this.displaced.forEach(({ table }) => table?.remove());
+    /** Remove blocks which have no successor, once all regions are shown. */
+    removeDisplacedBlocks(): void {
+        this.displaced.forEach(({ block }) => block?.remove());
         this.displaced = [];
     }
 
-    /** Render the list, quote, or text around tables again along with them. */
+    /** Render the list, quote, or text around blocks again along with them. */
     private showWithSurroundings(
         region: PreviewRegion,
-        source: TableSource,
+        source: ParsedSource,
         host: PreviewSection,
-        renderer: ReadingTableRenderer
+        renderer: SourceBlockRenderer
     ): Loading {
         const { lineStart, lineEnd } = region;
         const blocks = getPlacedBlocks(region.blocks);
@@ -113,14 +113,14 @@ export class RegionRenderer {
             : loaded.then(showContent, () => region.sections.forEach(section => section.restore()));
     }
 
-    /** Put a table where its previous version is, which may be in a fenced div. */
-    private placeTable(host: PreviewSection, table: HTMLElement, startLine: number): void {
+    /** Put a block where its previous version is, which may be in a fenced div. */
+    private placeBlock(host: PreviewSection, block: HTMLElement, startLine: number): void {
         const previous = this.displaced.find(rendered => rendered.startLine === startLine);
-        if (previous?.table && isPresent(host, previous.table)) {
-            previous.table.replaceWith(table);
+        if (previous?.block && isPresent(host, previous.block)) {
+            previous.block.replaceWith(block);
             this.displaced = this.displaced.filter(rendered => rendered !== previous);
         } else {
-            replaceSectionContent(host.element, [table]);
+            replaceSectionContent(host.element, [block]);
         }
     }
 }
@@ -128,7 +128,7 @@ export class RegionRenderer {
 /** Everything which the rendering of a region depends on, except for its position. */
 function getRegionKey(
     { blocks, lineStart, lineEnd }: PreviewRegion,
-    source: TableSource,
+    source: ParsedSource,
     host: PreviewSection
 ): string {
     const { config } = host.context;
@@ -151,20 +151,20 @@ function getRegionKey(
 function isUpToDate({ sections }: PreviewRegion, host: PreviewSection, key: string): boolean {
     return host.rendered?.key === key &&
         !sections.some(({ isFresh }) => isFresh) &&
-        (!host.rendered.table || isPresent(host, host.rendered.table));
+        (!host.rendered.block || isPresent(host, host.rendered.block));
 }
 
-/** Obsidian only has to search its sections for a table which a fenced div has moved. */
+/** Obsidian only has to search its sections for a block which a fenced div has moved. */
 function isPresent({ context, element }: PreviewSection, node: HTMLElement): boolean {
     return element.contains(node) || context.postProcessorContext.getSectionInfo(node) !== null;
 }
 
-/** List items outside of tables, whose lines Obsidian may have taken for lists too. */
-function getRegionListItems(region: PreviewRegion, source: TableSource): SourceListItem[] {
+/** List items outside of blocks, whose lines Obsidian may have taken for lists too. */
+function getRegionListItems(region: PreviewRegion, source: ParsedSource): RenderedListItem[] {
     const { blocks, sections } = region;
     // The items which Obsidian rendered are not those of other lines.
     return !blocks.every(isPlaced) ? readSourceItems(source, region) : sections
-        .flatMap(section => getSourceListItems(section.originalNodes, section.lineStart))
+        .flatMap(section => getRenderedItems(section.originalNodes, section.lineStart))
         .filter(({ line }) => !blocks.some(({ lineStart, lineEnd }) =>
             line > lineStart && line <= lineEnd));
 }

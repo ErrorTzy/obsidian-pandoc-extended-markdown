@@ -1,8 +1,8 @@
 import { markEscapedBlocks } from '../../../../src/shared/textStyles/escapedText';
 import { createProcessorConfig } from '../../../../src/shared/types/processorConfig';
-import { createTableOptions } from '../../../../src/shared/blocks/blockOptions';
+import { createBlockOptions } from '../../../../src/shared/blocks/blockOptions';
 
-const OPTIONS = createTableOptions(createProcessorConfig({}));
+const OPTIONS = createBlockOptions(createProcessorConfig({}));
 
 function render(html: string): HTMLElement {
     const element = document.createElement('div');

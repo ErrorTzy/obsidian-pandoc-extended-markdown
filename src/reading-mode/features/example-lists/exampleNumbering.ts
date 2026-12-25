@@ -4,7 +4,7 @@ import type { FragmentExamples } from '../../../shared/rendering/fragmentExample
 import { pluginStateManager } from '../../../core/state/pluginStateManager';
 
 import { DocumentExamples, NumberedExample } from '../../../shared/document/documentExamples';
-import { createTableOptions } from '../../../shared/blocks/blockOptions';
+import { createBlockOptions } from '../../../shared/blocks/blockOptions';
 import { createDocumentCache } from '../../utils/documentCache';
 
 /** What is known of a rendered item which looks like an example. */
@@ -27,7 +27,7 @@ export interface ExampleNumbering {
 
 /** Number the examples of a document, which all of its sections share. */
 export const readDocumentExamples = createDocumentCache((text: string, config: ProcessorConfig) =>
-    DocumentExamples.read(text, createTableOptions(config)));
+    DocumentExamples.read(text, createBlockOptions(config)));
 
 /**
  * Numbers examples as in the source. Obsidian renders sections in any order, and only those which

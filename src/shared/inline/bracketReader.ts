@@ -5,7 +5,7 @@
  */
 import { TextSearch } from './textSearch';
 import { readInlineChunk } from './inlineChunks';
-import { parseTableAttributes } from './attributes';
+import { parseAttributes } from './attributes';
 
 /** Text in deeper brackets is not read, as in corrupted files with thousands of them. */
 export const MAX_BRACKET_DEPTH = 100;
@@ -170,6 +170,6 @@ export class BracketReader {
         if (end === null) {
             return null;
         }
-        return parseTableAttributes(text, this.readLinkTarget(end)?.end ?? end)?.end ?? null;
+        return parseAttributes(text, this.readLinkTarget(end)?.end ?? end)?.end ?? null;
     }
 }

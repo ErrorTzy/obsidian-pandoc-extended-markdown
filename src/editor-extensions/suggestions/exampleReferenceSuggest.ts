@@ -9,7 +9,7 @@ import {
 import type { PandocExtendedMarkdownPlugin } from '../../core/main';
 import { isSyntaxFeatureEnabled } from '../../shared/types/settingsTypes';
 import { DocumentExamples } from '../../shared/document/documentExamples';
-import { createTableOptions } from '../../shared/blocks/blockOptions';
+import { createBlockOptions } from '../../shared/blocks/blockOptions';
 import {
     createPreview,
     findOpenReference,
@@ -36,7 +36,7 @@ export class ExampleReferenceSuggest extends EditorSuggest<ExampleSuggestion> {
     }
 
     getSuggestions({ editor, query }: EditorSuggestContext): ExampleSuggestion[] {
-        const options = createTableOptions(this.plugin.settings);
+        const options = createBlockOptions(this.plugin.settings);
         return DocumentExamples.read(editor.getValue(), options).all
             .filter(({ label, isDuplicate }) => label && !isDuplicate && matchesQuery(query, label))
             .map(({ label, content }) => ({ label: label ?? '', preview: createPreview(content) }))

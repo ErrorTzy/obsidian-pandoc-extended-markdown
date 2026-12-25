@@ -13,7 +13,7 @@ import type {
     SourcePart,
     SourceRange
 } from './sourceBlocks';
-import type { TableSource } from './parsedSource';
+import type { ParsedSource } from './parsedSource';
 
 import { CSS_CLASSES } from '../../core/constants';
 
@@ -44,12 +44,12 @@ import { createFragmentSource } from './parsedSource';
 const LATE_CONTENT = '.internal-embed, .math, pre > code[class]';
 
 /** Renders the blocks of one source text for reading mode. */
-export class ReadingTableRenderer {
+export class SourceBlockRenderer {
     private readonly pending: Array<() => Promise<unknown>> = [];
 
     constructor(
         private readonly context: ReadingModeContext,
-        private readonly source: TableSource,
+        private readonly source: ParsedSource,
         private readonly component: Component,
         private readonly notes: RenderedNotes,
         /** The first line of the section which shows the blocks, if they are in one. */
@@ -119,7 +119,7 @@ export class ReadingTableRenderer {
         place: (content: DocumentFragment) => void,
         lineBreaks?: LineBreaks
     ): void {
-        const renderer = new ReadingTableRenderer(
+        const renderer = new SourceBlockRenderer(
             this.context,
             createFragmentSource(part, this.source, this.context.config),
             this.component,

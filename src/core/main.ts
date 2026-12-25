@@ -33,7 +33,7 @@ import {
     toggleTermStyle,
     UNDERLINED_TERM
 } from '../shared/textStyles/definitionTermStyles';
-import { createTableOptions } from '../shared/blocks/blockOptions';
+import { createBlockOptions } from '../shared/blocks/blockOptions';
 import { PandocExtendedMarkdownSettingTab } from './settings';
 import { pluginStateManager } from './state/pluginStateManager';
 import { ListPanelView, VIEW_TYPE_LIST_PANEL } from '../views/panels/ListPanelView';
@@ -180,7 +180,7 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
             name: `Toggle definition list ${name} style`,
             editorCallback: (editor: Editor) => {
                 const content = editor.getValue();
-                const toggled = toggleTermStyle(content, style, createTableOptions(this.settings));
+                const toggled = toggleTermStyle(content, style, createBlockOptions(this.settings));
 
                 if (content !== toggled) {
                     editor.setValue(toggled);

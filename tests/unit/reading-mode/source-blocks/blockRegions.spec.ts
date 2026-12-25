@@ -1,14 +1,14 @@
 import type { SourceBlock, SourceRange } from '../../../../src/reading-mode/source-blocks/sourceBlocks';
 
-import { findRegionOf, findTableRegions, isStandaloneBlock } from '../../../../src/reading-mode/source-blocks/blockRegions';
-import { getTableSource } from '../../../../src/reading-mode/source-blocks/parsedSource';
+import { findRegionOf, findBlockRegions, isStandaloneBlock } from '../../../../src/reading-mode/source-blocks/blockRegions';
+import { getParsedSource } from '../../../../src/reading-mode/source-blocks/parsedSource';
 import { createProcessorConfig } from '../../../../src/shared/types/processorConfig';
 import { normalizeSettings } from '../../../../src/shared/types/settingsTypes';
 
 const CONFIG = createProcessorConfig(normalizeSettings({}));
 
 function getBlocks(lines: string[]): SourceBlock[] {
-    return getTableSource(lines.join('\n'), CONFIG).blocks;
+    return getParsedSource(lines.join('\n'), CONFIG).blocks;
 }
 
 function section(lineStart: number, lineEnd = lineStart): SourceRange {
@@ -22,7 +22,7 @@ describe('regions of rendered sections', () => {
         const blocks = getBlocks(['text', '', ...SIMPLE, '', ': Caption', '', 'end']);
         const sections = [section(0), section(2), section(3), section(4), section(6), section(8)];
 
-        const [region, ...others] = findTableRegions(blocks, sections);
+        const [region, ...others] = findBlockRegions(blocks, sections);
 
         expect(others).toEqual([]);
         expect(region.sections).toEqual(sections.slice(1, 5));
@@ -35,14 +35,14 @@ describe('regions of rendered sections', () => {
     ])('waits for the %s section of a table', (_name, sections) => {
         const blocks = getBlocks([...SIMPLE, '', ': Caption']);
 
-        expect(findTableRegions(blocks, sections)).toEqual([]);
+        expect(findBlockRegions(blocks, sections)).toEqual([]);
     });
 
     it('joins tables which share a section', () => {
         const table = SIMPLE.map(line => `  ${line}`);
         const blocks = getBlocks(['- a', '', ...table, '', '  b', '', ...table]);
 
-        const regions = findTableRegions(blocks, [section(0, 10)]);
+        const regions = findBlockRegions(blocks, [section(0, 10)]);
 
         expect(regions).toHaveLength(1);
         expect(regions[0].blocks).toHaveLength(2);
@@ -53,7 +53,7 @@ describe('regions of rendered sections', () => {
         const blocks = getBlocks([...SIMPLE, '', '- a', '', ...table, '', '  b', '', ...table, '', ...SIMPLE]);
         // The item has two tables, of which the last one goes on in the next section.
         const sections = [section(0, 2), section(4, 13), section(14), section(16, 18)];
-        const regions = findTableRegions(blocks, sections);
+        const regions = findBlockRegions(blocks, sections);
 
         expect(regions.map(region => region.sections)).toEqual([
             [sections[0]], [sections[1], sections[2]], [sections[3]]
@@ -67,7 +67,7 @@ describe('regions of rendered sections', () => {
         const blocks = getBlocks([...SIMPLE, '', ...SIMPLE]);
         const sections = [0, 1, 2, 4, 5, 6].map(line => section(line));
 
-        expect(findTableRegions(blocks, sections).map(region => region.sections))
+        expect(findBlockRegions(blocks, sections).map(region => region.sections))
             .toEqual([sections.slice(0, 3), sections.slice(3)]);
     });
 });
@@ -100,7 +100,7 @@ describe('blocks of a source text', () => {
     });
 
     it('lists the text of footnotes with tables', () => {
-        const { blocks, notes } = getTableSource([
+        const { blocks, notes } = getParsedSource([
             'x[^a] y[^b]', '', '[^a]: First', '', ...SIMPLE.map(line => `    ${line}`), '', '[^b]: Second'
         ].join('\n'), CONFIG);
 
@@ -111,7 +111,7 @@ describe('blocks of a source text', () => {
     it('parses a text again when settings change', () => {
         const text = SIMPLE.join('\n');
 
-        expect(getTableSource(text, CONFIG)).toBe(getTableSource(text, CONFIG));
-        expect(getTableSource(text, { ...CONFIG, enableSimpleTables: false }).blocks).toEqual([]);
+        expect(getParsedSource(text, CONFIG)).toBe(getParsedSource(text, CONFIG));
+        expect(getParsedSource(text, { ...CONFIG, enableSimpleTables: false }).blocks).toEqual([]);
     });
 });

@@ -1,9 +1,9 @@
 import { DEFAULT_SETTINGS } from '../../../../src/shared/types/settingsTypes';
 import { DocumentExamples } from '../../../../src/shared/document/documentExamples';
-import { createTableOptions } from '../../../../src/shared/blocks/blockOptions';
+import { createBlockOptions } from '../../../../src/shared/blocks/blockOptions';
 
 const read = (text: string): DocumentExamples => DocumentExamples.read(
-    text, createTableOptions({ ...DEFAULT_SETTINGS, enableListsWithoutPrecedingBlankline: false }));
+    text, createBlockOptions({ ...DEFAULT_SETTINGS, enableListsWithoutPrecedingBlankline: false }));
 const describeExamples = (text: string): string =>
     read(text).all.map(({ label, number }) => `${label}=${number}`).join(' ');
 

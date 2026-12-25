@@ -5,7 +5,7 @@ import type { SourceRange } from './sourceBlocks';
 
 import { getSectionContent, isMoved, replaceSectionContent } from '../utils/sectionContent';
 
-/** What Obsidian made of a section whose lines belong to a table. */
+/** What Obsidian made of a section whose lines belong to a block of the plugin. */
 export interface SectionClaim {
     nodes: Node[];
     layoutClass: string | null;
@@ -16,13 +16,13 @@ export interface SectionClaim {
 export interface RenderedRegion {
     key: string;
     startLine: number;
-    /** Set if the region is a single table, which a fenced div may have moved. */
-    table: HTMLElement | null;
+    /** Set if the region is a single block, which a fenced div may have moved. */
+    block: HTMLElement | null;
     component: MarkdownRenderChild;
 }
 
 const LAYOUT_CLASS = /^el-/;
-/** Obsidian's class for the section of a table, which themes use for spacing. */
+/** Obsidian's class for the section of a table, whose spacing in themes fits all blocks. */
 const TABLE_LAYOUT_CLASS = 'el-table';
 
 class SectionLifetime extends MarkdownRenderChild {
@@ -51,7 +51,7 @@ export class PreviewSection implements SourceRange {
     constructor(
         readonly context: ReadingModeContext,
         { lineStart, lineEnd }: SourceRange,
-        /** Called when Obsidian removes the section while a table has claimed it. */
+        /** Called when Obsidian removes the section while a region has claimed it. */
         private readonly onRemoved: (section: PreviewSection) => void
     ) {
         this.element = context.element;
@@ -64,14 +64,14 @@ export class PreviewSection implements SourceRange {
         return this.currentClaim !== null;
     }
 
-    /** The nodes which Obsidian rendered, if a table has taken their place. */
+    /** The nodes which Obsidian rendered, if a region has taken their place. */
     get originalNodes(): readonly Node[] {
         return this.currentClaim?.nodes ?? [];
     }
 
     /** What the section shows, if a fenced div has moved it out of the section. */
     get movedRegion(): RenderedRegion | null {
-        return this.rendered?.table && !this.element.contains(this.rendered.table) && !isMoved(this.element)
+        return this.rendered?.block && !this.element.contains(this.rendered.block) && !isMoved(this.element)
             ? this.rendered
             : null;
     }

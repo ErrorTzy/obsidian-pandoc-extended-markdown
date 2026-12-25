@@ -5,7 +5,7 @@ import { parseFencedDivOpening } from '../fencedDivs/openingParser';
 
 import { isSyntaxFeatureEnabled } from '../types/settingsTypes';
 
-export function createTableOptions(settings: Partial<SettingSwitches>): PandocBlockOptions {
+export function createBlockOptions(settings: Partial<SettingSwitches>): PandocBlockOptions {
     return {
         pipeTables: isSyntaxFeatureEnabled(settings, 'enablePipeTables'),
         simpleTables: isSyntaxFeatureEnabled(settings, 'enableSimpleTables'),

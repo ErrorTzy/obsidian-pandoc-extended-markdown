@@ -8,17 +8,17 @@ import { isStaticDocument } from '../pipeline/shownSource';
 import { refreshPreviews } from '../utils/previewRefresh';
 import { processDivSection } from '../features/fenced-divs/divPreviews';
 import { processStaticDocument } from './staticDocument';
-import { TablePreview } from './blockPreview';
+import { BlockPreview } from './blockPreview';
 
-const previews = new WeakMap<HTMLElement, TablePreview>();
+const previews = new WeakMap<HTMLElement, BlockPreview>();
 
 /**
- * Process what Obsidian rendered, after replacing the tables in it. Tables come
- * first, as the lines of a table are not the Markdown which Obsidian took them for.
+ * Process what Obsidian rendered, after replacing the blocks in it which are rendered from the
+ * source. These come first, as their lines are not the Markdown which Obsidian took them for.
  */
-export function processWithTables(context: ReadingModeContext): Promise<void> | void {
+export function processWithBlocks(context: ReadingModeContext): Promise<void> | void {
     if (context.sectionInfo) {
-        // Tables replace the pipeline for their sections, which can be in a fenced div too.
+        // A block replaces the pipeline for its sections, which can be in a fenced div too.
         processDivSection(context);
         return getPreview(context).process(context);
     }
@@ -29,20 +29,20 @@ export function processWithTables(context: ReadingModeContext): Promise<void> | 
 }
 
 /**
- * Update tables after edits which Obsidian does not render, as it reuses sections
- * with the same HTML. Moving a column border, for example, only changes a rule.
+ * Update blocks after edits which Obsidian does not render, as it reuses sections
+ * with the same HTML. Moving the border of a column, for example, only changes a rule.
  * Only the previews of the changed file are updated if one is given.
  */
-export function refreshTablePreviews(app: App, changedFile?: TFile): void {
+export function refreshBlockPreviews(app: App, changedFile?: TFile): void {
     refreshPreviews(app, previews, changedFile);
 }
 
 /** Sections share a preview through their container, which they join after this call. */
-function getPreview({ element, postProcessorContext }: ReadingModeContext): TablePreview {
+function getPreview({ element, postProcessorContext }: ReadingModeContext): BlockPreview {
     const container = (postProcessorContext as ExtendedPostProcessorContext).containerEl ?? element;
     let preview = previews.get(container);
     if (!preview) {
-        preview = new TablePreview(container);
+        preview = new BlockPreview(container);
         previews.set(container, preview);
     }
     return preview;

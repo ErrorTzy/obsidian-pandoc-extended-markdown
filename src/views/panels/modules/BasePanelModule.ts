@@ -12,7 +12,7 @@ import { DocumentDivs } from '../../../shared/document/documentDivs';
 import { DocumentLabels } from '../../../shared/document/documentLabels';
 import { handleError } from '../../../shared/errorHandler';
 import { DocumentExamples } from '../../../shared/document/documentExamples';
-import { createTableOptions } from '../../../shared/blocks/blockOptions';
+import { createBlockOptions } from '../../../shared/blocks/blockOptions';
 import { highlightCursorLine } from '../../editor/highlightUtils';
 import { createPanelElement } from '../panelElements';
 import { StructuredPanelCollection } from '../StructuredPanelCollection';
@@ -108,7 +108,7 @@ export abstract class BasePanelModule {
 
     private readNote(text: string): PanelNote {
         const { settings } = this.plugin;
-        const options = createTableOptions(settings);
+        const options = createBlockOptions(settings);
         return {
             text,
             options,

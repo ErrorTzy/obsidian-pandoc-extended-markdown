@@ -1,8 +1,8 @@
 import { DEFAULT_SETTINGS } from '../../../../src/shared/types/settingsTypes';
 import { readDefinedNotes } from '../../../../src/shared/document/documentNotes';
-import { createTableOptions } from '../../../../src/shared/blocks/blockOptions';
+import { createBlockOptions } from '../../../../src/shared/blocks/blockOptions';
 
-const read = (note: string) => readDefinedNotes(note, createTableOptions(DEFAULT_SETTINGS));
+const read = (note: string) => readDefinedNotes(note, createBlockOptions(DEFAULT_SETTINGS));
 
 /** Get what is before the position to which the panel goes, on its line. */
 function getReference(note: string): string | null {

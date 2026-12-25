@@ -7,10 +7,10 @@ import { TableRenderContextFactory } from '../../../../src/live-preview/tables/t
 import { PandocTableView } from '../../../../src/live-preview/tables/tableView';
 import { parseTableDocument } from '../../../../src/shared/document/documentTables';
 import { DEFAULT_SETTINGS } from '../../../../src/shared/types/settingsTypes';
-import { createTableOptions } from '../../../../src/shared/blocks/blockOptions';
+import { createBlockOptions } from '../../../../src/shared/blocks/blockOptions';
 
 function createEditableTable(...lines: string[]): EditableTable {
-    const options = createTableOptions(DEFAULT_SETTINGS);
+    const options = createBlockOptions(DEFAULT_SETTINGS);
     const document = parseTableDocument(lines, options);
     const [located] = document.tables;
     const context = new TableRenderContextFactory(

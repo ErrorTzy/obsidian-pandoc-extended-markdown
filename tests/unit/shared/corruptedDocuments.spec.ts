@@ -4,7 +4,7 @@ import { parseTableDocument } from '../../../src/shared/document/documentTables'
 import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
 import { readDefinedTerms } from '../../../src/shared/document/documentDefinitions';
 import { readDefinedNotes } from '../../../src/shared/document/documentNotes';
-import { createTableOptions } from '../../../src/shared/blocks/blockOptions';
+import { createBlockOptions } from '../../../src/shared/blocks/blockOptions';
 
 /**
  * Each of these texts takes well below 0.5 seconds, unless something in it is searched
@@ -13,13 +13,13 @@ import { createTableOptions } from '../../../src/shared/blocks/blockOptions';
 const MAX_DURATION_MS = 2000;
 
 const parseTables = (text: string): unknown => parseTableDocument(
-    text.split('\n'), createTableOptions(DEFAULT_SETTINGS));
+    text.split('\n'), createBlockOptions(DEFAULT_SETTINGS));
 const parseInterruptedParagraphs = (text: string): unknown => parseTableDocument(
-    text.split('\n'), createTableOptions({ ...DEFAULT_SETTINGS, enableListsWithoutPrecedingBlankline: true }));
+    text.split('\n'), createBlockOptions({ ...DEFAULT_SETTINGS, enableListsWithoutPrecedingBlankline: true }));
 const parseDefinitions = (text: string): unknown =>
-    readDefinedTerms(text, createTableOptions(DEFAULT_SETTINGS));
+    readDefinedTerms(text, createBlockOptions(DEFAULT_SETTINGS));
 const readNotes = (text: string): unknown =>
-    readDefinedNotes(text, createTableOptions(DEFAULT_SETTINGS));
+    readDefinedNotes(text, createBlockOptions(DEFAULT_SETTINGS));
 const processReferences = (text: string): unknown => replaceReferences(text, {
     getExampleNumber: () => undefined,
     getCustomLabel: () => 'P',

@@ -18,7 +18,7 @@ import { isBlankLine } from '../../../shared/blocks/sourceLines';
 import { DefinitionListFinder } from '../../../shared/document/documentDefinitions';
 import { BLOCK_ELEMENTS, OBJECT_REPLACEMENT, isElement, isText } from '../../../shared/inline/inlineContent';
 import { parseTaskCheckboxPrefix, stripTaskCheckboxFromContent } from '../../../shared/lists/listContext';
-import { createTableOptions } from '../../../shared/blocks/blockOptions';
+import { createBlockOptions } from '../../../shared/blocks/blockOptions';
 import { findTextCandidates } from '../../utils/domUtils';
 import { joinRenderedLines, readRenderedLines } from '../../utils/renderedLines';
 import { isInEmbed } from '../../utils/sectionContent';
@@ -145,7 +145,7 @@ class RenderedListReader {
         const { isInItem } = this.run;
         const lists = new ListFinder(config, false);
         const definitions = new DefinitionListFinder();
-        const options = createTableOptions(config);
+        const options = createBlockOptions(config);
         options.listsInterruptParagraphs ||= isInItem;
         walkPandocBlocks(createFragmentLines(this.texts), options, {
             onListItem: (container, start, end, content, continuesList) => {

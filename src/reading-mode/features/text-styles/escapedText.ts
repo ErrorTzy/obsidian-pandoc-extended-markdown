@@ -3,7 +3,7 @@ import type { ReadingModeContext } from '../../pipeline/context';
 import { createDocumentLines } from '../../../shared/document/documentTables';
 import { markEscapedBlocks, markEscapedText, mayContainEscapedSyntax } from '../../../shared/textStyles/escapedText';
 import { findInlineSources } from '../../../shared/textStyles/inlineSources';
-import { createTableOptions } from '../../../shared/blocks/blockOptions';
+import { createBlockOptions } from '../../../shared/blocks/blockOptions';
 import { getDocumentLines } from '../../utils/documentLines';
 import { createDocumentCache } from '../../utils/documentCache';
 
@@ -12,7 +12,7 @@ const INLINE_NOTE_START = '^[';
 
 /** Get the text of all footnotes, which Obsidian shows in one section. */
 const getNoteSources = createDocumentCache((text, config) =>
-    findInlineSources(createDocumentLines(getDocumentLines(text)), createTableOptions(config))
+    findInlineSources(createDocumentLines(getDocumentLines(text)), createBlockOptions(config))
         .filter(({ text: source, isNote }) => isNote || source.includes(INLINE_NOTE_START))
         .map(({ text: source }) => source));
 
@@ -21,7 +21,7 @@ export function processEscapedText({ element, sectionInfo, shownSource, config }
     if (!sectionInfo) {
         const withoutProperties = createDocumentLines(getDocumentLines(shownSource ?? ''))
             .map(({ text }) => text).join('\n');
-        markEscapedBlocks(element, withoutProperties, createTableOptions(config));
+        markEscapedBlocks(element, withoutProperties, createBlockOptions(config));
         return;
     }
     const { text, lineStart, lineEnd } = sectionInfo;
@@ -32,5 +32,5 @@ export function processEscapedText({ element, sectionInfo, shownSource, config }
         return;
     }
     const source = getDocumentLines(text).slice(lineStart, lineEnd + 1).join('\n');
-    markEscapedBlocks(element, source, createTableOptions(config));
+    markEscapedBlocks(element, source, createBlockOptions(config));
 }

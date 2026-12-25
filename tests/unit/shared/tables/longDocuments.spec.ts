@@ -4,7 +4,7 @@ import {
 } from '../../../../src/shared/document/documentTables';
 import { DEFAULT_SETTINGS } from '../../../../src/shared/types/settingsTypes';
 import { getRawTexEnvironmentEndIndex } from '../../../../src/shared/blocks/rawTexBlocks';
-import { createTableOptions } from '../../../../src/shared/blocks/blockOptions';
+import { createBlockOptions } from '../../../../src/shared/blocks/blockOptions';
 
 /** An array which counts how many of its elements were read. */
 function countReads(values: string[]): { values: string[]; getReads: () => number } {
@@ -45,7 +45,7 @@ describe('raw LaTeX environments in long documents', () => {
         const lines = [...createEnvironment(1), '\\begin{verbatim}', '', ...table,
             '\\end{verbatim}', '', ...table];
         const { tables } = parseTableDocument(
-            lines, createTableOptions(DEFAULT_SETTINGS));
+            lines, createBlockOptions(DEFAULT_SETTINGS));
 
         expect(tables.map(({ table: { startLine } }) => startLine)).toEqual([12]);
     });

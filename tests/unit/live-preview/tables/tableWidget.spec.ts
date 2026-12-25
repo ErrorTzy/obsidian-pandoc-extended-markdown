@@ -5,12 +5,12 @@ import { TableRenderContextFactory } from '../../../../src/live-preview/tables/t
 import { PandocTableWidget } from '../../../../src/live-preview/tables/tableWidget';
 import { parseTableDocument } from '../../../../src/shared/document/documentTables';
 import { DEFAULT_SETTINGS } from '../../../../src/shared/types/settingsTypes';
-import { createTableOptions } from '../../../../src/shared/blocks/blockOptions';
+import { createBlockOptions } from '../../../../src/shared/blocks/blockOptions';
 
 /** Create the widget of the first table in a note. */
 function createWidget(before: string, table: string): PandocTableWidget {
     const lines = `${before}\n\n${table}`.split('\n');
-    const options = createTableOptions(DEFAULT_SETTINGS);
+    const options = createBlockOptions(DEFAULT_SETTINGS);
     const document = parseTableDocument(lines, options);
     const [located] = document.tables;
     const { startLine, endLine } = located.table;

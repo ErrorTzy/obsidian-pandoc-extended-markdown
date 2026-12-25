@@ -8,7 +8,7 @@ import { processReadingMode } from '../../../../src/reading-mode/processor';
 import { parseTableDocument } from '../../../../src/shared/document/documentTables';
 import { createProcessorConfig } from '../../../../src/shared/types/processorConfig';
 import { DEFAULT_SETTINGS } from '../../../../src/shared/types/settingsTypes';
-import { createTableOptions } from '../../../../src/shared/blocks/blockOptions';
+import { createBlockOptions } from '../../../../src/shared/blocks/blockOptions';
 
 const PATH = 'note.md';
 const render = MarkdownRenderer.render as jest.Mock;
@@ -21,7 +21,7 @@ describe('examples in tables of the editor', () => {
     /** Show the first table of a text in the editor, whose cells go through this plugin again. */
     const showTable = async (text: string): Promise<string[]> => {
         const lines = text.split('\n');
-        const options = createTableOptions(DEFAULT_SETTINGS);
+        const options = createBlockOptions(DEFAULT_SETTINGS);
         const document = parseTableDocument(lines, options);
         const [located] = document.tables;
         const { startLine, endLine } = located.table;

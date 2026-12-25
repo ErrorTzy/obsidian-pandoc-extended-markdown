@@ -8,7 +8,7 @@ import type { SpanStyle, TextStyle } from './textStyles';
 
 import { BracketReader, MAX_BRACKET_DEPTH } from '../inline/bracketReader';
 import { getVerbatimHtmlEnd, readInlineChunk } from '../inline/inlineChunks';
-import { parseTableAttributes } from '../inline/attributes';
+import { parseAttributes } from '../inline/attributes';
 import { getSpanStyle, mayContainStyledText } from './textStyles';
 
 /**
@@ -124,7 +124,7 @@ class InlineSpanScanner {
         const end = this.isSource && text[from + 1] === '['
             ? this.brackets.getBracketEnd(from + 1, to)
             : null;
-        if (end !== null && !/[[(]/.test(text[end] ?? '') && !parseTableAttributes(text, end)) {
+        if (end !== null && !/[[(]/.test(text[end] ?? '') && !parseAttributes(text, end)) {
             this.addSpan('note', from, from + 2, end - 1, end, context);
         }
     }
@@ -141,7 +141,7 @@ class InlineSpanScanner {
         if (end === null || text[from + 1] === '^' || context.depth === MAX_BRACKET_DEPTH) {
             return from + 1;
         }
-        const attributes = isImage ? null : parseTableAttributes(text, end);
+        const attributes = isImage ? null : parseAttributes(text, end);
         if (attributes && attributes.end <= to) {
             const style = getSpanStyle(attributes.attributes, this.styles);
             if (style) {
@@ -213,7 +213,7 @@ class InlineSpanScanner {
     }
 
     private skipAttributes(offset: number, to: number): number {
-        const end = parseTableAttributes(this.text, offset)?.end ?? offset;
+        const end = parseAttributes(this.text, offset)?.end ?? offset;
         return end <= to ? end : offset;
     }
 

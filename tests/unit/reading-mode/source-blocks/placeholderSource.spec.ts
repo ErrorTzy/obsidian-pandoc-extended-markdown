@@ -1,10 +1,10 @@
 import { createPlaceholderSource } from '../../../../src/reading-mode/source-blocks/placeholderSource';
-import { getTableSource } from '../../../../src/reading-mode/source-blocks/parsedSource';
+import { getParsedSource } from '../../../../src/reading-mode/source-blocks/parsedSource';
 import { createProcessorConfig } from '../../../../src/shared/types/processorConfig';
 import { normalizeSettings } from '../../../../src/shared/types/settingsTypes';
 
 function createSource(lines: string[], lineStart = 0, settings = {}): string[] {
-    const { blocks } = getTableSource(
+    const { blocks } = getParsedSource(
         lines.join('\n'), createProcessorConfig(normalizeSettings(settings)));
     return createPlaceholderSource(lines, { lineStart, lineEnd: lines.length - 1 }, blocks)
         .split('\n');

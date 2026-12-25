@@ -1,10 +1,10 @@
 import { DEFAULT_SETTINGS } from '../../../../src/shared/types/settingsTypes';
 import { readDefinedTerms } from '../../../../src/shared/document/documentDefinitions';
-import { createTableOptions } from '../../../../src/shared/blocks/blockOptions';
+import { createBlockOptions } from '../../../../src/shared/blocks/blockOptions';
 
 /** Read the terms of a note, each with its definitions. */
 const read = (note: string): Array<[string, ...string[]]> =>
-    readDefinedTerms(note, createTableOptions(DEFAULT_SETTINGS))
+    readDefinedTerms(note, createBlockOptions(DEFAULT_SETTINGS))
         .map(({ term, definitions }) => [term, ...definitions]);
 
 describe('readDefinedTerms', () => {
@@ -33,7 +33,7 @@ describe('readDefinedTerms', () => {
     });
 
     it('finds the start of a term behind the markers and tabs before it', () => {
-        const positions = readDefinedTerms('A\n: a\n\n> \t B\n> : b', createTableOptions(DEFAULT_SETTINGS))
+        const positions = readDefinedTerms('A\n: a\n\n> \t B\n> : b', createBlockOptions(DEFAULT_SETTINGS))
             .map(({ position }) => position);
         expect(positions).toEqual([{ line: 0, ch: 0 }, { line: 3, ch: 4 }]);
     });

@@ -1,6 +1,6 @@
 import type { FencedDivReference } from '../../../shared/types/fencedDivTypes';
 import type { DocumentDiv } from '../../../shared/document/documentDivs';
-import type { DivContent } from './sectionSplitter';
+import type { DivTarget } from './sectionSplitter';
 
 import { CSS_CLASSES } from '../../../core/constants';
 import { createFencedDivElement } from '../../../shared/rendering/fencedDivElement';
@@ -152,7 +152,7 @@ function addWholeSection(section: DivSection, openDiv: OpenDiv | null): AddedSec
 }
 
 /** Shows the parts of a section with fences in the divs which are open there. */
-class SectionSplit implements DivContent {
+class SectionSplit implements DivTarget {
     private openDiv: OpenDiv | null;
     private readonly blocks: HTMLElement[] = [];
     private readonly addedNodes: Node[] = [];

@@ -1,14 +1,14 @@
 import type {
-    PandocTableAttributes,
     PandocTableCaption,
     PandocTableParseContext
 } from './types';
+import type { ElementAttributes } from '../inline/attributes';
 
 import { isHtmlBlockBoundary } from '../blocks/htmlBlocks';
 import { BracketReader } from '../inline/bracketReader';
 import { readInlineChunk } from '../inline/inlineChunks';
 import { getParagraphEndLine } from '../blocks/paragraphEnd';
-import { createEmptyTableAttributes, parseTableAttributes } from '../inline/attributes';
+import { createEmptyAttributes, parseAttributes } from '../inline/attributes';
 
 const CAPTION_START = /^ {0,3}(?::(?!\p{P})|[Tt]able:)/u;
 
@@ -44,7 +44,7 @@ export function parseTableCaption(
 
     return {
         source: source.trim(),
-        attributes: trailing?.attributes ?? createEmptyTableAttributes(),
+        attributes: trailing?.attributes ?? createEmptyAttributes(),
         position: { line: startLine, column: prefix.length + leadingSpace },
         startLine,
         endLine: trailing
@@ -57,12 +57,12 @@ export function parseTableCaption(
 function findTrailingAttributes(
     text: string,
     startOffset: number
-): { attributes: PandocTableAttributes; start: number; end: number } | null {
+): { attributes: ElementAttributes; start: number; end: number } | null {
     const brackets = new BracketReader(text);
     let offset = startOffset;
     while (offset < text.length) {
         if (text[offset] === '{') {
-            const parsed = parseTableAttributes(text, offset);
+            const parsed = parseAttributes(text, offset);
             if (parsed && /^ *(?:\n|$)/.test(text.slice(parsed.end))) {
                 return { attributes: parsed.attributes, start: offset, end: parsed.end };
             }
@@ -77,6 +77,6 @@ function findTrailingAttributes(
 function getInlineChunkEnd(text: string, offset: number): number | null {
     const chunk = readInlineChunk(text, offset);
     return chunk?.kind === 'code'
-        ? parseTableAttributes(text, chunk.end)?.end ?? chunk.end
+        ? parseAttributes(text, chunk.end)?.end ?? chunk.end
         : chunk?.end ?? null;
 }

@@ -2,15 +2,15 @@ import { App, Component } from 'obsidian';
 
 import type { ReadingModeContext } from '../../../../src/reading-mode/pipeline/context';
 
-import { ReadingTableRenderer } from '../../../../src/reading-mode/source-blocks/sourceBlockRenderer';
+import { SourceBlockRenderer } from '../../../../src/reading-mode/source-blocks/sourceBlockRenderer';
 import { RenderedNotes } from '../../../../src/reading-mode/source-blocks/renderedNotes';
-import { createFragmentSource, getTableSource } from '../../../../src/reading-mode/source-blocks/parsedSource';
+import { createFragmentSource, getParsedSource } from '../../../../src/reading-mode/source-blocks/parsedSource';
 import { createProcessorConfig } from '../../../../src/shared/types/processorConfig';
 import { normalizeSettings } from '../../../../src/shared/types/settingsTypes';
 import { LookupCounter, createNoteTables } from '../../shared/tables/lookupCounter';
 import { createApp } from '../fakePreview';
 
-describe('ReadingTableRenderer', () => {
+describe('SourceBlockRenderer', () => {
     const config = createProcessorConfig(normalizeSettings({}));
 
     /** Render each table on its own, as the sections of a preview do. */
@@ -25,14 +25,14 @@ describe('ReadingTableRenderer', () => {
             }
         });
         const text = createNoteTables(count);
-        const parent = getTableSource('', config);
+        const parent = getParsedSource('', config);
         const source = createFragmentSource(
             { text, firstLine: 0 }, { ...parent, document: { ...parent.document, noteLabels } }, config);
         const context = {
             app: createApp(), config, sourcePath: 'note.md', divLabels: new Map()
         } as unknown as ReadingModeContext;
         source.blocks.forEach(block =>
-            new ReadingTableRenderer(
+            new SourceBlockRenderer(
                 context, source, new Component(), notes, () => Promise.resolve(null)
             ).renderBlock(block));
         return numbers;

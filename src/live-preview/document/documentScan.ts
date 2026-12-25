@@ -7,7 +7,7 @@ import { DocumentDivs } from '../../shared/document/documentDivs';
 import { DocumentLabels } from '../../shared/document/documentLabels';
 import { DocumentExamples } from '../../shared/document/documentExamples';
 import { readHashMarkers } from '../../shared/lists/hashListMarkers';
-import { createTableOptions } from '../../shared/blocks/blockOptions';
+import { createBlockOptions } from '../../shared/blocks/blockOptions';
 import { DocumentLines } from './documentLines';
 
 /**
@@ -27,7 +27,7 @@ export class DocumentScan {
     private constructor(doc: Text, settings: PandocExtendedMarkdownSettings) {
         const text = doc.toString();
         const lines = text.split('\n');
-        const options = createTableOptions(settings);
+        const options = createBlockOptions(settings);
         this.examples = DocumentExamples.read(
             isSyntaxFeatureEnabled(settings, 'enableExampleLists') ? text : '', options);
         this.labels = DocumentLabels.read(isCustomLabelListsEnabled(settings) ? text : '', options);

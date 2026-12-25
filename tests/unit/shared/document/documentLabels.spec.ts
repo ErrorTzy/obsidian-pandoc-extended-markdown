@@ -1,9 +1,9 @@
 import { DEFAULT_SETTINGS } from '../../../../src/shared/types/settingsTypes';
 import { DocumentLabels } from '../../../../src/shared/document/documentLabels';
-import { createTableOptions } from '../../../../src/shared/blocks/blockOptions';
+import { createBlockOptions } from '../../../../src/shared/blocks/blockOptions';
 
 const read = (text: string): DocumentLabels => DocumentLabels.read(
-    text, createTableOptions({ ...DEFAULT_SETTINGS, enableListsWithoutPrecedingBlankline: false }));
+    text, createBlockOptions({ ...DEFAULT_SETTINGS, enableListsWithoutPrecedingBlankline: false }));
 const describeItems = (text: string): string =>
     read(text).all.map(({ rawLabel, label }) => `${rawLabel}=${label}`).join(' ');
 

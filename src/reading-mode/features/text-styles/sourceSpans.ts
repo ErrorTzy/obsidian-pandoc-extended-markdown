@@ -15,7 +15,7 @@ import { getRenderedTexts } from '../../../shared/textStyles/renderedText';
 import { getEnabledTextStyles, mayContainStyledAttributes } from '../../../shared/textStyles/textStyles';
 import { withErrorBoundary } from '../../../shared/errorHandler';
 import { findLineIndex, getLineStarts } from '../../../shared/inline/lineStarts';
-import { createTableOptions } from '../../../shared/blocks/blockOptions';
+import { createBlockOptions } from '../../../shared/blocks/blockOptions';
 import { createDocumentCache } from '../../utils/documentCache';
 
 /** References and HTML entities, whose rendered text is not in the source. */
@@ -37,7 +37,7 @@ export interface SourceSpan extends RenderedSpan {
 export function findSourceSpans(lines: PandocContainerLine[], config: ProcessorConfig): SourceSpan[] {
     const styles = getEnabledTextStyles(config);
     return withErrorBoundary(
-        () => findInlineSources(lines, createTableOptions(config), mayContainStyledAttributes)
+        () => findInlineSources(lines, createBlockOptions(config), mayContainStyledAttributes)
             .flatMap(source => findInlineSpans(source, styles)),
         [],
         'Find styled text'

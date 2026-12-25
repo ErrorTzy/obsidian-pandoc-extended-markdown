@@ -2,7 +2,7 @@ import type { SettingSwitches } from '../../../../src/shared/types/settingsTypes
 
 import { createProcessorConfig } from '../../../../src/shared/types/processorConfig';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../../../../src/shared/types/settingsTypes';
-import { createTableOptions } from '../../../../src/shared/blocks/blockOptions';
+import { createBlockOptions } from '../../../../src/shared/blocks/blockOptions';
 
 describe('Syntax feature settings', () => {
     it('enables custom labels and list renumbering by default', () => {
@@ -31,8 +31,8 @@ describe('Syntax feature settings', () => {
         ['enableTableAttributes', 'tableAttributes']
     ] as const)('enables %s by default and passes it to the table parser', (setting, option) => {
         expect(normalizeSettings({})[setting]).toBe(true);
-        expect(createTableOptions(normalizeSettings({}))[option]).toBe(true);
-        expect(createTableOptions(normalizeSettings({ [setting]: false }))[option]).toBe(false);
+        expect(createBlockOptions(normalizeSettings({}))[option]).toBe(true);
+        expect(createBlockOptions(normalizeSettings({ [setting]: false }))[option]).toBe(false);
     });
 
     it.each(
@@ -40,7 +40,7 @@ describe('Syntax feature settings', () => {
     )('has the same effect on blocks in all views if %s is off', key => {
         const settings = normalizeSettings({ [key]: false });
         const getSwitches = (source: SettingSwitches): unknown[] =>
-            Object.entries(createTableOptions(source)).filter(([, value]) => typeof value === 'boolean');
+            Object.entries(createBlockOptions(source)).filter(([, value]) => typeof value === 'boolean');
 
         expect(getSwitches(createProcessorConfig(settings))).toEqual(getSwitches(settings));
     });

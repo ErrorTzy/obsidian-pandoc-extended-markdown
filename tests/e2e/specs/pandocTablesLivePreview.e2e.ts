@@ -153,7 +153,7 @@ async function showSource(): Promise<void> {
 }
 
 /** Text of the document between its first and last line and their blank neighbours. */
-async function getTableSource(): Promise<string[]> {
+async function getParsedSource(): Promise<string[]> {
     return (await getState()).text.split('\n').slice(2, -2);
 }
 
@@ -314,7 +314,7 @@ describe('Pandoc tables in Live Preview', () => {
                 sourceLines: [],
                 cursorLine: '|             | max   | 56.712345 |'
             });
-            expect(await getTableSource()).toEqual([
+            expect(await getParsedSource()).toEqual([
                 '+-------------+-------+-----------+',
                 '| Property            | Earth     |',
                 '+=============+=======+==========:+',
@@ -339,13 +339,13 @@ describe('Pandoc tables in Live Preview', () => {
             await press('End', 'x', 'x', 'x', 'x', 'x', 'x', 'x', 'x');
             await press('Backspace', 'Backspace', 'Backspace', 'Backspace',
                 'Backspace', 'Backspace', 'Backspace', 'Backspace');
-            expect(await getTableSource()).toEqual(GRID);
+            expect(await getParsedSource()).toEqual(GRID);
 
             await browser.pause(600);
             await press('y', 'y', 'y', 'y', 'y', 'y', 'y', 'y');
-            expect(await getTableSource()).not.toEqual(GRID);
+            expect(await getParsedSource()).not.toEqual(GRID);
             await press(['Control', 'z']);
-            expect(await getTableSource()).toEqual(GRID);
+            expect(await getParsedSource()).toEqual(GRID);
             expect((await getState()).cell).toBe('56.7');
         });
 
@@ -363,7 +363,7 @@ describe('Pandoc tables in Live Preview', () => {
             // The End key would stop at the end of a wrapped line.
             await press(['Control', 'a'], 'ArrowRight', ' ', 'n', 'o', 'w');
             expect((await getState()).cell).toBe('Spans multiple lines. now');
-            expect(await getTableSource()).toEqual(MULTILINE.map(line =>
+            expect(await getParsedSource()).toEqual(MULTILINE.map(line =>
                 line.replace('             lines.', '             lines. now')));
         });
 
@@ -384,7 +384,7 @@ describe('Pandoc tables in Live Preview', () => {
             await press(['Control', 'a'], 'ArrowRight', 'Enter', 'x');
 
             expect((await getState()).cell).toBe('- one\n- two\n- x');
-            expect((await getTableSource())[9]).toBe('| - x         |       |          |');
+            expect((await getParsedSource())[9]).toBe('| - x         |       |          |');
         });
 
         it('keeps the markup around a table in a quoted list', async () => {
@@ -407,7 +407,7 @@ describe('Pandoc tables in Live Preview', () => {
             await press(['Control', 'a'], ['Control', 'b']);
 
             expect((await getState()).cell).toBe('**min**');
-            expect((await getTableSource()).slice(3, 5)).toEqual([
+            expect((await getParsedSource()).slice(3, 5)).toEqual([
                 '| Temperature | **min** | -89.2    |',
                 '|             +---------+----------+'
             ]);
@@ -440,11 +440,11 @@ describe('Pandoc tables in Live Preview', () => {
             await clickCell('b');
             await press('Tab');
             const added = ['|             |       |          |', GRID[GRID.length - 1]];
-            expect(await getTableSource()).toEqual([...GRID, ...added]);
+            expect(await getParsedSource()).toEqual([...GRID, ...added]);
             expect((await getState()).cell).toBe('');
 
             await press(['Control', 'z']);
-            expect(await getTableSource()).toEqual(GRID);
+            expect(await getParsedSource()).toEqual(GRID);
             expect((await getState()).cell).toBe('**b**');
         });
 
@@ -470,7 +470,7 @@ describe('Pandoc tables in Live Preview', () => {
             await browser.pause(200);
 
             expect(titles).toContain('Edit table source');
-            expect((await getTableSource()).slice(5, 9)).toEqual([
+            expect((await getParsedSource()).slice(5, 9)).toEqual([
                 GRID[5], GRID[6], '|             |       |          |', GRID[6]
             ]);
         });

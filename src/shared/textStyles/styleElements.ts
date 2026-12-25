@@ -1,5 +1,5 @@
 /** The elements which Pandoc's HTML writer creates for a styled span. */
-import type { PandocTableAttributes } from '../tables/types';
+import type { ElementAttributes } from '../inline/attributes';
 import type { SpanStyle } from './textStyles';
 
 import { applyHtmlAttributes } from '../inline/htmlAttributes';
@@ -45,7 +45,7 @@ export function getStyleTags(style: SpanStyle): { opening: string; closing: stri
  * The first class which is an element replaces the span. Pandoc drops any classes
  * before it, reverses those after it, and nests an element for every further one.
  */
-function createAttributeElements({ id, classes, keyValues }: PandocTableAttributes): HTMLElement[] {
+function createAttributeElements({ id, classes, keyValues }: ElementAttributes): HTMLElement[] {
     const first = classes.findIndex(name => ELEMENT_CLASSES.includes(name));
     const following = first < 0 ? [] : classes.slice(first + 1);
     const element = document.createElement(first < 0 ? 'span' : classes[first]);

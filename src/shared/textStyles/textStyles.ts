@@ -1,5 +1,5 @@
 /** The text styles which Pandoc creates from the attributes of a span. */
-import type { PandocTableAttributes } from '../tables/types';
+import type { ElementAttributes } from '../inline/attributes';
 import type { PandocExtendedMarkdownSettings, SettingSwitch } from '../types/settingsTypes';
 
 import { CSS_CLASSES } from '../../core/constants';
@@ -44,7 +44,7 @@ export interface SpanStyle {
     /** From the outermost to the innermost, as Pandoc nests them. */
     styles: readonly TextStyle[];
     /** Any other attributes, which Pandoc sets on an element around the styles. */
-    attributes?: PandocTableAttributes;
+    attributes?: ElementAttributes;
 }
 
 export const TEXT_STYLES = Object.keys(TEXT_STYLE_DEFINITIONS) as readonly TextStyle[];
@@ -73,7 +73,7 @@ export function getEnabledTextStyles(
 
 /** Read the attributes of a span. Without any of the given styles, it is not styled. */
 export function getSpanStyle(
-    { id, classes, keyValues }: PandocTableAttributes,
+    { id, classes, keyValues }: ElementAttributes,
     enabledStyles: readonly TextStyle[]
 ): SpanStyle | null {
     const styles = classes.flatMap(name => STYLES_BY_CLASS.get(name) ?? []);

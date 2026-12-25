@@ -3,10 +3,10 @@ import type { DocumentSpan } from '../../src/shared/textStyles/documentSpans';
 import { findDocumentSpans } from '../../src/shared/textStyles/documentSpans';
 import { TEXT_STYLES } from '../../src/shared/textStyles/textStyles';
 import { normalizeSettings } from '../../src/shared/types/settingsTypes';
-import { createTableOptions } from '../../src/shared/blocks/blockOptions';
+import { createBlockOptions } from '../../src/shared/blocks/blockOptions';
 
 /** Lists as Pandoc reads them by default, without this plugin's extensions of them. */
-const OPTIONS = createTableOptions({
+const OPTIONS = createBlockOptions({
     ...normalizeSettings({}),
     enableListsWithoutPrecedingBlankline: false,
     enableReadableFencedDivSyntax: false

@@ -6,7 +6,7 @@ import { TableContentRenderer } from '../../../../src/shared/rendering/tableCont
 import { normalizeSettings } from '../../../../src/shared/types/settingsTypes';
 import { parseTableDocument } from '../../../../src/shared/document/documentTables';
 import { DocumentDivs } from '../../../../src/shared/document/documentDivs';
-import { createTableOptions } from '../../../../src/shared/blocks/blockOptions';
+import { createBlockOptions } from '../../../../src/shared/blocks/blockOptions';
 import { ALL_TABLE_OPTIONS } from '../../../fixtures/pandocTables';
 
 const render = MarkdownRenderer.render as jest.Mock;
@@ -128,7 +128,7 @@ describe('TableContentRenderer', () => {
     });
 
     describe('blocks which only Pandoc knows', () => {
-        const options = createTableOptions(normalizeSettings({}));
+        const options = createBlockOptions(normalizeSettings({}));
 
         beforeEach(() => {
             render.mockImplementation(async (_app, markdown: string, element: HTMLElement) => {

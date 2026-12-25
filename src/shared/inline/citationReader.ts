@@ -5,7 +5,7 @@
 import { EXAMPLE_LABEL } from '../lists/markerPatterns';
 import { BracketReader, MAX_BRACKET_DEPTH } from './bracketReader';
 import { getWikilinkEnd, readInlineChunk } from './inlineChunks';
-import { parseTableAttributes } from './attributes';
+import { parseAttributes } from './attributes';
 import { isEscaped } from './escapes';
 import { TextSearch } from './textSearch';
 
@@ -217,7 +217,7 @@ export class CitationReader {
 
     private isReferenceOrSpan(end: number): boolean {
         return (this.text[end] === '[' && this.brackets.getBracketEnd(end) !== null) ||
-            (this.text[end] === '{' && parseTableAttributes(this.text, end) !== null);
+            (this.text[end] === '{' && parseAttributes(this.text, end) !== null);
     }
 
     /**

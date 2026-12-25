@@ -3,7 +3,7 @@ import type { SourceBlock, SourceRange } from './sourceBlocks';
 import { getRawColumn } from '../../shared/document/documentTables';
 
 /** Neighbouring sections which are rendered together, as they share the lines of blocks. */
-export interface TableRegion<Section extends SourceRange> extends SourceRange {
+export interface BlockRegion<Section extends SourceRange> extends SourceRange {
     /** Sections which show nothing else than the region. */
     sections: Section[];
     /** The section which has the first lines, but shows those before the region. */
@@ -25,7 +25,7 @@ export function findRegionOf<Section extends SourceRange>(
     section: Section,
     blocks: readonly SourceBlock[],
     sections: readonly Section[]
-): TableRegion<Section> | undefined {
+): BlockRegion<Section> | undefined {
     // Blocks in the same section have one region together.
     let near = getOverlapping(blocks, section);
     let nearSections: Section[];
@@ -35,19 +35,19 @@ export function findRegionOf<Section extends SourceRange>(
         nearSections = getOverlapping(sections, getHull(near));
         near = getOverlapping(blocks, getHull(nearSections));
     } while (near.length > count);
-    return findTableRegions(near, nearSections).find(region => region.sections.includes(section));
+    return findBlockRegions(near, nearSections).find(region => region.sections.includes(section));
 }
 
 /**
  * Find the sections which Obsidian made of each block. A block is left out until
  * all of its sections are known, as Obsidian renders long documents step by step.
  */
-export function findTableRegions<Section extends SourceRange>(
+export function findBlockRegions<Section extends SourceRange>(
     blocks: readonly SourceBlock[],
     /** All known sections, in the order of their lines. */
     sections: readonly Section[]
-): TableRegion<Section>[] {
-    const regions: TableRegion<Section>[] = [];
+): BlockRegion<Section>[] {
+    const regions: BlockRegion<Section>[] = [];
     let first = 0;
     for (const block of blocks) {
         while (first < sections.length && sections[first].lineEnd < block.lineStart) {
@@ -95,7 +95,7 @@ function startsWithin({ lineStart, lineEnd, offset }: SourceBlock, section: Sour
 
 /** Leave the first lines of a section to it, which can have the fence of a div. */
 function endRegion<Section extends SourceRange>(
-    regions: TableRegion<Section>[],
+    regions: BlockRegion<Section>[],
     section: Section,
     lineEnd: number
 ): void {
@@ -111,7 +111,7 @@ function endRegion<Section extends SourceRange>(
 
 /** Whether a region is nothing but one block outside of quotes and visible list items. */
 export function isStandaloneBlock(
-    { blocks, lineStart, lineEnd }: Pick<TableRegion<SourceRange>, 'blocks' | keyof SourceRange>,
+    { blocks, lineStart, lineEnd }: Pick<BlockRegion<SourceRange>, 'blocks' | keyof SourceRange>,
     documentLines: readonly string[]
 ): boolean {
     if (blocks.length !== 1) {

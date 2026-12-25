@@ -1,4 +1,4 @@
-import type { PandocTableAttributes } from '../tables/types';
+import type { ElementAttributes } from './attributes';
 
 /** HTML5 and RDFa attributes which Pandoc's writer keeps without a `data-` prefix. */
 const KNOWN_HTML_ATTRIBUTES = new Set([
@@ -38,7 +38,7 @@ export function getHtmlAttributeName(name: string): string | null {
 /** Set attributes as Pandoc's HTML5 writer does, which ignores repeated ones. */
 export function applyHtmlAttributes(
     element: HTMLElement,
-    { id, classes, keyValues }: PandocTableAttributes
+    { id, classes, keyValues }: ElementAttributes
 ): void {
     if (id) {
         element.id = id;

@@ -6,7 +6,7 @@ import type { DocumentSpan } from '../../shared/textStyles/documentSpans';
 import { findDocumentSpans } from '../../shared/textStyles/documentSpans';
 import { getEnabledTextStyles, mayContainStyledText } from '../../shared/textStyles/textStyles';
 import { withErrorBoundary } from '../../shared/errorHandler';
-import { createTableOptions } from '../../shared/blocks/blockOptions';
+import { createBlockOptions } from '../../shared/blocks/blockOptions';
 
 interface ScannedDocument {
     settingsKey: string;
@@ -25,7 +25,7 @@ export function scanStyledText(
     if (styles.length === 0) {
         return [];
     }
-    const options = createTableOptions(settings);
+    const options = createBlockOptions(settings);
     const settingsKey = JSON.stringify([
         options,
         styles,

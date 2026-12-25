@@ -1,10 +1,10 @@
 import { walkPandocBlocks } from '../../../../src/shared/blocks/blockWalker';
 import { createDocumentLines } from '../../../../src/shared/document/documentTables';
 import { DEFAULT_SETTINGS } from '../../../../src/shared/types/settingsTypes';
-import { createTableOptions } from '../../../../src/shared/blocks/blockOptions';
+import { createBlockOptions } from '../../../../src/shared/blocks/blockOptions';
 
 function walk(text: string, visitor: Parameters<typeof walkPandocBlocks>[2]): void {
-    const options = createTableOptions({ ...DEFAULT_SETTINGS, enableListsWithoutPrecedingBlankline: true });
+    const options = createBlockOptions({ ...DEFAULT_SETTINGS, enableListsWithoutPrecedingBlankline: true });
     walkPandocBlocks(createDocumentLines(text.split('\n')), options, visitor);
 }
 

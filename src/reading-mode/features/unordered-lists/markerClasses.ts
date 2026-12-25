@@ -6,7 +6,7 @@ import { CSS_CLASSES } from '../../../core/constants';
 import { walkPandocBlocks } from '../../../shared/blocks/blockWalker';
 import { createFragmentLines } from '../../../shared/document/documentTables';
 import type { SettingSwitches } from '../../../shared/types/settingsTypes';
-import { createTableOptions } from '../../../shared/blocks/blockOptions';
+import { createBlockOptions } from '../../../shared/blocks/blockOptions';
 import {
     getAllUnorderedMarkerClasses,
     getUnorderedMarkerClass
@@ -144,7 +144,7 @@ function readSourceItems(
     const body: SourceItem[] = [];
     const notes = new Map<number, SourceItem[]>();
     // Obsidian, which rendered the source, always accepts lists without a blank line before them.
-    const options = createTableOptions({ ...settings, enableListsWithoutPrecedingBlankline: true });
+    const options = createBlockOptions({ ...settings, enableListsWithoutPrecedingBlankline: true });
     walkPandocBlocks(source, options, {
         onListItem: ({ texts, note, inDefinition }, start) => {
             const match = texts[start].match(UNORDERED_ITEM);

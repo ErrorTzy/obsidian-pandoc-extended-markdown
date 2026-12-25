@@ -13,7 +13,7 @@ import type { PandocExtendedMarkdownSettings } from '../../shared/types/settings
 import type { RenderedTable } from './tableModel';
 
 import { parseTableDocument } from '../../shared/document/documentTables';
-import { createTableOptions } from '../../shared/blocks/blockOptions';
+import { createBlockOptions } from '../../shared/blocks/blockOptions';
 import { findOpenCodeFence } from '../document/openCodeFence';
 import { getCellEditorHost, getEditorView, isCellEditor } from './cellEditorHost';
 import { isRenderedNatively } from './nativeTables';
@@ -191,7 +191,7 @@ function findTables(
     app: App | undefined
 ): ParsedTable[] {
     const lines = state.doc.toString().split('\n');
-    const options = createTableOptions(settings);
+    const options = createBlockOptions(settings);
     const document = parseTableDocument(lines.slice(0, findOpenCodeFence(lines)), options);
     const contexts = new TableRenderContextFactory(
         state.doc,

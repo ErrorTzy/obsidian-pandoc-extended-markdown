@@ -4,9 +4,9 @@ import {
     UNDERLINED_TERM
 } from '../../../../src/shared/textStyles/definitionTermStyles';
 import { DEFAULT_SETTINGS } from '../../../../src/shared/types/settingsTypes';
-import { createTableOptions } from '../../../../src/shared/blocks/blockOptions';
+import { createBlockOptions } from '../../../../src/shared/blocks/blockOptions';
 
-const OPTIONS = createTableOptions(DEFAULT_SETTINGS);
+const OPTIONS = createBlockOptions(DEFAULT_SETTINGS);
 const toggleBold = (text: string): string => toggleTermStyle(text, BOLD_TERM, OPTIONS);
 const toggleUnderline = (text: string): string => toggleTermStyle(text, UNDERLINED_TERM, OPTIONS);
 

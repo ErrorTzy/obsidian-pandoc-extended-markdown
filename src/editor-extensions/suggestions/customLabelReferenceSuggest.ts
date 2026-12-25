@@ -10,7 +10,7 @@ import { CSS_CLASSES } from '../../core/constants';
 import type { PandocExtendedMarkdownPlugin } from '../../core/main';
 import { isCustomLabelListsEnabled } from '../../shared/types/settingsTypes';
 import { DocumentLabels } from '../../shared/document/documentLabels';
-import { createTableOptions } from '../../shared/blocks/blockOptions';
+import { createBlockOptions } from '../../shared/blocks/blockOptions';
 import {
     createPreview,
     findOpenReference,
@@ -45,7 +45,7 @@ export class CustomLabelReferenceSuggest extends EditorSuggest<CustomLabelSugges
     }
 
     getSuggestions({ editor, query }: EditorSuggestContext): CustomLabelSuggestion[] {
-        const labels = DocumentLabels.read(editor.getValue(), createTableOptions(this.plugin.settings));
+        const labels = DocumentLabels.read(editor.getValue(), createBlockOptions(this.plugin.settings));
         const suggestions = new Map<string, CustomLabelSuggestion>();
         for (const { rawLabel, label, content } of labels.all) {
             // The number of a placeholder can be typed as well.

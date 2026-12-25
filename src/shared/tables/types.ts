@@ -1,4 +1,5 @@
 /** Data model shared by the Pandoc table parsers and renderers. */
+import type { ElementAttributes } from '../inline/attributes';
 
 export type PandocTableKind = 'pipe' | 'simple' | 'multiline' | 'grid';
 
@@ -39,15 +40,9 @@ export interface PandocTableCell {
     area: PandocTableArea | null;
 }
 
-export interface PandocTableAttributes {
-    id: string;
-    classes: string[];
-    keyValues: Array<[string, string]>;
-}
-
 export interface PandocTableCaption {
     source: string;
-    attributes: PandocTableAttributes;
+    attributes: ElementAttributes;
     position: PandocTablePosition;
     startLine: number;
     endLine: number;

@@ -1,7 +1,7 @@
 import { MarkdownRenderChild } from 'obsidian';
 
 import type { ReadingModeContext } from '../pipeline/context';
-import type { TableSource } from './parsedSource';
+import type { ParsedSource } from './parsedSource';
 
 import { createDocumentRenderer } from './documentRenderer';
 import { RenderedNotes } from './renderedNotes';
@@ -13,9 +13,9 @@ const BACK_REFERENCE = 'a.footnote-backref';
  * Render the footnotes with tables or other blocks again. Obsidian renders all notes at the end
  * of a document, where only a reference tells which source a note belongs to.
  */
-export function renderNoteTables(
+export function renderNoteBlocks(
     footnotes: HTMLElement,
-    source: TableSource,
+    source: ParsedSource,
     context: ReadingModeContext,
     findReference: (label: string) => HTMLElement | null
 ): Promise<void> | void {
@@ -38,7 +38,7 @@ export function renderNoteTables(
 
 function renderNote(
     item: HTMLElement,
-    source: TableSource,
+    source: ParsedSource,
     context: ReadingModeContext,
     findReference: (label: string) => HTMLElement | null
 ): Promise<void> | void {

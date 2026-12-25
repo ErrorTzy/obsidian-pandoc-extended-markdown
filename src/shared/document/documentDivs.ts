@@ -11,7 +11,7 @@ import { createDocumentLines, createFragmentLines } from './documentTables';
 import { isBlankLine } from '../blocks/sourceLines';
 import { isFencedDivExtrasEnabled, isSyntaxFeatureEnabled } from '../types/settingsTypes';
 import { createFencedDivTitles, getFencedDivTitle } from '../fencedDivs/titles';
-import { createTableOptions } from '../blocks/blockOptions';
+import { createBlockOptions } from '../blocks/blockOptions';
 
 type TablePosition = Pick<DocumentDiv, 'startLine'> & Partial<Pick<DocumentDiv, 'cell'>>;
 
@@ -163,7 +163,7 @@ export class DocumentDivs {
     }
 
     private read(lines: PandocContainerLine[], position?: TablePosition): void {
-        walkPandocBlocks(lines, createTableOptions(this.settings), {
+        walkPandocBlocks(lines, createBlockOptions(this.settings), {
             onFencedDiv: (container, index, isOpening) => isOpening
                 ? this.open(container, index, position)
                 : this.close(container, index, position),

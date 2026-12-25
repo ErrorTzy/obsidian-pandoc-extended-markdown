@@ -1,4 +1,4 @@
-import { completeListItems, getSourceListItems } from '../../../../src/reading-mode/source-blocks/renderedListItems';
+import { completeListItems, getRenderedItems } from '../../../../src/reading-mode/source-blocks/renderedListItems';
 import { RenderedNotes } from '../../../../src/reading-mode/source-blocks/renderedNotes';
 
 function createElement(html: string): HTMLElement {
@@ -83,7 +83,7 @@ describe('list items which are rendered again', () => {
 
     it('gives items the lines which their checkboxes toggle', () => {
         const original = createElement(LIST);
-        const items = getSourceListItems(Array.from(original.childNodes), 10);
+        const items = getRenderedItems(Array.from(original.childNodes), 10);
         const target = createElement(LIST.replace(/ data-line="\d"/g, ''));
 
         completeListItems(target, items, 8);

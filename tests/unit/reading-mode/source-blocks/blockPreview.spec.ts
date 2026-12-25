@@ -1,6 +1,6 @@
 import { MarkdownRenderer, TFile } from 'obsidian';
 
-import { refreshTablePreviews } from '../../../../src/reading-mode/source-blocks/processor';
+import { refreshBlockPreviews } from '../../../../src/reading-mode/source-blocks/processor';
 import { FakePreview, SectionInput, mockHtmlRendering, settle } from '../fakePreview';
 
 const HTML_TABLE = '<table class="pem-table"><thead><tr><th style="text-align: left;">A</th>' +
@@ -172,7 +172,7 @@ describe.each([
     });
 
     describe('refreshing', () => {
-        const refresh = (file?: TFile): void => refreshTablePreviews(preview.app, file);
+        const refresh = (file?: TFile): void => refreshBlockPreviews(preview.app, file);
 
         it('follows an edit for which Obsidian rendered nothing', () => {
             const wide = 'A    B\n---- ---\n1    2';
@@ -239,7 +239,7 @@ describe('long notes in reading mode', () => {
             ...sections.map(([html, line]): SectionInput => [html, line + 2])
         ]);
         await settle();
-        refreshTablePreviews(preview.app, preview.file);
+        refreshBlockPreviews(preview.app, preview.file);
 
         // Only the new section is looked up, for its own context.
         expect(preview.searches).toBeLessThan(10);
