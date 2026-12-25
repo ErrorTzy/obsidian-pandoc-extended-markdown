@@ -3,7 +3,8 @@ import { setTooltip } from 'obsidian';
 import { CSS_CLASSES, DECORATION_STYLES } from '../../core/constants';
 import { getFencedDivCssClasses } from '../../live-preview/pipeline/structural/fencedDiv/parser';
 
-const MAX_DEPTH_CLASS = 6;
+/** The styles only tell this many nested divs apart. */
+export const MAX_DEPTH_CLASS = 6;
 
 export function createFencedDivElement(
     label: string | undefined,

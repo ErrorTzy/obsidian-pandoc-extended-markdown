@@ -2,12 +2,23 @@
  * The part of Obsidian's editor which edits the cells of its own tables. It is
  * not public, so it is only used if everything needed is present; otherwise a
  * table shows its source to be edited.
+ *
+ * What Obsidian 1.12.7 does, in this order (the version which the E2E tests use
+ * is in `wdio.conf.mts`):
+ * - `host.editTableCell(table, cell)` sets `host.tableCell`, hides the content of
+ *   the cell, focuses its editor, destroys the previous cell as below, and calls
+ *   `table.setActiveDragHandles(cell)`.
+ * - `host.destroyTableCell()` clears `host.tableCell`, and calls
+ *   `table.unsetActiveDragHandles(cell)`, `cell.lockDimensions()`, and
+ *   `table.rerenderCell(cell)`, all before it returns. Obsidian also calls it by
+ *   itself, such as when another editor receives the focus.
  */
 import { EditorSelection, EditorState, Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { Editor, Menu, editorEditorField, editorInfoField } from 'obsidian';
 
-const CELL_EDITOR = '.table-cell-wrapper';
+/** The cells of Obsidian's own tables, and the nested editors in them. */
+export const CELL_EDITOR = '.table-cell-wrapper';
 
 /** The nested editor of a cell. */
 export interface CellEditorComponent {
@@ -116,6 +127,30 @@ export function reserveCellEditor(host: CellEditorHost): () => void {
             delete (host as Partial<CellEditorHost>).editTableCell;
         }
     };
+}
+
+/** Change the main editor without Obsidian taking that for a change of one of its own tables. */
+export function runWithoutCellEditor(host: CellEditorHost | undefined, run: () => void): void {
+    if (!host) {
+        run();
+        return;
+    }
+    const { tableCell } = host;
+    host.tableCell = null;
+    try {
+        run();
+    } finally {
+        host.tableCell = tableCell;
+    }
+}
+
+/** Open the menu of the edited cell, where the main editor would open its own one. */
+export function openCellMenu(host: CellEditorHost | null, event: MouseEvent): void {
+    if (host?.tableCell) {
+        event.preventDefault();
+        event.stopPropagation();
+        host.tableCell.cm.contentDOM.dispatchEvent(new MouseEvent('contextmenu', event));
+    }
 }
 
 /** Whether this is the state of a nested editor, for a cell of any table. */

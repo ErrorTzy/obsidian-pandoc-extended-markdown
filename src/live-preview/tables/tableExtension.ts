@@ -18,7 +18,7 @@ import { findOpenCodeFence } from '../openCodeFence';
 import { getCellEditorHost, getEditorView, isCellEditor } from './cellEditorHost';
 import { isRenderedNatively } from './nativeTables';
 import { tableCellController } from './tableCellController';
-import { createEditor, locateSelection } from './tableCellMapping';
+import { createSourceEditor, locateSelection } from './tableCellMapping';
 import { cellEdit, renderedTables, showTableSource } from './tableModel';
 import { tableBlockKeymap, tableCellKeymap, tableKeymap } from './tableNavigation';
 import { TableRenderContextFactory } from './tableRenderContext';
@@ -93,8 +93,10 @@ function updateTableState(
         (!transaction.selection && transaction.effects.length === 0))) {
         return value;
     }
-    const parsedTables = isParsed ? value.tables : livePreview ? parse(state) : [];
+    // An exception from the rule that a field only depends on its value and the transaction:
+    // Obsidian closes cells while no transaction which would tell the field is possible.
     const controller = getEditorView(state)?.plugin(tableCellController);
+    const parsedTables = isParsed ? value.tables : livePreview ? parse(state) : [];
     const tables = parsedTables.map((table): ParsedTable => {
         const isEditing = controller?.isEditing(table.from, transaction) ?? false;
         const isSource = !isEditing && showsSource(value.tables, table, transaction);
@@ -178,7 +180,7 @@ function showsSource(
 function isCellSelected(state: EditorState, table: ParsedTable): boolean {
     const { main, ranges } = state.selection;
     const editor = ranges.length === 1 && main.from >= table.from && main.to <= table.to
-        ? createEditor(table)
+        ? createSourceEditor(table)
         : null;
     return editor !== null && locateSelection(state, table, editor) !== null;
 }

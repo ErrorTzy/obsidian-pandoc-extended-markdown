@@ -4,6 +4,7 @@ import type {
     PandocTablePosition
 } from './types';
 
+import { parseFencedDivOpening } from '../../live-preview/pipeline/structural/fencedDiv/parser';
 import { walkPandocBlocks } from './blockWalker';
 import type {
     PandocBlockContainer,
@@ -31,6 +32,8 @@ export interface DocumentTable {
     containerColumns: number;
     quoteDepth: number;
     fencedDivDepth: number;
+    /** The classes of the innermost fenced div around the table. */
+    fencedDivClasses: string[];
     inDefinition: boolean;
     /** The footnote which contains the table, and is rendered elsewhere. */
     note: PandocNote | null;
@@ -54,13 +57,21 @@ export function parseTableDocument(
         linkDefinitions: [],
         noteLabels: new Set()
     };
+    /** The classes of each open div. Those which ended are only replaced by the next ones. */
+    const divClasses: string[][] = [];
     walkPandocBlocks(createDocumentLines(documentLines), options, {
+        onFencedDiv: ({ fencedDivDepth, texts }, index, isOpening) => {
+            if (isOpening) {
+                divClasses[fencedDivDepth] = parseFencedDivOpening(texts[index])?.classes ?? [];
+            }
+        },
         onTable: (container, table) => result.tables.push({
             table: locateTable(table, container, documentLines),
             contained: getContainedLines(container, table),
             containerColumns: container.lines[table.gridStartLine].offset,
             quoteDepth: container.quoteDepth,
             fencedDivDepth: container.fencedDivDepth,
+            fencedDivClasses: divClasses[container.fencedDivDepth - 1] ?? [],
             inDefinition: container.inDefinition,
             note: container.note
         }),

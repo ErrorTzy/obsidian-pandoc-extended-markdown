@@ -17,7 +17,8 @@ import { getSourcePosition, getTextOffset } from '../../shared/tables/editing/ce
 import { PandocTableEditor } from '../../shared/tables/editing/tableEditor';
 import { TableSourceMap } from './tableSourceMap';
 
-export function createEditor(
+/** Read a table to edit its source. Returns null if the lines are no table. */
+export function createSourceEditor(
     { located, context }: RenderedTable,
     lines: readonly string[] = located.contained.texts
 ): PandocTableEditor | null {
@@ -38,7 +39,7 @@ export function getCellOffset(
     index: TableCellIndex
 ): number {
     const map = createSourceMap(state, table);
-    const text = createEditor(table)?.read(index);
+    const text = createSourceEditor(table)?.read(index);
     return text && text.spans.length > 0 ? map.locate(getSourcePosition(text, 0)) : map.from;
 }
 

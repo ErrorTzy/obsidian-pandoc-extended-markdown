@@ -1,12 +1,14 @@
 import { EditorSelection } from '@codemirror/state';
 import { EditorView, WidgetType } from '@codemirror/view';
 
-import type { TableViewContent, TableViewHandlers } from './tableView';
+import type { TableViewContent } from './tableModel';
+import type { TableViewHandlers } from './tableView';
 
-import { getCellEditorHost } from './cellEditorHost';
+import { getCellEditorHost, openCellMenu } from './cellEditorHost';
 import { tableCellController } from './tableCellController';
 import type { TableCellController } from './tableCellController';
 import { getCellOffset } from './tableCellMapping';
+import { findTableOfView } from './tableLookup';
 import { getRenderKey } from './tableRenderContext';
 import { PandocTableView } from './tableView';
 
@@ -23,7 +25,8 @@ export class PandocTableWidget extends WidgetType {
             getRenderKey(sourceLines.join('\n'), context),
             located.containerColumns,
             located.quoteDepth,
-            located.fencedDivDepth
+            located.fencedDivDepth,
+            located.fencedDivClasses
         ]);
     }
 
@@ -67,7 +70,7 @@ function createHandlers(
     controller: TableCellController | null
 ): TableViewHandlers {
     const editCell: TableViewHandlers['editCell'] = (tableView, index, { clientX, clientY }) => {
-        const table = controller?.findTable(tableView);
+        const table = findTableOfView(view, tableView);
         if (!controller || !table) {
             return;
         }
@@ -75,27 +78,18 @@ function createHandlers(
             controller.placeCursorBeside(table, 'after');
             return;
         }
-        const isOpened = controller.editCell(table, index, cell => EditorSelection.single(
+        controller.openCellOrSource(table, index, cell => EditorSelection.single(
             cell.posAtCoords({ x: clientX, y: clientY }, false)
         ));
-        if (!isOpened) {
-            controller.showSource(table, getCellOffset(view.state, table, index));
-        }
     };
     return {
         editCell,
         openCellMenu: (tableView, index, event) => {
             editCell(tableView, index, event);
-            const cell = getCellEditorHost(view.state)?.tableCell;
-            if (cell) {
-                // Otherwise the main editor opens its menu instead of the one of the cell.
-                event.preventDefault();
-                event.stopPropagation();
-                cell.cm.contentDOM.dispatchEvent(new MouseEvent('contextmenu', event));
-            }
+            openCellMenu(getCellEditorHost(view.state), event);
         },
         editSource: getCellEditorHost(view.state) && (tableView => {
-            const table = controller?.findTable(tableView);
+            const table = findTableOfView(view, tableView);
             if (table) {
                 controller?.showSource(table, getCellOffset(view.state, table, 0));
             }

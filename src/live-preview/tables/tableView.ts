@@ -1,9 +1,10 @@
 import { Component, setIcon } from 'obsidian';
 
+import type { TableCellIndex } from '../../shared/tables/editing/tableEditor';
 import type { DocumentTable } from '../../shared/tables/documentTables';
-import type { TableRenderContext } from '../../shared/rendering/tableContentRenderer';
+import type { TableViewContent } from './tableModel';
 
-import { CSS_CLASSES } from '../../core/constants';
+import { CSS_CLASSES, MESSAGES } from '../../core/constants';
 
 import {
     getPandocTableContents,
@@ -12,22 +13,14 @@ import {
 } from '../../shared/rendering/tableRenderer';
 import { countNoteReferences } from '../../shared/tables/noteReferences';
 import { getPandocTableCells } from '../../shared/tables/types';
-import type { TableCellIndex } from '../../shared/tables/editing/tableEditor';
+import { getFencedDivLineClasses } from '../pipeline/structural/fencedDivs';
 import { isInCellEditor } from './cellEditorHost';
 import { TableCellView } from './tableCellView';
 import { addSourceClick, addTableLinks } from './tableInteractions';
 import { getRenderKey } from './tableRenderContext';
 
-const MAX_FENCED_DIV_DEPTH = 6;
 /** Obsidian's own class for the button in the corner of a rendered block. */
 const EDIT_BUTTON = 'edit-block-button';
-
-export interface TableViewContent {
-    located: DocumentTable;
-    /** Source of the table, whose first line may begin with a list marker. */
-    sourceLines: readonly string[];
-    context: TableRenderContext;
-}
 
 export interface TableViewHandlers {
     /** The index is null for a click beside the cells. */
@@ -137,7 +130,7 @@ export class PandocTableView {
         if (editSource) {
             const button = document.createElement('div');
             button.className = EDIT_BUTTON;
-            button.setAttribute('aria-label', 'Edit table source');
+            button.setAttribute('aria-label', MESSAGES.EDIT_TABLE_SOURCE);
             setIcon(button, 'code-2');
             button.addEventListener('click', event => {
                 event.stopPropagation();
@@ -172,19 +165,13 @@ function getShape({ located, sourceLines }: TableViewContent): string {
 }
 
 /** Continue the rail of a surrounding fenced div across the table. */
-function getContainerClasses({ fencedDivDepth, quoteDepth }: DocumentTable): string[] {
-    const depth = Math.min(fencedDivDepth, MAX_FENCED_DIV_DEPTH);
-    const classes = depth > 0
-        ? ['cm-pem-fenced-div-line', 'cm-pem-fenced-div-content',
-            `cm-pem-fenced-div-depth-${depth}`]
-        : [];
-    if (depth > 1) {
-        classes.push('cm-pem-fenced-div-inner');
-    }
-    if (quoteDepth > 0) {
-        classes.push('HyperMD-quote', 'cm-line');
-    }
-    return classes;
+function getContainerClasses({ fencedDivClasses, fencedDivDepth, quoteDepth }: DocumentTable): string[] {
+    return [
+        ...fencedDivDepth > 0
+            ? getFencedDivLineClasses(fencedDivClasses, fencedDivDepth, 'cm-pem-fenced-div-content')
+            : [],
+        ...quoteDepth > 0 ? ['HyperMD-quote', 'cm-line'] : []
+    ];
 }
 
 function getListMarker(

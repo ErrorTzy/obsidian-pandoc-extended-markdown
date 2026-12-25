@@ -1,8 +1,17 @@
 import { Annotation, EditorState, Facet, StateEffect } from '@codemirror/state';
 
-import type { TableViewContent } from './tableView';
+import type { TableRenderContext } from '../../shared/rendering/tableContentRenderer';
+import type { DocumentTable } from '../../shared/tables/documentTables';
 
-/** A table which this plugin renders. */
+/** What a table is rendered from. */
+export interface TableViewContent {
+    located: DocumentTable;
+    /** Source of the table, whose first line may begin with a list marker. */
+    sourceLines: readonly string[];
+    context: TableRenderContext;
+}
+
+/** A table which this plugin can render, also while its source or Obsidian's own table is shown. */
 export interface RenderedTable extends TableViewContent {
     /** One-based numbers of the first and last line. */
     startLine: number;
@@ -16,7 +25,7 @@ export interface RenderedTable extends TableViewContent {
     isNative: boolean;
 }
 
-/** All tables of the document which this plugin could render, in document order. */
+/** All tables of the document in the order of their lines. */
 export const renderedTables = Facet.define<readonly RenderedTable[], readonly RenderedTable[]>({
     combine: values => values[0] ?? []
 });
@@ -27,7 +36,7 @@ export const cellEdit = Annotation.define<boolean>();
 /** Shows the source of the table which starts at a document offset. */
 export const showTableSource = StateEffect.define<number>();
 
-/** Find the rendered table which contains a line. */
+/** Find the table which contains a line, unless Obsidian shows it. */
 export function findTableAtLine(state: EditorState, line: number): RenderedTable | null {
     return state.facet(renderedTables).find(({ startLine, endLine, isNative }) =>
         !isNative && startLine <= line && line <= endLine) ?? null;

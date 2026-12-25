@@ -13,21 +13,22 @@ import type { EditableTableActions } from './editableTable';
 import type { CellEditorComponent, CellEditorHost, CellSelection } from './cellEditorHost';
 import type { RenderedTable } from './tableModel';
 import type { TableSourceEdit } from './tableSourceMap';
+import type { PandocTableView } from './tableView';
 
-import { CSS_CLASSES, MESSAGES } from '../../core/constants';
+import { MESSAGES } from '../../core/constants';
 
-import { getCellEditorHost, reserveCellEditor } from './cellEditorHost';
+import { getCellEditorHost, reserveCellEditor, runWithoutCellEditor } from './cellEditorHost';
 import { EditableCell, EditableTable } from './editableTable';
 import {
     createCellEdit,
-    createEditor,
+    createSourceEditor,
     createSourceMap,
     getCellOffset,
     getMainSelection,
     locateSelection
 } from './tableCellMapping';
-import { cellEdit, findTableAtLine, renderedTables, showTableSource } from './tableModel';
-import { PandocTableView } from './tableView';
+import { findTableAtCursor, findTableView } from './tableLookup';
+import { cellEdit, findTableAtLine, showTableSource } from './tableModel';
 
 /** Marks changes of a cell editor which only repeat what the source contains. */
 const cellSynchronization = Annotation.define<boolean>();
@@ -69,23 +70,30 @@ export class TableCellController implements EditableTableActions {
             : null;
     }
 
-    /** Whether a cell is being edited in the table which starts at an offset. */
+    /**
+     * Whether a cell is being edited in the table which starts at an offset. The state of
+     * the tables asks this during a transaction, and only `receiveUpdate()` maps `from` then.
+     */
     isEditing(from: number, transaction: Transaction): boolean {
         return this.active !== null &&
             transaction.changes.mapPos(this.active.from, -1) <= from &&
             from <= transaction.changes.mapPos(this.active.from, 1);
     }
 
-    /** Edit a cell in place. The source is shown instead if that is not possible. */
-    editCell(
-        table: RenderedTable,
-        index: TableCellIndex,
-        select: CellSelection
-    ): boolean {
+    /** Edit a cell in place, or in the source of its table if that is not possible. */
+    openCellOrSource(table: RenderedTable, index: TableCellIndex, select: CellSelection): void {
+        if (!this.tryEditCell(table, index, select)) {
+            this.showSource(table, getCellOffset(this.view.state, table, index));
+        }
+    }
+
+    /** Edit a cell in place. Returns false, without any change, if that is not possible. */
+    private tryEditCell(table: RenderedTable, index: TableCellIndex, select: CellSelection): boolean {
         const host = getCellEditorHost(this.view.state);
-        const tableView = this.findView(table);
-        const base = createEditor(table);
+        const tableView = findTableView(this.view, table);
+        const base = createSourceEditor(table);
         const text = base?.read(index);
+        // Some tables can be read, but not be written with another text in this cell.
         if (!host || !tableView || !base || !text || !base.write(index, `${text.text}x`)) {
             return false;
         }
@@ -98,7 +106,7 @@ export class TableCellController implements EditableTableActions {
         }
 
         if (this.active?.table !== editable || this.active.index !== index) {
-            this.openEditor(host, editable, cell, base, text, table);
+            this.openCellEditor(host, editable, cell, base, text, table);
         }
         const { cm } = this.active!.component;
         cm.focus();
@@ -109,14 +117,14 @@ export class TableCellController implements EditableTableActions {
 
     /** Enter a table from the keyboard. */
     enterTable(table: RenderedTable, side: 'start' | 'end'): boolean {
-        const tableView = this.findView(table);
+        const tableView = findTableView(this.view, table);
         const host = getCellEditorHost(this.view.state);
         if (!tableView || !host) {
             return false;
         }
         const editable = new EditableTable(tableView, host, this);
         const { index } = side === 'start' ? editable.getFirstCell() : editable.getLastRowStart();
-        return this.editCell(table, index, view => side === 'start'
+        return this.tryEditCell(table, index, view => side === 'start'
             ? EditorSelection.single(0)
             : EditorSelection.single(view.moveToLineBoundary(
                 EditorSelection.cursor(view.state.doc.length), false, true).from));
@@ -200,7 +208,7 @@ export class TableCellController implements EditableTableActions {
         this.dispatchEdit(edit, getMainSelection(
             transaction.newSelection,
             edit,
-            createEditor(table, lines)?.read(active.index)
+            createSourceEditor(table, lines)?.read(active.index)
         ), transaction.annotation(Transaction.userEvent));
     }
 
@@ -217,7 +225,7 @@ export class TableCellController implements EditableTableActions {
             return false;
         }
         const { cm } = active.component;
-        const text = createEditor(table)?.read(active.index);
+        const text = createSourceEditor(table)?.read(active.index);
         const edit = text && createCellEdit(transaction, table, text, cm.state);
         if (!edit) {
             return false;
@@ -280,8 +288,8 @@ export class TableCellController implements EditableTableActions {
 
     openCell(cell: EditableCell, select: CellSelection): void {
         const table = this.getActiveTable();
-        if (table && !this.editCell(table, cell.index, select)) {
-            this.showSource(table, getCellOffset(this.view.state, table, cell.index));
+        if (table) {
+            this.openCellOrSource(table, cell.index, select);
         }
     }
 
@@ -320,7 +328,7 @@ export class TableCellController implements EditableTableActions {
         if (!active || !table) {
             return;
         }
-        const lines = createEditor(table)?.insertRow(index - 1);
+        const lines = createSourceEditor(table)?.insertRow(index - 1);
         if (!lines) {
             if (index <= 0 || index >= active.table.rows.length) {
                 this.leaveTable(index <= 0 ? 'before' : 'after');
@@ -335,10 +343,10 @@ export class TableCellController implements EditableTableActions {
         this.dispatchEdit(edit, EditorSelection.single(edit.locate({ line: 0, column: 0 })), 'input');
         const extended = findTableAtLine(this.view.state, table.startLine);
         const host = getCellEditorHost(this.view.state);
-        const tableView = extended && this.findView(extended);
+        const tableView = extended && findTableView(this.view, extended);
         const cell = tableView && host &&
             new EditableTable(tableView, host, this).getCellAt(index, column);
-        if (!cell || !this.editCell(extended, cell.index, () => EditorSelection.single(0))) {
+        if (!cell || !this.tryEditCell(extended, cell.index, () => EditorSelection.single(0))) {
             this.view.focus();
         }
     }
@@ -352,13 +360,13 @@ export class TableCellController implements EditableTableActions {
             menu.addItem(item => item
                 .setSection('table')
                 .setIcon('lucide-arrow-down')
-                .setTitle('Add row below')
+                .setTitle(MESSAGES.ADD_TABLE_ROW_BELOW)
                 .onClick(() => this.insertRow(cell.row + 1, cell.col)));
         }
         menu.addItem(item => item
             .setSection('table')
             .setIcon('code-2')
-            .setTitle('Edit table source')
+            .setTitle(MESSAGES.EDIT_TABLE_SOURCE)
             .onClick(() => this.showSourceOfCursor()));
     }
 
@@ -376,13 +384,7 @@ export class TableCellController implements EditableTableActions {
         }
     }
 
-    /** Find the state of a rendered table. Text before it may have changed since. */
-    findTable(tableView: PandocTableView): RenderedTable | null {
-        const { state } = this.view;
-        return findTableAtLine(state, state.doc.lineAt(this.view.posAtDOM(tableView.element)).number);
-    }
-
-    private openEditor(
+    private openCellEditor(
         host: CellEditorHost,
         table: EditableTable,
         cell: EditableCell,
@@ -392,6 +394,7 @@ export class TableCellController implements EditableTableActions {
     ): void {
         const previous = this.active;
         previous?.releaseHost();
+        // Obsidian destroys the previous cell in this call, which must not count as its end here.
         this.active = null;
         const component = host.editTableCell(table, cell);
         if (previous && previous.table !== table) {
@@ -451,34 +454,24 @@ export class TableCellController implements EditableTableActions {
         });
     }
 
-    /** Obsidian must not take a change of a cell for one of its own tables. */
     private dispatchEdit(
         { changes }: TableSourceEdit,
         selection: EditorSelection,
         userEvent: string | undefined
     ): void {
-        const host = this.active?.table.editor;
-        const tableCell = host?.tableCell ?? null;
-        const isEdit = changes !== null;
         this.isDispatching = true;
         try {
-            if (host) {
-                host.tableCell = null;
-            }
-            this.view.dispatch({
+            runWithoutCellEditor(this.active?.table.editor, () => this.view.dispatch({
                 changes: changes ?? undefined,
                 selection,
                 annotations: [
                     cellEdit.of(true),
-                    ...isEdit && userEvent ? [Transaction.userEvent.of(userEvent)] : []
+                    ...changes && userEvent ? [Transaction.userEvent.of(userEvent)] : []
                 ],
                 filter: false,
                 scrollIntoView: false
-            });
+            }));
         } finally {
-            if (host) {
-                host.tableCell = tableCell;
-            }
             this.isDispatching = false;
         }
     }
@@ -486,14 +479,16 @@ export class TableCellController implements EditableTableActions {
     /** Follow a change of the main editor which did not come from the active cell. */
     private synchronize(active: ActiveCell): void {
         const table = this.getActiveTable();
-        const editor = table && createEditor(table);
+        const editor = table && createSourceEditor(table);
         const { main } = this.view.state.selection;
         const target = table && editor && this.containsRange(main.from, main.to)
             ? locateSelection(this.view.state, table, editor)
             : null;
         const isSameTable = table && !table.showsSource &&
-            this.findView(table) === active.table.view;
-        if (!target || !isSameTable) {
+            findTableView(this.view, table) === active.table.view;
+        const isMoved = target !== null && target.index !== active.index;
+        if (!target || !isSameTable ||
+            (isMoved && !this.tryEditCell(table, target.index, () => target.selection))) {
             const hadFocus = hasFocusOrLostIt(active.component.cm);
             this.close();
             if (hadFocus) {
@@ -501,8 +496,7 @@ export class TableCellController implements EditableTableActions {
             }
             return;
         }
-        if (target.index !== active.index) {
-            this.editCell(table, target.index, () => target.selection);
+        if (isMoved) {
             return;
         }
 
@@ -527,32 +521,19 @@ export class TableCellController implements EditableTableActions {
 
     /** A cursor of the main editor would be invisible in a rendered table. */
     private scheduleOpening(): void {
-        if (this.openTimer !== null || !this.getTableAtCursor()) {
+        if (this.openTimer !== null || !findTableAtCursor(this.view)) {
             return;
         }
         this.openTimer = window.setTimeout(() => {
             this.openTimer = null;
-            const table = this.active ? null : this.getTableAtCursor();
-            const editor = table && createEditor(table);
+            const table = this.active ? null : findTableAtCursor(this.view);
+            const editor = table && createSourceEditor(table);
             const target = table && editor && locateSelection(this.view.state, table, editor);
-            if (table && !(target && this.editCell(table, target.index, () => target.selection))) {
+            if (table && !(target && this.tryEditCell(table, target.index, () => target.selection))) {
                 const { anchor, head } = this.view.state.selection.main;
                 this.showSource(table, head, anchor);
             }
         });
-    }
-
-    private getTableAtCursor(): RenderedTable | null {
-        const { state } = this.view;
-        const { main, ranges } = state.selection;
-        if (!this.view.hasFocus || ranges.length > 1 ||
-            state.facet(renderedTables).length === 0) {
-            return null;
-        }
-        const table = findTableAtLine(state, state.doc.lineAt(main.head).number);
-        const isInTable = table && !table.showsSource && main.from >= table.from &&
-            main.to <= table.to && (main.empty || main.from > table.from || main.to < table.to);
-        return isInTable ? table : null;
     }
 
     getActiveTable(): RenderedTable | null {
@@ -563,17 +544,6 @@ export class TableCellController implements EditableTableActions {
         const line = state.doc.lineAt(Math.min(this.active.from, state.doc.length)).number;
         const table = findTableAtLine(state, line);
         return table?.startLine === line ? table : null;
-    }
-
-    private findView({ startLine }: RenderedTable): PandocTableView | null {
-        const { doc } = this.view.state;
-        const elements = this.view.contentDOM.querySelectorAll<HTMLElement>(
-            `.${CSS_CLASSES.TABLE_WIDGET}`
-        );
-        const element = Array.from(elements).find(candidate =>
-            PandocTableView.get(candidate) &&
-            doc.lineAt(this.view.posAtDOM(candidate)).number === startLine);
-        return element ? PandocTableView.get(element) : null;
     }
 }
 

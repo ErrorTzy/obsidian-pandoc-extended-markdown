@@ -142,6 +142,7 @@ export class EditableTable implements CellEditorTable {
     /** Surrounding space never reaches the source. */
     trimCell(): void {}
 
+    /** The only call once the editor of a cell is in place, as there are no handles to show. */
     setActiveDragHandles(cell: EditableCell): void {
         cell.view.startEditing();
     }

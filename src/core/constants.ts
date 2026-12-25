@@ -42,6 +42,8 @@ export const MESSAGES = {
     FOOTNOTE_REFERENCE_NOT_FOUND: 'No matching footnote reference found',
     LIST_PANEL_DISABLED: 'List panel is disabled in settings',
     TABLE_TEXT_REFUSED: 'This text does not fit into the table cell. Edit the table source instead.',
+    EDIT_TABLE_SOURCE: 'Edit table source',
+    ADD_TABLE_ROW_BELOW: 'Add row below',
     TABLE_COMMAND_UNSUPPORTED: 'This table can only be changed this way in its source. Use "Edit table source".',
     CUSTOM_LABELS_VIEW_TITLE: 'Custom Labels',
     EXAMPLE_LISTS_VIEW_TITLE: 'Example Lists',

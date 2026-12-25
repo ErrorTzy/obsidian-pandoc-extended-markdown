@@ -217,7 +217,7 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
         // Add command to show the source of a table whose cells are edited in place
         this.addCommand({
             id: COMMANDS.EDIT_TABLE_SOURCE,
-            name: 'Edit table source',
+            name: MESSAGES.EDIT_TABLE_SOURCE,
             editorCheckCallback: (checking, editor) => editTableSource(editor, checking)
         });
 

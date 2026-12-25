@@ -4,13 +4,11 @@ import type { LineDecorator } from '../types';
 
 import { Decoration } from '@codemirror/view';
 import { CSS_CLASSES } from '../../../core/constants';
+import { MAX_DEPTH_CLASS } from '../../../shared/rendering/fencedDivElement';
 import { FencedDivClosingWidget, FencedDivHeaderWidget } from '../../widgets/fencedDivWidgets';
 import { showsSource } from '../selection';
 import { getFencedDivCssClasses } from './fencedDiv/parser';
 import { decorateLine } from './listItem';
-
-/** The styles only tell this many nested divs apart. */
-const MAX_DEPTH_CLASS = 6;
 
 /** Frames the lines of fenced divs except for code, which has its own frame, and renders their fences. */
 export const decorateFencedDiv: LineDecorator = (line, { isCode }, { scan: { fencedDivs }, view }) => {
@@ -50,12 +48,21 @@ function getFence(
 }
 
 function getFrameClasses({ attributes, depth }: DocumentDiv, lineClass: string): string {
+    return getFencedDivLineClasses(attributes.classes, depth + 1, lineClass).join(' ');
+}
+
+/** Get the classes of what a div frames. The depth of an outermost div is one. */
+export function getFencedDivLineClasses(
+    divClasses: string[],
+    depth: number,
+    lineClass: string
+): string[] {
     return [
         CSS_CLASSES.FENCED_DIV_LINE,
         lineClass,
-        ...depth > 0
-            ? ['cm-pem-fenced-div-inner', `cm-pem-fenced-div-depth-${Math.min(depth + 1, MAX_DEPTH_CLASS)}`]
+        ...depth > 1
+            ? ['cm-pem-fenced-div-inner', `cm-pem-fenced-div-depth-${Math.min(depth, MAX_DEPTH_CLASS)}`]
             : [],
-        ...getFencedDivCssClasses(attributes.classes).map(name => `cm-pem-fenced-div-${name}`)
-    ].join(' ');
+        ...getFencedDivCssClasses(divClasses).map(name => `cm-pem-fenced-div-${name}`)
+    ];
 }
