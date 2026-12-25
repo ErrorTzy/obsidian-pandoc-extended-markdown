@@ -4,9 +4,9 @@ import { isCustomLabelListsEnabled } from '../../../shared/types/settingsTypes';
 import { CustomLabelReferenceWidget, DuplicateCustomLabelWidget } from '../../widgets';
 import { ListPatterns } from '../../../shared/patterns';
 import { getRegionCursorPosition } from '../../../shared/utils/cursorUtils';
-import { buildReferenceContext } from '../../../shared/utils/contextUtils';
 import { isEscaped } from '../../../shared/utils/smartDash';
 import { PlaceholderContext } from '../../../shared/utils/placeholderProcessor';
+import { getReferenceContext } from '../context/referenceContext';
 
 /**
  * Processes custom label references ({::label}) in content
@@ -125,7 +125,7 @@ export class CustomLabelReferenceProcessor implements InlineProcessor {
         const labelContent = context.customLabels?.get(processedLabel) || '';
         
         // Create a context object to pass to the widget for processing references in popovers
-        const referenceContext = buildReferenceContext(context);
+        const referenceContext = getReferenceContext(context);
         
         return Decoration.replace({
             widget: new CustomLabelReferenceWidget(

@@ -35,7 +35,7 @@
 - Live Preview and Reading mode resolve known fenced-div citations such as `@id` and `[see @a; @b, p. 3]` into generated reference text; citations with any unknown key remain raw/preserved for other citation processors.
 - Fenced-div block titles render when a `title` attribute is present or when at least one class is present. If neither `title` nor class is present, the block has no visible title, though an id-only reference still uses `Div` as its reference type.
 - `lua_filter/FencedDivExtendedSyntax.lua` normalizes readable fenced-div shorthand for Pandoc export, and wires fenced-div titles and cross-references in exported output.
-- Keep fenced-div citation/autocomplete support aligned across `FencedDivReferenceSuggest`, `FencedDivReferenceProcessor`, `FencedDivReferenceInlineProcessor`, `FencedDivReferenceWidget`, and `fencedDivReferenceContentProcessor`.
+- Keep fenced-div citation/autocomplete support aligned across `FencedDivReferenceSuggest`, `FencedDivReferenceProcessor`, `FencedDivReferenceInlineProcessor`, `FencedDivReferenceWidget`, and `replaceReferences()`.
 
 ## Optional Pandoc Integration Notes
 - Pandoc export/rendering support belongs in an isolated optional module under `src/pandoc/`.

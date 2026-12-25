@@ -1,5 +1,8 @@
 import { EditorView } from '@codemirror/view';
 import { App, Component } from 'obsidian';
+
+import type { ReferenceContext } from '../../shared/rendering/references';
+
 import { CSS_CLASSES } from '../../core/constants';
 import { formatExampleNumber } from '../../shared/utils/citations';
 import { BaseWidget } from './BaseWidget';
@@ -13,12 +16,7 @@ export class ExampleReferenceWidget extends BaseWidget {
         pos?: number,
         private app?: App,
         private component?: Component,
-        private context?: {
-            exampleLabels?: Map<string, number>;
-            exampleContent?: Map<string, string>;
-            customLabels?: Map<string, string>;
-            rawToProcessed?: Map<string, string>;
-        },
+        private context?: ReferenceContext,
         /** Whether the parentheses around the label are a part of the reference. */
         private hasParentheses = true
     ) {

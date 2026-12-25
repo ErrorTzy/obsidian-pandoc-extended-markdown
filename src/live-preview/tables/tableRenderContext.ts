@@ -2,20 +2,20 @@ import { Text } from '@codemirror/state';
 import { App } from 'obsidian';
 
 import type { PandocExtendedMarkdownSettings } from '../../core/settings';
-import type { ProcessingContext } from '../../shared/rendering/ContentProcessorRegistry';
 import type { FragmentExamples } from '../../shared/rendering/fragmentExamples';
+import type { ReferenceContext } from '../../shared/rendering/references';
 import type { TableRenderContext } from '../../shared/rendering/tableContentRenderer';
 import type { PandocBlockOptions } from '../../shared/tables/blockWalker';
 import type { DocumentTable, TableDocument } from '../../shared/tables/documentTables';
 
-import { processContent } from '../../shared/rendering/ContentProcessorRegistry';
+import { replaceReferences } from '../../shared/rendering/references';
 import { createNoteCounter, getUsedLinkDefinitions } from '../../shared/tables/documentTables';
 import { getEnabledTextStyles } from '../../shared/textStyles/textStyles';
 import { DocumentScan } from '../pipeline/context/documentScan';
 
 /** Creates per-table contexts, scanning the document only when a table needs it. */
 export class TableRenderContextFactory {
-    private references: ProcessingContext | undefined;
+    private references: ReferenceContext | undefined;
     private readonly countPrecedingNotes: (startLine: number) => number;
 
     constructor(
@@ -60,15 +60,13 @@ export class TableRenderContextFactory {
     private createReferenceTransform(): (text: string) => string {
         this.references ??= this.scanReferences();
         const references = this.references;
-        return text => processContent(text, references);
+        return text => replaceReferences(text, references);
     }
 
-    private scanReferences(): ProcessingContext {
+    private scanReferences(): ReferenceContext {
         const { customLabels, examples, fencedDivs } = DocumentScan.of(this.doc, this.settings);
         return {
             exampleLabels: examples.exampleLabels,
-            exampleContent: examples.exampleContent,
-            customLabels: customLabels.customLabels,
             rawToProcessed: customLabels.rawToProcessed,
             fencedDivLabels: fencedDivs.labels
         };

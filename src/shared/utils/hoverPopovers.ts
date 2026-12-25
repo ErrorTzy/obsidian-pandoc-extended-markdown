@@ -1,25 +1,7 @@
 import { MarkdownRenderer, Component, App } from 'obsidian';
 import { CSS_CLASSES, UI_CONSTANTS, DOM_ATTRIBUTES, ERROR_MESSAGES, FILE_CONSTANTS } from '../../core/constants';
-import { processContent as processContentWithRegistry, ProcessingContext } from '../rendering/ContentProcessorRegistry';
+import { ReferenceContext, replaceReferences } from '../rendering/references';
 import { handleError } from './errorHandler';
-
-/**
- * Process popover content to replace inline references with their resolved values
- * @param content The raw markdown content
- * @param context The processing context containing label mappings
- * @returns The processed content with references replaced
- * 
- * @deprecated Use ContentProcessorRegistry for extensibility
- */
-export function processPopoverContent(
-    content: string,
-    context?: ProcessingContext
-): string {
-    if (!context) return content;
-    
-    // Use the centralized registry for processing
-    return processContentWithRegistry(content, context);
-}
 
 /**
  * Helper interface for hover state management
@@ -259,9 +241,9 @@ async function renderPopoverContent(
     content: string,
     app: App,
     component: Component,
-    context?: ProcessingContext
+    context?: ReferenceContext
 ): Promise<void> {
-    const processedContent = context ? processContentWithRegistry(content, context) : content;
+    const processedContent = context ? replaceReferences(content, context) : content;
     
     try {
         await MarkdownRenderer.render(
@@ -292,7 +274,7 @@ export function setupRenderedHoverPreview(
     content: string,
     app: App,
     component: Component,
-    context?: ProcessingContext,
+    context?: ReferenceContext,
     popoverClass: string = CSS_CLASSES.HOVER_POPOVER_CONTENT,
     abortSignal?: AbortSignal
 ): void {

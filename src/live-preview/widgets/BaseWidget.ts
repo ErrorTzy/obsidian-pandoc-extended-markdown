@@ -2,7 +2,7 @@ import { WidgetType, EditorView } from '@codemirror/view';
 import { setTooltip, App, Component } from 'obsidian';
 import { DECORATION_STYLES } from '../../core/constants';
 import { setupRenderedHoverPreview } from '../../shared/utils/hoverPopovers';
-import type { ReferenceContext } from '../../shared/utils/contextUtils';
+import type { ReferenceContext } from '../../shared/rendering/references';
 
 /**
  * Base class for all plugin widgets.

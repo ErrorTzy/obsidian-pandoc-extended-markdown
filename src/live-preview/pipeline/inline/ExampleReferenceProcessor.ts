@@ -4,7 +4,7 @@ import { isSyntaxFeatureEnabled } from '../../../shared/types/settingsTypes';
 import { findExampleReferences } from '../../../shared/utils/citations';
 import { ExampleReferenceWidget } from '../../widgets';
 import { getRegionCursorPosition } from '../../../shared/utils/cursorUtils';
-import { buildReferenceContext } from '../../../shared/utils/contextUtils';
+import { getReferenceContext } from '../context/referenceContext';
 
 /**
  * Processes references to examples, such as `(@label)` and `@label`, in content
@@ -52,7 +52,7 @@ export class ExampleReferenceProcessor implements InlineProcessor {
         const absolutePosition = match.from + (region?.from || 0);
         
         // Create a context object to pass to the widget for processing references in popovers
-        const referenceContext = buildReferenceContext(context);
+        const referenceContext = getReferenceContext(context);
         
         return Decoration.replace({
             widget: new ExampleReferenceWidget(

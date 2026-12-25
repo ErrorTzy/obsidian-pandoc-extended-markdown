@@ -3,7 +3,7 @@ import { Component, EditorPosition, MarkdownView, Notice } from 'obsidian';
 import { PanelCollectionOptions, PanelItemSpec, PanelModule } from './PanelTypes';
 import { PandocExtendedMarkdownPlugin } from '../../../core/main';
 import { MESSAGES } from '../../../core/constants';
-import { ProcessingContext, processContent } from '../../../shared/rendering/ContentProcessorRegistry';
+import { ReferenceContext, replaceReferences } from '../../../shared/rendering/references';
 import { extractExampleLists } from '../../../shared/extractors/exampleListExtractor';
 import { extractCustomLabels } from '../../../shared/extractors/customLabelExtractor';
 import { isCustomLabelListsEnabled, isSyntaxFeatureEnabled } from '../../../shared/types/settingsTypes';
@@ -36,7 +36,7 @@ export abstract class BasePanelModule implements PanelModule {
     protected containerEl: HTMLElement | null = null;
     protected lastActiveMarkdownView: MarkdownView | null = null;
     protected abortController: AbortController | null = null;
-    protected currentContext: ProcessingContext = {};
+    protected currentContext: ReferenceContext = {};
     protected readonly expandedItemKeys = new Set<string>();
     private activeNotePath: string | null = null;
     private shownSource: PanelSource | null = null;
@@ -143,7 +143,6 @@ export abstract class BasePanelModule implements PanelModule {
      */
     protected buildRenderingContext(content: string): void {
         const exampleLabels = new Map<string, number>();
-        const exampleContent = new Map<string, string>();
 
         if (isSyntaxFeatureEnabled(this.plugin.settings, 'enableExampleLists')) {
             const exampleItems = extractExampleLists(content, this.plugin.settings);
@@ -152,18 +151,15 @@ export abstract class BasePanelModule implements PanelModule {
                 // References show the first of several examples with the same label.
                 if (label && !exampleLabels.has(label)) {
                     exampleLabels.set(label, item.renderedNumber);
-                    exampleContent.set(label, item.content.trim());
                 }
             });
         }
 
-        const customLabelMap = new Map<string, string>();
         const rawToProcessed = new Map<string, string>();
 
         if (isCustomLabelListsEnabled(this.plugin.settings)) {
             const customLabels = extractCustomLabels(content, this.plugin.settings);
             customLabels.forEach(label => {
-                customLabelMap.set(label.rawLabel, label.content);
                 if (label.processedLabel !== label.rawLabel) {
                     rawToProcessed.set(label.rawLabel, label.processedLabel);
                 }
@@ -172,8 +168,6 @@ export abstract class BasePanelModule implements PanelModule {
 
         this.currentContext = {
             exampleLabels,
-            exampleContent,
-            customLabels: customLabelMap,
             rawToProcessed,
             fencedDivLabels: DocumentDivs.read(content.split('\n'), this.plugin.settings).labels
         };
@@ -220,7 +214,7 @@ export abstract class BasePanelModule implements PanelModule {
         const render = (element: HTMLElement, content: string, component: Component) =>
             renderContentWithMath(element, content, this.plugin.app, component, context);
         return {
-            renderedText: contents.map(content => processContent(content, context)).join('\0'),
+            renderedText: contents.map(content => replaceReferences(content, context)).join('\0'),
             renderContent: async (element, component) => {
                 if (contents.length === 1) {
                     await render(element, contents[0], component);

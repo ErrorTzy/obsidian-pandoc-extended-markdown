@@ -1,8 +1,8 @@
 import { MarkdownView, Notice, MarkdownRenderer, Component, App, Editor, EditorPosition } from 'obsidian';
 
 import { CustomLabel } from '../../../shared/extractors/customLabelExtractor';
-import { processContent, ProcessingContext } from '../../../shared/rendering/ContentProcessorRegistry';
 import { INLINE_START } from '../../../shared/rendering/inlineParagraphs';
+import { ReferenceContext, replaceReferences } from '../../../shared/rendering/references';
 
 import { CSS_CLASSES, MESSAGES, UI_CONSTANTS } from '../../../core/constants';
 import { withErrorBoundary, withAsyncErrorBoundary } from '../../../shared/utils/errorHandler';
@@ -188,12 +188,12 @@ export function renderContentWithMath(
     truncatedContent: string,
     app: App,
     component: Component,
-    context?: ProcessingContext
+    context?: ReferenceContext
 ): Promise<void> {
     // Process content to replace references if context is provided
     let contentToRender = truncatedContent;
     if (context) {
-        contentToRender = processContent(truncatedContent, context);
+        contentToRender = replaceReferences(truncatedContent, context);
         if (/^\s*\(@/.test(truncatedContent) && contentToRender !== truncatedContent) {
             // The number of a reference would look like the marker of a list.
             contentToRender = `${INLINE_START}${contentToRender}`;

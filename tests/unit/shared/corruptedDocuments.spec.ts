@@ -1,6 +1,6 @@
 import { findPandocDefinitionListBlocks } from '../../../src/shared/utils/definitionListParser';
 import { extractFootnotes } from '../../../src/shared/extractors/footnoteExtractor';
-import { processContent } from '../../../src/shared/rendering/ContentProcessorRegistry';
+import { replaceReferences } from '../../../src/shared/rendering/references';
 import { joinInlineLines } from '../../../src/shared/tables/cellSource';
 import { parseTableDocument } from '../../../src/shared/tables/documentTables';
 import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
@@ -22,7 +22,7 @@ const parseInterruptedParagraphs = (text: string): unknown => parseTableDocument
     text.split('\n'), createTableOptions({ ...DEFAULT_SETTINGS, enableListsWithoutPrecedingBlankline: true }));
 const parseDefinitions = (text: string): unknown =>
     findPandocDefinitionListBlocks(text, DEFAULT_SETTINGS);
-const processReferences = (text: string): unknown => processContent(text, {
+const processReferences = (text: string): unknown => replaceReferences(text, {
     fencedDivLabels: new Map(), rawToProcessed: new Map([['a', '1']])
 });
 

@@ -2,6 +2,8 @@
 import { EditorView } from '@codemirror/view';
 import { App, Component } from 'obsidian';
 
+import type { ReferenceContext } from '../../shared/rendering/references';
+
 // Constants
 import { CSS_CLASSES, COMPOSITE_CSS, DECORATION_STYLES } from '../../core/constants';
 import { BaseWidget } from './BaseWidget';
@@ -143,12 +145,7 @@ export class CustomLabelReferenceWidget extends BaseWidget {
         position: number,
         private app?: App,
         private component?: Component,
-        private context?: {
-            exampleLabels?: Map<string, number>;
-            exampleContent?: Map<string, string>;
-            customLabels?: Map<string, string>;
-            rawToProcessed?: Map<string, string>;
-        }
+        private context?: ReferenceContext
     ) {
         super(view, position);
     }
