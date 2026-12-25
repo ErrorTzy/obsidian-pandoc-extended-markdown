@@ -490,7 +490,9 @@ The second `&` is left literal.
 ### Counter Families
 
 Counters are grouped by title stem. The stem is the title with the first
-placeholder group removed, then normalized.
+placeholder group removed, then normalized: only its letters and digits count, in
+lower case. `定理 &` and `引理 &` have separate counters, and titles which only have a
+placeholder share one, whatever the class is.
 
 These share the `Case` counter family:
 

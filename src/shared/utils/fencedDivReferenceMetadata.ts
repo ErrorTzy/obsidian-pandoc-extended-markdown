@@ -4,6 +4,10 @@ const DEFAULT_TYPE_LABEL = 'Div';
 const NUMBER_PLACEHOLDER = '&';
 const PLACEHOLDER_DOT_TOKEN = 'PEMPLACEHOLDERDOT';
 const NUMBERING_ESCAPE_CLASSES = new Set(['no-num', 'unnumbered']);
+/** ASCII, Latin-1, general, CJK, and fullwidth punctuation. The Lua filter has the same ranges. */
+const TITLE_PUNCTUATION =
+    /[\s!-/:-@[-`{-\xBF\u2000-\u206F\u3000-\u303F\uFF00-\uFF0F\uFF1A-\uFF20\uFF3B-\uFF40\uFF5B-\uFF65]+/g;
+const WORD_START = /(?<![\p{L}\p{N}'])\p{L}/gu;
 
 interface PlaceholderGroup {
     start: number;
@@ -77,10 +81,11 @@ export function createFencedDivReferenceMetadata(
     const normalizedTitle = normalizeTitle(title);
     const titleTemplate = normalizedTitle;
     const numberingEnabled = shouldNumberFencedDivTitle(titleTemplate, classes);
-    const typeLabel = numberingEnabled
-        ? getFencedDivTypeLabel(getTitleStem(titleTemplate), classes)
-        : getFencedDivTypeLabel(unescapeEscapedAmpersands(titleTemplate), classes);
-    const typeKey = getFencedDivTypeKey(typeLabel);
+    const ownLabel = numberingEnabled
+        ? getTitleStem(titleTemplate)
+        : unescapeEscapedAmpersands(titleTemplate);
+    const typeLabel = getFencedDivTypeLabel(ownLabel, classes);
+    const typeKey = getFencedDivTypeKey(numberingEnabled ? ownLabel : typeLabel);
     const numberParts = numberingEnabled
         ? advanceFencedDivCounter(counters, typeKey, findFirstPlaceholderGroup(titleTemplate)?.depth || 1)
         : [];
@@ -161,7 +166,7 @@ export function synthesizeFencedDivTitleFromClasses(classes: string[]): string {
 export function getFencedDivTypeKey(typeLabel: string): string {
     return typeLabel
         .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
+        .replace(TITLE_PUNCTUATION, '-')
         .replace(/^-+|-+$/g, '') || DEFAULT_TYPE_LABEL.toLowerCase();
 }
 
@@ -197,7 +202,7 @@ function humanizeClassName(className: string): string {
         .replace(/\s+/g, ' ')
         .trim()
         .replace(new RegExp(PLACEHOLDER_DOT_TOKEN, 'g'), '.')
-        .replace(/\b\w/g, char => char.toUpperCase());
+        .replace(WORD_START, char => char.toUpperCase());
 }
 
 function shouldNumberFencedDivTitle(title: string, classes: string[]): boolean {
@@ -216,8 +221,7 @@ function getTitleStem(title: string): string {
         : title;
 
     return unescapeEscapedAmpersands(stem)
-        .replace(/[^\w\s]+/g, ' ')
-        .replace(/\s+/g, ' ')
+        .replace(TITLE_PUNCTUATION, ' ')
         .trim();
 }
 

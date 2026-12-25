@@ -88,4 +88,25 @@ describe('createFencedDivReferenceMetadata', () => {
             blockTitleText: ''
         });
     });
+
+    it('counts titles in other scripts separately', () => {
+        const counters: FencedDivTypeCounters = new Map();
+        const show = (title: string) => metadata(title, [], counters).referenceText;
+
+        expect(['定理 &', '引理 &', '定理（&）', 'Théorème &', 'Theoreme &'].map(show))
+            .toEqual(['定理 1', '引理 1', '定理（2）', 'Théorème 1', 'Theoreme 1']);
+    });
+
+    it('counts all titles without text together, whatever their class is', () => {
+        const counters: FencedDivTypeCounters = new Map();
+
+        expect(metadata('&', ['theorem'], counters).referenceText).toBe('1');
+        expect(metadata('(&)', ['lemma'], counters).referenceText).toBe('(2)');
+    });
+
+    it.each([
+        ['théorème', 'Théorème'], ['école-é', 'École É'], ['1a', '1a'], ['x.y_z', 'X Y Z']
+    ])('shows the class %s as %s', (className, title) => {
+        expect(metadata(undefined, [className]).blockTitleText).toBe(title);
+    });
 });

@@ -233,6 +233,45 @@ local function preserve_placeholder_dots(value)
     return result
 end
 
+-- ASCII, Latin-1, general, CJK, and fullwidth punctuation, as in the plugin.
+local PUNCTUATION = {
+    { 0x00, 0x2F }, { 0x3A, 0x40 }, { 0x5B, 0x60 }, { 0x7B, 0xBF }, { 0x2000, 0x206F },
+    { 0x3000, 0x303F }, { 0xFF00, 0xFF0F }, { 0xFF1A, 0xFF20 }, { 0xFF3B, 0xFF40 }, { 0xFF5B, 0xFF65 },
+}
+
+local function is_punctuation(codepoint)
+    for _, range in ipairs(PUNCTUATION) do
+        if codepoint >= range[1] and codepoint <= range[2] then
+            return true
+        end
+    end
+    return false
+end
+
+local function replace_punctuation(text, replacement)
+    local result, follows = {}, false
+    for _, codepoint in utf8.codes(text) do
+        local is_separator = is_punctuation(codepoint)
+        if not is_separator then
+            table.insert(result, utf8.char(codepoint))
+        elseif not follows then
+            table.insert(result, replacement)
+        end
+        follows = is_separator
+    end
+    return table.concat(result)
+end
+
+local function capitalize_words(text)
+    local result, in_word = {}, false
+    for _, codepoint in utf8.codes(text) do
+        local char = utf8.char(codepoint)
+        table.insert(result, in_word and char or pandoc.text.upper(char))
+        in_word = char == "'" or not is_punctuation(codepoint)
+    end
+    return table.concat(result)
+end
+
 local function humanize_class_name(class_name)
     local text = preserve_placeholder_dots(class_name or '')
         :gsub('[_:%-]+', ' ')
@@ -243,7 +282,7 @@ local function humanize_class_name(class_name)
     if text == '' then
         return ''
     end
-    return (text:gsub('(%f[%a]%a)', string.upper))
+    return capitalize_words(text)
 end
 
 local function synthesize_title_from_classes(classes)
@@ -749,7 +788,7 @@ local function title_stem(title)
         stem = stem:sub(1, placeholder_group.start - 1) .. stem:sub(placeholder_group.finish + 1)
     end
     stem = stem:gsub('\\&', '&')
-    return trim(stem:gsub('[^%w%s]+', ' '):gsub('%s+', ' '))
+    return trim(replace_punctuation(stem, ' '))
 end
 
 local function class_label_for_div(div)
@@ -812,7 +851,7 @@ local function should_render_block_title(div)
 end
 
 local function type_key_for_label(label)
-    local key = label:lower():gsub('[^a-z0-9]+', '-'):gsub('^-+', ''):gsub('-+$', '')
+    local key = replace_punctuation(pandoc.text.lower(label), '-'):gsub('^-+', ''):gsub('-+$', '')
     return key == '' and 'div' or key
 end
 
