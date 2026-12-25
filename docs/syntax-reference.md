@@ -327,8 +327,8 @@ Two limits keep notes responsive which are far beyond normal writing, such as co
 
 The plugin adds these commands:
 
-- `Check pandoc formatting`: reports Pandoc spacing issues in the active document.
-- `Format document to pandoc standard`: adds blank lines around lists/headings and fixes uppercase letter list spacing.
+- `Format document to pandoc standard`: adds the blank lines which are missing before a list in a paragraph, before text after a list, and around headings, and the second space after markers such as `A.`. It leaves code, properties, math, HTML, TeX, and quotes as they are. Custom label lists need no blank lines.
+- `Check pandoc formatting`: reports the same places. With "Pandoc list lenient spacing", a list may be in a paragraph.
 - `Toggle definition list bold style`: toggles explicit `**Term**` markup on definition terms.
 - `Toggle definition list underline style`: toggles explicit `<span class="underline">Term</span>` markup on definition terms.
 - `Edit table source`: shows the source of the table at the cursor in Live Preview. It is not available for pipe tables which stay in Obsidian's own table editor.

@@ -26,22 +26,6 @@ export interface ListItem {
 }
 
 /**
- * Validation context for pandoc formatting
- */
-export interface ValidationContext {
-    lines: string[];
-    currentLine: number;
-}
-
-/**
- * Linting issue found during validation
- */
-export interface LintingIssue {
-    line: number;
-    message: string;
-}
-
-/**
  * Definition list structure
  */
 export interface DefinitionList {

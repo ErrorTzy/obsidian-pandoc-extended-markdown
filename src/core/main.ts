@@ -8,8 +8,7 @@ import {
     PandocExtendedMarkdownSettings,
     StoredPandocExtendedMarkdownSettings,
     PandocExtendedMarkdownSettingTab,
-    normalizeSettings,
-    isCustomLabelListsEnabled
+    normalizeSettings
 } from './settings';
 import { createProcessorConfig } from '../shared/types/processorConfig';
 
@@ -34,7 +33,7 @@ import { restoreScrollMethods } from '../reading-mode/utils/movedContentScroll';
 import { ExampleReferenceSuggest } from '../editor-extensions/suggestions/exampleReferenceSuggest';
 import { CustomLabelReferenceSuggest } from '../editor-extensions/suggestions/customLabelReferenceSuggest';
 import { FencedDivReferenceSuggest } from '../editor-extensions/suggestions/fencedDivReferenceSuggest';
-import { formatToPandocStandard, checkPandocFormatting } from '../editor-extensions/pandocValidator';
+import { formatToPandocStandard, checkPandocFormatting } from '../editor-extensions/pandocFormatting';
 import { createListAutocompletionKeymap } from '../editor-extensions/listAutocompletion';
 import { createListEditFilter } from '../editor-extensions/listAutocompletion/utils/listEdit';
 import { pluginStateManager } from './state/pluginStateManager';
@@ -188,11 +187,7 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
             name: 'Check pandoc formatting',
             editorCallback: (editor: Editor) => {
                 const content = editor.getValue();
-                const issues = checkPandocFormatting(
-                    content,
-                    isCustomLabelListsEnabled(this.settings),
-                    this.settings.enableListsWithoutPrecedingBlankline
-                );
+                const issues = checkPandocFormatting(content, this.settings);
                 
                 if (issues.length === 0) {
                     new Notice(MESSAGES.PANDOC_COMPLIANT);
@@ -211,10 +206,7 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
             name: 'Format document to pandoc standard',
             editorCallback: (editor: Editor) => {
                 const content = editor.getValue();
-                const formatted = formatToPandocStandard(
-                    content,
-                    isCustomLabelListsEnabled(this.settings)
-                );
+                const formatted = formatToPandocStandard(content, this.settings);
                 
                 if (content !== formatted) {
                     editor.setValue(formatted);
