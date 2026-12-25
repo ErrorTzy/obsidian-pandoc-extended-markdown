@@ -4,6 +4,7 @@ import { resolve } from 'path';
 import { DEFAULT_SETTINGS } from '../../../src/core/settings';
 import { replaceCitations } from '../../../src/shared/utils/citations';
 import { DocumentDivs } from '../../../src/shared/utils/documentDivs';
+import { readDocsTable } from '../../helpers/docsTables';
 
 const FILTERS = resolve(__dirname, '../../../lua_filter');
 const LISTS = '+lists_without_preceding_blankline';
@@ -79,6 +80,8 @@ pandocDescribe('fenced divs in the views and in exports', () => {
             '- ::: a b', '  x', '  :::', '- y', '', 'T', '', ':   ::: c d', '    x', '    :::', '', '> ::: e f', '',
             '::: g h', 'x', ':::'
         ]],
+        ['the examples in the documentation', ['Openings', 'Titles', 'Numbers'].flatMap(heading =>
+            readDocsTable('fenced-divs.md', heading).flatMap(([opening]) => [opening, 'x', ':::', '']))],
         ['what is no div', [
             'text', '::: a b', 'x', '', '```', '::: a b', '```', '', '    ::: a b', '', '::: {a b} c', '',
             '| ::: a b |', '|---------|', '| ::: a b |', '', '::: a {b', '', '::: {.& }'
@@ -96,7 +99,8 @@ pandocDescribe('fenced divs in the views and in exports', () => {
         '@thm [p. 3] @thm [p. 3; @lem] @thm [@lem] @thm [@doe] @doe [@thm] @thm [（三）]',
         '[@thm and @lem [p]] [@thm and @doe] [@doe and @thm] [see [@lem] @thm]',
         '[see *x* @thm **y**] [**@thm**] [*see @thm*] ["@thm"] [@thm *] **x**@thm [^@thm]',
-        '[see @thm](u) [@thm]{.underline} @thm [x](u) `[@thm]` \\[@thm] [\\@thm; @lem]'
+        '[see @thm](u) [@thm]{.underline} @thm [x](u) `[@thm]` \\[@thm] [\\@thm; @lem]',
+        ...readDocsTable('fenced-divs.md', 'References').map(([source]) => source)
     ])('agree on the citations in %s', source => {
         const divs = '::: {.theorem #thm title="Theorem &"}\nA\n:::\n\n::: Lemma #lem title="Lemma &"\nB\n:::\n\n';
         const { labels } = DocumentDivs.read(divs.split('\n'), DEFAULT_SETTINGS);
