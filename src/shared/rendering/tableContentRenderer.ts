@@ -12,7 +12,7 @@ import { CSS_CLASSES } from '../../core/constants';
 
 import { joinInlineLines, prepareBlockContent } from '../tables/cellSource';
 import { replaceNoteReferences } from '../inline/noteReferences';
-import { markEscapedBlocks, markEscapedText } from '../textStyles/escapedText';
+import { markEscapedBlocks, markEscapedText } from '../inline/escapedTextMarks';
 import { renderBlockTextStyles, renderInlineTextStyles } from '../textStyles/textStyleMarkup';
 import { handleError } from '../errorHandler';
 import { createDefinitionListElement } from './definitionListElement';

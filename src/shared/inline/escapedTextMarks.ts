@@ -3,15 +3,15 @@
  * show the backslash, so that `\\^a^` would look like a superscript.
  */
 import type { PandocBlockOptions } from '../blocks/blockWalker';
-import type { ContentPiece } from '../inline/inlineContent';
+import type { ContentPiece } from './inlineContent';
 
 import { CSS_CLASSES } from '../../core/constants';
 import { createFragmentLines } from '../blocks/sourceLines';
-import { changeManyNodes } from '../rendering/documentChanges';
-import { getInlineContent, isText } from '../inline/inlineContent';
-import { findFirstIndex } from '../inline/textSearch';
-import { findInlineSources } from './inlineSources';
-import { getRenderedTexts, RenderedText } from './renderedText';
+import { changeManyNodes } from '../rendering/manyNodeChanges';
+import { getInlineContent, isText } from './inlineContent';
+import { findFirstIndex } from './textSearch';
+import { findInlineSources } from '../document/inlineSources';
+import { getShownTexts, ShownText } from './shownText';
 
 /** Characters which the plugin can take for syntax. */
 const ESCAPED_SYNTAX = /\\[\^~\-@()[\]{}.#]/;
@@ -68,7 +68,7 @@ export function markEscapedText(element: HTMLElement, sources: readonly string[]
         return;
     }
     const texts = sources.map(source =>
-        getRenderedTexts(source).map(rendered => readSourceLines(rendered, source)));
+        getShownTexts(source).map(rendered => readSourceLines(rendered, source)));
     // Obsidian shows inline footnotes after all other text.
     const takeSource = createSourceMatcher(
         [...texts.map(([lines]) => lines), ...texts.flatMap(([, ...notes]) => notes)].flat());
@@ -115,7 +115,7 @@ function cutLine<T extends TextLine>(line: T, from: number, to = line.text.lengt
     return { ...line, ...readLine(line.text.slice(from, to), line.start + from) };
 }
 
-function readSourceLines({ text, offsets }: RenderedText, source: string): SourceLine[] {
+function readSourceLines({ text, offsets }: ShownText, source: string): SourceLine[] {
     const isEscaped = (index: number): boolean =>
         source[offsets[index] - 1] === '\\' && offsets[index - 1] !== offsets[index] - 1;
     return splitLines(text).map(line => {

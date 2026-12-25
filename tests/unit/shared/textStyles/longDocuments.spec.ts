@@ -1,6 +1,6 @@
 import { parseTableDocument } from '../../../../src/shared/document/documentTables';
 import { findInlineSpans, findRenderedStyledSpans } from '../../../../src/shared/textStyles/inlineSpans';
-import { getRenderedTexts } from '../../../../src/shared/textStyles/renderedText';
+import { getShownTexts } from '../../../../src/shared/inline/shownText';
 import { styleRenderedContent } from '../../../../src/shared/textStyles/renderedTextStyles';
 import { TEXT_STYLES } from '../../../../src/shared/textStyles/textStyles';
 import { ALL_TABLE_OPTIONS } from '../../../fixtures/pandocTables';
@@ -68,7 +68,7 @@ describe('text styles in corrupted text', () => {
         const markdown = `${text} ${SPAN}`;
         const { result, duration } = measure(() => ({
             spans: findInlineSpans(markdown, TEXT_STYLES),
-            rendered: getRenderedTexts(markdown),
+            rendered: getShownTexts(markdown),
             styled: findRenderedStyledSpans(markdown, TEXT_STYLES)
         }));
 

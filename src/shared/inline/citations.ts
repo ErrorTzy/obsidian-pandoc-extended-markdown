@@ -8,11 +8,11 @@ import {
     CitationReader,
     ExampleReference,
     IsKnownKey,
-    RenderedText
+    RenderedContext
 } from './citationReader';
 
 /** Find the citations in one run of inline content whose keys are all known. */
-export function findCitations(text: string, isKnown: IsKnownKey, rendered?: RenderedText): Citation[] {
+export function findCitations(text: string, isKnown: IsKnownKey, rendered?: RenderedContext): Citation[] {
     return text.includes('@') ? new CitationReader(text, isKnown, rendered).read().citations : [];
 }
 
@@ -24,7 +24,7 @@ export function findCitations(text: string, isKnown: IsKnownKey, rendered?: Rend
 export function findExampleReferences(
     text: string,
     isKnown: IsKnownKey = () => false,
-    rendered?: RenderedText
+    rendered?: RenderedContext
 ): ExampleReference[] {
     return text.includes('@') ? new CitationReader(text, isKnown, rendered).read().references : [];
 }

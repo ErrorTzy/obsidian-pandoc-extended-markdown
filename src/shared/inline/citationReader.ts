@@ -13,7 +13,7 @@ import { TextSearch } from './textSearch';
 export type IsKnownKey = (key: string) => boolean;
 
 /** Text in which the renderer has replaced the markup which it knows. */
-export interface RenderedText {
+export interface RenderedContext {
     /** Get what is directly around the character at an offset, such as an element for emphasis. */
     getParent(offset: number): unknown;
     /** Whether emphasis ends directly before an offset. */
@@ -112,7 +112,7 @@ export class CitationReader {
     constructor(
         private readonly text: string,
         private readonly isKnown: IsKnownKey,
-        private readonly rendered?: RenderedText
+        private readonly rendered?: RenderedContext
     ) {
         this.isSource = !rendered;
         this.brackets = new BracketReader(text, this.isSource);

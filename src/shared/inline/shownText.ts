@@ -1,10 +1,10 @@
 /** Predicts the text which Obsidian shows for inline source, without its markup. */
-import { BracketReader, MAX_BRACKET_DEPTH } from '../inline/bracketReader';
-import { readInlineChunk } from '../inline/inlineChunks';
-import { OBJECT_REPLACEMENT } from '../inline/inlineContent';
-import { WIKILINK } from './inlineSpans';
+import { BracketReader, MAX_BRACKET_DEPTH } from './bracketReader';
+import { readInlineChunk } from './inlineChunks';
+import { OBJECT_REPLACEMENT } from './inlineContent';
+import { WIKILINK } from '../textStyles/inlineSpans';
 
-export interface RenderedText {
+export interface ShownText {
     text: string;
     /** The source offset of each character. */
     offsets: number[];
@@ -18,15 +18,15 @@ const COMMENT = /^%%[\s\S]*?%%/;
  * Brackets stay in the text, even those of links. Return the text itself first,
  * and then the text of each inline note, which Obsidian moves to the end.
  */
-export function getRenderedTexts(source: string): RenderedText[] {
+export function getShownTexts(source: string): ShownText[] {
     const reader = new RenderedTextReader(source);
     reader.read(0, source.length);
     return [reader.rendered, ...reader.notes];
 }
 
 class RenderedTextReader {
-    readonly rendered: RenderedText = { text: '', offsets: [] };
-    readonly notes: RenderedText[] = [];
+    readonly rendered: ShownText = { text: '', offsets: [] };
+    readonly notes: ShownText[] = [];
 
     constructor(
         private readonly source: string,

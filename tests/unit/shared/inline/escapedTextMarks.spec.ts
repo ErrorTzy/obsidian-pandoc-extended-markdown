@@ -1,4 +1,4 @@
-import { markEscapedBlocks } from '../../../../src/shared/textStyles/escapedText';
+import { markEscapedBlocks } from '../../../../src/shared/inline/escapedTextMarks';
 import { createProcessorConfig } from '../../../../src/shared/types/processorConfig';
 import { createBlockOptions } from '../../../../src/shared/blocks/blockOptions';
 

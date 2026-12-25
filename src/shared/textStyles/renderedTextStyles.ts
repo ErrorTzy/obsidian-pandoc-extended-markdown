@@ -6,7 +6,7 @@ import type { SpanStyle, TextStyle } from './textStyles';
 
 import { CSS_CLASSES } from '../../core/constants';
 
-import { changeManyNodes } from '../rendering/documentChanges';
+import { changeManyNodes } from '../rendering/manyNodeChanges';
 import { BLOCK_ELEMENTS, getInlineContent, isElement, isText } from '../inline/inlineContent';
 import { findRenderedStyledSpans } from './inlineSpans';
 import { createStyleElements } from './styleElements';

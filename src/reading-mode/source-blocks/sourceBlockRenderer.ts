@@ -23,7 +23,7 @@ import { keepLeadingRule } from '../../shared/rendering/fragmentStart';
 import { TableContentRenderer } from '../../shared/rendering/tableContentRenderer';
 import { getUsedLinkDefinitions } from '../../shared/document/documentTables';
 import { replaceNoteReferences } from '../../shared/inline/noteReferences';
-import { markEscapedBlocks } from '../../shared/textStyles/escapedText';
+import { markEscapedBlocks } from '../../shared/inline/escapedTextMarks';
 import { parseTaskCheckboxPrefix } from '../../shared/lists/taskCheckbox';
 import { createCellProcessor, createTextProcessor } from '../pipeline/elementPipeline';
 import { createInternalFragmentTarget } from '../utils/internalFragment';

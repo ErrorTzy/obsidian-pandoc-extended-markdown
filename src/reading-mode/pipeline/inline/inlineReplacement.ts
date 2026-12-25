@@ -1,8 +1,8 @@
-import type { RenderedText } from '../../../shared/inline/citationReader';
+import type { RenderedContext } from '../../../shared/inline/citationReader';
 import type { ReadingModeContext } from '../context';
 
 import { CSS_CLASSES } from '../../../core/constants';
-import { changeManyNodes } from '../../../shared/rendering/documentChanges';
+import { changeManyNodes } from '../../../shared/rendering/manyNodeChanges';
 import { ContentPiece, getInlineContent, isElement, isText } from '../../../shared/inline/inlineContent';
 import { findFirstIndex } from '../../../shared/inline/textSearch';
 import { getPrintedTitle } from '../shownSource';
@@ -22,7 +22,7 @@ export interface InlineReplacement {
 }
 
 /** The text of a paragraph or another run of inline content. */
-export interface InlineTextRun extends RenderedText {
+export interface InlineTextRun extends RenderedContext {
     text: string;
 }
 

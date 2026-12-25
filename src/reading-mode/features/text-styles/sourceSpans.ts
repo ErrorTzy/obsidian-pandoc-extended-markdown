@@ -4,14 +4,14 @@
  */
 import type { ProcessorConfig } from '../../../shared/types/processorConfig';
 import type { PandocContainerLine } from '../../../shared/blocks/blockWalker';
-import type { InlineSource } from '../../../shared/textStyles/inlineSources';
+import type { InlineSource } from '../../../shared/document/inlineSources';
 import type { RenderedSpan } from '../../../shared/textStyles/renderedTextStyles';
 import type { SpanStyle, TextStyle } from '../../../shared/textStyles/textStyles';
 
 import { createDocumentLines } from '../../../shared/blocks/sourceLines';
-import { findInlineSources } from '../../../shared/textStyles/inlineSources';
+import { findInlineSources } from '../../../shared/document/inlineSources';
 import { findRenderedStyledSpans, findStyledSpans } from '../../../shared/textStyles/inlineSpans';
-import { getRenderedTexts } from '../../../shared/textStyles/renderedText';
+import { getShownTexts } from '../../../shared/inline/shownText';
 import { getEnabledTextStyles, mayContainStyledAttributes } from '../../../shared/textStyles/textStyles';
 import { withErrorBoundary } from '../../../shared/errorHandler';
 import { findLineIndex, getLineStarts } from '../../../shared/inline/lineStarts';
@@ -38,7 +38,7 @@ export function findSourceSpans(lines: PandocContainerLine[], config: ProcessorC
     const styles = getEnabledTextStyles(config);
     return withErrorBoundary(
         () => findInlineSources(lines, createBlockOptions(config), mayContainStyledAttributes)
-            .flatMap(source => findInlineSpans(source, styles)),
+            .flatMap(source => findSpansOfSource(source, styles)),
         [],
         'Find styled text'
     );
@@ -48,13 +48,13 @@ export function findSourceSpans(lines: PandocContainerLine[], config: ProcessorC
 export const getSourceSpans = createDocumentCache((text, config) =>
     findSourceSpans(createDocumentLines(text.split('\n')), config));
 
-function findInlineSpans(
+function findSpansOfSource(
     { text, lines, isNote }: InlineSource,
     styles: readonly TextStyle[]
 ): SourceSpan[] {
     const styled = new Map(findStyledSpans(text, styles).map(span => [span.from, span]));
     const lineStarts = getLineStarts(text.split('\n'));
-    return getRenderedTexts(text).flatMap((rendered, index) =>
+    return getShownTexts(text).flatMap((rendered, index) =>
         findRenderedStyledSpans(rendered.text, styles).map((span): SourceSpan => {
             const offset = rendered.offsets[span.from];
             return {

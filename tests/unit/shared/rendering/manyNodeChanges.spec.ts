@@ -1,4 +1,4 @@
-import { changeManyNodes } from '../../../../src/shared/rendering/documentChanges';
+import { changeManyNodes } from '../../../../src/shared/rendering/manyNodeChanges';
 
 describe('changeManyNodes', () => {
     let paragraph: HTMLElement;

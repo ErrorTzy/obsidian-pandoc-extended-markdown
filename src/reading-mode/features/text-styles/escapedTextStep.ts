@@ -1,8 +1,8 @@
 import type { ReadingModeContext } from '../../pipeline/context';
 
 import { createDocumentLines } from '../../../shared/blocks/sourceLines';
-import { markEscapedBlocks, markEscapedText, mayContainEscapedSyntax } from '../../../shared/textStyles/escapedText';
-import { findInlineSources } from '../../../shared/textStyles/inlineSources';
+import { markEscapedBlocks, markEscapedText, mayContainEscapedSyntax } from '../../../shared/inline/escapedTextMarks';
+import { findInlineSources } from '../../../shared/document/inlineSources';
 import { createBlockOptions } from '../../../shared/blocks/blockOptions';
 import { getDocumentLines } from '../../utils/documentLines';
 import { createDocumentCache } from '../../utils/documentCache';
