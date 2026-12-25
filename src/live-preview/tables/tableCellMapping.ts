@@ -47,12 +47,12 @@ export function getCellOffset(
 export function locateSelection(
     state: EditorState,
     table: RenderedTable,
-    editor: PandocTableEditor
+    sourceEditor: PandocTableEditor
 ): { index: TableCellIndex; selection: EditorSelection } | null {
     const map = createSourceMap(state, table);
     const { main } = state.selection;
-    const anchor = locateCell(editor, map.find(main.anchor));
-    const head = main.empty ? anchor : locateCell(editor, map.find(main.head));
+    const anchor = locateCell(sourceEditor, map.find(main.anchor));
+    const head = main.empty ? anchor : locateCell(sourceEditor, map.find(main.head));
     return anchor && head && anchor.index === head.index
         ? { index: head.index, selection: EditorSelection.single(anchor.offset, head.offset) }
         : null;

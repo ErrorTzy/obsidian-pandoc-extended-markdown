@@ -13,7 +13,11 @@ interface ScannedDocument {
     spans: readonly DocumentSpan[];
 }
 
-/** The cursor moves much more often than the document changes. */
+/**
+ * The cursor moves much more often than the document changes. This is no part of `DocumentScan`, as
+ * text styles are also updated whenever Obsidian has parsed more of a long note. That can be between
+ * two keystrokes, when the rest of the decorations still waits for the end of the edit.
+ */
 const scannedDocuments = new WeakMap<Text, ScannedDocument>();
 
 /** Find the styled text of a document, with the links and math inside it. */

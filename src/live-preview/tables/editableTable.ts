@@ -13,6 +13,7 @@ import type { TableCellView } from './tableCellView';
 import type { PandocTableView } from './tableView';
 
 import { getPandocTableCells } from '../../shared/tables/types';
+import { getViewOfCell } from './cellEditorHost';
 
 /** The caption is displayed above the first row, so the cursor passes it on its way. */
 const CAPTION_ROW = -1;
@@ -64,7 +65,7 @@ export class EditableCell implements CellEditorCell {
     /** Scroll the cell into view, or its cursor if the cell is larger than the view. */
     scrollIntoView(): void {
         const { containerEl, editor } = this.table;
-        const cursorView = editor.tableCell?.cell === this ? editor.tableCell.cm : null;
+        const cursorView = getViewOfCell(editor, this);
         const scrollIn = (container: HTMLElement): void => {
             const outer = container.getBoundingClientRect();
             const cell = this.el.getBoundingClientRect();

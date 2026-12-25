@@ -13,6 +13,9 @@ import { DocumentLines } from './documentLines';
 /**
  * What the decorations of a line can depend on. The document is only read once until it changes,
  * although each move of the cursor needs new decorations. Syntax which is turned off is not found.
+ *
+ * Each model walks through the blocks on its own, and only if the note may have its syntax. Models are
+ * also read without the others, and some need the result of another one, or change how blocks are read.
  */
 export class DocumentScan {
     private static readonly scans = new WeakMap<Text, { settingsKey: string; scan: DocumentScan }>();

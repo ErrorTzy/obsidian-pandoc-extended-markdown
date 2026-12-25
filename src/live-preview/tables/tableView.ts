@@ -12,6 +12,7 @@ import {
 } from '../../shared/rendering/tableRenderer';
 import { countNoteReferences } from '../../shared/inline/noteReferences';
 import { getPandocTableCells, getPandocTableContents } from '../../shared/tables/types';
+import { getRawColumn } from '../../shared/blocks/sourceLines';
 import { getFencedDivLineClasses } from '../decorations/lines/fencedDivs';
 import { isInCellEditor } from './cellEditorHost';
 import { TableCellView } from './tableCellView';
@@ -84,10 +85,6 @@ export class PandocTableView {
         updatePandocTableWidths(this.tableElement, content.located.table);
         this.renderContents();
         return true;
-    }
-
-    getCell(index: TableCellIndex): TableCellView | null {
-        return index === 'caption' ? this.caption : this.cells[index] ?? null;
     }
 
     /** Called when the editor removes the element, and again once editing ends. */
@@ -173,11 +170,13 @@ function getContainerClasses({ fencedDivClasses, fencedDivDepth, quoteDepth }: D
     ];
 }
 
+/** Get the marker of the list item whose first line is that of the table. */
 function getListMarker(
-    { containerColumns }: DocumentTable,
-    sourceLines: readonly string[]
+    { contained: { offsets } }: DocumentTable,
+    [firstLine]: readonly string[]
 ): string {
-    return sourceLines[0].slice(0, containerColumns).replace(/^(?: {0,3}> ?)+/, '').trim();
+    // The rest of what the container removes from the line is indentation, and the signs of quotes.
+    return firstLine.slice(0, getRawColumn(firstLine, offsets[0])).replace(/^[\s>]+/, '').trim();
 }
 
 /** Align the table with its list item, and keep a marker it shares a line with. */

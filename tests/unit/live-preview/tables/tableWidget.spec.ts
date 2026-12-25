@@ -13,7 +13,7 @@ function createWidget(before: string, table: string): PandocTableWidget {
     const options = createBlockOptions(DEFAULT_SETTINGS);
     const document = parseTableDocument(lines, options);
     const [located] = document.tables;
-    const { startLine, endLine } = located.table;
+    const { startLine, endLine } = located;
     const sourceLines = lines.slice(startLine, endLine + 1);
     const factory = new TableRenderContextFactory(
         Text.of(lines), lines, document, options, DEFAULT_SETTINGS, undefined, 'note.md');
@@ -45,6 +45,20 @@ describe('PandocTableWidget', () => {
 
     it('stays the same after a change which does not matter for it', () => {
         expect(createWidget('Text', THEOREM).eq(createWidget('Other text\n\n- item', THEOREM))).toBe(true);
+    });
+
+    it.each([
+        ['- ', '  ', '•'],
+        ['1.  ', '    ', '1.'],
+        ['> - ', '>   ', '•'],
+        ['-\t', '\t', '•'],
+        ['1.  x\n\n    ', '    ', undefined],
+        ['1.  x\n\n\t', '\t', undefined],
+        ['1.  x\n\n    > ', '    > ', undefined]
+    ])('keeps the marker of an item only if the table starts it: %j', (first, others, marker) => {
+        const element = createWidget('Text', `${first}a | b\n${others}--- | ---\n${others}c | d`).toDOM(EDITOR);
+        expect(element.querySelector('table')).not.toBeNull();
+        expect(element.querySelector('.pem-table-list-marker')?.textContent).toBe(marker);
     });
 
     it('continues the frame of the innermost div which is still open', () => {

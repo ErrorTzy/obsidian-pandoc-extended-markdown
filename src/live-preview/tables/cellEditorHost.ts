@@ -46,6 +46,7 @@ export type CellSelection = (view: EditorView) => EditorSelection;
 /** What the nested editor, and Obsidian's table commands, expect of a table. */
 export interface CellEditorTable {
     readonly containerEl: HTMLElement;
+    /** Obsidian requires this name. It is neither the editor of a cell nor the one of the source. */
     readonly editor: CellEditorHost;
     readonly rows: CellEditorCell[][];
     readonly alignments: unknown[];
@@ -102,6 +103,27 @@ export function getCellEditorHost(state: EditorState): CellEditorHost | null {
         typeof host.editTableCell === 'function' && typeof host.destroyTableCell === 'function'
         ? host as CellEditorHost
         : null;
+}
+
+/** Open the editor of a cell, which closes the one of any other cell. */
+export function openCellEditor(host: CellEditorHost, table: CellEditorTable, cell: CellEditorCell): CellEditorComponent {
+    return host.editTableCell(table, cell);
+}
+
+/** Close the editor of a cell, unless Obsidian has done so already. */
+export function closeCellEditor(host: CellEditorHost, component: CellEditorComponent): void {
+    if (isCellEditorOpen(host, component)) {
+        host.destroyTableCell();
+    }
+}
+
+export function isCellEditorOpen({ tableCell }: CellEditorHost, component: CellEditorComponent): boolean {
+    return tableCell === component;
+}
+
+/** Get the view in which a cell is edited, if it is. */
+export function getViewOfCell({ tableCell }: CellEditorHost, cell: CellEditorCell): EditorView | null {
+    return tableCell?.cell === cell ? tableCell.cm : null;
 }
 
 /** Stands in for the editor of a cell which is not displayed. */

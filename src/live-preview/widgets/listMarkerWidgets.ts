@@ -44,7 +44,7 @@ export class BulletWidget extends BaseWidget {
     protected render(): HTMLElement {
         const element = createElement('span',
             `${CSS_CLASSES.CM_FORMATTING} ${CSS_CLASSES.CM_FORMATTING_LIST} ${CSS_CLASSES.CM_FORMATTING_LIST_UL}`);
-        element.append(createElement('span', 'list-bullet', this.marker), ' ');
+        element.append(createElement('span', CSS_CLASSES.LIST_BULLET, this.marker), ' ');
         return element;
     }
 

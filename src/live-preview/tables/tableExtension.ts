@@ -181,10 +181,10 @@ function shouldShowSource(
 /** Whether the selection is in one cell, such as a search match, so that the cell can show it. */
 function isCellSelected(state: EditorState, table: ParsedTable): boolean {
     const { main, ranges } = state.selection;
-    const editor = ranges.length === 1 && main.from >= table.from && main.to <= table.to
+    const sourceEditor = ranges.length === 1 && main.from >= table.from && main.to <= table.to
         ? createSourceEditor(table)
         : null;
-    return editor !== null && locateSelection(state, table, editor) !== null;
+    return sourceEditor !== null && locateSelection(state, table, sourceEditor) !== null;
 }
 
 function createParsedTables(

@@ -74,6 +74,7 @@ export const CSS_CLASSES = {
     CM_FORMATTING_LIST_OL: 'cm-formatting-list-ol',
     CM_FORMATTING_LIST_UL: 'cm-formatting-list-ul',
     LIST_NUMBER: 'list-number',
+    LIST_BULLET: 'list-bullet',
     DEFINITION_TERM_DECORATION: 'cm-pem-definition-term',
     DEFINITION_PARAGRAPH: 'cm-pem-definition-paragraph',
 
