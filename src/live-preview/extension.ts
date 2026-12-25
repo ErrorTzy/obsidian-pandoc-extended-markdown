@@ -174,8 +174,8 @@ function publishDocumentNumbers({ dom, state }: EditorView, settings: PandocExte
         return;
     }
     const { examples, fencedDivs, labels } = DocumentScan.of(state.doc, settings);
-    const counters = pluginStateManager.getDocumentCounters(path);
-    counters.examples = examples;
-    counters.labels = labels;
-    updateFencedDivLabels(counters.fencedDivLabels, fencedDivs);
+    const documentState = pluginStateManager.getDocumentState(path);
+    documentState.examples = examples;
+    documentState.labels = labels;
+    updateFencedDivLabels(documentState.fencedDivLabels, fencedDivs);
 }

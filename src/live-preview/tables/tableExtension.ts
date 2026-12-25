@@ -49,7 +49,7 @@ export function pandocTableExtension(
     getApp?: () => App | undefined
 ): Extension {
     const parse = (state: EditorState): ParsedTable[] =>
-        findTables(state, getSettings(), getApp?.());
+        createParsedTables(state, getSettings(), getApp?.());
     const field = StateField.define<TableState>({
         create: state => createTableState(state, isLivePreview(state) ? parse(state) : []),
         update: (value, transaction) => updateTableState(value, transaction, parse),
@@ -99,7 +99,7 @@ function updateTableState(
     const parsedTables = isParsed ? value.tables : livePreview ? parse(state) : [];
     const tables = parsedTables.map((table): ParsedTable => {
         const isEditing = controller?.isEditing(table.from, transaction) ?? false;
-        const isSource = !isEditing && showsSource(value.tables, table, transaction);
+        const isSource = !isEditing && shouldShowSource(value.tables, table, transaction);
         const isNative = table.matchesNative && !isEditing;
         return isSource === table.showsSource && isNative === table.isNative
             ? table
@@ -148,7 +148,7 @@ function createTableState(
  * is in it, as its cells can be edited in place, unless the source was asked for
  * or is being written.
  */
-function showsSource(
+function shouldShowSource(
     previousTables: ParsedTable[],
     table: ParsedTable,
     transaction: Transaction
@@ -185,7 +185,7 @@ function isCellSelected(state: EditorState, table: ParsedTable): boolean {
     return editor !== null && locateSelection(state, table, editor) !== null;
 }
 
-function findTables(
+function createParsedTables(
     state: EditorState,
     settings: PandocExtendedMarkdownSettings,
     app: App | undefined

@@ -97,7 +97,7 @@ describe('fenced divs in elements without a source', () => {
         preview.unload();
 
         expect(describeContent(element)).toBe('[Theorem 1: y] Open , Theorem 1');
-        expect(Array.from(pluginStateManager.getDocumentCounters('note.md').fencedDivLabels.keys()))
+        expect(Array.from(pluginStateManager.getDocumentState('note.md').fencedDivLabels.keys()))
             .toEqual(['open']);
     });
 

@@ -49,7 +49,7 @@ describe('PluginStateManager', () => {
         const { manager, scan } = setUp();
         scan();
         manager.incrementExampleCounter(PATH);
-        manager.resetDocumentCounters(PATH);
+        manager.resetDocumentState(PATH);
         manager.clearAllStates();
         expect(manager.incrementExampleCounter(PATH)).toBe(1);
         expect(scan()).toBe(true);

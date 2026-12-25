@@ -48,7 +48,7 @@ export function refreshReadingPreviews(app: App, changedFile?: TFile): void {
 
 /** Whether an element has syntax which cannot be told from what Obsidian rendered. */
 function needsSource(context: ReadingModeContext): boolean {
-    const { config, counters, element, sectionInfo } = context;
+    const { config, documentState, element, sectionInfo } = context;
     // The editor has told the numbers of its tables.
     if (sectionInfo || findFragmentExamples(element)) {
         return false;
@@ -59,7 +59,7 @@ function needsSource(context: ReadingModeContext): boolean {
         (config.enableFencedDivs && /@|:::/.test(text));
     if (!isShownFromFile(context)) {
         // An open note has told its numbers already.
-        return hasNumbers && counters.examples === undefined;
+        return hasNumbers && documentState.examples === undefined;
     }
     return hasNumbers ||
         (config.enableUnorderedListMarkerStyles && element.querySelector('ul') !== null) ||

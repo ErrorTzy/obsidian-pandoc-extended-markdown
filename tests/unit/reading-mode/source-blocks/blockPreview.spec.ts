@@ -113,7 +113,7 @@ describe.each([
 
     it('renders the list around a table again', () => {
         renderMock.mockImplementation((_app, _markdown: string, target: HTMLElement) => {
-            target.innerHTML = '<ul><li><p>a</p><pre class="pem-table-placeholder-0">.</pre></li></ul>';
+            target.innerHTML = '<ul><li><p>a</p><pre class="pem-block-placeholder-0">.</pre></li></ul>';
             return Promise.resolve();
         });
         preview.render(`- a\n\n${TABLE.replace(/^/gm, '  ')}`, [
@@ -124,7 +124,7 @@ describe.each([
         expect(item?.querySelector(':scope > table')?.outerHTML).toBe(HTML_TABLE);
         expect(item?.dataset.line).toBe('0');
         expect(renderMock.mock.calls[0][1])
-            .toBe('- a\n\n  <pre class="pem-table-placeholder-0">\n  .\n  </pre>');
+            .toBe('- a\n\n  <pre class="pem-block-placeholder-0">\n  .\n  </pre>');
         expect(preview.classes).toEqual(['el-ul']);
     });
 
@@ -157,7 +157,7 @@ describe.each([
 
     it('renders the table of a footnote, followed by the way back', () => {
         const back = '<a href="#fnref-1" class="footnote-backref">↩</a>';
-        const table = '<pre class="pem-table-placeholder-0">.</pre>';
+        const table = '<pre class="pem-block-placeholder-0">.</pre>';
         renderMock.mockImplementation((_app, _markdown: string, target: HTMLElement) => {
             target.innerHTML = `<p>First</p>${table}`;
             return Promise.resolve();

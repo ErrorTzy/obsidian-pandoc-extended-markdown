@@ -66,7 +66,7 @@ describe('examples in tables of the editor', () => {
     });
 
     const expectNoExamples = (): void => {
-        const { exampleCounter, exampleMap, exampleContent } = pluginStateManager.getDocumentCounters(PATH);
+        const { exampleCounter, exampleMap, exampleContent } = pluginStateManager.getDocumentState(PATH);
         expect(exampleCounter).toBe(0);
         expect(exampleMap.size).toBe(0);
         expect(exampleContent.size).toBe(0);

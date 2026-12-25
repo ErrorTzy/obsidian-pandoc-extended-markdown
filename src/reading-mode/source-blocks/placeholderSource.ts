@@ -41,7 +41,7 @@ export function findPlaceholder(root: ParentNode, index: number): Element | null
 }
 
 function getPlaceholderClass(index: number): string {
-    return `${CSS_CLASSES.TABLE_PLACEHOLDER}-${index}`;
+    return `${CSS_CLASSES.BLOCK_PLACEHOLDER}-${index}`;
 }
 
 /** Lines from a list which Obsidian does not know would otherwise be indented code. */

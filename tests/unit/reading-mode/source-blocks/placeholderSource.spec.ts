@@ -10,7 +10,7 @@ function createSource(lines: string[], lineStart = 0, settings = {}): string[] {
         .split('\n');
 }
 
-const OPENING = '<pre class="pem-table-placeholder-0">';
+const OPENING = '<pre class="pem-block-placeholder-0">';
 
 describe('source with placeholders for tables', () => {
     it('keeps the numbers of all other lines', () => {

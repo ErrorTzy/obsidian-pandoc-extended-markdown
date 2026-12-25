@@ -33,8 +33,6 @@ import { SourceNumbering, readDocumentExamples } from '../features/example-lists
 import { createExtendedList } from '../features/extended-lists/listElement';
 import { RenderedTaskItem, appendExtendedListItemContent } from '../features/extended-lists/taskListItem';
 import { readSourceDivs } from '../features/fenced-divs/sourceDivs';
-import { styleContentOfSource } from '../features/text-styles/textStyles';
-import { processFragmentMarkers } from '../features/unordered-lists/markerPreviews';
 import { completeListItems, readSourceItems } from './renderedListItems';
 import { createPlaceholderSource, findPlaceholder } from './placeholderSource';
 import { getPlacedBlocks } from './sourceBlocks';
@@ -135,7 +133,6 @@ export class SourceBlockRenderer {
      * does for a section. Without line breaks to keep, all lines are shown as Obsidian does it.
      */
     renderAll(place: (content: DocumentFragment) => void, lineBreaks?: LineBreaks): void {
-        const { config } = this.context;
         const { lines, options } = this.source;
         const blocks = getPlacedBlocks(this.source.blocks);
         const text = lineBreaks?.markIn(this.source.text) ?? this.source.text;
@@ -144,9 +141,7 @@ export class SourceBlockRenderer {
         const showContent = (): void => {
             markEscapedBlocks(content, text, options);
             completeListItems(content, readSourceItems(this.source), this.sectionStart);
-            createTextProcessor(this.context)(content);
-            processFragmentMarkers(content, text, config);
-            styleContentOfSource(content, text, config);
+            createTextProcessor(this.context)(content, text);
             lineBreaks?.restoreIn(content);
             this.insertBlocks(content, blocks);
             const fragment = document.createDocumentFragment();
@@ -161,8 +156,8 @@ export class SourceBlockRenderer {
     }
 
     /**
-     * Render source lines along with the blocks around their tables. The tables are
-     * inserted by `insertBlocks`, so that their cells are not processed twice.
+     * Render source lines, with placeholders for the blocks in them. `insertBlocks` replaces these
+     * later, so that the content of the blocks is not processed twice.
      */
     renderSurroundings(range: SourceRange, blocks: readonly PlacedBlock[], lineBreaks?: LineBreaks): {
         content: HTMLElement;
@@ -238,9 +233,7 @@ export class SourceBlockRenderer {
                 createTarget: createInternalFragmentTarget,
                 finishContent: (element, source) => {
                     this.notes.restore(element);
-                    processCell(element);
-                    processFragmentMarkers(element, source, this.context.config);
-                    styleContentOfSource(element, source, this.context.config);
+                    processCell(element, source);
                     this.markUnresolvedLinks(element);
                 }
             }

@@ -100,7 +100,7 @@ describe.each([
         const blocks = Array.from({ length: 6 }, (_, index) => `(@) item ${index}`);
         const sections = createSections(join(...blocks));
         preview.render(join(...blocks), sections.slice(0, 2));
-        pluginStateManager.resetDocumentCounters(preview.sourcePath);
+        pluginStateManager.resetDocumentState(preview.sourcePath);
         expect(await show(join(...blocks), sections.slice(3))).toEqual(
             ['{4} item 3', '{5} item 4', '{6} item 5']);
     });

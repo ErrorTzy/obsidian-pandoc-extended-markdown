@@ -7,15 +7,16 @@ import type { DocumentLabels } from '../../shared/document/documentLabels';
 import type { DocumentExamples } from '../../shared/document/documentExamples';
 
 /** What Reading mode knows about a note, whose elements it gets one by one. */
-export interface DocumentCounters {
+export interface DocumentState {
     /** The examples in the latest known source of the note. */
     examples?: DocumentExamples;
     /** The custom labels in the latest known source of the note. */
     labels?: DocumentLabels;
     /** The references to the fenced divs of the note by id. */
     fencedDivLabels: Map<string, FencedDivReference>;
-    /** Counts examples while the source is not known, as the next two do. */
+    /** The number of examples which were shown while the source was not known. */
     exampleCounter: number;
+    /** The numbers and the texts of these examples by label. */
     exampleMap: Map<string, number>;
     exampleContent: Map<string, string>;
 }
@@ -32,52 +33,52 @@ interface ViewState {
  * through Reading mode as well. The sidebar reads the text of the note itself.
  */
 export class PluginStateManager {
-    private readonly documentCounters = new Map<string, DocumentCounters>();
+    private readonly documentStates = new Map<string, DocumentState>();
     private viewStates = new WeakMap<WorkspaceLeaf, ViewState>();
 
-    getDocumentCounters(docPath: string): DocumentCounters {
-        let counters = this.documentCounters.get(docPath);
-        if (!counters) {
-            counters = {
+    getDocumentState(docPath: string): DocumentState {
+        let documentState = this.documentStates.get(docPath);
+        if (!documentState) {
+            documentState = {
                 fencedDivLabels: new Map(),
                 exampleCounter: 0,
                 exampleMap: new Map(),
                 exampleContent: new Map()
             };
-            this.documentCounters.set(docPath, counters);
+            this.documentStates.set(docPath, documentState);
         }
-        return counters;
+        return documentState;
     }
 
     /** Count a note from its start again. What is read from its source at once can stay. */
-    resetDocumentCounters(docPath: string): void {
-        const counters = this.documentCounters.get(docPath);
-        if (counters) {
-            counters.fencedDivLabels.clear();
-            counters.exampleCounter = 0;
-            counters.exampleMap.clear();
-            counters.exampleContent.clear();
+    resetDocumentState(docPath: string): void {
+        const documentState = this.documentStates.get(docPath);
+        if (documentState) {
+            documentState.fencedDivLabels.clear();
+            documentState.exampleCounter = 0;
+            documentState.exampleMap.clear();
+            documentState.exampleContent.clear();
         }
     }
 
     incrementExampleCounter(docPath: string): number {
-        return ++this.getDocumentCounters(docPath).exampleCounter;
+        return ++this.getDocumentState(docPath).exampleCounter;
     }
 
     setLabeledExample(docPath: string, label: string, number: number, content?: string): void {
-        const counters = this.getDocumentCounters(docPath);
-        counters.exampleMap.set(label, number);
+        const documentState = this.getDocumentState(docPath);
+        documentState.exampleMap.set(label, number);
         if (content) {
-            counters.exampleContent.set(label, content);
+            documentState.exampleContent.set(label, content);
         }
     }
 
     getLabeledExampleNumber(docPath: string, label: string): number | undefined {
-        return this.getDocumentCounters(docPath).exampleMap.get(label);
+        return this.getDocumentState(docPath).exampleMap.get(label);
     }
 
     getLabeledExampleContent(docPath: string, label: string): string | undefined {
-        return this.getDocumentCounters(docPath).exampleContent.get(label);
+        return this.getDocumentState(docPath).exampleContent.get(label);
     }
 
     /** Update the states of all leaves, and tell whether any note or mode has changed. */
@@ -104,15 +105,15 @@ export class PluginStateManager {
         const previousPath = previous?.filePath;
         const { filePath } = current;
         if (previousPath && previous.mode === 'reading' && current.mode !== 'reading') {
-            this.resetDocumentCounters(previousPath);
+            this.resetDocumentState(previousPath);
         }
         if (previousPath && filePath && previousPath !== filePath) {
-            this.resetDocumentCounters(filePath);
+            this.resetDocumentState(filePath);
         }
     }
 
     clearAllStates(): void {
-        this.documentCounters.clear();
+        this.documentStates.clear();
         this.viewStates = new WeakMap();
     }
 }

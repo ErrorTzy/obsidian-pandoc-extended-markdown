@@ -55,7 +55,6 @@ export const CSS_CLASSES = {
     TABLE_LIST_MARKER: 'pem-table-list-marker',
     TABLE_NOTE_REFERENCE: 'pem-table-note-reference',
     TABLE: 'pem-table',
-    TABLE_PLACEHOLDER: 'pem-table-placeholder',
 
     // Suggestion Classes
     SUGGESTION_CONTENT: 'pem-suggestion-content',
@@ -79,6 +78,7 @@ export const CSS_CLASSES = {
     DEFINITION_PARAGRAPH: 'cm-pem-definition-paragraph',
 
     // Generic Classes
+    BLOCK_PLACEHOLDER: 'pem-block-placeholder',
     PANDOC_LIST_MARKER: 'pem-list-marker',
     PANDOC_LIST_LINE: 'pem-list-line',
     UNORDERED_LIST_MARKER: 'pem-unordered-list-marker',

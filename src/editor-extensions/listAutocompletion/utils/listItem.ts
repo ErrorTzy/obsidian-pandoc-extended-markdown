@@ -9,7 +9,12 @@ import { TaskState, parseTaskCheckboxPrefix } from '../../../shared/lists/taskCh
 
 type ExtendedItemKind = 'hash' | 'example' | 'custom-label' | 'definition';
 
-/** A line which starts a list item of any kind. Its spaces include the checkbox of a task. */
+/**
+ * A line which starts a list item of any kind. Its spaces include the checkbox of a task.
+ *
+ * Keys read single lines instead of the blocks of `walkPandocBlocks`, as what is being written is
+ * often no list for Pandoc yet, such as an item directly below text or with a wrong indentation.
+ */
 export interface ListItem {
     kind: 'ordered' | 'unordered' | ExtendedItemKind;
     indent: string;

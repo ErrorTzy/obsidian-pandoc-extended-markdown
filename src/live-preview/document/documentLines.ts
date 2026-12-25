@@ -16,7 +16,7 @@ import { findOpenCodeFence } from './openCodeFence';
 import { InlineRun } from './inlineRun';
 
 /** An item of a list, whose marker is the first text on its line. */
-export interface ListItem {
+export interface LineItem {
     /** Items with a `label` are the custom ones of this plugin, like `{::P(#a)}`. */
     kind: 'bullet' | 'ordered' | 'definition' | 'label';
     /** The marker in the source, such as `A.` or `(@a)`. */
@@ -44,9 +44,9 @@ export interface TaskCheckbox {
 
 /** What Pandoc reads on a line. */
 export interface DocumentLine {
-    item?: ListItem;
+    item?: LineItem;
     /** The item whose text goes on in the line, without a blank line before it. */
-    continuedItem?: ListItem;
+    continuedItem?: LineItem;
     /** Whether its text is the term of a definition list. */
     isTerm?: boolean;
     isInDefinition?: boolean;
@@ -55,7 +55,7 @@ export interface DocumentLine {
     inlines?: { start: number; run: InlineRun; runLine: number };
 }
 
-type ListState = Pick<ListItem, 'level' | 'isNative'>;
+type ListState = Pick<LineItem, 'level' | 'isNative'>;
 
 const NO_LIST: ListState = { level: 0, isNative: true };
 const NATIVE_MARKER = /^(?:[-+*]|\d+\.)$/;
@@ -156,7 +156,7 @@ class LineReader implements PandocBlockVisitor {
     private addItem(
         containerLine: PandocContainerLine,
         column: number,
-        item: Pick<ListItem, 'kind' | 'marker' | 'level' | 'isNative'>
+        item: Pick<LineItem, 'kind' | 'marker' | 'level' | 'isNative'>
     ): void {
         const source = this.source[containerLine.line];
         const markerStart = this.getColumn(containerLine, column);

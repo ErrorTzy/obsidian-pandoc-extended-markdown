@@ -2,7 +2,7 @@
 import type { Line, Range } from '@codemirror/state';
 import type { EditorView, WidgetType } from '@codemirror/view';
 import type { PandocExtendedMarkdownSettings } from '../../../shared/types/settingsTypes';
-import type { ListItem } from '../../document/documentLines';
+import type { LineItem } from '../../document/documentLines';
 
 import { Decoration } from '@codemirror/view';
 import { isSyntaxFeatureEnabled } from '../../../shared/types/settingsTypes';
@@ -14,7 +14,7 @@ const CHECKBOX_LENGTH = '[ ]'.length;
 export type OrderedItemKind = 'hash' | 'example' | 'fancy';
 
 /** Get what kind of an ordered item it is, or null for one which Obsidian renders. */
-export function getOrderedItemKind({ marker, isNative }: ListItem): OrderedItemKind | null {
+export function getOrderedItemKind({ marker, isNative }: LineItem): OrderedItemKind | null {
     if (marker.includes('#')) {
         return 'hash';
     }
@@ -25,7 +25,7 @@ export function getOrderedItemKind({ marker, isNative }: ListItem): OrderedItemK
 }
 
 /** Whether this plugin decorates an item, which depends on the settings. */
-export function isDecorated(item: ListItem, settings: PandocExtendedMarkdownSettings): boolean {
+export function isDecorated(item: LineItem, settings: PandocExtendedMarkdownSettings): boolean {
     switch (item.kind) {
         case 'label':
             return true;
@@ -54,7 +54,7 @@ export function decorateLine(line: Line, className: string, attributes?: Record<
 /** Replace the marker of an item, unless the cursor is in it. */
 export function replaceMarker(
     { from }: Line,
-    { markerStart, markerEnd }: ListItem,
+    { markerStart, markerEnd }: LineItem,
     widget: WidgetType,
     view: EditorView
 ): Range<Decoration>[] {
@@ -63,7 +63,7 @@ export function replaceMarker(
         : [Decoration.replace({ widget, inclusive: false }).range(from + markerStart, from + markerEnd)];
 }
 
-export function replaceCheckbox({ from }: Line, { checkbox }: ListItem, view: EditorView): Range<Decoration>[] {
+export function replaceCheckbox({ from }: Line, { checkbox }: LineItem, view: EditorView): Range<Decoration>[] {
     if (!checkbox) {
         return [];
     }

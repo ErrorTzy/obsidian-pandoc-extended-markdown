@@ -32,7 +32,7 @@ describe('the Live Preview extension', () => {
     };
     const getText = (view: EditorView): string | null => view.contentDOM.textContent;
     const getExampleCount = (path: string): number | undefined =>
-        pluginStateManager.getDocumentCounters(path).examples?.all.length;
+        pluginStateManager.getDocumentState(path).examples?.all.length;
 
     beforeEach(() => {
         jest.useFakeTimers();

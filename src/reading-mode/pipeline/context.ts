@@ -1,6 +1,6 @@
 import type { App, MarkdownPostProcessorContext } from 'obsidian';
 
-import type { DocumentCounters } from '../../core/state/pluginStateManager';
+import type { DocumentState } from '../../core/state/pluginStateManager';
 import type { FencedDivReference } from '../../shared/types/fencedDivTypes';
 import type { SectionInfo } from '../../shared/types/obsidian-extended';
 import type { ProcessorConfig } from '../../shared/types/processorConfig';
@@ -36,7 +36,7 @@ export interface ReadingModeContext {
     /** What the ids of fenced divs refer to. */
     divLabels: ReadonlyMap<string, FencedDivReference>;
     /** What all elements of the note have in common. */
-    counters: DocumentCounters;
+    documentState: DocumentState;
 }
 
 export function createReadingModeContext(
@@ -47,9 +47,9 @@ export function createReadingModeContext(
     sectionInfo = findSectionInfo(element, postProcessorContext)
 ): ReadingModeContext {
     const sourcePath = postProcessorContext.sourcePath || 'unknown';
-    const counters = pluginStateManager.getDocumentCounters(sourcePath);
+    const documentState = pluginStateManager.getDocumentState(sourcePath);
     if (sectionInfo?.text) {
-        rememberDocument(counters, sectionInfo.text, config);
+        rememberDocument(documentState, sectionInfo.text, config);
     }
     return {
         app,
@@ -58,10 +58,10 @@ export function createReadingModeContext(
         postProcessorContext,
         sourcePath,
         sectionInfo,
-        examples: createNumbering(element, sourcePath, counters),
-        labels: counters.labels ?? readShownLabels(element),
-        divLabels: counters.fencedDivLabels,
-        counters
+        examples: createNumbering(element, sourcePath, documentState),
+        labels: documentState.labels ?? readShownLabels(element),
+        divLabels: documentState.fencedDivLabels,
+        documentState
     };
 }
 
@@ -71,16 +71,16 @@ function findSectionInfo(element: HTMLElement, context: MarkdownPostProcessorCon
 }
 
 /** Keep the numbers of a note for its elements without a source, such as the cells of tables. */
-function rememberDocument(counters: DocumentCounters, text: string, config: ProcessorConfig): void {
-    updateFencedDivLabels(counters.fencedDivLabels, readSourceDivs(text, config));
-    counters.examples = readDocumentExamples(text, config);
-    counters.labels = readDocumentLabels(text, config);
+function rememberDocument(documentState: DocumentState, text: string, config: ProcessorConfig): void {
+    updateFencedDivLabels(documentState.fencedDivLabels, readSourceDivs(text, config));
+    documentState.examples = readDocumentExamples(text, config);
+    documentState.labels = readDocumentLabels(text, config);
 }
 
 function createNumbering(
     element: HTMLElement,
     sourcePath: string,
-    { examples }: DocumentCounters
+    { examples }: DocumentState
 ): ExampleNumbering {
     // The cells of a table in the editor are not in the source as they are rendered.
     const fragment = findFragmentExamples(element);

@@ -1,5 +1,5 @@
 import type { Line, Range } from '@codemirror/state';
-import type { ListItem } from '../../document/documentLines';
+import type { LineItem } from '../../document/documentLines';
 import type { LabelItem } from '../../../shared/document/documentLabels';
 import type { DecorationContext, LineDecorator } from '../types';
 
@@ -43,7 +43,7 @@ export const decorateCustomLabel: LineDecorator = (line, { item }, context) => {
         : replaceMarker(line, item, new ListMarkerWidget(`(${label.label})`, item.level), view);
 };
 
-function decorateNumberedSource(line: Line, item: ListItem, { label }: LabelItem): Range<Decoration>[] {
+function decorateNumberedSource(line: Line, item: LineItem, { label }: LabelItem): Range<Decoration>[] {
     const { end, start } = getLabelRange(line, item);
     const widget = new TextWidget(
         label, `${CSS_CLASSES.CM_FORMATTING} ${CSS_CLASSES.CM_FORMATTING_LIST} ${CSS_CLASSES.PANDOC_LIST_MARKER}`);
@@ -55,7 +55,7 @@ function decorateNumberedSource(line: Line, item: ListItem, { label }: LabelItem
 
 function decorateSource(
     line: Line,
-    item: ListItem,
+    item: LineItem,
     { rawLabel }: LabelItem,
     { scan: { labels }, view }: DecorationContext
 ): Range<Decoration>[] {
@@ -81,7 +81,7 @@ function decorateBrackets(start: number, end: number): Range<Decoration>[] {
 }
 
 /** Get where the label starts and ends in the document. */
-function getLabelRange({ from }: Line, { marker, markerStart }: ListItem): { start: number; end: number } {
+function getLabelRange({ from }: Line, { marker, markerStart }: LineItem): { start: number; end: number } {
     return {
         start: from + markerStart + OPENING.length,
         end: from + markerStart + marker.length - 1

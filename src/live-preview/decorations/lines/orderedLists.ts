@@ -1,5 +1,5 @@
 import type { WidgetType } from '@codemirror/view';
-import type { ListItem } from '../../document/documentLines';
+import type { LineItem } from '../../document/documentLines';
 import type { DecorationContext, LineDecorator } from '../types';
 
 import { CSS_CLASSES } from '../../../core/constants';
@@ -28,7 +28,7 @@ export const decorateOrderedItem: LineDecorator = (line, { item }, context) => {
 
 function createMarkerWidget(
     lineIndex: number,
-    item: ListItem,
+    item: LineItem,
     { scan: { examples, hashMarkers } }: DecorationContext
 ): WidgetType {
     const { level, marker } = item;
@@ -37,10 +37,13 @@ function createMarkerWidget(
             return new ListMarkerWidget(hashMarkers.get(lineIndex) ?? marker, level);
         case 'example': {
             const example = examples.getAt(lineIndex);
-            const first = example?.isDuplicate ? examples.getLabeled(example.label) : null;
+            if (!example) {
+                return new ListMarkerWidget(marker, level);
+            }
+            const first = example.isDuplicate ? examples.getLabeled(example.label) : null;
             return first
                 ? new DuplicateLabelWidget(marker, first.line + 1, first.content)
-                : new ListMarkerWidget(marker.replace(/@[^.)]*/, String(example?.number)), level, example?.label);
+                : new ListMarkerWidget(marker.replace(/@[^.)]*/, String(example.number)), level, example.label);
         }
         default:
             return new ListMarkerWidget(marker, level);

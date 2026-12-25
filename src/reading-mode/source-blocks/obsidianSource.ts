@@ -192,7 +192,7 @@ function rewriteParagraph(
     if (!texts.some(isMisread) || isMisread(texts[firstLine], 0)) {
         return null;
     }
-    const lines = joinInlineLines(texts.join('\n')).split('\n');
+    const lines = joinLinesOfChunks(texts.join('\n')).split('\n');
     if (!lines.some(isMisread)) {
         return null;
     }
@@ -203,7 +203,7 @@ function rewriteParagraph(
 }
 
 /** Join the lines of code, formulas, and tags, in which a marker cannot be escaped. */
-function joinInlineLines(text: string): string {
+function joinLinesOfChunks(text: string): string {
     let joined = '';
     for (let offset = 0; offset < text.length;) {
         const chunk = readInlineChunk(text, offset);

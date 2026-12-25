@@ -10,11 +10,11 @@ import { getPrintedTitle } from '../shownSource';
 /** Inline syntax of the plugin, which Obsidian has rendered as text. */
 export interface InlineSyntax {
     isEnabled(context: ReadingModeContext): boolean;
-    findMatches(piece: InlineTextPiece, context: ReadingModeContext): InlineMatch[];
+    findMatches(piece: InlineTextPiece, context: ReadingModeContext): InlineReplacement[];
 }
 
 /** A part of a text node, which something else is shown for. */
-export interface InlineMatch {
+export interface InlineReplacement {
     start: number;
     end: number;
     /** Only called if no other match has taken the text. */
@@ -36,6 +36,7 @@ export interface InlineTextPiece<T extends Node = Text> {
     start: number;
 }
 
+/** Text which is no Markdown, or which this plugin already shows for some syntax. */
 const SKIP_SELECTOR = [
     'code',
     'pre',
@@ -131,7 +132,7 @@ function isWikilink(element: Element): boolean {
 }
 
 /** Leave out matches which overlap an earlier one. Those at the same place keep their order. */
-function selectMatches(matches: InlineMatch[]): InlineMatch[] {
+function selectMatches(matches: InlineReplacement[]): InlineReplacement[] {
     let end = 0;
     return matches.sort((left, right) => left.start - right.start).filter(match => {
         const isFree = match.start >= end;
@@ -140,7 +141,7 @@ function selectMatches(matches: InlineMatch[]): InlineMatch[] {
     });
 }
 
-function createReplacement(text: string, matches: readonly InlineMatch[]): DocumentFragment {
+function createReplacement(text: string, matches: readonly InlineReplacement[]): DocumentFragment {
     const content = document.createDocumentFragment();
     let end = 0;
     for (const match of matches) {

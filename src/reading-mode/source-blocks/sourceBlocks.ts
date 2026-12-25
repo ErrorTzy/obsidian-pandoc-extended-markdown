@@ -106,7 +106,7 @@ function mayContainBlocks(text: string): boolean {
 }
 
 /**
- * Find the lists and fenced divs which Obsidian does not know. It neither splits quotes and lists
+ * Find the lists, definitions, and fenced divs which Obsidian does not know. It neither splits quotes and lists
  * where they start, nor tells what it made of them.
  */
 export function findSourceBlocks(

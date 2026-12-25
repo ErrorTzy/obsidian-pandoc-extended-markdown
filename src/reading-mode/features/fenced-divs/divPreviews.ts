@@ -147,7 +147,7 @@ class DivPreview {
 
     /** References in other sections stay as they are when a div gets another number. */
     private updateReferences(source: DocumentDivs, preview: PreviewSections): void {
-        const { counters: { fencedDivLabels }, divLabels } = this.context;
+        const { documentState: { fencedDivLabels }, divLabels } = this.context;
         updateFencedDivLabels(fencedDivLabels, source);
         for (const element of preview.sections) {
             updateDivReferences(element, divLabels);

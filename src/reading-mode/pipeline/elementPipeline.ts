@@ -12,14 +12,15 @@ import { divReferences } from '../features/fenced-divs/divReferences';
 import { smartDashes } from '../features/smart-dashes/smartDashes';
 import { subscripts, superscripts } from '../features/super-sub/scripts';
 import { processEscapedText } from '../features/text-styles/escapedText';
-import { processTextStyles } from '../features/text-styles/textStyles';
-import { processListMarkers } from '../features/unordered-lists/markerPreviews';
+import { processTextStyles, styleContentOfSource } from '../features/text-styles/textStyles';
+import { processFragmentMarkers, processListMarkers } from '../features/unordered-lists/markerPreviews';
 import { ReadingModeContext, createReadingModeContext } from './context';
 import { replaceInlineSyntax } from './inline/inlineReplacement';
 
 /** Changes an element. Each step checks on its own whether its feature is enabled. */
 type ElementStep = (context: ReadingModeContext) => void;
-type ElementProcessor = (element: HTMLElement) => void;
+/** Changes what was rendered from a part of the source. */
+type PartProcessor = (element: HTMLElement, source: string) => void;
 
 /** Of two which could begin at the same character, the first one does. */
 const INLINE_SYNTAX: readonly InlineSyntax[] = [
@@ -33,7 +34,10 @@ const INLINE_SYNTAX: readonly InlineSyntax[] = [
 
 const showInlineSyntax: ElementStep = context => replaceInlineSyntax(context, INLINE_SYNTAX);
 
-/** What is done with an element after Obsidian has rendered it, in this order. */
+/**
+ * What is done with an element after Obsidian has rendered it, in this order. What the plugin
+ * renders from the source on its own goes through a `PartProcessor` instead.
+ */
 const ELEMENT_STEPS: readonly ElementStep[] = [
     // The others do not read characters after a backslash as syntax.
     processEscapedText,
@@ -68,12 +72,12 @@ function isSameSection(section: SectionInfo | null, other: SectionInfo | null): 
 export function createCellProcessor(
     context: ReadingModeContext,
     ownExamples?: readonly NumberedExample[]
-): ElementProcessor {
+): PartProcessor {
     return createPartProcessor(context, [showRenderedLists, showLabelItems, showInlineSyntax], ownExamples);
 }
 
 /** Create a processor for text whose lists are known already, so that others are just text. */
-export function createTextProcessor(context: ReadingModeContext): ElementProcessor {
+export function createTextProcessor(context: ReadingModeContext): PartProcessor {
     return createPartProcessor(context, [showLabelItems, showInlineSyntax]);
 }
 
@@ -81,13 +85,17 @@ function createPartProcessor(
     context: ReadingModeContext,
     steps: readonly ElementStep[],
     ownExamples?: readonly NumberedExample[]
-): ElementProcessor {
-    const { examples } = context;
+): PartProcessor {
+    const { config, examples } = context;
     const partContext: ReadingModeContext = {
         ...context,
         examples: examples instanceof SourceNumbering ? examples.forPart(ownExamples) : examples,
         sectionInfo: null,
         shownSource: undefined
     };
-    return element => steps.forEach(step => step({ ...partContext, element }));
+    return (element, source) => {
+        steps.forEach(step => step({ ...partContext, element }));
+        processFragmentMarkers(element, source, config);
+        styleContentOfSource(element, source, config);
+    };
 }
