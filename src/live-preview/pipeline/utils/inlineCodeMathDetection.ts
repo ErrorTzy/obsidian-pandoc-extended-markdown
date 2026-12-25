@@ -4,6 +4,9 @@ import { Text } from '@codemirror/state';
 // Types
 import { CodeRegion } from '../../../shared/types/codeTypes';
 
+/** Also `![[Page]]`, although an embed is only text while the cursor touches it. */
+const WIKILINK = /!?\[\[[^[\]|\n]+(?:\|[^[\]\n]*)?\]\]/g;
+
 export function detectInlineCodeAndMathRegionsInRange(
     doc: Text,
     from: number,
@@ -22,6 +25,9 @@ export function detectInlineCodeAndMathRegionsInRange(
     for (let lineNumber = startLine.number; lineNumber <= endLine.number; lineNumber++) {
         const line = doc.line(lineNumber);
         collectInlineCodeRegions(line.text, line.from, regions);
+        for (const { 0: link, index } of line.text.matchAll(WIKILINK)) {
+            regions.push({ from: line.from + index, to: line.from + index + link.length, type: 'wikilink' });
+        }
     }
     collectMathRegions(doc.sliceString(startLine.from, endLine.to), startLine.from, regions);
 

@@ -1,8 +1,6 @@
 import { ListPatterns } from '../patterns';
 import { FencedDivReference } from '../types/fencedDivTypes';
-import { resolveFencedDivLabel } from '../utils/fencedDivReferenceMetadata';
-
-const PANDOC_CITATION_REFERENCE = /@([^\s,;)\]}]+)/g;
+import { replaceCitations } from '../utils/citations';
 
 /**
  * Context for content processing containing all necessary data
@@ -40,14 +38,8 @@ export const fencedDivReferenceContentProcessor: ContentProcessor = {
     process: (content: string, context: ProcessingContext): string => {
         if (!context.fencedDivLabels) return content;
 
-        return content.replace(
-            PANDOC_CITATION_REFERENCE,
-            (match: string, rawLabel: string) => {
-                const label = resolveFencedDivLabel(rawLabel, context.fencedDivLabels!);
-                const reference = label ? context.fencedDivLabels!.get(label) : undefined;
-                return reference ? reference.referenceText : match;
-            }
-        );
+        return replaceCitations(
+            content, key => context.fencedDivLabels!.get(key)?.referenceText);
     }
 };
 

@@ -216,12 +216,16 @@ Known @thm and unknown @doe2020.
 Only `@thm` is replaced if `thm` is a known fenced div id. Unknown citations
 remain raw Pandoc citation syntax.
 
-The Live Preview and Reading mode reference regex treats trailing `.`, `!`, and
-`?` as punctuation when resolving labels. For example, `@thm.` can resolve
-`thm` while leaving the period outside the reference.
+Live Preview, Reading mode, and the Lua filter replace the same citations, which
+are those that Pandoc reads (`src/shared/utils/citations.ts`):
 
-The Lua filter replaces only simple single citations with no prefix/suffix. It
-does not replace multi-citations or citations with affixes.
+- Punctuation at the end is not a part of the key, so `@thm.` and `@thm:` refer to
+  `thm`. `@{thm}` marks the key explicitly.
+- `[@thm]`, `-@thm`, and `[-@thm]` are replaced as a whole.
+- Citations with text of their own stay as they are, such as `[see @thm]`,
+  `@thm [p. 3]`, and `[@thm; @lem]`.
+- `@` directly after a letter, a number, or a period does not start a citation. This
+  includes Chinese characters: write `见 @thm` or `见[@thm]`, and not `见@thm`.
 
 ## Title Synthesis
 

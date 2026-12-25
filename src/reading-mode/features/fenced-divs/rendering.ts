@@ -125,7 +125,7 @@ export function updateFencedDivReferences(
         if (reference) {
             showFencedDivReference(span, reference);
         } else {
-            span.replaceWith(`@${label ?? ''}`);
+            span.replaceWith(span.dataset.source ?? `@${label ?? ''}`);
         }
     });
 }

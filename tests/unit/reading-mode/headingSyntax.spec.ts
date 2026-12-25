@@ -3,7 +3,7 @@ import { createProcessorConfig } from '../../../src/shared/types/processorConfig
 import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
 import { FakePreview } from './tables/fakePreview';
 
-const config = createProcessorConfig({ strictPandocLists: false }, DEFAULT_SETTINGS);
+const config = createProcessorConfig({}, DEFAULT_SETTINGS);
 
 describe('Pandoc syntax in headings', () => {
     afterEach(() => document.body.replaceChildren());

@@ -1,4 +1,5 @@
 /** Styles text in the DOM which Obsidian's Markdown renderer has created. */
+import type { ContentPiece } from '../utils/inlineContent';
 import type { InlineSpan } from './inlineSpans';
 import type { StyleElements } from './styleElements';
 import type { SpanStyle, TextStyle } from './textStyles';
@@ -6,6 +7,7 @@ import type { SpanStyle, TextStyle } from './textStyles';
 import { CSS_CLASSES } from '../../core/constants';
 
 import { changeManyNodes } from '../utils/documentChanges';
+import { BLOCK_ELEMENTS, getInlineContent, isElement, isText } from '../utils/inlineContent';
 import { findRenderedStyledSpans } from './inlineSpans';
 import { createStyleElements } from './styleElements';
 import { mayContainStyledAttributes, mayContainStyledText } from './textStyles';
@@ -23,14 +25,6 @@ export interface RenderedStyleOptions {
     isMarkupLine?: (line: string) => boolean;
 }
 
-interface ContentPiece {
-    /** A text node, or an element whose content is not searched. */
-    node: Text | Element;
-    text: string;
-    /** The renderer made this link of brackets, which are not in its text. */
-    isLinkBracket?: boolean;
-}
-
 interface FoundSpan {
     span: InlineSpan;
     run: InlineRun;
@@ -42,12 +36,7 @@ interface ResolvedSpan extends FoundSpan {
 
 const OPAQUE_ELEMENTS =
     `code, pre, .math, mjx-container, svg, img, button, .footnote-ref, .${CSS_CLASSES.FENCED_DIV_TITLE}`;
-const BLOCK_ELEMENTS =
-    'p, div:not(.math), ul, ol, li, dl, dt, dd, blockquote, h1, h2, h3, h4, h5, h6, table, caption, tr, td, th, ' +
-    'hr, section, details, summary, figure, figcaption';
 const LINK = 'a.internal-link, a.external-link';
-/** Stands for an opaque element in the searched text. */
-export const OBJECT_REPLACEMENT = '\uFFFC';
 
 /**
  * Style the text of an element. The renderer has already removed backslashes, so
@@ -234,46 +223,13 @@ function splitPiece(piece: ContentPiece, cuts: readonly number[]): ContentPiece[
 }
 
 function getInlineRuns(element: HTMLElement, includesLinks: boolean): InlineRun[] {
-    let run: ContentPiece[] = [];
-    const runs = [run];
-    const startRun = (): void => {
-        run = [];
-        runs.push(run);
-    };
-    const visitChildren = (parent: Node): void => parent.childNodes.forEach(node => {
-        if (isText(node)) {
-            if (node.data !== '') {
-                run.push({ node, text: node.data });
-            }
-        } else if (!isElement(node)) {
-            return;
-        } else if (node.matches(BLOCK_ELEMENTS) && !node.matches(OPAQUE_ELEMENTS)) {
-            startRun();
-            visitChildren(node);
-            startRun();
-        } else if (node.matches(OPAQUE_ELEMENTS)) {
-            run.push({ node, text: OBJECT_REPLACEMENT });
-        } else if (includesLinks && node.matches(LINK) && hasAttributesAfter(node)) {
-            run.push({ node, text: '[', isLinkBracket: true });
-            visitChildren(node);
-            run.push({ node, text: ']', isLinkBracket: true });
-        } else {
-            visitChildren(node);
-        }
-    });
-    visitChildren(element);
-    return runs.map(pieces => new InlineRun(pieces));
+    return getInlineContent(element, {
+        isOpaque: child => child.matches(OPAQUE_ELEMENTS),
+        hasBrackets: child => includesLinks && child.matches(LINK) && hasAttributesAfter(child)
+    }).map(pieces => new InlineRun(pieces));
 }
 
 function hasAttributesAfter(node: Node): boolean {
     return node.nextSibling !== null && isText(node.nextSibling) &&
         node.nextSibling.data.startsWith('{');
-}
-
-function isText(node: Node): node is Text {
-    return node.nodeType === Node.TEXT_NODE;
-}
-
-function isElement(node: Node): node is Element {
-    return node.nodeType === Node.ELEMENT_NODE;
 }

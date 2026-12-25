@@ -3,42 +3,37 @@ import { setTooltip } from 'obsidian';
 import type { FencedDivReference } from '../../../shared/types/fencedDivTypes';
 
 import { CSS_CLASSES, DECORATION_STYLES } from '../../../core/constants';
-import { resolveFencedDivLabel } from '../../../shared/utils/fencedDivReferenceMetadata';
-import { InlineTextMatch, InlineTextProcessor, ReadingModeContext } from '../types';
-
-const PANDOC_CITATION_REFERENCE = /@([^\s,;)\]}]+)/g;
+import { Citation, findCitations } from '../../../shared/utils/citations';
+import { InlineTextMatch, InlineTextPiece, InlineTextProcessor, ReadingModeContext } from '../types';
 
 export class FencedDivReferenceInlineProcessor implements InlineTextProcessor {
     name = 'fenced-div-reference';
     phase = 'inline' as const;
     priority = 315;
+    private readonly citations = new WeakMap<InlineTextPiece['run'], Citation[]>();
 
     isEnabled(context: ReadingModeContext): boolean {
         return context.config.enableFencedDivs !== false &&
             context.config.enableFencedDivExtras !== false;
     }
 
-    findMatches(text: string, _node: Text, context: ReadingModeContext): InlineTextMatch[] {
-        const matches: InlineTextMatch[] = [];
-        let match: RegExpExecArray | null;
+    findMatches(text: string, { run, start }: InlineTextPiece, context: ReadingModeContext): InlineTextMatch[] {
         const labels = context.counters.fencedDivLabels;
-
-        PANDOC_CITATION_REFERENCE.lastIndex = 0;
-        while ((match = PANDOC_CITATION_REFERENCE.exec(text)) !== null) {
-            const label = resolveFencedDivLabel(match[1], labels);
-            if (!label) {
-                continue;
-            }
-
-            matches.push({
-                start: match.index,
-                end: match.index + label.length + 1,
-                type: 'fenced-div-ref',
-                data: { label }
-            });
+        if (labels.size === 0 || !text.includes('@')) {
+            return [];
         }
-
-        return matches;
+        // Brackets around a citation can begin in the text before a node, and end after it.
+        const citations = this.citations.get(run) ?? findCitations(run.text, false);
+        this.citations.set(run, citations);
+        return citations
+            .filter(({ key, ...citation }) => labels.has(key) &&
+                citation.start >= start && citation.end <= start + text.length)
+            .map(({ key, ...citation }) => ({
+                start: citation.start - start,
+                end: citation.end - start,
+                type: 'fenced-div-ref',
+                data: { label: key, source: text.slice(citation.start - start, citation.end - start) }
+            }));
     }
 
     createReplacement(match: InlineTextMatch, context: ReadingModeContext): Node {
@@ -47,6 +42,7 @@ export class FencedDivReferenceInlineProcessor implements InlineTextProcessor {
         const span = document.createElement('span');
         span.className = CSS_CLASSES.FENCED_DIV_REFERENCE;
         span.dataset.pandocDivRef = label;
+        span.dataset.source = getStringData(match, 'source');
         showFencedDivReference(span, reference);
         return span;
     }

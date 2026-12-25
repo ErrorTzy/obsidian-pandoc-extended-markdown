@@ -1,11 +1,9 @@
 import { Decoration } from '@codemirror/view';
 import { isFencedDivExtrasEnabled } from '../../../shared/types/settingsTypes';
+import { findCitations } from '../../../shared/utils/citations';
 import { getRegionCursorPosition } from '../../../shared/utils/cursorUtils';
-import { resolveFencedDivLabel } from '../../../shared/utils/fencedDivReferenceMetadata';
 import { FencedDivReferenceWidget } from '../../widgets';
 import { ContentRegion, InlineMatch, InlineProcessor, ProcessingContext } from '../types';
-
-const PANDOC_CITATION_REFERENCE = /@([^\s,;)\]}]+)/g;
 
 export class FencedDivReferenceProcessor implements InlineProcessor {
     name = 'fenced-div-reference';
@@ -19,17 +17,15 @@ export class FencedDivReferenceProcessor implements InlineProcessor {
         }
 
         const labels: Map<string, unknown> = context.fencedDivLabels || new Map<string, unknown>();
+        if (labels.size === 0) {
+            return matches;
+        }
         const regionCursorPos = getRegionCursorPosition(context, region);
-        let match: RegExpExecArray | null;
 
-        while ((match = PANDOC_CITATION_REFERENCE.exec(text)) !== null) {
-            const label = resolveFencedDivLabel(match[1], labels);
-            if (!label) {
+        for (const { start: refStart, end: refEnd, key: label } of findCitations(text)) {
+            if (!labels.has(label)) {
                 continue;
             }
-
-            const refStart = match.index;
-            const refEnd = refStart + label.length + 1;
             const cursorInRef = regionCursorPos >= refStart && regionCursorPos <= refEnd;
 
             if (!cursorInRef) {

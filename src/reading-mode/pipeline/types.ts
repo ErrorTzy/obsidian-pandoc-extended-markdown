@@ -47,9 +47,19 @@ export interface InlineTextMatch {
     data?: Record<string, unknown>;
 }
 
+/** A text node in a paragraph or another run of inline content. */
+export interface InlineTextPiece<T extends Node = Text> {
+    node: T;
+    text: string;
+    /** The same object for all pieces of the run. */
+    run: { text: string };
+    /** The position in the text of the run. */
+    start: number;
+}
+
 export interface InlineTextProcessor extends ReadingModeProcessor {
     phase: 'inline';
-    findMatches(text: string, node: Text, context: ReadingModeContext): InlineTextMatch[];
+    findMatches(text: string, piece: InlineTextPiece, context: ReadingModeContext): InlineTextMatch[];
     createReplacement(match: InlineTextMatch, context: ReadingModeContext): Node | Node[];
 }
 

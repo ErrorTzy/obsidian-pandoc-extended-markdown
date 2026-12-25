@@ -1,6 +1,6 @@
 import { ListPatterns } from '../../../shared/patterns';
 import { createExampleReference } from '../../features/example-lists/exampleReferences';
-import { InlineTextMatch, InlineTextProcessor, ReadingModeContext } from '../types';
+import { InlineTextMatch, InlineTextPiece, InlineTextProcessor, ReadingModeContext } from '../types';
 
 export class ExampleReferenceInlineProcessor implements InlineTextProcessor {
     name = 'example-reference';
@@ -11,7 +11,7 @@ export class ExampleReferenceInlineProcessor implements InlineTextProcessor {
         return context.config.enableExampleLists !== false;
     }
 
-    findMatches(text: string, _node: Text, context: ReadingModeContext): InlineTextMatch[] {
+    findMatches(text: string, _piece: InlineTextPiece, context: ReadingModeContext): InlineTextMatch[] {
         return ListPatterns.findExampleReferences(text)
             .filter(match => match.index !== undefined)
             .filter(match => context.renderContext.getExampleNumber?.(match[1]) !== undefined)

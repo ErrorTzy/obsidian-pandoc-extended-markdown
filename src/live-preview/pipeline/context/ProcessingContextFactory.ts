@@ -72,7 +72,7 @@ export class ProcessingContextFactory {
         const doc = view.state.doc;
         return processingRange.renderRanges.flatMap(range => {
             const renderText = doc.sliceString(range.from, range.to);
-            return renderText.includes('`') || renderText.includes('$')
+            return /[`$]|\[\[/.test(renderText)
                 ? detectInlineCodeAndMathRegionsInRange(doc, range.from, range.to)
                 : [];
         });

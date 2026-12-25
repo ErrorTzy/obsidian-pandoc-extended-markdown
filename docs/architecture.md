@@ -669,13 +669,13 @@ Inline processors report text-node matches and create replacement nodes. They do
 | Processor | Purpose |
 |-----------|---------|
 | **ExampleReferenceInlineProcessor** | `(@ref)` → resolved example number with tooltip |
-| **FencedDivReferenceInlineProcessor** | `@id` → numbered fenced-div reference with tooltip |
+| **FencedDivReferenceInlineProcessor** | `@id`, `[@id]` → numbered fenced-div reference with tooltip |
 | **SuperscriptInlineProcessor** | `^text^` → `<sup class="pem-superscript">` |
 | **SubscriptInlineProcessor** | `~text~` → `<sub class="pem-subscript">` |
 | **SmartDashInlineProcessor** | Pandoc smart dash runs: `--` → en dash and `---` → em dash; longer runs use the same greedy conversion as Live Preview |
 | **CustomLabelReferenceInlineProcessor** | `{::ref}` → processed custom label reference |
 
-The shared inline walker skips code, preformatted blocks, math containers, already rendered spans, fenced div headers, and plugin-rendered references/markers. Headings have the same inline syntax as other text, but no list items. The name of a note at the start of its PDF is no Markdown (`getPrintedTitle()`).
+The shared inline walker (`textReplacementEngine.ts`) gives processors each text node along with the text of the whole paragraph around it. It skips code, preformatted blocks, math containers, wikilinks, whose text is no Markdown, already rendered spans, fenced div headers, and plugin-rendered references/markers. Headings have the same inline syntax as other text, but no list items. The name of a note at the start of its PDF is no Markdown (`getPrintedTitle()`).
 
 #### Feature Implementations (`/reading-mode/features/`)
 
@@ -1018,6 +1018,8 @@ contains. `tests/unit/shared/textStyles/longDocuments.spec.ts` checks that this 
 | **texEnvironments** | Last `\end` of each TeX environment in a text | Block scanners |
 | **blockContent** | Lines of nested blocks, which are kept once and only joined to read them | Fenced divs |
 | **documentChanges** | `changeManyNodes()` changes many nodes of an element without a layout for each | Reading mode inline processors, text styles |
+| **citations** | Finds the citations which the Lua filter for fenced divs replaces, and those which it leaves alone | References to fenced divs in both modes |
+| **inlineContent** | Reads the text of rendered paragraphs, which can be in many nodes | Reading mode inline processors, text styles |
 | **placeholderProcessor** | Process `#a`, `#b` | Custom labels |
 | **cursorUtils** | Cursor position calculations | Inline processors |
 | **contextUtils** | Reference context building | Inline processors, widgets |

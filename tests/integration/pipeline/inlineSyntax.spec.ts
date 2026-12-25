@@ -1,0 +1,58 @@
+import { EditorState } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
+
+import { PluginStateManager } from '../../../src/core/state/pluginStateManager';
+import { CustomLabelReferenceProcessor } from '../../../src/live-preview/pipeline/inline/CustomLabelReferenceProcessor';
+import { ExampleReferenceProcessor } from '../../../src/live-preview/pipeline/inline/ExampleReferenceProcessor';
+import { FencedDivReferenceProcessor } from '../../../src/live-preview/pipeline/inline/FencedDivReferenceProcessor';
+import { SmartDashProcessor } from '../../../src/live-preview/pipeline/inline/SmartDashProcessor';
+import { SubscriptProcessor } from '../../../src/live-preview/pipeline/inline/SubscriptProcessor';
+import { SuperscriptProcessor } from '../../../src/live-preview/pipeline/inline/SuperscriptProcessor';
+import { ProcessingPipeline } from '../../../src/live-preview/pipeline/ProcessingPipeline';
+import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
+
+const DEFINITIONS = '\n\n::: {.theorem #thm title="T"}\nx\n:::\n\n(@a) x\n\n(@b-c) y\n\n{::P(#p)} z\n';
+
+interface Shown {
+    from: number;
+    to: number;
+    decoration: { spec: { widget?: { toDOM(): HTMLElement } } };
+}
+
+/** Show the first paragraph of a note in Live Preview, with rendered syntax in guillemets. */
+function show(text: string): string {
+    const pipeline = new ProcessingPipeline(new PluginStateManager());
+    [
+        new CustomLabelReferenceProcessor(), new ExampleReferenceProcessor(), new FencedDivReferenceProcessor(),
+        new SmartDashProcessor(), new SubscriptProcessor(), new SuperscriptProcessor()
+    ].forEach(processor => pipeline.registerInlineProcessor(processor));
+    const doc = text + DEFINITIONS;
+    const view = new EditorView({
+        state: EditorState.create({ doc, selection: { anchor: doc.length } }),
+        parent: document.createElement('div')
+    });
+    const { decorations } = pipeline.process(view, DEFAULT_SETTINGS) as unknown as { decorations: Shown[] };
+    let shown = '';
+    let end = 0;
+    decorations.filter(({ to, decoration }) => decoration.spec.widget && to <= text.length)
+        .forEach(({ from, to, decoration }) => {
+            shown += `${text.slice(end, from)}«${decoration.spec.widget?.toDOM().textContent}»`;
+            end = to;
+        });
+    return shown + text.slice(end);
+}
+
+describe('inline syntax in Live Preview', () => {
+    it.each([
+        ['see @thm, [@thm], and @{thm}.', 'see «T», «T», and «T».'],
+        ['a@thm [see @thm] @thm [p. 3] \\@thm @thm.x', 'a@thm [see @thm] @thm [p. 3] \\@thm @thm.x'],
+        ['[see @thm](u) # @thm: -@thm', '[see «T»](u) # «T»: «T»']
+    ])('reads the citations in %s like Pandoc', (text, expected) => {
+        expect(show(text)).toBe(expected);
+    });
+
+    it('keeps the text of wikilinks, which is no Markdown', () => {
+        expect(show('[[A -- B]] ![[2^3^]] [[A|(@a) -- H~2~]] [a -- b](u) x -- y'))
+            .toBe('[[A -- B]] ![[2^3^]] [[A|(@a) -- H~2~]] [a «\u2013» b](u) x «\u2013» y');
+    });
+});

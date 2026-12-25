@@ -1,9 +1,9 @@
 import { CSS_CLASSES } from '../../../core/constants';
 import { changeManyNodes } from '../../../shared/utils/documentChanges';
+import { getInlineContent, isText } from '../../../shared/utils/inlineContent';
 
-import { isInEmbed } from '../../utils/sectionContent';
 import { getPrintedTitle } from '../shownSource';
-import { InlineTextMatch, InlineTextProcessor, ReadingModeContext } from '../types';
+import { InlineTextMatch, InlineTextPiece, InlineTextProcessor, ReadingModeContext } from '../types';
 
 interface ProcessorMatch extends InlineTextMatch {
     processor: InlineTextProcessor;
@@ -12,6 +12,7 @@ interface ProcessorMatch extends InlineTextMatch {
 const SKIP_SELECTOR = [
     'code',
     'pre',
+    '.footnote-ref',
     '.math',
     '.cm-math',
     'mjx-container',
@@ -41,71 +42,59 @@ export function processInlineTextNodes(
         return;
     }
 
-    const replacements = collectTextNodes(element).flatMap(node => {
-        const content = createReplacement(node, context, activeProcessors);
-        return content ? [{ node, content }] : [];
+    const replacements = collectText(element).flatMap(piece => {
+        const content = createReplacement(piece, context, activeProcessors);
+        return content ? [{ node: piece.node, content }] : [];
     });
     changeManyNodes(element, replacements.length, () => {
         replacements.forEach(({ node, content }) => node.replaceWith(content));
     });
 }
 
-function collectTextNodes(element: HTMLElement): Text[] {
-    const skipped = new Map<Element, boolean>();
-    // An embedded note is processed on its own, with its own labels.
-    const hasEmbeds = element.querySelector('.internal-embed') !== null;
-    const title = getPrintedTitle(element);
-    const walker = document.createTreeWalker(
-        element,
-        NodeFilter.SHOW_TEXT,
-        {
-            acceptNode(node) {
-                const parent = node.parentElement;
-                if (!parent || isInSkippedElement(parent, skipped) ||
-                    title?.contains(parent) || (hasEmbeds && isInEmbed(parent, element))) {
-                    return NodeFilter.FILTER_REJECT;
-                }
-
-                return node.textContent
-                    ? NodeFilter.FILTER_ACCEPT
-                    : NodeFilter.FILTER_REJECT;
-            }
-        }
-    );
-    const nodes: Text[] = [];
-
-    while (walker.nextNode()) {
-        nodes.push(walker.currentNode as Text);
+/** Collect the text in which syntax is replaced, along with the text around it. */
+function collectText(element: HTMLElement): InlineTextPiece[] {
+    if (element.closest(SKIP_SELECTOR)) {
+        return [];
     }
-
-    return nodes;
+    const title = getPrintedTitle(element);
+    return getInlineContent(element, {
+        // An embedded note is processed on its own, with its own labels.
+        isOpaque: child => child === title || child.matches(SKIP_SELECTOR) ||
+            child.matches('.internal-embed') || isWikilink(child)
+    }).flatMap(pieces => {
+        const run = { text: pieces.map(({ text }) => text).join('') };
+        let start = 0;
+        return pieces.flatMap(({ node, text }) => {
+            const piece = { node, text, run, start };
+            start += text.length;
+            return isTextPiece(piece) ? [piece] : [];
+        });
+    });
 }
 
-/** Like `closest()`, but each element is only checked once for all text in it. */
-function isInSkippedElement(element: Element, skipped: Map<Element, boolean>): boolean {
-    const unchecked: Element[] = [];
-    let current: Element | null = element;
-    while (current && !skipped.has(current)) {
-        unchecked.push(current);
-        if (current.matches(SKIP_SELECTOR)) {
-            skipped.set(current, true);
-            break;
-        }
-        current = current.parentElement;
+function isTextPiece(piece: InlineTextPiece<Node>): piece is InlineTextPiece {
+    return isText(piece.node);
+}
+
+/** Whether a link is one like `[[A -- B]]`, whose text is no Markdown. */
+function isWikilink(element: Element): boolean {
+    if (!element.matches('a.internal-link')) {
+        return false;
     }
-    const isSkipped = current !== null && skipped.get(current) === true;
-    unchecked.forEach(checked => skipped.set(checked, isSkipped));
-    return isSkipped;
+    const target = element.getAttribute('data-href') ?? '';
+    // Only wikilinks have a label if their text is not the target.
+    return element.hasAttribute('aria-label') ||
+        element.textContent === target.split('#').filter(part => part !== '').join(' > ');
 }
 
 /** Create the content which replaces a text node, or null if it has no matches. */
 function createReplacement(
-    node: Text,
+    piece: InlineTextPiece,
     context: ReadingModeContext,
     processors: InlineTextProcessor[]
 ): DocumentFragment | null {
-    const text = node.data;
-    const matches = collectMatches(text, node, context, processors);
+    const { text } = piece;
+    const matches = collectMatches(piece, context, processors);
     if (matches.length === 0) {
         return null;
     }
@@ -131,13 +120,13 @@ function createReplacement(
 }
 
 function collectMatches(
-    text: string,
-    node: Text,
+    piece: InlineTextPiece,
     context: ReadingModeContext,
     processors: InlineTextProcessor[]
 ): ProcessorMatch[] {
+    const { text } = piece;
     const candidates = processors.flatMap(processor =>
-        processor.findMatches(text, node, context)
+        processor.findMatches(text, piece, context)
             .filter(match => isValidMatch(match, text))
             .map(match => ({ ...match, processor }))
     );

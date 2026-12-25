@@ -3,7 +3,7 @@ import { ListPatterns } from '../../../shared/patterns';
 import { findRenderedStyledSpans } from '../../../shared/textStyles/inlineSpans';
 import { findScriptMatches } from '../../../shared/textStyles/scriptMatches';
 import { getEnabledTextStyles } from '../../../shared/textStyles/textStyles';
-import { InlineTextMatch, InlineTextProcessor, ReadingModeContext } from '../types';
+import { InlineTextMatch, InlineTextPiece, InlineTextProcessor, ReadingModeContext } from '../types';
 
 abstract class BaseSuperSubInlineProcessor implements InlineTextProcessor {
     phase = 'inline' as const;
@@ -14,7 +14,7 @@ abstract class BaseSuperSubInlineProcessor implements InlineTextProcessor {
     abstract className: string;
     abstract isEnabled(context: ReadingModeContext): boolean;
 
-    findMatches(text: string, _node: Text, { config }: ReadingModeContext): InlineTextMatch[] {
+    findMatches(text: string, _piece: InlineTextPiece, { config }: ReadingModeContext): InlineTextMatch[] {
         const pattern = this.type === 'superscript'
             ? ListPatterns.SUPERSCRIPT
             : ListPatterns.SUBSCRIPT;

@@ -1,6 +1,6 @@
 import { ListPatterns } from '../../../shared/patterns';
 import { createLabelReference } from '../../features/custom-labels/labelElements';
-import { InlineTextMatch, InlineTextProcessor, ReadingModeContext } from '../types';
+import { InlineTextMatch, InlineTextPiece, InlineTextProcessor, ReadingModeContext } from '../types';
 
 export class CustomLabelReferenceInlineProcessor implements InlineTextProcessor {
     name = 'custom-label-reference';
@@ -11,7 +11,7 @@ export class CustomLabelReferenceInlineProcessor implements InlineTextProcessor 
         return Boolean(context.config.enableCustomLabelLists);
     }
 
-    findMatches(text: string, _node: Text, { labels }: ReadingModeContext): InlineTextMatch[] {
+    findMatches(text: string, _piece: InlineTextPiece, { labels }: ReadingModeContext): InlineTextMatch[] {
         return ListPatterns.findCustomLabelReferences(text).flatMap(match => {
             const [source, rawLabel] = match;
             const start = match.index ?? 0;
