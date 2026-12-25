@@ -39,6 +39,27 @@ describe('PreviewPager', () => {
         expect(pager.host.style.getPropertyValue('--pem-pandoc-preview-zoom')).toBe('0.5700');
     });
 
+    it('keeps the fit of an enlarged page when the viewport changes', () => {
+        const container = withObsidianDomHelpers(document.createElement('div'));
+        const pager = new PreviewPager(container);
+        const page = pager.stage.createDiv();
+        // Browsers scale the rectangle of an element inside a CSS zoom, but not its offset size.
+        const zoom = () => Number(pager.host.style.getPropertyValue('--pem-pandoc-preview-zoom'));
+        page.getBoundingClientRect = () => ({ width: 800 * zoom(), height: 1000 * zoom() }) as DOMRect;
+        defineDimension(page, 'offsetWidth', 800);
+        defineDimension(page, 'offsetHeight', 1000);
+        defineDimension(pager.viewport, 'clientWidth', 400);
+        defineDimension(pager.viewport, 'clientHeight', 500);
+        pager.refreshFit();
+        const zoomInput = pager.host.querySelector<HTMLInputElement>('[aria-label="Zoom percentage"]')!;
+        zoomInput.value = '300%';
+        zoomInput.dispatchEvent(new Event('change'));
+
+        pager.refreshFit();
+
+        expect(zoom()).toBe(1.5);
+    });
+
     it('does not treat existing scroll overflow as available viewport space', () => {
         const container = withObsidianDomHelpers(document.createElement('div'));
         const pager = new PreviewPager(container);

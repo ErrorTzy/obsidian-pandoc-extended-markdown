@@ -367,12 +367,10 @@ function dimensionFromElement(element: HTMLElement, property: 'width' | 'height'
     const clientProperty = property === 'width' ? 'clientWidth' : 'clientHeight';
     const offsetProperty = property === 'width' ? 'offsetWidth' : 'offsetHeight';
     const scrollProperty = property === 'width' ? 'scrollWidth' : 'scrollHeight';
-    const rect = element.getBoundingClientRect();
     return Math.max(
         element[clientProperty],
         element[offsetProperty],
-        element[scrollProperty],
-        rect[property]
+        element[scrollProperty]
     );
 }
 
