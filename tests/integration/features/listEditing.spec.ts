@@ -51,6 +51,58 @@ describe('selections in moved lists', () => {
     });
 });
 
+describe('Enter in an empty item below a Roman numeral', () => {
+    it.each([true, false])('continues the list of the parent with autoRenumberLists %s', autoRenumberLists => {
+        const list = 'i. a\nii. b\niii. c\niv. d\nv. e\n';
+        expect(edit(`${list}    - |`, ['Enter'], { autoRenumberLists })).toBe(`${list}vi. |`);
+    });
+});
+
+describe('Enter before a child block', () => {
+    it.each<[string, string]>([
+        ['1. a|bcdef\n    - child', '1. a\n    |bcdef\n    - child'],
+        ['- a|bcdef\n    - child', '- a\n    |bcdef\n    - child'],
+        ['- |abc\n  more', '- \n  |abc\n  more'],
+        ['1. a|\n    more\n    - child', '1. a\n    more\n    - |\n    - child']
+    ])('splits %j', (text, expected) => {
+        expect(edit(text, ['Enter'])).toBe(expected);
+    });
+});
+
+describe('keys without anything to do', () => {
+    it.each<[string, Key, boolean, Partial<PandocExtendedMarkdownSettings>]>([
+        ['- a|', 'Shift-Tab', true, {}],
+        ['a. |', 'Enter', false, { enableFancyLists: false }],
+        ['1. p\n    a. foo\n   text|', 'Enter', false, {}],
+        ['1. p\n    a. foo\n   text|', 'Tab', false, {}],
+        ['1. a|b|', 'Enter', false, {}],
+        ['1. p\n    te|x|t', 'Enter', false, {}]
+    ])('leaves %j as it is on %s', (text, key, isHandled, settings) => {
+        const view = open(text);
+
+        expect(press(view, key, settings)).toBe(isHandled);
+        expect(show(view)).toBe(text);
+    });
+});
+
+describe('Shift+Enter', () => {
+    it.each([
+        ['1. a|', '1. a\n   |'],
+        ['1. p\n    a. foo|', '1. p\n    a. foo\n       |']
+    ])('continues the item of %j', (text, expected) => {
+        expect(edit(text, ['Shift-Enter'])).toBe(expected);
+    });
+
+    it('adds a line to which Enter and Tab belong too', () => {
+        const view = open('1. p\n    a. foo|');
+        press(view, 'Shift-Enter');
+        view.dispatch(view.state.replaceSelection('more'));
+
+        expect(press(view, 'Enter')).toBe(true);
+        expect(show(view)).toBe('1. p\n    a. foo\n       more\n       |');
+    });
+});
+
 describe('list edits which Obsidian changes', () => {
     /** Like Obsidian, which renumbers all lists with `1.` along with other changes. */
     const renumber = EditorState.transactionFilter.of(transaction => {

@@ -66,14 +66,18 @@ export interface ListOwnerContext {
 
 export interface ExplicitChildBlock {
     indent: string;
-    indentColumns: number;
+    /** The marker of the first item in the block, if it has one. */
     markerType: StandardListMarkerType | null;
+    /** The line of this item, or else the first line. */
+    lineIndex: number;
 }
 
 export interface MarkerTypeResolutionOptions {
     explicitMarkerType?: StandardListMarkerType | null;
     fallbackMarkerType?: StandardListMarkerType | null;
 }
+
+const NATIVE_ORDERED_MARKER = /^\d+[.)]$/;
 
 interface ListStackEntry {
     indentColumns: number;
@@ -103,7 +107,8 @@ export function parseStructuralListItem(
 ): ParsedStructuralListItem | null {
     const standardItem = parseStandardListItem(line);
     if (standardItem) {
-        return standardItem;
+        const isFancy = standardItem.kind === 'ordered' && !NATIVE_ORDERED_MARKER.test(standardItem.marker);
+        return !isFancy || isSyntaxFeatureEnabled(settings, 'enableFancyLists') ? standardItem : null;
     }
 
     const hashMatch = isSyntaxFeatureEnabled(settings, 'enableHashAutoNumber')
@@ -423,8 +428,7 @@ export function findExplicitChildBlock(
     }
 
     const firstIndent = getLineIndent(lines[firstLineIndex]);
-    const firstIndentColumns = getIndentColumns(firstIndent);
-    if (firstIndentColumns <= owner.indentColumns) {
+    if (getIndentColumns(firstIndent) <= owner.indentColumns) {
         return null;
     }
 
@@ -444,16 +448,16 @@ export function findExplicitChildBlock(
 
         return {
             indent: item.indent,
-            indentColumns: item.indentColumns,
             markerType: resolveMarkerType(
-                item, parseOrderedItemMarker(lines, index, item, markers))
+                item, parseOrderedItemMarker(lines, index, item, markers)),
+            lineIndex: index
         };
     }
 
     return {
         indent: firstIndent,
-        indentColumns: firstIndentColumns,
-        markerType: null
+        markerType: null,
+        lineIndex: firstLineIndex
     };
 }
 
@@ -518,8 +522,7 @@ export function getPreviousSiblingOrdinal(
             node.parentLineIndex === targetParentLineIndex &&
             baseMarkerTypesEqual(node.markerType, markerType)
         ) {
-            const parsed = parseOrderedListMarker(node.lineText);
-            return parsed?.ordinal ?? null;
+            return node.ordinal;
         }
     }
 

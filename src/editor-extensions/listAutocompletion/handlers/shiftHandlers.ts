@@ -1,6 +1,7 @@
 import { EditorView, KeyBinding } from '@codemirror/view';
 import { EditorSelection } from '@codemirror/state';
 import { isExtendedList } from '../utils/markerDetection';
+import { getLineIndent } from '../utils/standardListStructure';
 import { resolveSettings, SettingsProvider } from '../types';
 
 /**
@@ -22,9 +23,8 @@ export function createShiftEnterHandler(settingsProvider: SettingsProvider): Key
 
             // Check if we're in any kind of extended list
             if (isExtendedList(lineText, settings)) {
-                // Insert newline with proper indentation
-                // Always use 3 spaces for continuation lines to ensure consistent alignment
-                const continuationIndent = '   '; // Exactly 3 spaces
+                // Below the text of the item, or deeper, so that the line belongs to it.
+                const continuationIndent = `${getLineIndent(lineText)}   `;
                 const insertPos = selection.from;
 
                 const changes = {
@@ -35,7 +35,7 @@ export function createShiftEnterHandler(settingsProvider: SettingsProvider): Key
 
                 const transaction = state.update({
                     changes,
-                    selection: EditorSelection.cursor(insertPos + 1 + 3) // Cursor after 3 spaces
+                    selection: EditorSelection.cursor(insertPos + 1 + continuationIndent.length)
                 });
 
                 view.dispatch(transaction);

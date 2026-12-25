@@ -1,11 +1,6 @@
 import { EditorSelection } from '@codemirror/state';
 import { ContinuationLineConfig } from '../types';
 import { getLineIndent, resolveListOwnerAtLine } from '../utils/standardListStructure';
-import {
-    hasEnabledStandardListOwnerCandidate,
-    isEnabledStandardListLine,
-    showListAutocompletionError
-} from '../utils/debugNotice';
 
 /**
  * Handles Enter key in continuation lines (indented lines within a list).
@@ -32,18 +27,6 @@ export function handleContinuationLine(config: ContinuationLineConfig): boolean 
             selection: EditorSelection.cursor(insertPos + 1 + indent.length)
         }));
         return true;
-    }
-
-    const indent = getLineIndent(lineText);
-    if (
-        indent.length > 0 &&
-        !isEnabledStandardListLine(lineText, allLines, lineIndex, settings) &&
-        hasEnabledStandardListOwnerCandidate(allLines, lineIndex, settings)
-    ) {
-        return showListAutocompletionError(
-            'The continuation line could not be associated with a structural list owner.',
-            currentLine.line.number
-        );
     }
 
     return false;

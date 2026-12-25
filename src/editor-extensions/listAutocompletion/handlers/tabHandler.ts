@@ -4,10 +4,6 @@ import type { PandocExtendedMarkdownSettings } from '../../../core/settings';
 import { formatOrderedListMarker } from '../../../shared/utils/orderedListMarkers';
 import { dispatchListEdit, getPosition } from '../utils/listEdit';
 import { renumberOrderedGroups } from '../utils/orderedSiblingRenumbering';
-import {
-    hasEnabledStandardListOwnerCandidate,
-    showListAutocompletionError
-} from '../utils/debugNotice';
 import { resolveSettings, SettingsProvider } from '../types';
 import {
     addIndentLevel,
@@ -81,22 +77,11 @@ function moveTouchedOwners(
         : collectSelectedOwners(lines, selection.from, selection.to, view, settings);
 
     if (ownerContexts.length === 0) {
-        return shouldReportMissingOwner(lines, view, selection.from, selection.to, settings)
-            ? showListAutocompletionError(
-                'The touched structural list item could not be resolved to an owner.',
-                state.doc.lineAt(selection.from).number
-            )
-            : false;
+        return false;
     }
 
+    // Items at the root stay where they are.
     const moves = buildOwnerMoves(lines, ownerContexts, direction, settings);
-    if (moves.length === 0) {
-        return showListAutocompletionError(
-            'No valid structural list owner move could be built.',
-            state.doc.lineAt(selection.from).number
-        );
-    }
-
     const movedOrderedOwners: MovedOrderedOwner[] = [];
     const nextLines = [...lines];
     for (const move of moves) {
@@ -110,20 +95,6 @@ function moveTouchedOwners(
     }
 
     return true;
-}
-
-function shouldReportMissingOwner(
-    lines: string[],
-    view: EditorView,
-    selectionFrom: number,
-    selectionTo: number,
-    settings: PandocExtendedMarkdownSettings
-): boolean {
-    const fromLine = view.state.doc.lineAt(selectionFrom);
-    const toLine = view.state.doc.lineAt(Math.max(selectionFrom, selectionTo - 1));
-
-    return hasEnabledStandardListOwnerCandidate(
-        lines, fromLine.number - 1, settings, toLine.number - 1);
 }
 
 function collectSingleOwner(

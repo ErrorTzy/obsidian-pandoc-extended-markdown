@@ -25,10 +25,6 @@ import {
     StandardListMarkerType,
     StandardListNode
 } from '../utils/standardListStructure';
-import {
-    isEnabledStandardListLine,
-    showListAutocompletionError
-} from '../utils/debugNotice';
 import { dispatchListEdit, getPosition } from '../utils/listEdit';
 
 /**
@@ -60,11 +56,7 @@ export function handleEmptyListSpecialCases(config: EmptyListHandlingConfig): bo
  * @returns True if the empty list item was handled
  */
 export function handleEmptyListItem(config: EmptyListHandlingConfig): boolean {
-    const { view, currentLine } = config;
-    const { line, lineText } = currentLine;
-    const state = view.state;
-    const lineIndex = line.number - 1;
-    const allLines = state.doc.toString().split('\n');
+    const { lineText } = config.currentLine;
     const structuralItem = parseStructuralListItem(lineText, config.settings);
     const isEmptyStructuralTask = structuralItem?.taskState !== null && structuralItem?.content === '';
 
@@ -76,21 +68,7 @@ export function handleEmptyListItem(config: EmptyListHandlingConfig): boolean {
         return false;
     }
 
-    if (isEnabledStandardListLine(lineText, allLines, lineIndex, config.settings)) {
-        if (handleStandardEmptyListItem(config)) {
-            return true;
-        }
-
-        return showListAutocompletionError(
-            'The empty structural list item could not be returned to its parent depth.',
-            line.number
-        );
-    }
-
-    return showListAutocompletionError(
-        'Empty non-structural list items are not handled by the structural list resolver.',
-        line.number
-    );
+    return handleStandardEmptyListItem(config);
 }
 
 function handleStandardEmptyListItem(config: EmptyListHandlingConfig): boolean {

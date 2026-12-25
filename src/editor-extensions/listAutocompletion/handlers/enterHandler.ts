@@ -38,6 +38,10 @@ export function createEnterHandler(settingsProvider: SettingsProvider): KeyBindi
     return {
         key: 'Enter',
         run: (view: EditorView): boolean => {
+            if (!view.state.selection.main.empty) {
+                return false;
+            }
+
             const settings = resolveSettings(settingsProvider);
             // Get current line information
             const currentLine = getCurrentLineInfo(view);
@@ -53,15 +57,15 @@ export function createEnterHandler(settingsProvider: SettingsProvider): KeyBindi
                 return true;
             }
 
+            if (handleEnterBeforeExplicitChildBlock(view, currentLine.line.number - 1, settings)) {
+                return true;
+            }
+
             // Original detection logic for when we're on a list item line
             const detection = detectListMarker(currentLine, view, settings);
 
             if (!detection.shouldHandleEnter) {
                 return false; // Let default Enter handling take over
-            }
-
-            if (handleEnterBeforeExplicitChildBlock(view, currentLine.line.number - 1, settings)) {
-                return true;
             }
 
             // Handle special cases for empty lists with cursor in specific positions
@@ -130,12 +134,13 @@ function handleEnterBeforeExplicitChildBlock(
     const splitOffset = state.selection.main.from - line.from;
     const beforeCursor = line.text.slice(0, splitOffset);
     const afterCursor = line.text.slice(splitOffset);
+    const isAtEnd = afterCursor.trim() === '';
 
     if (splitOffset < markerPrefixLength) {
         return false;
     }
 
-    const insertedLine = afterCursor.length > 0
+    const insertedLine = !isAtEnd
         ? `${explicitChild.indent}${afterCursor}`
         : explicitChild.markerType
             ? `${explicitChild.indent}${formatMarkerForInsertedChild(
@@ -144,25 +149,28 @@ function handleEnterBeforeExplicitChildBlock(
                 settings
             )}`
             : explicitChild.indent;
+    // The new line is the first one of the block, or a new item, which goes before the first one.
+    const insertedLineIndex = isAtEnd ? explicitChild.lineIndex : lineIndex + 1;
     const nextLines = [...lines];
-    nextLines.splice(lineIndex, 1, beforeCursor, insertedLine);
-    const isNewItem = explicitChild.markerType !== null && afterCursor.length === 0;
+    nextLines[lineIndex] = beforeCursor;
+    nextLines.splice(insertedLineIndex, 0, insertedLine);
+    const isNewItem = isAtEnd && explicitChild.markerType !== null;
     if (settings.autoRenumberLists && isNewItem && explicitChild.markerType?.kind === 'ordered') {
-        renumberOrderedGroup(nextLines, lineIndex + 1, {
+        renumberOrderedGroup(nextLines, insertedLineIndex, {
             depth: ownerContext.owner.depth + 1,
             parentLineIndex: ownerContext.owner.lineIndex,
             markerType: explicitChild.markerType
         }, settings);
     }
     const cursorOffset = isNewItem && explicitChild.markerType
-        ? getInsertedMarkerCursorOffset(nextLines[lineIndex + 1], explicitChild.markerType)
+        ? getInsertedMarkerCursorOffset(nextLines[insertedLineIndex], explicitChild.markerType)
         : explicitChild.indent.length;
 
     dispatchListEdit(
         view,
         nextLines,
-        EditorSelection.cursor(getPosition(nextLines, lineIndex + 1, cursorOffset)),
-        lineIndex + 1
+        EditorSelection.cursor(getPosition(nextLines, insertedLineIndex, cursorOffset)),
+        insertedLineIndex
     );
 
     return true;
