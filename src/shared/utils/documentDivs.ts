@@ -17,8 +17,6 @@ import {
 } from './fencedDivReferenceMetadata';
 import { createTableOptions } from './tableOptions';
 
-/** The settings which decide what divs there are, and what they show. */
-
 type TablePosition = Pick<DocumentDiv, 'startLine'> & Partial<Pick<DocumentDiv, 'cell'>>;
 
 /** A fenced div in the source. */

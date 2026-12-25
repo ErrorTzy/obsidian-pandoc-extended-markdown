@@ -1,7 +1,7 @@
 import { MarkdownPostProcessorContext } from 'obsidian';
 
 import { ProcessorConfig } from '../../shared/types/processorConfig';
-import { DocumentCounters } from '../../shared/types/settingsTypes';
+import type { DocumentCounters } from '../../core/state/pluginStateManager';
 import { SectionInfo } from '../../shared/types/obsidian-extended';
 import type { RenderedText } from '../../shared/utils/citationReader';
 import type { DocumentLabels } from '../../shared/utils/documentLabels';

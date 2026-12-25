@@ -1,8 +1,3 @@
-/**
- * Settings and state-related type definitions for the Pandoc Extended Markdown plugin.
- */
-import type { DocumentLabels } from '../utils/documentLabels';
-import type { DocumentExamples } from '../utils/exampleNumbers';
 import {
     DEFAULT_ORDERED_LIST_MARKER_ORDER,
     OrderedListMarkerStyle,
@@ -14,48 +9,8 @@ import {
     UnorderedListMarker,
     normalizeUnorderedListMarkerOrder
 } from './unorderedListTypes';
-import { FencedDivReference } from './fencedDivTypes';
 import { normalizePandocExportSettings } from '../../pandoc/core/settings/settings';
 import type { PandocExportSettings } from '../../pandoc/core/export/types';
-
-/**
- * View modes supported by the plugin
- */
-export type ViewMode = "reading" | "live" | "source";
-
-/**
- * Document-specific counters and data
- */
-export interface DocumentCounters {
-    /** The examples in the latest known source of the document. */
-    examples?: DocumentExamples;
-    /** The custom labels in the latest known source of the document. */
-    labels?: DocumentLabels;
-    exampleCounter: number;                // Only counts examples while the source is not known
-    exampleMap: Map<string, number>;      // Maps example labels to numbers
-    exampleContent: Map<string, string>;   // Maps example labels to content
-    hashCounter: number;                   // Counter for hash auto-numbering lists
-    fencedDivLabels: Map<string, FencedDivReference>; // Maps fenced div ids to display metadata
-}
-
-/**
- * View state tracking per leaf
- */
-export interface ViewState {
-    mode: ViewMode;
-    filePath: string | null;
-}
-
-/**
- * Mode change event data
- */
-export interface ModeChangeEvent {
-    leafId: string;
-    previousMode: ViewMode | null;
-    currentMode: ViewMode;
-    previousPath: string | null;
-    currentPath: string | null;
-}
 
 /**
  * All switches with their defaults. The other types and functions follow from this table, so that a
