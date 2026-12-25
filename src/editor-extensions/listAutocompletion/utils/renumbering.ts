@@ -1,6 +1,7 @@
 import type { PandocExtendedMarkdownSettings } from '../../../shared/types/settingsTypes';
 import { getSiblings, ListChunk, parseListChunk, SiblingGroup } from './listChunk';
 import { formatMarker } from './markerType';
+import { findVerbatimLines } from './verbatimLines';
 
 /** A group of siblings, by a line in the chunk which has them. */
 export interface LocatedGroup extends SiblingGroup {
@@ -13,6 +14,8 @@ export function renumberSiblings(
     groups: readonly LocatedGroup[],
     settings: PandocExtendedMarkdownSettings
 ): void {
+    // Other numbers do not change which lines are code.
+    const verbatimLines = findVerbatimLines(lines, settings);
     let chunk: ListChunk | undefined;
     const finishedGroups = new Set<string>();
 
@@ -22,7 +25,7 @@ export function renumberSiblings(
             continue;
         }
         if (!chunk || aroundLineIndex < chunk.startIndex || aroundLineIndex > chunk.endIndex) {
-            chunk = parseListChunk(lines, aroundLineIndex, settings);
+            chunk = parseListChunk(lines, aroundLineIndex, settings, verbatimLines);
             finishedGroups.clear();
         }
 

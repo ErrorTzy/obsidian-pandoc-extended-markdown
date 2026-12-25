@@ -7,6 +7,38 @@ import { DEFAULT_SETTINGS, type PandocExtendedMarkdownSettings } from '../../../
 import { listChanges } from '../../helpers/codemirror';
 import { edit, open, press, show, type Key } from '../../helpers/listEditing';
 
+describe('code and math', () => {
+    it.each<[string, Key]>([
+        ['```\na. code|\n```', 'Enter'],
+        ['```\na. x\nc. y|\n```', 'Enter'],
+        ['~~~\n- x|\n~~~', 'Enter'],
+        ['> ```\n> a. x|\n> ```', 'Enter'],
+        ['```\na. x\n\na. y|\n```', 'Enter'],
+        ['```\nnot closed yet\n1. x|', 'Enter'],
+        ['$$\na. x|\n$$', 'Enter'],
+        ['```\na. x|\n```', 'Shift-Enter'],
+        ['```\na. x|\n```', 'Tab'],
+        ['- item\n  ```\n  code|\n  ```', 'Tab'],
+        ['- item\n    - child\n      ```\n      - code|\n      ```', 'Shift-Tab']
+    ])('leaves %j to the editor for %s', (text, key) => {
+        const view = open(text);
+        expect(press(view, key)).toBe(false);
+        expect(show(view)).toBe(text);
+    });
+
+    it.each<[string, Key, string]>([
+        ['1. x|\n```\n1. code\n```\n2. y', 'Enter', '1. x\n2. |\n```\n1. code\n```\n3. y'],
+        ['- item\n  ```\n  1. code|\n  ```', 'Enter', '- item\n  ```\n  1. code\n  |\n  ```'],
+        ['- $$|\n  a. x\n  $$', 'Enter', '- $$\n  |\n  a. x\n  $$'],
+        ['- a\n- b|\n  ```\n  1. code\n  3. code\n  ```', 'Tab',
+            '- a\n  - b|\n    ```\n    1. code\n    3. code\n    ```'],
+        ['---\ntags:\n- a|\n---', 'Enter', '---\ntags:\n- a\n- |\n---'],
+        ['```\ncode\n```\na. x|', 'Enter', '```\ncode\n```\na. x\nb. |']
+    ])('keeps the code in %j for %s', (text, key, expected) => {
+        expect(edit(text, [key], { enableUnorderedListMarkerCycling: false })).toBe(expected);
+    });
+});
+
 describe('Enter', () => {
     it.each<[string, string]>([
         ['y. x|', 'y. x\nz. |'],

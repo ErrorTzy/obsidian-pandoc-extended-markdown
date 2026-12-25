@@ -3,6 +3,7 @@ import type { KeyBinding } from '@codemirror/view';
 
 import { resolveSettings, SettingsProvider } from '../types';
 import { getContentOffset, parseListItem } from '../utils/listItem';
+import { findVerbatimLines } from '../utils/verbatimLines';
 
 /** Create the key binding of Shift+Enter, which adds a line of text to an item. */
 export function createShiftEnterHandler(settingsProvider: SettingsProvider): KeyBinding {
@@ -12,8 +13,10 @@ export function createShiftEnterHandler(settingsProvider: SettingsProvider): Key
             const { doc, selection } = view.state;
             const { empty, head } = selection.main;
             const line = doc.lineAt(head);
-            const item = parseListItem(line.text, resolveSettings(settingsProvider));
-            if (!empty || !item || item.kind === 'unordered' || head < line.from + getContentOffset(item)) {
+            const settings = resolveSettings(settingsProvider);
+            const item = parseListItem(line.text, settings);
+            if (!empty || !item || item.kind === 'unordered' || head < line.from + getContentOffset(item) ||
+                findVerbatimLines(doc.toString().split('\n'), settings).has(line.number - 1)) {
                 return false;
             }
 

@@ -422,6 +422,20 @@ describe('Ordered list autocompletion behavior', () => {
         });
     }
 
+    describe('code and math', () => {
+        for (const [name, text, expected] of [
+            ['fenced code', '```\na. x\nc. y|\n```', '```\na. x\nc. y\n|\n```'],
+            ['a code block in an item', '- item\n  ```\n  1. code|\n  ```', '- item\n  ```\n  1. code\n  |\n  ```'],
+            ['math', '$$\na. x|\n$$', '$$\na. x\n|\n$$']
+        ]) {
+            it(`only starts a new line with Enter in ${name}`, async () => {
+                await openDocumentWithCursor(`enter-in-${name.replaceAll(' ', '-')}.md`, text);
+                await pressKey('Enter');
+                expect(await getEditorTextWithSelectionMarkers()).toBe(expected);
+            });
+        }
+    });
+
     describe('mixed whitespace hybrid lists', () => {
         beforeEach(async () => {
             await configureOrderedListSettings();

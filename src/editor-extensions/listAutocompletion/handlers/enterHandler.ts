@@ -14,6 +14,7 @@ import { dispatchListEdit, getPosition } from '../utils/listEdit';
 import { getContentOffset, getLineIndent, hasLabel, isEmptyItem } from '../utils/listItem';
 import { formatMarker, getNewItemCursorOffset, getNewTaskState } from '../utils/markerType';
 import { renumberSiblings } from '../utils/renumbering';
+import { findVerbatimLines } from '../utils/verbatimLines';
 import { resolveMarkerTypeAtDepth } from '../utils/targetMarkerType';
 import { moveItems } from './moveItems';
 
@@ -75,7 +76,7 @@ function getEnterContext(
     const line = doc.lineAt(selection.main.head);
     const lines = doc.toString().split('\n');
     const lineIndex = line.number - 1;
-    const owner = findOwner(lines, lineIndex, settings);
+    const owner = findOwner(lines, lineIndex, settings, findVerbatimLines(lines, settings));
     return owner && { ...owner, view, settings, lines, lineIndex, offset: selection.main.head - line.from };
 }
 

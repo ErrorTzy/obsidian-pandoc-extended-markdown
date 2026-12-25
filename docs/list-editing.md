@@ -36,6 +36,9 @@ the ends of a selection. To change a rule, change its example here first.
 - Styles with two parentheses are not in the order. The style below `(a)` is the one below `a.`.
 - Definitions never turn into items of other lists, nor the other way round.
 - The text of a syntax which is off in the settings is not a marker.
+- Nothing in fenced code or in math is a marker. Enter there only keeps the indentation if an item has the code, and
+  the other keys do what they do without this plugin. Indented code can be an item which is not at its place yet, so it
+  counts as one.
 
 ## Enter
 
@@ -216,13 +219,31 @@ block all follow the same rules (`utils/targetMarkerType.ts`):
 
 1. the marker of the child block (Tab, Enter) or of the parent (Shift+Tab, Enter in an empty item) which the
    item joins
-2. the marker of the nearest item above at the new depth, in the same chunk
-3. the marker of the nearest item below at the new depth, in the same chunk
-4. the marker in the last column of the table above. Ordered styles continue from the deepest ordered item
+2. if the parent moves along with Tab: for an unordered item below another one, the marker after the new one of
+   the parent, and for a definition below another one, the new marker of the parent
+3. the marker of the nearest item above at the new depth, in the same chunk
+4. the marker of the nearest item below at the new depth, in the same chunk
+5. the marker in the last column of the table above. Ordered styles continue from the deepest ordered item
    above the new depth.
 
 With `enableOrderedListMarkerCycling` off, an ordered item keeps its style unless the first rule applies.
-With `enableUnorderedListMarkerCycling` off, an unordered item keeps its marker in the last one.
+With `enableUnorderedListMarkerCycling` off, an unordered item keeps its marker in the second and the last one.
+
+Here, `b` follows its parent and not `deep`, which is at the same depth:
+
+```text
+- one
+    + two
+        - deep
+- |a
+    + b|
+--- Tab
+- one
+    + two
+        - deep
+    + |a
+        * b|
+```
 
 ```text
 1. one

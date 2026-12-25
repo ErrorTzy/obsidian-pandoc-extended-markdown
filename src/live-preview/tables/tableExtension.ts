@@ -15,7 +15,7 @@ import type { RenderedTable } from './tableModel';
 import { withErrorBoundary } from '../../shared/errorHandler';
 import { parseTableDocument } from '../../shared/document/documentTables';
 import { createBlockOptions } from '../../shared/blocks/blockOptions';
-import { findOpenCodeFence } from '../document/openCodeFence';
+import { findOpenCodeFence } from '../../shared/blocks/fencedCode';
 import { getCellEditorHost, getEditorView, isCellEditor } from './cellEditorHost';
 import { isRenderedNatively } from './nativeTables';
 import { tableCellController } from './tableCellController';

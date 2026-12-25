@@ -44,10 +44,12 @@ export interface ChildBlock {
     lineIndex: number;
 }
 
+/** @param verbatimLines - The lines from `findVerbatimLines()`, which have no items */
 export function parseListChunk(
     lines: string[],
     lineIndex: number,
-    settings: PandocExtendedMarkdownSettings
+    settings: PandocExtendedMarkdownSettings,
+    verbatimLines: ReadonlySet<number>
 ): ListChunk {
     let startIndex = lineIndex;
     while (startIndex > 0 && lines[startIndex - 1].trim()) {
@@ -63,7 +65,7 @@ export function parseListChunk(
     const orderedMarkers = new OrderedMarkerReader(lines);
 
     for (let index = startIndex; index <= endIndex; index++) {
-        const item = parseListItem(lines[index], settings);
+        const item = verbatimLines.has(index) ? null : parseListItem(lines[index], settings);
         const ordered = item?.kind === 'ordered' ? orderedMarkers.read(index) : null;
         const markerType = item && getMarkerType(item, ordered);
         if (!markerType) {
@@ -148,6 +150,7 @@ export function findOwner(
     lines: string[],
     lineIndex: number,
     settings: PandocExtendedMarkdownSettings,
+    verbatimLines: ReadonlySet<number>,
     knownChunk?: ListChunk
 ): ListOwner | null {
     if (!lines[lineIndex]?.trim()) {
@@ -156,7 +159,7 @@ export function findOwner(
 
     const chunk = knownChunk && knownChunk.startIndex <= lineIndex && lineIndex <= knownChunk.endIndex
         ? knownChunk
-        : parseListChunk(lines, lineIndex, settings);
+        : parseListChunk(lines, lineIndex, settings, verbatimLines);
     const indentColumns = getLineIndentColumns(lines[lineIndex]);
     let deepestIndentColumns = 0;
     const node = findNodeAtLine(chunk, lineIndex) ?? findPreviousNode(chunk, lineIndex, candidate => {
