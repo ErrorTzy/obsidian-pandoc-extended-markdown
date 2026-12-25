@@ -1,7 +1,5 @@
-// External libraries
 import { MarkdownView, WorkspaceLeaf } from 'obsidian';
 
-// Types
 import type { FencedDivReference } from '../../shared/types/fencedDivTypes';
 import type { DocumentLabels } from '../../shared/document/documentLabels';
 import type { DocumentExamples } from '../../shared/document/documentExamples';
@@ -34,6 +32,8 @@ interface ViewState {
  */
 export class PluginStateManager {
     private readonly documentStates = new Map<string, DocumentState>();
+    /** The notes which had a view at the last scan. */
+    private openPaths = new Set<string>();
     private viewStates = new WeakMap<WorkspaceLeaf, ViewState>();
 
     getDocumentState(docPath: string): DocumentState {
@@ -83,9 +83,22 @@ export class PluginStateManager {
 
     /** Update the states of all leaves, and tell whether any note or mode has changed. */
     scanAllLeaves(leaves: WorkspaceLeaf[]): boolean {
-        return leaves.filter(({ view }) => view?.getViewType() === 'markdown')
-            .map(leaf => this.updateViewState(leaf))
-            .includes(true);
+        const markdownLeaves = leaves.filter(({ view }) => view?.getViewType() === 'markdown');
+        const hasChanged = markdownLeaves.map(leaf => this.updateViewState(leaf)).includes(true);
+        this.forgetClosedDocuments(markdownLeaves);
+        return hasChanged;
+    }
+
+    /** What still shows a closed note, such as an embed, reads its source again if it needs that. */
+    private forgetClosedDocuments(leaves: WorkspaceLeaf[]): void {
+        const openPaths = new Set(leaves.map(leaf => this.viewStates.get(leaf)?.filePath)
+            .filter(path => typeof path === 'string'));
+        for (const path of this.openPaths) {
+            if (!openPaths.has(path)) {
+                this.documentStates.delete(path);
+            }
+        }
+        this.openPaths = openPaths;
     }
 
     private updateViewState(leaf: WorkspaceLeaf): boolean {
@@ -114,6 +127,7 @@ export class PluginStateManager {
 
     clearAllStates(): void {
         this.documentStates.clear();
+        this.openPaths.clear();
         this.viewStates = new WeakMap();
     }
 }
