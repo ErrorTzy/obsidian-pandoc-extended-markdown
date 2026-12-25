@@ -14,6 +14,7 @@ import {
     FALLBACK_OPTIONS,
     FALLBACK_PANDOC_CATALOG,
     findOptionSpec,
+    hasValidationErrors,
     getFormatExtensionChoices,
     mergeOptionSpecs,
     metadataToOptionSpecs,
@@ -276,7 +277,7 @@ describe('pandoc core', () => {
             valuePlaceholder: 'NUMBER|NUMBER,NUMBER,...',
             valueAlternatives: [
                 expect.objectContaining({ id: 'NUMBER', valueKind: 'integer' }),
-                expect.objectContaining({ id: 'NUMBER,NUMBER,...', valueKind: 'integer' })
+                expect.objectContaining({ id: 'NUMBER,NUMBER,...', valueKind: 'string' })
             ]
         });
     });
@@ -841,6 +842,23 @@ ignored
                 message: expect.stringContaining('missingDir')
             })
         ]));
+    });
+
+    it.each([
+        ['--number-offset', '1,4', false],
+        ['--number-offset', '2', false],
+        ['--columns', '1,4', true]
+    ])('checks whether %s takes the number "%s"', (key, value, isError) => {
+        const draft = createProfileDraft({
+            id: 'html',
+            name: 'HTML',
+            type: 'pandoc',
+            extension: '.html',
+            to: 'html',
+            extraArgs: [`${key}=${value}`]
+        });
+
+        expect(hasValidationErrors(validateProfileDraft(draft, FALLBACK_PANDOC_CATALOG))).toBe(isError);
     });
 
     it('does not warn for file values on hybrid enum options', () => {

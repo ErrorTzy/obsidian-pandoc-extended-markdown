@@ -184,7 +184,7 @@ function validateRowValue(
     if (spec.valueKind !== 'none' && !value) {
         addError(issues, `${spec.key} requires a value.`, 'optionRows', row.id);
     }
-    if (value && ['integer', 'number'].includes(spec.valueKind)) {
+    if (value && takesOnlyNumbers(spec)) {
         validateNumberValue(value, spec, issues, row.id);
     }
     if (value && shouldValidateEnumValue(value, spec)) {
@@ -213,6 +213,12 @@ function validatePathTemplateValue(
             rowId
         );
     }
+}
+
+function takesOnlyNumbers(spec: OptionSpec): boolean {
+    // --number-offset also takes a list like 1,4.
+    const kinds = spec.valueAlternatives?.map(alternative => alternative.valueKind) ?? [];
+    return [spec.valueKind, ...kinds].every(kind => kind === 'integer' || kind === 'number');
 }
 
 function validateNumberValue(

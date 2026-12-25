@@ -278,6 +278,7 @@ function valueBelongsToAlternative(
     if (alternative.values) return alternative.values.includes(value);
     if (alternatives.some(item => item.values?.includes(value))) return false;
     if (alternative.id === 'URL') return looksLikeUrlValue(value);
+    if (route.widgetType === 'numberWidget') return !Number.isNaN(Number(value));
     if (route.widgetType === 'keyValueWidget') return true;
     if (route.widgetType === 'keyWidget') return !knownKeyValueSeparators(alternatives)
         .some(separator => value.includes(separator));

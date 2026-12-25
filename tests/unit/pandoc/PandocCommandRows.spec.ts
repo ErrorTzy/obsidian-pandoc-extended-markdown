@@ -220,6 +220,17 @@ describe('Pandoc command rows', () => {
         expect(onChange).toHaveBeenCalledTimes(1);
     });
 
+    it('edits a list of numbers as text', () => {
+        const container = createContainer();
+        const draft = createDraft();
+        draft.optionRows = [{ id: 'offset', key: '--number-offset', value: '1,4', enabled: true }];
+        renderPandocRows(container, draft, FALLBACK_PANDOC_CATALOG, commandActions());
+
+        const input = findValueInput(container, '--number-offset');
+        expect(input.type).toBe('text');
+        expect(input.value).toBe('1,4');
+    });
+
     it('renders template variable suggestions with resolved preview values', () => {
         window.requestAnimationFrame = jest.fn(callback => {
             callback(0);

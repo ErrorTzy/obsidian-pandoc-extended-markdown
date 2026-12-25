@@ -76,7 +76,7 @@ export function inferValueKind(key: string, placeholder: string | undefined): Op
     if (placeholder === 'STYLE') return 'enum';
     if (/FILE|SCRIPT|SCRIPTPATH|THEMEPATH/.test(placeholder)) return 'file';
     if (/PATH|URL|DIR/.test(placeholder)) return 'path';
-    if (/NUMBER/.test(placeholder)) return 'integer';
+    if (/NUMBER/.test(placeholder)) return placeholder.includes(',') ? 'string' : 'integer';
     if (/KEY|VALUE|VAL|JSON/.test(placeholder)) return 'keyValue';
     if (placeholder.includes('|')) return 'enum';
     if (key.includes('dpi')) return 'number';
