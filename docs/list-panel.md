@@ -51,7 +51,7 @@ Available when `Custom label lists` is enabled.
 
 - Shows detected definition list terms and definitions.
 - Supports multiple definitions per term.
-- Merges continuation lines into the displayed definition content.
+- Shows all blocks of a definition, such as further paragraphs and lists.
 - Keeps multiple definitions together in one expandable bulleted body.
 - Renders supported Markdown in terms and definitions.
 - Click a definition to jump to the related term.

@@ -230,7 +230,6 @@ export const UI_CONSTANTS = {
     DEFINITION_MAX_LENGTH: 300,
     DEFINITION_TRUNCATION_LENGTH: 299,  // Length before adding ellipsis
     // Indentation
-    MARKDOWN_INDENT_SIZE: 4,  // Standard markdown indent for continuations
     // Icon dimensions
     PANEL_ICON_SIZE: 20,
     CONTENT_MAX_LENGTH: 51,

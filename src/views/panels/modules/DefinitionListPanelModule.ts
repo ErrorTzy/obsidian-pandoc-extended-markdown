@@ -1,12 +1,9 @@
 import { MarkdownView } from 'obsidian';
 
-import {
-    DefinitionListItem,
-    extractDefinitionLists
-} from '../../../shared/extractors/definitionListExtractor';
-
 import { CSS_CLASSES, ICONS, MESSAGES } from '../../../core/constants';
 
+import { DefinedTerm, readDefinedTerms } from '../../../shared/utils/documentDefinitions';
+import { createTableOptions } from '../../../shared/utils/tableOptions';
 
 import { BasePanelModule } from './BasePanelModule';
 import { PanelItemSpec } from './PanelTypes';
@@ -16,14 +13,14 @@ export class DefinitionListPanelModule extends BasePanelModule {
     displayName = 'Definition Lists';
     icon = ICONS.DEFINITION_LIST_SVG;
 
-    private definitionItems: DefinitionListItem[] = [];
+    private definitionItems: DefinedTerm[] = [];
 
     protected cleanupModuleData(): void {
         this.definitionItems = [];
     }
 
     protected extractData(content: string): void {
-        this.definitionItems = extractDefinitionLists(content);
+        this.definitionItems = readDefinedTerms(content, createTableOptions(this.plugin.settings));
     }
 
     protected renderContent(activeView: MarkdownView): void {
