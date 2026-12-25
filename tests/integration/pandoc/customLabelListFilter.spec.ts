@@ -53,6 +53,17 @@ pandocDescribe('CustomLabelList Pandoc filter', () => {
         }
     });
 
+    it('takes a marker alone in a table cell for a reference', () => {
+        const pipe = render('| {::P(#a)} |\n|---|\n| {::P(#b)} x |\n| {::P(#b)}   |');
+        const grid = render('+-----------+\n| {::P(#b)} |\n| {::P(#a)} |\n|           |\n| {::P(#a)} |\n+-----------+\n\n{::P(#a)} x');
+
+        expect(pipe).toContain('<th>{::P(#a)}</th>');
+        expect(pipe).toContain('<td>(P1)</td>');
+        expect(pipe.match(/<dt>/g)).toHaveLength(1);
+        expect(grid.match(/<dt>/g)).toHaveLength(1);
+        expect(grid).toContain('(P1)</p>');
+    });
+
     it('retains ordinary filter-only CLI support', () => {
         expect(render('{::P(#a)} **body**\n\nSee {::P(#a)}.', 'markdown-smart'))
             .toContain('<p>See (P1).</p>');

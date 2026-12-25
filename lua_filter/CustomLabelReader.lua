@@ -241,6 +241,36 @@ local function read_with_fences(sources, options, read)
     end
 end
 
+-- The space around the content of a table cell belongs to the table, so a marker alone on a
+-- line of a cell is a reference.
+local function remove_cell_padding(doc)
+    local function is_separator(inline)
+        return inline and Annotations.kind(inline) == Annotations.SEPARATOR
+    end
+    local function strip(inlines)
+        return inlines:filter(function(inline, index)
+            local next_inline = inlines[index + 1]
+            local ends_line = not next_inline or next_inline.t == 'SoftBreak' or next_inline.t == 'LineBreak'
+            return not (ends_line and is_separator(inline))
+        end)
+    end
+    return doc:walk { Table = function(element)
+        local rows = List{}
+        rows:extend(element.head.rows)
+        for _, body in ipairs(element.bodies) do
+            rows:extend(body.head)
+            rows:extend(body.body)
+        end
+        rows:extend(element.foot.rows)
+        for _, row in ipairs(rows) do
+            for _, cell in ipairs(row.cells) do
+                cell.contents = pandoc.Blocks(cell.contents):walk { Inlines = strip }
+            end
+        end
+        return element
+    end }
+end
+
 local function read_with_labels(sources, options)
     local protection = new_protection(tostring(sources))
     local protected = sources:map(function(source)
@@ -252,7 +282,9 @@ local function read_with_labels(sources, options)
     if #protection.tokens == 0 then return doc end
     local json = restore_fields(pandoc.json.decode(pandoc.json.encode(doc), false), protection)
     doc = pandoc.read(pandoc.json.encode(json), 'json')
-    return doc:walk { Inlines = function(inlines) return decode_inlines(inlines, protection) end }
+    return remove_cell_padding(doc:walk {
+        Inlines = function(inlines) return decode_inlines(inlines, protection) end,
+    })
 end
 
 function Reader(sources, options)
