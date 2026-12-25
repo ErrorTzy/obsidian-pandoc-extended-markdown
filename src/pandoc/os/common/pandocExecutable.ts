@@ -1,44 +1,28 @@
-import {
-    DEFAULT_PANDOC_EXECUTABLE,
-    normalizePandocExecutable
-} from '../../core';
-import {
-    resolveWindowsPandocExecutable,
-    type WindowsPandocWhereRunner
-} from '../win/pandocExecutable';
+import { DEFAULT_PANDOC_EXECUTABLE } from '../../core';
+import { importChildProcess } from './processes';
+import type { PandocPlatformInfo } from '../../core';
 
-type ProcessLike = {
-    platform?: string;
-};
-
-export interface PandocExecutableResolverOptions {
-    platform?: string;
-    windowsWhereRunner?: WindowsPandocWhereRunner;
-}
-
+/** Obsidian on Windows may not find programs by their name only. */
 export async function resolvePandocExecutable(
-    pandocPath?: string,
-    options: PandocExecutableResolverOptions = {}
+    executable: string,
+    platform: PandocPlatformInfo,
+    findOnWindows = findPandocWithWhere
 ): Promise<string> {
-    const executable = normalizePandocExecutable(pandocPath);
+    if (executable !== DEFAULT_PANDOC_EXECUTABLE || platform.os !== 'windows') return executable;
 
-    if (executable !== DEFAULT_PANDOC_EXECUTABLE) {
-        return executable;
-    }
-
-    if (platform(options) === 'win32') {
-        return await resolveWindowsPandocExecutable({
-            runWherePandoc: options.windowsWhereRunner
-        }) ?? executable;
-    }
-
-    return executable;
+    return await findOnWindows() ?? executable;
 }
 
-function platform(options: PandocExecutableResolverOptions): string | undefined {
-    return options.platform ?? processLike().platform;
+async function findPandocWithWhere(): Promise<string | undefined> {
+    const { execFile } = await importChildProcess();
+
+    return new Promise(resolve => {
+        execFile('where.exe', ['pandoc'], { windowsHide: true }, (error, stdout) => {
+            resolve(error ? undefined : firstLine(stdout));
+        });
+    });
 }
 
-function processLike(): ProcessLike {
-    return (globalThis as typeof globalThis & { process?: ProcessLike }).process ?? {};
+function firstLine(text: string): string | undefined {
+    return text.split(/\r?\n/).map(line => line.trim()).find(Boolean);
 }

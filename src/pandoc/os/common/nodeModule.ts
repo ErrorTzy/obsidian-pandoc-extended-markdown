@@ -1,5 +1,5 @@
 type NodeRequire = (moduleName: string) => unknown;
-type DesktopModuleName = 'child_process' | 'crypto' | 'electron' | 'fs' | 'os' | 'process';
+type DesktopModuleName = 'child_process' | 'crypto' | 'electron' | 'fs' | 'os';
 
 interface NodeRequireHost {
     require?: NodeRequire;
@@ -17,7 +17,7 @@ export async function importDesktopModule<T>(moduleName: DesktopModuleName): Pro
     return importDesktopModuleFallback<T>(moduleName);
 }
 
-export function getNodeRequire(): NodeRequire | undefined {
+function getNodeRequire(): NodeRequire | undefined {
     const host = globalThis as typeof globalThis & NodeRequireHost;
 
     return host.require ?? host.window?.require;
@@ -39,8 +39,5 @@ function importDesktopModuleFallback<T>(moduleName: DesktopModuleName): Promise<
         case 'os':
             // eslint-disable-next-line import/no-nodejs-modules -- Optional desktop-only preview temp paths.
             return import('os') as Promise<T>;
-        case 'process':
-            // eslint-disable-next-line import/no-nodejs-modules -- Optional desktop-only environment access.
-            return import('process') as Promise<T>;
     }
 }

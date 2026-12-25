@@ -1,3 +1,4 @@
+import { findPandocVersion, runPandoc } from '../pandocCall';
 import { createBundledCatalog, withHighlightStyles } from './bundledCatalog';
 import { BUNDLED_EXTENSION_DESCRIPTIONS } from './extensionDescriptions';
 import { parseExtensionListOutput } from './formatExtensions';
@@ -5,32 +6,24 @@ import { parsePandocHelp } from './helpOptions';
 import { parsePandocExtensionDescriptions } from './manPageExtensions';
 import { parsePandocManPage } from './manPageOptions';
 import { addMissingOptions } from './optionSpecs';
-import type { PandocCommandOptions, PandocRunResult, PandocVersionInfo } from '../export/types';
+import type { PandocRunResult } from '../export/types';
+import type { PandocCallOptions } from '../pandocCall';
+import type { PandocSystemPort } from '../ports';
 import type { FormatExtensionSpec, OptionSpec, PandocOptionCatalog } from '../types';
-
-export interface PandocCatalogProcess {
-    run(args: string[], options?: PandocCommandOptions): Promise<PandocRunResult>;
-    getVersion(options?: PandocCommandOptions): Promise<PandocVersionInfo>;
-}
-
-export type PandocCatalogShellRunner = (
-    request: { command: string; env?: Record<string, string> }
-) => Promise<PandocRunResult>;
 
 type PandocQuery = (...args: string[]) => Promise<string>;
 
 /** Asks the installed Pandoc for its options, formats and extensions. Without one, the bundled catalog is all. */
 export async function loadPandocOptionCatalog(
-    pandoc: PandocCatalogProcess,
-    runShell: PandocCatalogShellRunner,
-    options: PandocCommandOptions = {}
+    system: Pick<PandocSystemPort, 'runProcess' | 'runShell'>,
+    options: PandocCallOptions = {}
 ): Promise<PandocOptionCatalog> {
     const bundled = createBundledCatalog();
-    if (!(await pandoc.getVersion(options)).available) return bundled;
+    if (!await findPandocVersion(system, options)) return bundled;
 
-    const query: PandocQuery = async (...args) => outputOf(await pandoc.run(args, options));
+    const query: PandocQuery = async (...args) => outputOf(await runPandoc(system, args, options));
     const [manPage, inputFormats, outputFormats, styles] = await Promise.all([
-        runShell({ command: 'man pandoc | col -b', env: options.env }).then(outputOf),
+        system.runShell({ command: 'man pandoc | col -b', env: options.env }).then(outputOf),
         query('--list-input-formats').then(parseListOutput),
         query('--list-output-formats').then(parseListOutput),
         query('--list-highlight-styles').then(parseListOutput)

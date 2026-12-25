@@ -27,7 +27,7 @@ export async function renderOdtPreview(request: PreviewRenderRequest): Promise<v
             pageIndex
         }, '*');
     };
-    pager = new PreviewPager(request.container, { onPageChange: showPage });
+    pager = new PreviewPager(request, { onPageChange: showPage });
     frame = pager.stage.createEl('iframe', {
         cls: 'pem-pandoc-scrollable-page pem-pandoc-odt-preview',
         attr: {

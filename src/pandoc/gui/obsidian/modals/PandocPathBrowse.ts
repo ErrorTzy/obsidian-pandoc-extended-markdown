@@ -1,13 +1,10 @@
 import { createButton } from './controls';
 import { refreshTemplateDisplay } from './PandocTemplateValueInput';
-import type { OptionValueKind } from '../../../core';
+import type { OptionValueKind, PandocDesktopPort } from '../../../core';
 
 type BrowseKind = 'file' | 'folder';
 
-export interface PandocPathBrowser {
-    chooseFile(defaultPath?: string): Promise<string | undefined>;
-    chooseFolder(defaultPath?: string): Promise<string | undefined>;
-}
+type PathBrowser = Pick<PandocDesktopPort, 'chooseFile' | 'chooseFolder'>;
 
 export function browseKindForValue(valueKind: OptionValueKind | undefined): BrowseKind | undefined {
     if (valueKind === 'file') return 'file';
@@ -21,22 +18,15 @@ export function addBrowseButton(
     kind: BrowseKind,
     input: HTMLInputElement,
     onChoose: (path: string) => void,
-    browser: PandocPathBrowser | undefined
+    browser: PathBrowser
 ): void {
     createButton(container, 'Browse', () => {
-        void choosePath(kind, input.value, browser).then(path => {
+        const chosen = kind === 'file' ? browser.chooseFile(input.value) : browser.chooseFolder(input.value);
+        void chosen.then(path => {
             if (!path) return;
             input.value = path;
             onChoose(path);
             refreshTemplateDisplay(input);
         });
     });
-}
-
-async function choosePath(
-    kind: BrowseKind,
-    defaultPath: string,
-    browser: PandocPathBrowser | undefined
-): Promise<string | undefined> {
-    return kind === 'file' ? browser?.chooseFile(defaultPath) : browser?.chooseFolder(defaultPath);
 }

@@ -1,29 +1,23 @@
 import { describe, expect, it } from '@jest/globals';
 
-import {
-    normalizePreviewExtension,
-    PandocPreviewSession
-} from '../../../src/pandoc/core';
+import { PandocPreviewSession } from '../../../src/pandoc/core/preview/previewSession';
 
 describe('PandocPreviewSession', () => {
-    it('normalizes preview extensions', () => {
-        expect(normalizePreviewExtension('html')).toBe('.html');
-        expect(normalizePreviewExtension('.odt')).toBe('.odt');
-        expect(normalizePreviewExtension('')).toBe('.html');
-        expect(normalizePreviewExtension('note.preview.html')).toBe('.html');
-    });
-
     it('removes stale preview output and keeps current output tracked', async () => {
         const removed: string[] = [];
+        let tempFileCount = 0;
         const session = new PandocPreviewSession({
-            makeTempPath: async (extension, runId) => `/tmp/preview-${runId}${extension}`,
-            removeFile: async path => {
+            makeTempPath: async extension => {
+                tempFileCount += 1;
+                return `/tmp/preview-${tempFileCount}${extension}`;
+            },
+            remove: async path => {
                 removed.push(path);
             }
         });
 
-        const stale = await session.beginRun('html');
-        const current = await session.beginRun('html');
+        const stale = await session.beginRun('.html');
+        const current = await session.beginRun('.html');
 
         expect(await session.removeIfStale(stale)).toBe(true);
         expect(await session.removeIfStale(current)).toBe(false);

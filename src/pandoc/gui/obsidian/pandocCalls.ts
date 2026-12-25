@@ -1,24 +1,26 @@
 import { buildPandocEnv, loadPandocOptionCatalog } from '../../core';
 import { getPluginVariables } from './workspace/exportVariables';
-import type { PandocCommandOptions, PandocOptionCatalog } from '../../core';
+import type { ExportVariables, PandocCallOptions, PandocOptionCatalog } from '../../core';
 import type { ObsidianPandocGuiDependencies } from './dependencies';
 import type { PandocExportPlugin } from './exportPlugin';
 
-/** Path and environment for the calls of Pandoc which only ask it something. */
+/** The environment of every Pandoc process. `variables` can be used in the values of the settings. */
+export function getPandocEnv(
+    plugin: PandocExportPlugin,
+    { platformEnvDefaults, runtimeEnv }: ObsidianPandocGuiDependencies,
+    variables: Partial<ExportVariables> = getPluginVariables(plugin)
+): Record<string, string> {
+    return buildPandocEnv(plugin.settings.pandocExport!.env, variables, platformEnvDefaults, runtimeEnv);
+}
+
+/** For the calls of Pandoc which only ask it something. */
 export function getPandocCallOptions(
     plugin: PandocExportPlugin,
     dependencies: ObsidianPandocGuiDependencies
-): PandocCommandOptions {
-    const settings = plugin.settings.pandocExport!;
-
+): PandocCallOptions {
     return {
-        pandocPath: settings.pandocPath,
-        env: buildPandocEnv(
-            settings.env,
-            getPluginVariables(plugin),
-            dependencies.platformEnvDefaults,
-            dependencies.runtimeEnv
-        )
+        pandocPath: plugin.settings.pandocExport!.pandocPath,
+        env: getPandocEnv(plugin, dependencies)
     };
 }
 
@@ -26,9 +28,5 @@ export function loadPandocCatalog(
     plugin: PandocExportPlugin,
     dependencies: ObsidianPandocGuiDependencies
 ): Promise<PandocOptionCatalog> {
-    return loadPandocOptionCatalog(
-        dependencies.catalogProcess,
-        dependencies.catalogShellRunner,
-        getPandocCallOptions(plugin, dependencies)
-    );
+    return loadPandocOptionCatalog(dependencies.system, getPandocCallOptions(plugin, dependencies));
 }

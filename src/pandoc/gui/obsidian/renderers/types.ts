@@ -1,7 +1,13 @@
 import type { PandocPreviewArtifact } from '../../../core';
 
-export interface PreviewRenderRequest {
+/** Where a preview is shown. */
+export interface PreviewArea {
     container: HTMLElement;
+    /** Places for the controls of the preview, next to the title. */
+    toolbar: { left: HTMLElement; center: HTMLElement };
+}
+
+export interface PreviewRenderRequest extends PreviewArea {
     artifact: PandocPreviewArtifact;
     readText: (path: string) => Promise<string>;
     readBinary: (path: string) => Promise<Uint8Array>;

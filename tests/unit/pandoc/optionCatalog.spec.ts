@@ -1,23 +1,17 @@
 import { describe, expect, it } from '@jest/globals';
 import { readFileSync } from 'node:fs';
 
-import {
-    findOptionSpec,
-    getFormatExtensionChoices,
-    loadPandocOptionCatalog,
-    optionLabel,
-    optionValueTypeText,
-    parsePandocFormatValue,
-    resolvePandocValueWidget,
-    searchOptionKeys,
-    searchOptions
-} from '../../../src/pandoc/core';
+import { getFormatExtensionChoices, parsePandocFormatValue } from '../../../src/pandoc/core/catalog/formatExtensions';
+import { loadPandocOptionCatalog } from '../../../src/pandoc/core/catalog/loadCatalog';
+import { findOptionSpec, optionLabel, optionValueTypeText } from '../../../src/pandoc/core/catalog/optionSpecs';
+import { searchOptionKeys, searchOptions } from '../../../src/pandoc/core/catalog/search';
+import { resolvePandocValueWidget } from '../../../src/pandoc/core/catalog/valueWidgets';
+import type { OptionSpec, PandocOptionCatalog } from '../../../src/pandoc/core/types';
 import { parseExtensionListOutput } from '../../../src/pandoc/core/catalog/formatExtensions';
 import { parsePandocHelp } from '../../../src/pandoc/core/catalog/helpOptions';
 import { parsePandocExtensionDescriptions } from '../../../src/pandoc/core/catalog/manPageExtensions';
 import { parsePandocManPage } from '../../../src/pandoc/core/catalog/manPageOptions';
 import { parseValueSyntax } from '../../../src/pandoc/core/catalog/valueSyntax';
-import type { OptionSpec, PandocOptionCatalog } from '../../../src/pandoc/core';
 import { BUNDLED_CATALOG, FORMAT_EXTENSION_CATALOG } from './catalogFixture';
 import { createRunResult } from './guiFixture';
 
@@ -329,6 +323,7 @@ describe('format extensions', () => {
 
 function loadCatalog({ version = true, manPage = '' }): Promise<PandocOptionCatalog> {
     const outputs: Record<string, string> = {
+        '--version': version ? 'pandoc 3.11\n' : '',
         '--help': HELP_TEXT,
         '--list-input-formats': 'markdown\n',
         '--list-output-formats': 'html\nmarkdown\n',
@@ -337,9 +332,9 @@ function loadCatalog({ version = true, manPage = '' }): Promise<PandocOptionCata
     };
 
     return loadPandocOptionCatalog({
-        run: async ([arg]) => createRunResult({ stdout: outputs[arg] ?? '' }),
-        getVersion: async () => ({ available: version, result: createRunResult() })
-    }, async () => createRunResult({ ok: manPage !== '', stdout: manPage }));
+        runProcess: async ({ args: [arg] }) => createRunResult({ stdout: outputs[arg] ?? '' }),
+        runShell: async () => createRunResult({ ok: manPage !== '', stdout: manPage })
+    });
 }
 
 function repeatedNames(options: OptionSpec[]): string[] {

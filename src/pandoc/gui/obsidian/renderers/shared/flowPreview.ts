@@ -3,7 +3,6 @@ export function createFlowPreview(
     cls: string,
     noticeText?: string
 ): HTMLElement {
-    clearPagerToolbar(container);
     const preview = container.createDiv({
         cls: `pem-pandoc-flow-preview ${cls}${noticeText ? ' has-notice' : ''}`
     });
@@ -16,10 +15,4 @@ export function createFlowPreview(
     }
 
     return preview.createDiv({ cls: 'pem-pandoc-flow-preview-viewport' });
-}
-
-function clearPagerToolbar(container: HTMLElement): void {
-    const pane = container.closest('.pem-pandoc-preview-pane');
-    pane?.querySelector<HTMLElement>('.pem-pandoc-preview-toolbar-left')?.replaceChildren();
-    pane?.querySelector<HTMLElement>('.pem-pandoc-preview-toolbar-center')?.replaceChildren();
 }

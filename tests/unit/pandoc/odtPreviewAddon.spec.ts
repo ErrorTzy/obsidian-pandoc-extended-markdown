@@ -4,7 +4,8 @@ import { zipSync } from 'fflate';
 
 import {
     installOdtPreviewAddon,
-    removeOdtPreviewAddon
+    removeOdtPreviewAddon,
+    WEBODF_ADDON_VERSION
 } from '../../../src/pandoc/gui/obsidian/workspace/odtPreviewAddon';
 
 function sha256(data: Uint8Array): string {
@@ -16,43 +17,40 @@ describe('ODT preview add-on installer', () => {
         const archive = zipSync({
             'webodf.js': Buffer.from('window.webodf = {};')
         });
+        const installPath = `/addons/webodf-${WEBODF_ADDON_VERSION}`;
         const written = new Map<string, string>();
 
         const result = await installOdtPreviewAddon({
             installDir: '/addons',
-            url: 'https://example.test/webodf.zip',
-            version: 'test',
             expectedSha256: sha256(archive),
             download: async () => archive,
-            hash: async data => sha256(data),
-            fileSystem: {
-                ensureDir: async () => undefined,
+            files: {
                 writeFile: async (path, data) => {
                     written.set(path, Buffer.from(data).toString('utf8'));
                 },
-                removeDir: async () => undefined
+                remove: async () => undefined,
+                sha256: async data => sha256(data)
             }
         });
 
         expect(result).toMatchObject({
             enabled: true,
             status: 'installed',
-            version: 'test',
-            installPath: '/addons/webodf-test'
+            version: WEBODF_ADDON_VERSION,
+            installPath
         });
-        expect(written.get('/addons/webodf-test/webodf.js')).toBe('window.webodf = {};');
+        expect(written.get(`${installPath}/webodf.js`)).toBe('window.webodf = {};');
     });
 
     it('records a failed state when checksum verification fails', async () => {
         const result = await installOdtPreviewAddon({
             installDir: '/addons',
-            version: 'test',
             expectedSha256: 'not-a-real-checksum',
             download: async () => Buffer.from('bad archive'),
-            hash: async data => sha256(data),
-            fileSystem: {
-                ensureDir: async () => undefined,
-                writeFile: async () => undefined
+            files: {
+                writeFile: async () => undefined,
+                remove: async () => undefined,
+                sha256: async data => sha256(data)
             }
         });
 
@@ -68,7 +66,7 @@ describe('ODT preview add-on installer', () => {
             status: 'installed',
             installPath: '/addons/webodf-test'
         }, {
-            removeDir: async path => {
+            remove: async path => {
                 removed.push(path);
             }
         });

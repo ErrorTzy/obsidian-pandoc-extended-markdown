@@ -1,44 +1,39 @@
-import type {
-    PandocPlatformInfo
-} from '../../core';
+import type { PandocPlatformInfo } from '../../core';
 
-const LINUX_PANDOC_ENV_DEFAULTS: Record<string, string> = {};
+interface ProcessHost {
+    process?: {
+        env?: Record<string, string | undefined>;
+        platform?: string;
+    };
+}
 
-const MAC_PANDOC_ENV_DEFAULTS: Record<string, string> = {
-    PATH: '/opt/homebrew/bin:/usr/local/bin:/Library/TeX/texbin:${PATH}'
+const OPERATING_SYSTEMS: Record<string, PandocPlatformInfo['os']> = {
+    darwin: 'mac',
+    linux: 'linux',
+    win32: 'windows'
 };
 
-const WINDOWS_PANDOC_ENV_DEFAULTS: Record<string, string> = {
-    TEXINPUTS: '${pluginDir}/textemplate/;'
+const PANDOC_ENV_DEFAULTS: Partial<Record<PandocPlatformInfo['os'], Record<string, string>>> = {
+    // Programs which are started from the Dock do not get the PATH of the shell.
+    mac: { PATH: '/opt/homebrew/bin:/usr/local/bin:/Library/TeX/texbin:${PATH}' },
+    windows: { TEXINPUTS: '${pluginDir}/textemplate/;' }
 };
 
-export function getPandocPlatformEnvDefaults(
-    platform: Pick<PandocPlatformInfo, 'os'>
-): Record<string, string> {
-    if (platform.os === 'windows') {
-        return WINDOWS_PANDOC_ENV_DEFAULTS;
-    }
-    if (platform.os === 'mac') {
-        return MAC_PANDOC_ENV_DEFAULTS;
-    }
-    if (platform.os === 'linux') {
-        return LINUX_PANDOC_ENV_DEFAULTS;
-    }
+/** Variables for Pandoc which only this platform needs, as templates. */
+export function getPandocPlatformEnvDefaults({ os }: PandocPlatformInfo): Record<string, string> {
+    return PANDOC_ENV_DEFAULTS[os] ?? {};
+}
 
-    return {};
+export function getPlatformInfo(): PandocPlatformInfo {
+    return { os: OPERATING_SYSTEMS[getProcess()?.platform ?? ''] ?? 'unknown' };
 }
 
 export function getProcessEnv(): Record<string, string> {
-    const processLike = globalThis as typeof globalThis & {
-        process?: { env?: Record<string, string | undefined> };
-    };
-    const result: Record<string, string> = {};
+    const entries = Object.entries(getProcess()?.env ?? {})
+        .filter((entry): entry is [string, string] => entry[1] !== undefined);
+    return Object.fromEntries(entries);
+}
 
-    for (const [key, value] of Object.entries(processLike.process?.env ?? {})) {
-        if (value !== undefined) {
-            result[key] = value;
-        }
-    }
-
-    return result;
+function getProcess(): ProcessHost['process'] {
+    return (globalThis as typeof globalThis & ProcessHost).process;
 }

@@ -1,15 +1,14 @@
 import { describe, expect, it } from '@jest/globals';
 
-import {
-    buildExportVariables,
-    normalizePandocExportSettings,
-    renderExportTemplate
-} from '../../../src/pandoc';
+import { buildExportVariables } from '../../../src/pandoc/core/export/variables';
+import { normalizePandocExportSettings } from '../../../src/pandoc/core/settings/settings';
+import { renderExportTemplate } from '../../../src/pandoc/core/templates/template';
 import {
     buildExampleVariables,
     buildFileVariables,
     getDefaultOutputFolder
 } from '../../../src/pandoc/gui/obsidian/workspace/exportVariables';
+import { createSystem } from './guiFixture';
 
 describe('export variables', () => {
     it('resolves vault, current file, output, plugin, filter, attachment, and embed paths', () => {
@@ -122,7 +121,7 @@ describe('export variables', () => {
         const host = createHost();
         host.manifest.dir = '.config/plugins/pem';
 
-        expect(buildFileVariables(host, { path: 'note.md' }, '/exports/note.html', ':').pluginDir)
+        expect(buildFileVariables(host, { path: 'note.md', name: 'note.md', basename: 'note' }, '/exports/note.html', ':').pluginDir)
             .toBe('/vault/.config/plugins/pem');
     });
 
@@ -154,7 +153,10 @@ describe('export variables', () => {
     });
 
     it('shows example paths with backslashes on Windows', () => {
-        expect(buildExampleVariables({ ...createExampleRequest(), windowsPaths: true })).toMatchObject({
+        expect(buildExampleVariables({
+            ...createExampleRequest(),
+            system: createSystem({ platform: () => ({ os: 'windows' }) })
+        })).toMatchObject({
             currentPath: '\\vault\\folder\\note.md',
             outputDir: '\\vault\\exports'
         });
@@ -199,7 +201,6 @@ function createExampleRequest() {
             customOutputFolder: 'exports'
         }),
         extension: '.html',
-        pathDelimiter: ':',
-        windowsPaths: false
+        system: createSystem()
     };
 }

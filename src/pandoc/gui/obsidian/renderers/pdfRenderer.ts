@@ -20,10 +20,8 @@ export async function renderPdfPreview(request: PreviewRenderRequest): Promise<v
         canvas.style.height = `${viewport.height}px`;
         canvas.style.aspectRatio = `${viewport.width} / ${viewport.height}`;
         pager.refreshFit();
-        const context = canvas.getContext('2d');
-        if (!context) throw new Error('Canvas rendering is unavailable.');
         void page.render({
-            canvasContext: context,
+            canvas,
             viewport,
             transform: outputScale !== 1 ?
                 [outputScale, 0, 0, outputScale, 0, 0] :
@@ -33,7 +31,7 @@ export async function renderPdfPreview(request: PreviewRenderRequest): Promise<v
             console.error('PDF preview page render failed', error);
         });
     };
-    pager = new PreviewPager(request.container, {
+    pager = new PreviewPager(request, {
         initialPageCount: document.numPages,
         onPageChange: pageIndex => {
             void renderPage(pageIndex);

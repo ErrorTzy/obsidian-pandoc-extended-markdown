@@ -17,7 +17,7 @@ import { UNORDERED_LIST_MARKERS } from '../shared/types/unorderedListTypes';
 // Internal modules
 import { OrderList, OrderListOptions } from './settingsOrderList';
 import { renderPandocExportSettingsSection } from '../pandoc/gui/obsidian/settings/pandocExportSettingsSection';
-import { createObsidianPandocOsDependencies } from '../pandoc/obsidianDependencies';
+import { createPandocDependencies } from '../pandoc/obsidianDependencies';
 
 interface SettingText {
     readonly NAME: string;
@@ -42,7 +42,7 @@ export class PandocExtendedMarkdownSettingTab extends PluginSettingTab {
         renderPandocExportSettingsSection(
             this.plugin,
             containerEl,
-            createObsidianPandocOsDependencies().gui
+            createPandocDependencies()
         );
     }
 

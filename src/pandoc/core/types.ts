@@ -1,4 +1,4 @@
-import type { ExportProfile, PandocExportProfile } from './export/types';
+import type { ExportProfile } from './export/types';
 
 export type OptionValueKind =
     | 'none'
@@ -60,24 +60,18 @@ export interface FormatExtensionSpec {
 }
 
 export interface ProfileOptionRow {
-    id: string;
+    /** An option of Pandoc, or any text for the input file. */
     key: string;
     value: string;
-    enabled: boolean;
     role?: 'input';
 }
 
+/** A profile as the dialogs edit it: every option of Pandoc is a row. */
 export interface ProfileDraft {
     id: string;
     name: string;
     type: ExportProfile['type'];
     extension: string;
-    from: string;
-    to: string;
-    standalone: boolean;
-    resourcePaths: string[];
-    luaFilters: string[];
-    metadata: Record<string, string>;
     optionRows: ProfileOptionRow[];
     customCommandTemplate: string;
     customShell: boolean;
@@ -85,24 +79,7 @@ export interface ProfileDraft {
     revealOutputFile?: boolean;
 }
 
-export type ValidationSeverity = 'error' | 'warning';
-
 export interface ValidationIssue {
-    severity: ValidationSeverity;
+    severity: 'error' | 'warning';
     message: string;
-    field?: string;
-    rowId?: string;
-}
-
-export interface CommandPreview {
-    tokens: string[];
-    display: string;
-}
-
-export type EditablePandocProfile = Extract<ExportProfile, { type: 'pandoc' }>;
-
-export function isPandocDraft(draft: ProfileDraft): draft is ProfileDraft & {
-    type: PandocExportProfile['type'];
-} {
-    return draft.type === 'pandoc';
 }

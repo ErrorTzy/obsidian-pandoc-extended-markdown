@@ -1,10 +1,5 @@
 import type { ExportVariables } from '../export/types';
 
-export interface TemplateVariableContextOptions {
-    includeRuntimeEnv?: boolean;
-    runtimeEnv?: Record<string, string | undefined>;
-}
-
 export interface TemplateVariableContext {
     variables: ExportVariables & Record<string, unknown>;
     builtInNames: string[];
@@ -13,44 +8,32 @@ export interface TemplateVariableContext {
 
 export const TEMPLATE_VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
+/** `runtimeEnv` is empty unless the user allows to show it. */
 export function buildTemplateVariableContext(
     variables: ExportVariables,
-    options: TemplateVariableContextOptions = {}
+    runtimeEnv: Record<string, string> = {}
 ): TemplateVariableContext {
     const builtInNames = validVariableNames(variables);
-    const builtInNameSet = new Set(builtInNames);
-    const runtimeEnv = options.includeRuntimeEnv ?
-        runtimeEnvVariables(options.runtimeEnv) :
-        {};
-    const runtimeEnvNames = validVariableNames(runtimeEnv)
-        .filter(name => !builtInNameSet.has(name))
-        .sort((a, b) => a.localeCompare(b));
+    const envVariables = runtimeEnvVariables(runtimeEnv);
 
     return {
-        variables: {
-            ...runtimeEnv,
-            ...variables
-        },
+        variables: { ...envVariables, ...variables },
         builtInNames,
-        runtimeEnvNames
+        runtimeEnvNames: validVariableNames(envVariables)
+            .filter(name => !builtInNames.includes(name))
+            .sort((a, b) => a.localeCompare(b))
     };
 }
 
-/** The process environment as template variables, with `HOME` and `PATH` on Windows too. */
-export function runtimeEnvVariables(env?: Record<string, string | undefined>): Record<string, string> {
-    const result: Record<string, string> = {};
+export function templateVariableNames(context: TemplateVariableContext): string[] {
+    return [...context.builtInNames, ...context.runtimeEnvNames];
+}
 
-    for (const [key, value] of Object.entries(env ?? {})) {
-        if (value !== undefined) {
-            result[key] = value;
-        }
-    }
-    if (!result.HOME && result.USERPROFILE) {
-        result.HOME = result.USERPROFILE;
-    }
-    if (!result.PATH && result.Path) {
-        result.PATH = result.Path;
-    }
+/** The process environment as template variables, with `HOME` and `PATH` on Windows too. */
+export function runtimeEnvVariables(env: Record<string, string>): Record<string, string> {
+    const result = { ...env };
+    if (!result.HOME && result.USERPROFILE) result.HOME = result.USERPROFILE;
+    if (!result.PATH && result.Path) result.PATH = result.Path;
 
     return result;
 }

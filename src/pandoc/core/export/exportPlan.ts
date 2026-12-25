@@ -1,8 +1,7 @@
 import type {
     ExportProfile,
     PandocExportRequest,
-    PandocExportSettings,
-    PandocRunResult
+    PandocExportSettings
 } from './types';
 import { outputPathTemplate } from '../args/profileArgs';
 import { getExportTemplateVariableNames } from '../templates/template';
@@ -24,14 +23,9 @@ export function selectExportProfile(
 
 /** The file which the user asks for: the value of `${outputPath}` in templates. */
 export function resolveRequestedOutputPath(
-    request: PandocExportRequest,
-    defaultOutputFolder: string
+    { currentFile, profile, outputFolder }: PandocExportRequest
 ): string {
-    const outputFolder = request.outputFolder ?? defaultOutputFolder;
-    const outputFileName = request.outputFileName ||
-        `${request.currentFileBaseName}${request.profile.extension}`;
-
-    return joinPath(outputFolder, outputFileName);
+    return joinPath(outputFolder, `${currentFile.basename}${profile.extension}`);
 }
 
 /** The folder which "last used" offers for the next export. */
@@ -61,19 +55,4 @@ export function resolveDefaultOutputFolder(request: ResolveDefaultOutputFolderRe
     }
 
     return dirname(request.fullCurrentPath ?? request.currentFilePath);
-}
-
-export function createCustomShellDisabledResult(commandTemplate: string): PandocRunResult {
-    return {
-        executable: commandTemplate,
-        args: [],
-        exitCode: 1,
-        signal: null,
-        stdout: '',
-        stderr: 'Custom shell profile is not explicitly enabled.',
-        error: 'Custom shell profile is not explicitly enabled.',
-        timedOut: false,
-        durationMs: 0,
-        ok: false
-    };
 }

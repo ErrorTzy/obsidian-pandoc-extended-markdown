@@ -29,7 +29,7 @@ export async function renderPptxPreview(request: PreviewRenderRequest): Promise<
         pager.refreshFit();
         await viewer.render(canvas, { quality: 'high', slideIndex });
     };
-    pager = new PreviewPager(request.container, {
+    pager = new PreviewPager(request, {
         pageLabel: 'Slide',
         initialPageCount: slideCount,
         onPageChange: slideIndex => {

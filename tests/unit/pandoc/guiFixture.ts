@@ -1,35 +1,26 @@
 import { jest } from '@jest/globals';
+import { App, Modal } from 'obsidian';
 
-import type { PandocRunResult } from '../../../src/pandoc/core';
+import type { PandocRunRequest, PandocRunResult } from '../../../src/pandoc/core/export/types';
+import type { PandocDesktopPort, PandocSystemPort } from '../../../src/pandoc/core/ports';
 import type { ObsidianPandocGuiDependencies } from '../../../src/pandoc/gui/obsidian/dependencies';
+import type { PreviewArea } from '../../../src/pandoc/gui/obsidian/renderers/types';
 
 /** Dependencies of the export UI for which every call of Pandoc succeeds without an output. */
 export function createDependencies(
     overrides: Partial<ObsidianPandocGuiDependencies> = {}
 ): ObsidianPandocGuiDependencies {
     return {
-        catalogProcess: {
-            run: async () => createRunResult(),
-            getVersion: async () => ({
-                available: true,
-                version: '3.1',
-                result: createRunResult()
-            })
-        },
-        catalogShellRunner: async () => createRunResult(),
-        exportSystem: createExportSystem(),
-        exportUser: {
-            confirmOverwrite: async path => path,
-            openOutput: async () => undefined,
-            revealOutput: async () => undefined
-        },
+        system: createSystem(),
+        desktop: createDesktop(),
+        platformEnvDefaults: {},
+        runtimeEnv: {},
         installOdtPreviewAddon: jest.fn(async () => ({
             enabled: true,
             status: 'installed' as const,
             version: 'test',
             installPath: '/addons/webodf-test'
         })),
-        makePreviewTempPath: async (extension, runId) => `/tmp/preview-${runId}${extension}`,
         removeOdtPreviewAddon: jest.fn(async () => ({
             enabled: false,
             status: 'not-installed' as const
@@ -38,23 +29,42 @@ export function createDependencies(
     };
 }
 
-export function createExportSystem(
-    overrides: Partial<ObsidianPandocGuiDependencies['exportSystem']> = {}
-): ObsidianPandocGuiDependencies['exportSystem'] {
+export function createSystem(overrides: Partial<PandocSystemPort> = {}): PandocSystemPort {
     return {
         runProcess: async () => createRunResult(),
         runShell: async () => createRunResult(),
         exists: async () => false,
-        ensureDir: async () => undefined,
+        ensureParentDir: async () => undefined,
         readText: async () => '',
         readBinary: async () => new Uint8Array(),
-        writeFile: async () => undefined,
-        removeFile: async () => undefined,
+        remove: async () => undefined,
         makeTempPath: async extension => `/tmp/preview${extension}`,
-        platform: () => ({ os: 'linux', isDesktop: true }),
+        platform: () => ({ os: 'linux' }),
         pathDelimiter: () => ':',
         ...overrides
     };
+}
+
+export function createDesktop(overrides: Partial<PandocDesktopPort> = {}): PandocDesktopPort {
+    return {
+        chooseFile: async () => undefined,
+        chooseFolder: async () => undefined,
+        confirmOverwrite: async path => path,
+        openOutput: async () => undefined,
+        revealOutput: async () => undefined,
+        ...overrides
+    };
+}
+
+/** A `runProcess` which succeeds, and the requests which it got. */
+export function recordRuns() {
+    const requests: PandocRunRequest[] = [];
+    const runProcess = async (request: PandocRunRequest) => {
+        requests.push(request);
+        return createRunResult();
+    };
+
+    return { requests, runProcess };
 }
 
 export function createApp() {
@@ -77,17 +87,15 @@ export function createApp() {
     } as never;
 }
 
+/** An element with the methods which Obsidian adds to all elements. */
+export function createContainer(): HTMLElement {
+    return new Modal(new App()).contentEl;
+}
+
+export function createPreviewArea(): PreviewArea {
+    return { container: createContainer(), toolbar: { left: createContainer(), center: createContainer() } };
+}
+
 export function createRunResult(overrides: Partial<PandocRunResult> = {}): PandocRunResult {
-    return {
-        executable: 'pandoc',
-        args: [],
-        exitCode: 0,
-        signal: null,
-        stdout: '',
-        stderr: '',
-        timedOut: false,
-        durationMs: 1,
-        ok: true,
-        ...overrides
-    };
+    return { ok: true, stdout: '', stderr: '', ...overrides };
 }

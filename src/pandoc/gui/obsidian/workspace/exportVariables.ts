@@ -1,17 +1,12 @@
 import type { App, PluginManifest } from 'obsidian';
 
-import {
-    basename,
-    buildExportVariables,
-    joinPath,
-    removeExtension,
-    resolveDefaultOutputFolder
-} from '../../../core';
+import { buildExportVariables, joinPath, resolveDefaultOutputFolder } from '../../../core';
 import type {
-    ExportVariableFile,
     ExportVariables,
     ExportVariableVault,
-    PandocExportSettings
+    PandocCurrentFile,
+    PandocExportSettings,
+    PandocSystemPort
 } from '../../../core';
 
 export interface ExportVariableHost {
@@ -22,11 +17,10 @@ export interface ExportVariableHost {
 export interface ExampleVariablesRequest extends ExportVariableHost {
     settings: PandocExportSettings;
     extension: string;
-    pathDelimiter: string;
-    windowsPaths: boolean;
+    system: Pick<PandocSystemPort, 'pathDelimiter' | 'platform'>;
 }
 
-const EXAMPLE_FILE: ExportVariableFile = {
+const EXAMPLE_FILE: PandocCurrentFile = {
     path: 'Untitled.md',
     name: 'Untitled.md',
     basename: 'Untitled'
@@ -35,7 +29,7 @@ const EXAMPLE_FILE: ExportVariableFile = {
 /** The variables of an export of `currentFile` which writes `outputPath`. */
 export function buildFileVariables(
     host: ExportVariableHost,
-    currentFile: ExportVariableFile,
+    currentFile: PandocCurrentFile,
     outputPath: string,
     pathDelimiter: string
 ): ExportVariables {
@@ -63,15 +57,15 @@ export function getPluginVariables(
 
 /** Example values for editors which are not about one export: of the active file, if there is one. */
 export function buildExampleVariables(request: ExampleVariablesRequest): ExportVariables {
-    const file: ExportVariableFile = request.app.workspace.getActiveFile() ?? EXAMPLE_FILE;
-    const baseName = file.basename ?? removeExtension(basename(file.path));
+    const { app, extension, settings, system } = request;
+    const file: PandocCurrentFile = app.workspace.getActiveFile() ?? EXAMPLE_FILE;
     const outputPath = joinPath(
-        getDefaultOutputFolder(request.app, request.settings, file.path),
-        `${baseName}${request.extension}`
+        getDefaultOutputFolder(app, settings, file.path),
+        `${file.basename}${extension}`
     );
-    const variables = buildFileVariables(request, file, outputPath, request.pathDelimiter);
+    const variables = buildFileVariables(request, file, outputPath, system.pathDelimiter());
 
-    return request.windowsPaths ? withBackslashes(variables) : variables;
+    return system.platform().os === 'windows' ? withBackslashes(variables) : variables;
 }
 
 export function getDefaultOutputFolder(

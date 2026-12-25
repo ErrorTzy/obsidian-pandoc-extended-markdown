@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
-import { normalizePandocExportSettings } from '../../../src/pandoc/core';
+import { normalizePandocExportSettings } from '../../../src/pandoc/core/settings/settings';
 import { PandocExportModal } from '../../../src/pandoc/gui/obsidian/modals/ExportModal';
-import { createApp, createDependencies, createExportSystem, createRunResult } from './guiFixture';
+import type { PandocRunRequest, PandocRunResult } from '../../../src/pandoc/core/export/types';
+import { createApp, createDependencies, createRunResult, createSystem } from './guiFixture';
 
 describe('PandocExportModal', () => {
     beforeEach(() => {
@@ -43,8 +44,8 @@ describe('PandocExportModal', () => {
     });
 
     it('does not run Pandoc after it was closed', async () => {
-        const { modal, runProcess } = await openModal();
-        const runs = runProcess.mock.calls.length;
+        const { modal, runExport } = await openModal();
+        const runs = runExport.mock.calls.length;
 
         const key = modal.contentEl.querySelector<HTMLInputElement>('.pem-pandoc-key-input')!;
         key.focus();
@@ -53,15 +54,15 @@ describe('PandocExportModal', () => {
         modal.close();
         await jest.advanceTimersByTimeAsync(5000);
 
-        expect(runProcess).toHaveBeenCalledTimes(runs);
+        expect(runExport).toHaveBeenCalledTimes(runs);
     });
 
     it('does not run a queued preview after it was closed', async () => {
         const finishRuns: Array<() => void> = [];
-        const { modal, runProcess } = await openModal(() => new Promise(resolve => {
+        const { modal, runExport } = await openModal(() => new Promise(resolve => {
             finishRuns.push(() => resolve(createRunResult()));
         }));
-        expect(runProcess).toHaveBeenCalledTimes(1);
+        expect(runExport).toHaveBeenCalledTimes(1);
 
         button(modal, '+').click();
         await jest.advanceTimersByTimeAsync(5000);
@@ -69,12 +70,15 @@ describe('PandocExportModal', () => {
         finishRuns.forEach(finish => finish());
         await jest.advanceTimersByTimeAsync(5000);
 
-        expect(runProcess).toHaveBeenCalledTimes(1);
+        expect(runExport).toHaveBeenCalledTimes(1);
     });
 });
 
-async function openModal(run: () => Promise<ReturnType<typeof createRunResult>> = async () => createRunResult()) {
-    const runProcess = jest.fn(run);
+/** `run` stands for the calls of Pandoc which write a file, unlike those for the list of options. */
+async function openModal(run: () => Promise<PandocRunResult> = async () => createRunResult()) {
+    const runExport = jest.fn(run);
+    const runProcess = async ({ args }: PandocRunRequest) =>
+        args.includes('-o') ? runExport() : createRunResult();
     const plugin = {
         app: createApp(),
         manifest: { id: 'pandoc-extended-markdown' },
@@ -83,13 +87,13 @@ async function openModal(run: () => Promise<ReturnType<typeof createRunResult>> 
     } as never;
     const file = { path: 'note.md', name: 'note.md', basename: 'note' } as never;
     const modal = new PandocExportModal(plugin, file, createDependencies({
-        exportSystem: createExportSystem({ runProcess })
+        system: createSystem({ runProcess })
     }));
     document.body.appendChild(modal.containerEl);
     modal.open();
     await jest.advanceTimersByTimeAsync(1000);
 
-    return { modal, runProcess };
+    return { modal, runExport };
 }
 
 function problems(modal: PandocExportModal): string[] {

@@ -1,4 +1,5 @@
 import { createButton, createInput, createSelect } from './controls';
+import { PandocFormatEditorModal } from './PandocFormatEditor';
 import { addBrowseButton, browseKindForValue } from './PandocPathBrowse';
 import { createTemplateValueInput } from './PandocTemplateValueInput';
 import {
@@ -9,7 +10,7 @@ import {
     looksLikeUrlValue,
     resolvePandocValueWidget
 } from '../../../core';
-import type { PandocCommandRowActions } from './PandocCommandRows';
+import type { PandocCommandRowsHost } from './PandocCommandRows';
 import type {
     OptionValueAlternative,
     OptionSpec,
@@ -27,7 +28,7 @@ interface EditedValue {
     spec: OptionSpec | undefined;
     /** What the value is: the option itself, or one of the types which it takes. */
     source: OptionSpec | OptionValueAlternative | undefined;
-    actions: PandocCommandRowActions;
+    host: PandocCommandRowsHost;
     onInput: (value: string) => void;
 }
 
@@ -39,11 +40,11 @@ export function renderValueControl(
     container: HTMLElement,
     row: ProfileOptionRow,
     spec: OptionSpec | undefined,
-    actions: PandocCommandRowActions
+    host: PandocCommandRowsHost
 ): void {
     const alternatives = hybridAlternatives(spec);
     if (spec && alternatives) {
-        renderHybridValueControl(container, row, spec, alternatives, actions);
+        renderHybridValueControl(container, row, spec, alternatives, host);
         return;
     }
 
@@ -51,10 +52,10 @@ export function renderValueControl(
         row,
         spec,
         source: spec,
-        actions,
+        host,
         onInput: value => {
             row.value = value;
-            actions.onChange();
+            host.onChange();
         }
     });
 }
@@ -64,7 +65,7 @@ function renderHybridValueControl(
     row: ProfileOptionRow,
     spec: OptionSpec,
     alternatives: OptionValueAlternative[],
-    actions: PandocCommandRowActions
+    host: PandocCommandRowsHost
 ): void {
     const selected = selectedAlternative(row, spec, alternatives);
     const typeSelect = createSelect(
@@ -78,25 +79,24 @@ function renderHybridValueControl(
         const next = alternatives.find(alternative => alternative.id === typeSelect.value) ?? alternatives[0];
         chosenAlternatives.set(row, next.id);
         if (!valueBelongsToAlternative(row.value, next, alternatives)) row.value = '';
-        actions.render();
-        actions.onChange();
+        host.render();
     };
 
     renderValueWidget(container.createDiv({ cls: 'pem-pandoc-hybrid-value' }), {
         row,
         spec,
         source: selected,
-        actions,
+        host,
         onInput: value => {
             row.value = value;
             chosenAlternatives.set(row, selected.id);
-            actions.onChange();
+            host.onChange();
         }
     });
 }
 
 function renderValueWidget(container: HTMLElement, value: EditedValue): void {
-    const { row, spec, source, actions, onInput } = value;
+    const { row, spec, source, host, onInput } = value;
     const widget = resolvePandocValueWidget(source);
 
     switch (widget.type) {
@@ -117,28 +117,37 @@ function renderValueWidget(container: HTMLElement, value: EditedValue): void {
         case 'formatWidget':
             createRowInput(container, value, widget.placeholder);
             createButton(container, '...', () => {
-                if (spec) actions.openFormatEditor(row, spec);
+                new PandocFormatEditorModal(host.app, {
+                    row,
+                    field: spec?.mapsTo,
+                    catalog: host.catalog,
+                    variables: host.getTemplateContext().variables,
+                    onApply: format => {
+                        row.value = format;
+                        host.render();
+                    }
+                }).open();
             }, 'Edit pandoc format');
             return;
         default: {
             const input = createRowInput(container, value, widget.placeholder);
             const browseKind = browseKindForValue(source?.valueKind);
-            if (browseKind) addBrowseButton(container, browseKind, input, onInput, actions.pathBrowser);
+            if (browseKind) addBrowseButton(container, browseKind, input, onInput, host.desktop);
         }
     }
 }
 
 function createRowInput(
     container: HTMLElement,
-    { row, actions, onInput }: EditedValue,
+    { row, host, onInput }: EditedValue,
     placeholder: string
 ): HTMLInputElement {
     return createTemplateValueInput(container, {
         placeholder,
         getValue: () => row.value,
         onInput,
-        getTemplateContext: () => actions.getTemplateContext(),
-        fadeVaultDir: actions.fadeVaultDir
+        getTemplateContext: () => host.getTemplateContext(),
+        fadeVaultDir: host.fadeVaultDir
     });
 }
 
@@ -172,7 +181,7 @@ function renderKeyValueControl(
 }
 
 /** Shows the path of the output file as a folder and a file name, which are joined on every change. */
-function renderOutputFileControl(container: HTMLElement, { row, actions, onInput }: EditedValue): void {
+function renderOutputFileControl(container: HTMLElement, { row, host, onInput }: EditedValue): void {
     const control = container.createDiv({ cls: 'pem-pandoc-output-file-control' });
     const parts = splitOutputFileValue(row.value);
     const createPart = (part: 'folder' | 'fileName', cls: string, placeholder: string) => {
@@ -183,8 +192,8 @@ function renderOutputFileControl(container: HTMLElement, { row, actions, onInput
             placeholder,
             getValue: () => parts[part],
             onInput: value => setPart(part, value),
-            getTemplateContext: () => actions.getTemplateContext(),
-            fadeVaultDir: actions.fadeVaultDir
+            getTemplateContext: () => host.getTemplateContext(),
+            fadeVaultDir: host.fadeVaultDir
         });
         input.addClass(`pem-pandoc-output-${cls}-input`);
         return input;
@@ -195,7 +204,7 @@ function renderOutputFileControl(container: HTMLElement, { row, actions, onInput
     };
 
     const folderInput = createPart('folder', 'folder', 'Folder');
-    addBrowseButton(control, 'folder', folderInput, folder => setPart('folder', folder), actions.pathBrowser);
+    addBrowseButton(control, 'folder', folderInput, folder => setPart('folder', folder), host.desktop);
     createPart('fileName', 'file-name', 'File name');
 }
 

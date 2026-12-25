@@ -44,7 +44,7 @@ import { pluginStateManager } from './state/pluginStateManager';
 import { ListPanelView, VIEW_TYPE_LIST_PANEL } from '../views/panels/ListPanelView';
 import { registerPandocExportCommands } from '../pandoc/gui/obsidian/commands/registerPandocCommands';
 import { releaseBundledPandocLuaFilters } from '../pandoc/gui/obsidian/workspace/resources';
-import { createObsidianPandocOsDependencies } from '../pandoc/obsidianDependencies';
+import { createPandocDependencies } from '../pandoc/obsidianDependencies';
 
 export class PandocExtendedMarkdownPlugin extends Plugin {
     private listPanelRibbonIcon: HTMLElement | null = null;
@@ -73,7 +73,7 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
         this.registerView(VIEW_TYPE_LIST_PANEL, leaf => new ListPanelView(leaf, this));
 
         this.registerCommands();
-        registerPandocExportCommands(this, createObsidianPandocOsDependencies().gui);
+        registerPandocExportCommands(this, createPandocDependencies());
 
         this.updateListPanelAvailability();
         // Only then are the panels there which were open before.

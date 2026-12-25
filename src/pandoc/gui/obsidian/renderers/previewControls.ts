@@ -1,6 +1,7 @@
 import { setTooltip } from 'obsidian';
 
 import { calculateViewportFitScale } from './previewSizing';
+import type { PreviewArea } from './types';
 
 export interface PreviewPagerOptions {
     fitMode?: PreviewFitMode;
@@ -37,14 +38,13 @@ export class PreviewPager {
     private pageCount: number;
     private zoom = 1;
 
-    constructor(container: HTMLElement, options: PreviewPagerOptions = {}) {
+    constructor({ container, toolbar }: PreviewArea, options: PreviewPagerOptions = {}) {
         this.fitMode = options.fitMode ?? 'viewport';
         this.pageLabel = options.pageLabel ?? 'Page';
         this.pageCount = Math.max(1, options.initialPageCount ?? 1);
         this.onPageChange = options.onPageChange;
         this.host = container.createDiv({ cls: 'pem-pandoc-paged-preview' });
 
-        const toolbar = this.createToolbar(container);
         const zoomControls = toolbar.left.createDiv({ cls: 'pem-pandoc-paged-preview-zoom' });
         this.createButton(zoomControls, '-', 'Zoom out', () => this.setZoom(this.zoom - 0.1));
         this.zoomInput = zoomControls.createEl('input', {
@@ -254,24 +254,6 @@ export class PreviewPager {
         ));
         return [...directChildren, ...fixedPageShells]
             .filter(element => !element.closest('.is-hidden'));
-    }
-
-    private createToolbar(container: HTMLElement): { left: HTMLElement; center: HTMLElement } {
-        const pane = container.closest('.pem-pandoc-preview-pane');
-        const left = pane?.querySelector<HTMLElement>('.pem-pandoc-preview-toolbar-left');
-        const center = pane?.querySelector<HTMLElement>('.pem-pandoc-preview-toolbar-center');
-        if (left && center) {
-            left.replaceChildren();
-            center.replaceChildren();
-            this.host.classList.add('has-external-toolbar');
-            return { left, center };
-        }
-
-        const fallback = this.host.createDiv({ cls: 'pem-pandoc-paged-preview-topbar' });
-        return {
-            left: fallback.createDiv({ cls: 'pem-pandoc-preview-toolbar-left' }),
-            center: fallback.createDiv({ cls: 'pem-pandoc-preview-toolbar-center' })
-        };
     }
 
     private updateSideNavigation(event: MouseEvent): void {

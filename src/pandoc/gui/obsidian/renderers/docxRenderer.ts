@@ -3,16 +3,16 @@ import { extractDocxPageSizes } from './previewPageMetadata';
 import { installDocxPreviewFit } from './previewSizing';
 import type { PreviewRenderRequest } from './types';
 
-export async function renderDocxPreview({ container, artifact, readBinary }: PreviewRenderRequest): Promise<void> {
+export async function renderDocxPreview(request: PreviewRenderRequest): Promise<void> {
     const { renderAsync } = await import('docx-preview');
-    const data = await readBinary(artifact.filePath);
+    const data = await request.readBinary(request.artifact.filePath);
     const pageSizes = extractDocxPageSizes(data);
     let pager: PreviewPager;
     const showPage = (pageIndex: number) => {
         showOnlyPage(pager.stage, '.pem-pandoc-docx-page-shell', pageIndex);
         pager.refreshFit();
     };
-    pager = new PreviewPager(container, { onPageChange: showPage });
+    pager = new PreviewPager(request, { onPageChange: showPage });
     const wrapper = pager.stage.createDiv({ cls: 'pem-pandoc-docx-preview' });
     await renderAsync(
         data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength),
@@ -28,7 +28,7 @@ export async function renderDocxPreview({ container, artifact, readBinary }: Pre
             renderFooters: true
         }
     );
-    installDocxPreviewFit(container, pageSizes);
+    installDocxPreviewFit(request.container, pageSizes);
     const pageCount = pager.stage.querySelectorAll('.pem-pandoc-docx-page-shell').length;
     pager.setPageCount(pageCount);
     showPage(pager.currentPageIndex);

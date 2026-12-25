@@ -1,53 +1,18 @@
 import { describe, expect, it, jest } from '@jest/globals';
 
-import {
-    buildExportVariables,
-    DEFAULT_EXPORT_PROFILES,
-    normalizePandocExportSettings,
-    PandocExportExecutionService,
-    PandocExportWorkflowService
-} from '../../../src/pandoc/core';
+import { splitOutputOption } from '../../../src/pandoc/core/args/outputOption';
+import { PandocExportWorkflowService } from '../../../src/pandoc/core/export/exportWorkflow';
+import { buildExportVariables } from '../../../src/pandoc/core/export/variables';
+import { DEFAULT_EXPORT_PROFILES } from '../../../src/pandoc/core/settings/defaultProfiles';
+import { normalizePandocExportSettings } from '../../../src/pandoc/core/settings/settings';
 import type {
     ExportProfile,
-    ExportVariables,
+    PandocExportRequest,
     PandocExportSettings,
-    PandocRunRequest,
-    PandocRunResult
-} from '../../../src/pandoc/core';
-
-function createVariables(outputPath: string): ExportVariables {
-    return buildExportVariables({
-        vault: { adapter: { getBasePath: () => '/vault' } },
-        currentFile: { path: 'note.md' },
-        outputPath,
-        pluginDir: '/vault/.obsidian/plugins/pem'
-    });
-}
-
-function createResult(request: PandocRunRequest): PandocRunResult {
-    return {
-        executable: request.executable,
-        args: [...request.args],
-        cwd: request.cwd,
-        exitCode: 0,
-        signal: null,
-        stdout: '',
-        stderr: '',
-        timedOut: false,
-        durationMs: 1,
-        ok: true
-    };
-}
-
-interface WorkflowOverrides {
-    ensureDir?: (path: string) => Promise<void>;
-    exists?: (path: string) => Promise<boolean>;
-    runProcess?: (request: PandocRunRequest) => Promise<PandocRunResult>;
-    confirmOverwrite?: (path: string) => Promise<string | undefined>;
-    saveSettings?: () => Promise<void>;
-    openOutput?: (path: string) => Promise<void>;
-    revealOutput?: (path: string) => Promise<void>;
-}
+    PandocRunRequest
+} from '../../../src/pandoc/core/export/types';
+import type { PandocDesktopPort, PandocShellRequest, PandocSystemPort } from '../../../src/pandoc/core/ports';
+import { createDesktop, createRunResult, createSystem, recordRuns } from './guiFixture';
 
 const HTML_PROFILE: ExportProfile = {
     id: 'html',
@@ -57,109 +22,170 @@ const HTML_PROFILE: ExportProfile = {
     extension: '.html'
 };
 
+const CUSTOM_PROFILE: ExportProfile = {
+    id: 'custom',
+    name: 'Custom',
+    type: 'custom',
+    extension: '.txt',
+    commandTemplate: 'echo ${outputPath}',
+    shell: true
+};
+
 describe('PandocExportWorkflowService', () => {
-    it('asks before it overwrites a file, and exports to the file which the user chooses', async () => {
-        const requests: PandocRunRequest[] = [];
+    it('runs Pandoc for a profile', async () => {
+        const { requests, runProcess } = recordRuns();
+        const service = createWorkflow({
+            settings: createSettings({ pandocPath: '"/bin/pandoc"' }),
+            system: { runProcess }
+        });
+
+        const result = await service.exportFile(createRequest({
+            ...HTML_PROFILE,
+            standalone: true,
+            extraArgs: ['--toc']
+        } as ExportProfile));
+
+        expect(result).toEqual({ ok: true, outputPath: '/exports/note.html' });
+        expect(requests).toEqual([{
+            executable: '/bin/pandoc',
+            cwd: '/vault',
+            env: { PATH: '/bin' },
+            args: [
+                '/vault/note.md',
+                '-f',
+                '/vault/.obsidian/plugins/pem/lua_filter/CustomLabelReader.lua+wikilinks_title_after_pipe',
+                '-t',
+                'html',
+                '--preserve-tabs',
+                '-o',
+                '/exports/note.html',
+                '--standalone',
+                '--lua-filter',
+                '/vault/.obsidian/plugins/pem/lua_filter/FencedDivExtendedSyntax.lua',
+                '--lua-filter',
+                '/vault/.obsidian/plugins/pem/lua_filter/CustomLabelList.lua',
+                '--toc'
+            ]
+        }]);
+    });
+
+    it.each([
+        [{ error: 'spawn pandoc ENOENT' }, 'spawn pandoc ENOENT'],
+        [{ stderr: 'Unknown option --x.' }, 'Unknown option --x.'],
+        [{}, 'Pandoc failed without a message.']
+    ])('reports why Pandoc failed: %j', async (output, error) => {
         const settings = createSettings();
-        const service = createWorkflow(settings, {
-            exists: async () => true,
-            confirmOverwrite: async path => path.replace('.html', '-copy.html'),
-            runProcess: async request => {
-                requests.push(request);
-                return createResult(request);
-            }
+        const service = createWorkflow({
+            settings,
+            system: { runProcess: async () => createRunResult({ ok: false, ...output }) }
         });
 
-        const result = await service.exportFile({
-            request: createRequest(),
-            defaultOutputFolder: '/exports',
-            createVariableContext: outputPath => ({ variables: createVariables(outputPath), env: { PATH: '/bin' } })
+        await expect(service.exportFile(createRequest())).resolves.toMatchObject({ ok: false, error });
+        expect(settings.lastExportProfileId).toBeUndefined();
+    });
+
+    it('asks before it overwrites a file, and exports to the file which the user chooses', async () => {
+        const { requests, runProcess } = recordRuns();
+        const settings = createSettings();
+        const service = createWorkflow({
+            settings,
+            system: { exists: async () => true, runProcess },
+            desktop: { confirmOverwrite: async path => path.replace('.html', '-copy.html') }
         });
 
-        expect(result.ok).toBe(true);
-        expect(result.outputPath).toBe('/exports/note-copy.html');
+        const result = await service.exportFile(createRequest());
+
+        expect(result).toEqual({ ok: true, outputPath: '/exports/note-copy.html' });
         expect(requests[0].args).toContain('/exports/note-copy.html');
         expect(settings.lastOutputFolder).toBe('/exports');
     });
 
     it('returns a cancelled result when overwrite confirmation declines', async () => {
-        const runProcess = jest.fn(async request => createResult(request));
-        const service = createWorkflow(createSettings(), {
-            exists: async () => true,
-            confirmOverwrite: async () => undefined,
-            runProcess
+        const { requests, runProcess } = recordRuns();
+        const service = createWorkflow({
+            system: { exists: async () => true, runProcess },
+            desktop: { confirmOverwrite: async () => undefined }
         });
 
-        const result = await service.exportFile({
-            request: createRequest(),
-            defaultOutputFolder: '/exports',
-            createVariableContext: outputPath => ({ variables: createVariables(outputPath), env: {} })
-        });
-
-        expect(result).toMatchObject({
+        await expect(service.exportFile(createRequest())).resolves.toEqual({
             ok: false,
             error: 'Export cancelled.'
         });
-        expect(runProcess).not.toHaveBeenCalled();
+        expect(requests).toEqual([]);
     });
 
     it('persists last export settings and schedules post-export actions', async () => {
         const saved: Array<Partial<PandocExportSettings>> = [];
         const opened: string[] = [];
         const revealed: string[] = [];
-        const settings = createSettings({
-            openOutputFile: true,
-            revealOutputFile: true,
-            showOverwriteConfirmation: false
-        });
-        const service = createWorkflow(settings, {
+        const settings = createSettings({ openOutputFile: true, revealOutputFile: true });
+        const service = createWorkflow({
+            settings,
             saveSettings: async () => {
                 saved.push({ ...settings });
             },
-            openOutput: async path => {
-                opened.push(path);
-            },
-            revealOutput: async path => {
-                revealed.push(path);
+            desktop: {
+                openOutput: async path => {
+                    opened.push(path);
+                },
+                revealOutput: async path => {
+                    revealed.push(path);
+                }
             }
         });
 
-        const result = await service.exportFile({
-            request: createRequest(),
-            defaultOutputFolder: '/exports',
-            createVariableContext: outputPath => ({ variables: createVariables(outputPath), env: {} })
-        });
+        await service.exportFile(createRequest());
 
-        expect(result.ok).toBe(true);
-        expect(saved[0]).toMatchObject({
+        expect(saved).toEqual([expect.objectContaining({
             lastExportProfileId: 'html',
             lastOutputFolder: '/exports'
-        });
+        })]);
         expect(opened).toEqual(['/exports/note.html']);
         expect(revealed).toEqual(['/exports/note.html']);
+    });
+
+    it('keeps an export successful when the file cannot be opened', async () => {
+        const error = new Error('open failed');
+        const onPostExportError = jest.fn();
+        const service = createWorkflow({
+            settings: createSettings({ openOutputFile: true }),
+            desktop: { openOutput: () => Promise.reject(error) },
+            onPostExportError
+        });
+
+        await expect(service.exportFile(createRequest())).resolves.toMatchObject({ ok: true });
+        expect(onPostExportError).toHaveBeenCalledWith('open exported file', error);
+    });
+
+    it('does not wait until the file is open', async () => {
+        const service = createWorkflow({
+            settings: createSettings({ openOutputFile: true }),
+            desktop: { openOutput: () => new Promise(() => undefined) }
+        });
+
+        await expect(service.exportFile(createRequest())).resolves.toMatchObject({ ok: true });
     });
 
     describe('output path of the profile', () => {
         it('writes to the file chosen in the overwrite dialog', async () => {
             const { run, settings } = await exportWithOutput('${outputDir}/${currentFileName}${outputExtension}', {
-                exists: async () => true,
-                confirmOverwrite: async () => '/other/note-2.docx'
+                exists: true,
+                chosenPath: '/other/note-2.docx'
             });
 
             expect(run.outputPath).toBe('/other/note-2.docx');
-            expect(run.pandocOutput).toEqual(['/other/note-2.docx']);
+            expect(run.pandocOutput).toBe('/other/note-2.docx');
             expect(settings.lastOutputFolder).toBe('/other');
         });
 
         it('checks, creates and opens the file which the template names', async () => {
             const { run, settings } = await exportWithOutput('${outputDir}/build/${currentFileName}-final.docx', {
-                exists: async path => path === '/exports/build/note-final.docx',
-                confirmOverwrite: async path => path
+                exists: true
             });
 
             expect(run.confirmed).toEqual(['/exports/build/note-final.docx']);
             expect(run.ensured).toEqual(['/exports/build/note-final.docx']);
-            expect(run.pandocOutput).toEqual(['/exports/build/note-final.docx']);
+            expect(run.pandocOutput).toBe('/exports/build/note-final.docx');
             expect(run.outputPath).toBe('/exports/build/note-final.docx');
             // `build` comes from the template, which adds it again next time.
             expect(settings.lastOutputFolder).toBe('/exports');
@@ -175,7 +201,7 @@ describe('PandocExportWorkflowService', () => {
             const { run } = await exportWithOutput('out/note.docx');
 
             expect(run.ensured).toEqual(['/vault/out/note.docx']);
-            expect(run.pandocOutput).toEqual(['/vault/out/note.docx']);
+            expect(run.pandocOutput).toBe('/vault/out/note.docx');
         });
 
         it('exports the built-in TextBundle profile into one bundle folder', async () => {
@@ -183,32 +209,141 @@ describe('PandocExportWorkflowService', () => {
             const { run, settings } = await exportProfile(textBundle);
 
             expect(run.outputPath).toBe('/exports/note.textbundle/text.md');
-            expect(run.pandocOutput).toEqual(['/exports/note.textbundle/text.md']);
+            expect(run.pandocOutput).toBe('/exports/note.textbundle/text.md');
             expect(run.args).toContain('media_dir=/exports/note.textbundle/assets');
             expect(settings.lastOutputFolder).toBe('/exports');
         });
     });
 
-    it('runs previews without persisting last export settings', async () => {
-        const saveSettings = jest.fn(async () => undefined);
-        const service = createWorkflow(createSettings(), { saveSettings });
+    describe('custom shell profiles', () => {
+        it('runs the command of a profile which allows it', async () => {
+            const runShell = jest.fn(async (_request: PandocShellRequest) => createRunResult());
+            const service = createWorkflow({ system: { runShell } });
 
-        const result = await service.previewFile({
-            request: createRequest(),
-            defaultOutputFolder: '/exports',
-            previewOutputPath: '/tmp/preview.html',
-            createVariableContext: outputPath => ({ variables: createVariables(outputPath), env: {} })
+            await expect(service.exportFile(createRequest(CUSTOM_PROFILE))).resolves.toMatchObject({ ok: true });
+            expect(runShell).toHaveBeenCalledWith({
+                command: 'echo /exports/note.txt',
+                cwd: '/vault',
+                env: { PATH: '/bin' }
+            });
         });
 
-        expect(result).toMatchObject({
-            ok: true,
-            outputPath: '/tmp/preview.html'
+        it('refuses a profile which does not allow it', async () => {
+            const runShell = jest.fn(async () => createRunResult());
+            const service = createWorkflow({ system: { runShell } });
+            const request = createRequest({ ...CUSTOM_PROFILE, shell: undefined } as ExportProfile);
+
+            await expect(service.exportFile(request)).resolves.toMatchObject({
+                ok: false,
+                error: 'Custom shell profile is not explicitly enabled.'
+            });
+            expect(runShell).not.toHaveBeenCalled();
         });
-        expect(saveSettings).not.toHaveBeenCalled();
+
+        it('has no preview, as the command would write to the real file', async () => {
+            const runShell = jest.fn(async () => createRunResult());
+            const service = createWorkflow({ system: { runShell } });
+
+            await expect(service.previewFile(createRequest(CUSTOM_PROFILE), '/tmp/preview.txt'))
+                .resolves.toMatchObject({ ok: false });
+            expect(runShell).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('previews', () => {
+        it('writes only to the preview file, and does not remember the export', async () => {
+            const { requests, runProcess } = recordRuns();
+            const saveSettings = jest.fn(async () => undefined);
+            const settings = createSettings();
+            const service = createWorkflow({ settings, saveSettings, system: { runProcess } });
+            const profile = { ...HTML_PROFILE, extraArgs: ['--output=real.html'] } as ExportProfile;
+
+            await expect(service.previewFile(createRequest(profile), '/tmp/preview.html'))
+                .resolves.toEqual({ ok: true, outputPath: '/tmp/preview.html' });
+            expect(requests[0].args).not.toContain('--output=real.html');
+            expect(splitOutputOption(requests[0].args).outputPath).toBe('/tmp/preview.html');
+            expect(saveSettings).not.toHaveBeenCalled();
+            expect(settings.lastExportProfileId).toBeUndefined();
+            expect(settings.lastOutputFolder).toBeUndefined();
+        });
+
+        it('converts a preview file to a format which can be shown', async () => {
+            const { requests, runProcess } = recordRuns();
+            const service = createWorkflow({ system: { runProcess } });
+
+            await service.convertPreviewFile({
+                inputPath: '/tmp/preview.odt',
+                outputPath: '/tmp/preview.html',
+                to: 'html',
+                extraArgs: ['--standalone', '--embed-resources']
+            }, { PATH: '/bin' });
+
+            expect(requests).toEqual([{
+                executable: 'pandoc',
+                env: { PATH: '/bin' },
+                args: [
+                    '/tmp/preview.odt',
+                    '-t',
+                    'html',
+                    '-o',
+                    '/tmp/preview.html',
+                    '--standalone',
+                    '--embed-resources'
+                ]
+            }]);
+        });
     });
 });
 
-function exportWithOutput(outputPath: string, overrides: WorkflowOverrides = {}) {
+interface WorkflowOverrides {
+    settings?: PandocExportSettings;
+    system?: Partial<PandocSystemPort>;
+    desktop?: Partial<PandocDesktopPort>;
+    saveSettings?: () => Promise<void>;
+    onPostExportError?: (label: string, error: unknown) => void;
+}
+
+function createWorkflow({ system, desktop, ...overrides }: WorkflowOverrides): PandocExportWorkflowService {
+    return new PandocExportWorkflowService({
+        settings: createSettings(),
+        system: createSystem(system),
+        desktop: createDesktop(desktop),
+        createVariableContext: (currentFile, outputPath) => ({
+            variables: buildExportVariables({
+                vault: { adapter: { getBasePath: () => '/vault' } },
+                currentFile,
+                outputPath,
+                pluginDir: '/vault/.obsidian/plugins/pem'
+            }),
+            env: { PATH: '/bin' }
+        }),
+        saveSettings: async () => undefined,
+        onPostExportError: (_label, error) => {
+            throw error;
+        },
+        ...overrides
+    });
+}
+
+function createSettings(overrides: Partial<PandocExportSettings> = {}): PandocExportSettings {
+    return normalizePandocExportSettings({ openOutputFile: false, profiles: [HTML_PROFILE], ...overrides });
+}
+
+function createRequest(profile: ExportProfile = HTML_PROFILE): PandocExportRequest {
+    return {
+        currentFile: { path: 'note.md', name: 'note.md', basename: 'note' },
+        outputFolder: '/exports',
+        profile
+    };
+}
+
+interface OutputCase {
+    exists?: boolean;
+    /** What the user chooses in the overwrite dialog, if it is another file. */
+    chosenPath?: string;
+}
+
+function exportWithOutput(outputPath: string, outputCase?: OutputCase) {
     return exportProfile({
         id: 'docx',
         name: 'DOCX',
@@ -216,83 +351,38 @@ function exportWithOutput(outputPath: string, overrides: WorkflowOverrides = {})
         to: 'docx',
         extension: '.docx',
         outputPath
-    }, overrides);
+    }, outputCase);
 }
 
-async function exportProfile(profile: ExportProfile, overrides: WorkflowOverrides = {}) {
+async function exportProfile(profile: ExportProfile, { exists = false, chosenPath }: OutputCase = {}) {
+    const requests: PandocRunRequest[] = [];
+    const confirmed: string[] = [];
+    const ensured: string[] = [];
     const settings = createSettings();
-    const run = {
-        args: [] as string[],
-        confirmed: [] as string[],
-        ensured: [] as string[],
-        outputPath: undefined as string | undefined,
-        pandocOutput: [] as string[]
-    };
-    const service = createWorkflow(settings, {
-        ...overrides,
-        confirmOverwrite: async path => {
-            run.confirmed.push(path);
-            return overrides.confirmOverwrite?.(path);
-        },
-        ensureDir: async path => {
-            run.ensured.push(path);
-        },
-        runProcess: async request => {
-            run.args = request.args;
-            run.pandocOutput = request.args.filter((_, index) => request.args[index - 1] === '-o');
-            return createResult(request);
-        }
-    });
-    const result = await service.exportFile({
-        request: { ...createRequest(), profile },
-        defaultOutputFolder: '/exports',
-        createVariableContext: outputPath => ({ variables: createVariables(outputPath), env: {} })
-    });
-    run.outputPath = result.outputPath;
-
-    return { run, settings };
-}
-
-function createSettings(overrides: Partial<PandocExportSettings> = {}): PandocExportSettings {
-    return normalizePandocExportSettings({
-        openOutputFile: false,
-        profiles: [HTML_PROFILE],
-        ...overrides
-    });
-}
-
-function createRequest() {
-    return {
-        currentFilePath: 'note.md',
-        currentFileName: 'note.md',
-        currentFileBaseName: 'note',
-        profile: HTML_PROFILE
-    };
-}
-
-function createWorkflow(
-    settings: PandocExportSettings,
-    overrides: WorkflowOverrides = {}
-): PandocExportWorkflowService {
-    const execution = new PandocExportExecutionService({
-        system: {
-            exists: overrides.exists ?? (async () => false),
-            ensureDir: overrides.ensureDir ?? (async () => undefined),
-            runProcess: overrides.runProcess ?? (async request => createResult(request))
-        }
-    });
-
-    return new PandocExportWorkflowService({
+    const service = createWorkflow({
         settings,
-        execution,
         system: {
-            exists: overrides.exists ?? (async () => false)
+            exists: async () => exists,
+            ensureParentDir: async path => {
+                ensured.push(path);
+            },
+            runProcess: async request => {
+                requests.push(request);
+                return createRunResult();
+            }
         },
-        user: {
-            confirmOverwrite: overrides.confirmOverwrite,
-            openOutput: overrides.openOutput,
-            revealOutput: overrides.revealOutput
-        },
-        saveSettings: overrides.saveSettings
+        desktop: {
+            confirmOverwrite: async path => {
+                confirmed.push(path);
+                return chosenPath ?? path;
+            }
+        }
     });
+    const { outputPath } = await service.exportFile(createRequest(profile));
+    const { args } = requests[0];
+
+    return {
+        run: { args, confirmed, ensured, outputPath, pandocOutput: splitOutputOption(args).outputPath },
+        settings
+    };
 }

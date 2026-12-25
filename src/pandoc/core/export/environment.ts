@@ -8,23 +8,17 @@ const DEFAULT_ENV: Record<string, string> = {
     TEXINPUTS: '${pluginDir}/textemplate/:'
 };
 
+/** The variables of the user win over those of the platform, and these over the defaults. */
 export function buildPandocEnv(
-    userEnv: Record<string, string> | undefined,
+    userEnv: Record<string, string>,
     variables: Partial<ExportVariables>,
-    platformEnv: Record<string, string> = {},
-    runtimeEnv?: Record<string, string | undefined>
+    platformEnv: Record<string, string>,
+    runtimeEnv: Record<string, string>
 ): Record<string, string> {
     const templateVariables = { ...runtimeEnvVariables(runtimeEnv), ...variables };
-    const merged = {
-        ...DEFAULT_ENV,
-        ...platformEnv,
-        ...(userEnv ?? {})
-    };
 
     return Object.fromEntries(
-        Object.entries(merged).map(([key, value]) => [
-            key,
-            renderExportTemplate(value, templateVariables)
-        ])
+        Object.entries({ ...DEFAULT_ENV, ...platformEnv, ...userEnv })
+            .map(([key, value]) => [key, renderExportTemplate(value, templateVariables)])
     );
 }

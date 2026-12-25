@@ -1,57 +1,46 @@
-import { Modal, Notice, Setting } from 'obsidian';
+import { Modal, Setting } from 'obsidian';
 
-import { createButton, createInput, createSelect } from './controls';
-import { renderValidation } from './ExportModalRenderers';
+import { createCommandLine, createTextField, showProblems } from './controls';
 import { renderPandocRows } from './PandocCommandRows';
-import { PandocFormatEditorModal } from './PandocFormatEditor';
-import { PandocOptionSearchModal } from './PandocOptionSearchModal';
-import type {
-    ObsidianPandocGuiDependencies
-} from '../dependencies';
-import type { PandocExportPlugin } from '../exportPlugin';
-import { loadPandocCatalog } from '../pandocCalls';
-import { buildExampleVariables } from '../workspace/exportVariables';
+import { refreshTemplateDisplays } from './PandocTemplateValueInput';
+import { noticeErrors, PresetOptions } from './PresetOptions';
 import {
-    buildProfileDraftPreview,
+    buildCommandLine,
     buildTemplateVariableContext,
     compileProfileDraft,
     PandocPresetManager,
-    validateProfileDraft,
-    validateProfileDraftNames
+    templateVariableNames
 } from '../../../core';
+import { loadPandocCatalog } from '../pandocCalls';
+import { buildExampleVariables } from '../workspace/exportVariables';
 import type {
+    ExportProfile,
     PandocOptionCatalog,
     ProfileDraft,
-    TemplateVariableContext,
-    ValidationIssue
+    TemplateVariableContext
 } from '../../../core';
+import type { ObsidianPandocGuiDependencies } from '../dependencies';
+import type { PandocExportPlugin } from '../exportPlugin';
 
+/** Edits the export presets in the settings, with example values instead of those of one note. */
 export class PandocProfileEditorModal extends Modal {
     private readonly plugin: PandocExportPlugin;
     private readonly dependencies: ObsidianPandocGuiDependencies;
     private readonly presets: PandocPresetManager;
-    private catalog?: PandocOptionCatalog;
-    private optionIndex = 0;
-    private previewEl?: HTMLElement;
-    private validationEl?: HTMLElement;
-    private resetCurrentButton?: HTMLButtonElement;
-    private restorePresetButton?: HTMLButtonElement;
 
-    constructor(
-        plugin: PandocExportPlugin,
-        dependencies: ObsidianPandocGuiDependencies
-    ) {
+    constructor(plugin: PandocExportPlugin, dependencies: ObsidianPandocGuiDependencies) {
         super(plugin.app);
         this.plugin = plugin;
         this.dependencies = dependencies;
-        this.presets = new PandocPresetManager(plugin.settings.pandocExport?.profiles ?? []);
+        this.presets = new PandocPresetManager(plugin.settings.pandocExport!.profiles);
     }
 
     onOpen(): void {
         this.modalEl.addClass('pem-pandoc-command-modal');
+        this.contentEl.addClass('pem-pandoc-command-builder');
         this.titleEl.setText('Pandoc export command');
-        this.render();
-        void this.loadCatalog();
+        this.contentEl.createEl('p', { text: 'Loading pandoc options...' });
+        void loadPandocCatalog(this.plugin, this.dependencies).then(catalog => this.render(catalog));
     }
 
     onClose(): void {
@@ -59,122 +48,56 @@ export class PandocProfileEditorModal extends Modal {
         this.contentEl.empty();
     }
 
-    private async loadCatalog(): Promise<void> {
-        this.catalog = await loadPandocCatalog(this.plugin, this.dependencies);
-        this.render();
-    }
-
-    private render(): void {
-        const content = this.contentEl;
-        content.empty();
-        content.addClass('pem-pandoc-command-builder');
-
-        if (!this.catalog) {
-            content.createEl('p', { text: 'Loading pandoc options...' });
-            return;
-        }
-
-        const draft = this.selectedDraft();
-        if (!draft) return;
-        this.renderCommandPreview(content, draft);
-        this.renderPresetOptions(content, draft);
-        if (draft.type === 'pandoc') {
-            renderPandocRows(content, draft, this.catalog, {
-                nextOptionIndex: () => this.optionIndex++,
-                getTemplateContext: () => this.templateContext(draft),
-                fadeVaultDir: true,
-                pathBrowser: this.dependencies.pathBrowser,
-                openFormatEditor: (row, spec) => {
-                    new PandocFormatEditorModal(this.app, {
-                        row,
-                        spec,
-                        catalog: this.catalog!,
-                        variables: this.templateContext(draft).variables,
-                        onApply: value => {
-                            row.value = value;
-                            this.updatePreview(draft);
-                            this.render();
-                        }
-                    }).open();
-                },
-                openOptionSearch: onChoose => {
-                    new PandocOptionSearchModal(
-                        this.app,
-                        this.catalog!,
-                        onChoose
-                    ).open();
-                },
-                render: () => this.render(),
-                onChange: () => this.updatePreview(draft)
-            });
-        } else {
-            this.renderCustomFields(content, draft);
-        }
-        this.validationEl = content.createDiv();
-        renderValidation(this.validationEl, this.currentValidationIssues(draft));
-        this.renderFooter(content);
-    }
-
-    private renderCommandPreview(container: HTMLElement, draft: ProfileDraft): void {
-        const panel = container.createDiv({ cls: 'pem-pandoc-command-panel' });
-        panel.createEl('div', { cls: 'pem-pandoc-command-label', text: 'Preview command:' });
-        this.previewEl = panel.createEl('code', { cls: 'pem-pandoc-command-preview' });
-        this.updatePreview(draft);
-    }
-
-    private renderPresetOptions(container: HTMLElement, draft: ProfileDraft): void {
-        const section = container.createDiv({ cls: 'pem-pandoc-preset-section' });
-        // eslint-disable-next-line obsidianmd/ui/sentence-case
-        section.createEl('h3', { text: 'Preset Options' });
-
-        const fields = section.createDiv({ cls: 'pem-pandoc-preset-fields' });
-        const selectField = fields.createDiv({ cls: 'pem-pandoc-preset-field' });
-        selectField.createEl('label', { text: 'Preset' });
-        const select = createSelect(
-            selectField,
-            this.presets.visibleDrafts().map(item => ({ value: item.id, text: item.name })),
-            { label: 'Load preset', frameClass: 'pem-pandoc-preset-select-frame' }
-        );
-        select.value = draft.id;
-        select.onchange = () => {
-            this.presets.select(select.value);
-            this.render();
+    /** Draws everything. After changes of single values only what depends on them is drawn anew. */
+    private render(catalog: PandocOptionCatalog): void {
+        const { contentEl, presets } = this;
+        const draft = presets.selectedDraft();
+        const render = () => this.render(catalog);
+        const validate = () => presets.validateSelected(catalog, this.variableNames(catalog));
+        const update = () => {
+            const profile = compileProfileDraft(draft, catalog);
+            const { variables } = this.templateContext(profile);
+            commandLineEl.setText(buildCommandLine(profile, variables, this.dependencies.system.platform()));
+            showProblems(problemsEl, validate());
+            presetOptions.updateButtons();
+            refreshTemplateDisplays(contentEl);
         };
 
-        const actions = section.createDiv({ cls: 'pem-pandoc-preset-actions' });
-        this.renderTextField(actions, 'Name', draft.name, value => {
-            draft.name = value;
+        contentEl.empty();
+        const commandLineEl = createCommandLine(contentEl);
+        const presetOptions = new PresetOptions(contentEl, {
+            presets,
+            validate,
+            saveSelected: () => presets.saveSelected(catalog),
+            writeSettings: profiles => this.writeSettings(profiles),
+            render,
+            onNameChange: update
         });
-        createButton(actions, 'New preset', () => {
-            this.presets.addPreset();
-            this.render();
-        });
-        createButton(actions, 'Save current', () => {
-            void this.saveCurrent();
-        });
-        this.resetCurrentButton = createButton(actions, 'Reset current', () => {
-            this.presets.resetSelected();
-            this.render();
-        });
-        createButton(actions, 'Delete current', () => {
-            if (!this.presets.deleteSelected()) {
-                new Notice('At least one export preset is required.');
-            }
-            this.render();
-        }).disabled = !this.presets.canDeleteSelected();
-        this.restorePresetButton = createButton(actions, 'Restore preset', () => {
-            this.presets.restoreSelected();
-            this.render();
-        });
-        this.refreshPresetActionStates();
+        if (draft.type === 'pandoc') {
+            renderPandocRows(contentEl, draft, {
+                app: this.app,
+                catalog,
+                desktop: this.dependencies.desktop,
+                getTemplateContext: () => this.templateContext(compileProfileDraft(draft, catalog)),
+                fadeVaultDir: true,
+                render,
+                onChange: update
+            });
+        } else {
+            this.renderCustomFields(draft, update);
+        }
+        const problemsEl = contentEl.createDiv();
+        this.renderFooter(catalog);
+        update();
     }
 
-    private renderCustomFields(container: HTMLElement, draft: ProfileDraft): void {
-        const section = container.createDiv({ cls: 'pem-pandoc-option-section' });
+    private renderCustomFields(draft: ProfileDraft, onChange: () => void): void {
+        const section = this.contentEl.createDiv({ cls: 'pem-pandoc-option-section' });
         // eslint-disable-next-line obsidianmd/ui/sentence-case
         section.createEl('h3', { text: 'Command Options' });
-        this.renderTextField(section, 'Output extension', draft.extension, value => {
+        createTextField(section, 'Output extension', draft.extension, value => {
             draft.extension = value;
+            onChange();
         });
 
         new Setting(section)
@@ -183,153 +106,52 @@ export class PandocProfileEditorModal extends Modal {
                 .setValue(draft.customCommandTemplate)
                 .onChange(value => {
                     draft.customCommandTemplate = value;
-                    this.updatePreview(draft);
+                    onChange();
                 }));
         new Setting(section).setName('Enable shell command').addToggle(toggle => toggle
             .setValue(draft.customShell)
             .onChange(value => {
                 draft.customShell = value;
-                this.updatePreview(draft);
+                onChange();
             }));
     }
 
-    private renderFooter(container: HTMLElement): void {
-        new Setting(container.createDiv({ cls: 'pem-pandoc-command-footer' }))
+    private renderFooter(catalog: PandocOptionCatalog): void {
+        new Setting(this.contentEl.createDiv({ cls: 'pem-pandoc-command-footer' }))
             .addButton(button => button
                 .setButtonText('Cancel changes')
                 .onClick(() => this.close()))
             .addButton(button => button
                 .setButtonText('Save and close')
                 .setCta()
-                .onClick(() => {
-                    void this.saveAndClose();
+                .onClick(async () => {
+                    if (!noticeErrors(this.presets.validateAll(catalog, this.variableNames(catalog)))) return;
+                    await this.writeSettings(this.presets.saveAll(catalog));
+                    this.close();
                 }));
     }
 
-    private selectedDraft(): ProfileDraft | undefined {
-        return this.presets.selectedDraft();
+    private writeSettings(profiles: ExportProfile[]): Promise<void> {
+        this.plugin.settings.pandocExport!.profiles = profiles;
+        return this.plugin.saveSettings();
     }
 
-    private async saveCurrent(): Promise<void> {
-        if (!this.catalog) return;
-        const draft = this.selectedDraft();
-        if (!draft) return;
-        const errors = [
-            ...validateProfileDraftNames(this.presets.visibleDrafts()),
-            ...validateProfileDraft(draft, this.catalog, this.knownTemplateNames(draft))
-        ]
-            .filter(issue => issue.severity === 'error');
-        if (errors.length > 0) {
-            this.render();
-            new Notice(`Fix ${errors.length} Pandoc preset error(s) before saving.`);
-            return;
-        }
-
-        const settings = this.plugin.settings.pandocExport;
-        if (!settings) return;
-        settings.profiles = this.presets.saveSelected(this.catalog);
-        this.render();
-        await this.plugin.saveSettings();
-        new Notice('Current pandoc preset saved.');
-        this.render();
+    private variableNames(catalog: PandocOptionCatalog): string[] {
+        return templateVariableNames(
+            this.templateContext(compileProfileDraft(this.presets.selectedDraft(), catalog)));
     }
 
-    private async saveAndClose(): Promise<void> {
-        if (!this.catalog) return;
-        const errors = this.allValidationIssues()
-            .filter(issue => issue.severity === 'error');
-        if (errors.length > 0) {
-            this.render();
-            new Notice(`Fix ${errors.length} Pandoc preset error(s) before saving.`);
-            return;
-        }
-
-        const settings = this.plugin.settings.pandocExport;
-        if (!settings) return;
-        settings.profiles = this.presets.saveAll(this.catalog);
-        await this.plugin.saveSettings();
-        this.close();
-    }
-
-    private updatePreview(draft: ProfileDraft): void {
-        if (!this.previewEl) return;
-        this.previewEl.setText(buildProfileDraftPreview(
-            draft,
-            this.catalog,
-            this.templateContext(draft).variables,
-            this.commandPreviewPlatform()
-        ).display);
-        if (this.validationEl) renderValidation(this.validationEl, this.currentValidationIssues(draft));
-        this.refreshPresetActionStates();
-    }
-
-    private commandPreviewPlatform(): 'posix' | 'windows' {
-        return this.dependencies.exportSystem.platform().os === 'windows' ? 'windows' : 'posix';
-    }
-
-    private refreshPresetActionStates(): void {
-        if (this.resetCurrentButton) {
-            this.resetCurrentButton.disabled = !this.presets.canResetSelected();
-        }
-        if (this.restorePresetButton) {
-            this.restorePresetButton.disabled = !this.presets.canRestoreSelected();
-        }
-    }
-
-    private currentValidationIssues(draft: ProfileDraft): ValidationIssue[] {
-        if (!this.catalog) return [];
-        return [
-            ...validateProfileDraftNames(this.presets.visibleDrafts()),
-            ...validateProfileDraft(draft, this.catalog, this.knownTemplateNames(draft))
-        ];
-    }
-
-    private allValidationIssues(): ValidationIssue[] {
-        if (!this.catalog) return [];
-        return [
-            ...validateProfileDraftNames(this.presets.visibleDrafts()),
-            ...this.presets.visibleDrafts().flatMap(draft =>
-                validateProfileDraft(draft, this.catalog!, this.knownTemplateNames(draft)))
-        ];
-    }
-
-    private templateContext(draft: ProfileDraft): TemplateVariableContext {
+    private templateContext({ extension }: ExportProfile): TemplateVariableContext {
+        const { system, runtimeEnv } = this.dependencies;
         const settings = this.plugin.settings.pandocExport!;
-        const system = this.dependencies.exportSystem;
-        const profile = draft.type === 'pandoc' && this.catalog ?
-            compileProfileDraft(draft, this.catalog) :
-            undefined;
         const variables = buildExampleVariables({
-            app: this.plugin.app,
+            app: this.app,
             manifest: this.plugin.manifest,
             settings,
-            extension: profile?.extension ?? draft.extension,
-            pathDelimiter: system.pathDelimiter(),
-            windowsPaths: system.platform().os === 'windows'
+            extension,
+            system
         });
 
-        return buildTemplateVariableContext(variables, {
-            includeRuntimeEnv: settings.suggestRuntimeEnvVariables,
-            runtimeEnv: this.dependencies.runtimeEnv
-        });
-    }
-
-    private knownTemplateNames(draft: ProfileDraft): string[] {
-        const context = this.templateContext(draft);
-        return [...context.builtInNames, ...context.runtimeEnvNames];
-    }
-
-    private renderTextField(
-        container: HTMLElement,
-        label: string,
-        value: string,
-        onChange: (value: string) => void
-    ): void {
-        const field = container.createDiv({ cls: 'pem-pandoc-preset-field' });
-        field.createEl('label', { text: label });
-        createInput(field, value, next => {
-            onChange(next);
-            this.updatePreview(this.selectedDraft()!);
-        });
+        return buildTemplateVariableContext(variables, settings.suggestRuntimeEnvVariables ? runtimeEnv : {});
     }
 }

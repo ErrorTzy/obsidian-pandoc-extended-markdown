@@ -7,7 +7,6 @@ import type {
 } from '../export/types';
 import type { PandocPreviewRendererPort } from '../ports';
 import type { PandocPreviewRun, PandocPreviewSession } from './previewSession';
-import type { PandocPreviewArtifact } from './types';
 
 export interface PandocPreviewExportPort {
     previewFile(request: PandocExportRequest, outputPath: string): Promise<PandocExportResult>;
@@ -17,6 +16,7 @@ export interface PandocPreviewExportPort {
 export interface PandocPreviewWorkflowConfig {
     exportManager: PandocPreviewExportPort;
     odtAddon: OdtPreviewAddonSettings;
+    renderer: PandocPreviewRendererPort;
     session: PandocPreviewSession;
 }
 
@@ -28,8 +28,16 @@ export interface PandocPreviewRequest {
 }
 
 export interface PandocPreviewResult {
-    /** What is shown now. */
-    artifact?: PandocPreviewArtifact;
+    status:
+        /** It is shown now. */
+        'ready' |
+        /** The command has errors. */
+        'blocked' |
+        /** There is no preview for this kind of preset. */
+        'unavailable' |
+        'failed' |
+        /** Another preview or the end of the dialog came in between. */
+        'superseded';
     error?: string;
 }
 
@@ -41,23 +49,15 @@ export class PandocPreviewWorkflowService {
         this.config = config;
     }
 
-    /** The result is empty if another refresh or the clean-up came in between. */
-    async refresh(
-        request: PandocPreviewRequest,
-        renderer: PandocPreviewRendererPort
-    ): Promise<PandocPreviewResult> {
+    async refresh(request: PandocPreviewRequest): Promise<PandocPreviewResult> {
         const { exportManager, session } = this.config;
         const run = await session.beginRun(request.extension);
         const result = await exportManager.previewFile(request.request, run.outputPath);
 
-        if (await session.removeIfStale(run)) return {};
-        if (!result.ok || !result.outputPath) {
-            return { error: result.error ?? 'Pandoc preview failed.' };
-        }
+        if (await session.removeIfStale(run)) return { status: 'superseded' };
+        if (!result.ok) return { status: 'failed', error: result.error };
 
-        return {
-            artifact: await this.showOutput(request, run, result.outputPath, renderer)
-        };
+        return this.showOutput(request, run);
     }
 
     cleanup(): Promise<void> {
@@ -66,32 +66,29 @@ export class PandocPreviewWorkflowService {
 
     private async showOutput(
         { to, extension }: PandocPreviewRequest,
-        run: PandocPreviewRun,
-        outputPath: string,
-        renderer: PandocPreviewRendererPort
-    ): Promise<PandocPreviewArtifact | undefined> {
-        const { exportManager, odtAddon, session } = this.config;
+        run: PandocPreviewRun
+    ): Promise<PandocPreviewResult> {
+        const { exportManager, odtAddon, renderer, session } = this.config;
 
         for (const stage of selectPreviewFormat(to, extension).stages) {
-            if (!session.isCurrentRun(run)) return undefined;
+            if (!session.isCurrentRun(run)) break;
             const artifact = await stage.createArtifact({
-                run,
-                outputPath,
+                outputPath: run.outputPath,
                 odtAddon,
                 session,
                 convertFile: conversion => exportManager.convertPreviewFile(conversion)
             });
-            if (!session.isCurrentRun(run)) return undefined;
+            if (!session.isCurrentRun(run)) break;
             if (!artifact) continue;
 
             try {
                 await renderer.render(artifact);
-                return artifact;
+                return { status: 'ready' };
             } catch (error) {
                 if (!stage.continueOnRenderError) throw error;
             }
         }
 
-        return undefined;
+        return { status: 'superseded' };
     }
 }

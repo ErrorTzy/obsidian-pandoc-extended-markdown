@@ -1,34 +1,13 @@
-import type {
-    PandocExportWorkflowUserPort,
-    PandocSystemPort
-} from '../../core';
-import type {
-    PandocCatalogProcess,
-    PandocCatalogShellRunner
-} from '../../core';
-import type {
-    OdtPreviewAddonSettings
-} from '../../core';
-import type {
-    OdtPreviewAddonInstallRequest
-} from './workspace/odtPreviewAddon';
-import type {
-    PandocPathBrowser
-} from './modals/PandocPathBrowse';
+import type { OdtPreviewAddonSettings, PandocDesktopPort, PandocSystemPort } from '../../core';
 
+/** What the UI needs of the computer. `createPandocDependencies` provides it. */
 export interface ObsidianPandocGuiDependencies {
-    catalogProcess: PandocCatalogProcess;
-    catalogShellRunner: PandocCatalogShellRunner;
-    exportSystem: PandocSystemPort;
-    exportUser: PandocExportWorkflowUserPort;
-    installOdtPreviewAddon(
-        request: Omit<OdtPreviewAddonInstallRequest, 'fileSystem' | 'hash'>
-    ): Promise<OdtPreviewAddonSettings>;
-    makePreviewTempPath(extension: string, runId: number): Promise<string>;
-    pathBrowser?: PandocPathBrowser;
-    platformEnvDefaults?: Record<string, string>;
+    system: PandocSystemPort;
+    desktop: PandocDesktopPort;
+    /** Variables for the process of Pandoc which only this platform needs, as templates. */
+    platformEnvDefaults: Record<string, string>;
+    /** The environment of Obsidian. */
+    runtimeEnv: Record<string, string>;
+    installOdtPreviewAddon(installDir: string): Promise<OdtPreviewAddonSettings>;
     removeOdtPreviewAddon(settings: OdtPreviewAddonSettings): Promise<OdtPreviewAddonSettings>;
-    runtimeEnv?: Record<string, string>;
 }
-
-export type OptionalObsidianPandocGuiDependencies = Partial<ObsidianPandocGuiDependencies>;

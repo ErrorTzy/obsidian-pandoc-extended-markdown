@@ -9,15 +9,10 @@ import {
 
 import { COMMANDS, MESSAGES } from '../../../../core/constants';
 import { selectExportProfile } from '../../../core';
-import {
-    createPandocExportManager,
-    createPandocExportRequestFromFile
-} from '../export';
-import type {
-    ObsidianPandocGuiDependencies
-} from '../dependencies';
-import type { PandocExportPlugin } from '../exportPlugin';
 import { PandocExportModal } from '../modals/ExportModal';
+import { PandocExportManager } from '../PandocExportManager';
+import type { ObsidianPandocGuiDependencies } from '../dependencies';
+import type { PandocExportPlugin } from '../exportPlugin';
 
 export type PandocCommandPlugin = Plugin & PandocExportPlugin;
 
@@ -55,46 +50,40 @@ function openExportModalForActiveFile(
     plugin: PandocCommandPlugin,
     dependencies: ObsidianPandocGuiDependencies
 ): void {
-    const file = plugin.app.workspace.getActiveFile();
-    if (!file) {
-        new Notice(MESSAGES.NO_ACTIVE_FILE);
-        return;
-    }
-    if (!isPandocExportEnabled(plugin)) {
-        new Notice('Pandoc export is disabled.');
-        return;
-    }
-
-    new PandocExportModal(plugin, file, dependencies).open();
+    const file = getFileToExport(plugin);
+    if (file) new PandocExportModal(plugin, file, dependencies).open();
 }
 
 async function exportActiveFileWithPreviousSettings(
     plugin: PandocCommandPlugin,
     dependencies: ObsidianPandocGuiDependencies
 ): Promise<void> {
-    const file = plugin.app.workspace.getActiveFile();
-    const settings = plugin.settings.pandocExport;
-    if (!file) {
-        new Notice(MESSAGES.NO_ACTIVE_FILE);
-        return;
-    }
-    if (!isPandocExportEnabled(plugin)) {
-        new Notice('Pandoc export is disabled.');
-        return;
-    }
-    const profile = settings ? selectExportProfile(settings) : undefined;
-    if (!settings?.lastExportProfileId || !settings.lastOutputFolder || !profile) {
+    const file = getFileToExport(plugin);
+    if (!file) return;
+
+    const settings = plugin.settings.pandocExport!;
+    const profile = selectExportProfile(settings);
+    if (!settings.lastExportProfileId || !settings.lastOutputFolder || !profile) {
         new PandocExportModal(plugin, file, dependencies).open();
         return;
     }
 
-    const request = createPandocExportRequestFromFile(file, {
+    const result = await new PandocExportManager(plugin, dependencies).exportFile({
+        currentFile: file,
         profile,
         outputFolder: settings.lastOutputFolder
     });
-    const result = await createPandocExportManager(plugin, dependencies).exportFile(request);
 
     new Notice(result.ok ? `Exported ${result.outputPath}` : result.error ?? 'Pandoc export failed.', 8000);
+}
+
+/** The active file, or nothing after telling the user why there cannot be an export. */
+function getFileToExport(plugin: PandocCommandPlugin): TFile | undefined {
+    const file = plugin.app.workspace.getActiveFile();
+    if (file && isPandocExportEnabled(plugin)) return file;
+
+    new Notice(file ? 'Pandoc export is disabled.' : MESSAGES.NO_ACTIVE_FILE);
+    return undefined;
 }
 
 function isPandocExportEnabled(plugin: PandocCommandPlugin): boolean {

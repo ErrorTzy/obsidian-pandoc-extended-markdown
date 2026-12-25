@@ -36,7 +36,7 @@ export async function renderEpubPreview(request: PreviewRenderRequest): Promise<
     request.onDispose(() => book.destroy());
     let locationCount = 1;
     let rendition: EpubRendition | undefined;
-    const pager = new PreviewPager(request.container, {
+    const pager = new PreviewPager(request, {
         pageLabel: 'Location',
         onPageChange: pageIndex => {
             if (!rendition) return;

@@ -1,31 +1,16 @@
 import { describe, expect, it } from '@jest/globals';
 
-import {
-    buildPandocEnv,
-    buildPandocProfileArgs,
-    buildTemplateVariableContext,
-    DEFAULT_EXPORT_PROFILES,
-    normalizePandocExportSettings,
-    splitCommandLineArgs
-} from '../../../src/pandoc';
+import { buildPandocProfileArgs } from '../../../src/pandoc/core/args/profileArgs';
+import { buildPandocEnv } from '../../../src/pandoc/core/export/environment';
+import { DEFAULT_EXPORT_PROFILES } from '../../../src/pandoc/core/settings/defaultProfiles';
+import { normalizePandocExportSettings } from '../../../src/pandoc/core/settings/settings';
+import { buildTemplateVariableContext } from '../../../src/pandoc/core/templates/templateVariables';
 import type { ExportVariables, PandocExportProfile } from '../../../src/pandoc/core/export/types';
+import { VARIABLES } from './draftFixture';
 
 const variables: ExportVariables = {
-    vaultDir: '/vault',
-    pluginDir: '/plugin',
-    luaFilterDir: '/plugin/lua_filter',
-    currentPath: '/vault/note.md',
-    currentDir: '/vault',
-    currentFileName: 'note',
-    currentFileFullName: 'note.md',
-    outputPath: '/exports/note.html',
-    outputDir: '/exports',
-    outputFileName: 'note',
-    outputFileFullName: 'note.html',
-    attachmentFolderPath: '/vault/assets',
-    embedDirs: '/vault/assets',
-    fromFormat: 'markdown+wikilinks_title_after_pipe',
-    metadata: { title: 'Note' }
+    ...VARIABLES,
+    fromFormat: 'markdown+wikilinks_title_after_pipe'
 };
 
 describe('export profiles', () => {
@@ -322,11 +307,8 @@ describe('export profiles', () => {
             resourcePaths: ['${PEM_RESOURCE_DIR}', '${currentDir}']
         };
         const context = buildTemplateVariableContext(variables, {
-            includeRuntimeEnv: true,
-            runtimeEnv: {
-                PEM_RESOURCE_DIR: '/env/resources',
-                currentDir: '/env/current'
-            }
+            PEM_RESOURCE_DIR: '/env/resources',
+            currentDir: '/env/current'
         });
 
         expect(buildPandocProfileArgs({
@@ -338,27 +320,5 @@ describe('export profiles', () => {
             '--resource-path',
             '/vault'
         ]));
-    });
-
-    it('does not read runtime env variables when no env map is injected', () => {
-        try {
-            process.env.PEM_RUNTIME_RESOURCE_DIR = '/runtime/resources';
-            const context = buildTemplateVariableContext(variables, {
-                includeRuntimeEnv: true
-            });
-
-            expect(context.runtimeEnvNames).not.toContain('PEM_RUNTIME_RESOURCE_DIR');
-            expect(context.variables.PEM_RUNTIME_RESOURCE_DIR).toBeUndefined();
-        } finally {
-            delete process.env.PEM_RUNTIME_RESOURCE_DIR;
-        }
-    });
-
-    it('splits quoted extra argument strings', () => {
-        expect(splitCommandLineArgs('--metadata title="My note" --toc')).toEqual([
-            '--metadata',
-            'title=My note',
-            '--toc'
-        ]);
     });
 });

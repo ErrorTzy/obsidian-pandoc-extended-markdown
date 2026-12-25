@@ -1,17 +1,11 @@
 import {
     basename,
     dirname,
+    extname,
     joinPath,
     removeExtension
 } from '../utils/pathUtils';
-import { getPathExtension } from './outputExtension';
-import { ExportVariables } from './types';
-
-export interface ExportVariableFile {
-    path: string;
-    name?: string;
-    basename?: string;
-}
+import type { ExportVariables, PandocCurrentFile } from './types';
 
 export interface ExportVariableAdapter {
     getBasePath?: () => string;
@@ -31,13 +25,13 @@ export interface ExportVariableMetadataCache {
         frontmatter?: Record<string, unknown>;
         embeds?: Array<{ link: string }>;
     } | null;
-    getFirstLinkpathDest?: (link: string, sourcePath: string) => ExportVariableFile | null;
+    getFirstLinkpathDest?: (link: string, sourcePath: string) => { path: string } | null;
 }
 
 export interface BuildExportVariablesRequest {
     vault?: ExportVariableVault;
     metadataCache?: ExportVariableMetadataCache;
-    currentFile: ExportVariableFile;
+    currentFile: PandocCurrentFile;
     outputPath: string;
     pluginDir: string;
     luaFilterDir?: string;
@@ -52,8 +46,6 @@ export function buildExportVariables(request: BuildExportVariablesRequest): Expo
     const currentDir = dirname(currentPath);
     const outputDir = dirname(request.outputPath);
     const outputFileFullName = basename(request.outputPath);
-    const currentFileFullName = request.currentFile.name ?? basename(currentPath);
-    const currentFileName = request.currentFile.basename ?? removeExtension(currentFileFullName);
 
     return {
         vaultDir,
@@ -61,13 +53,13 @@ export function buildExportVariables(request: BuildExportVariablesRequest): Expo
         luaFilterDir: request.luaFilterDir ?? joinPath(request.pluginDir, 'lua_filter'),
         currentPath,
         currentDir,
-        currentFileName,
-        currentFileFullName,
+        currentFileName: request.currentFile.basename,
+        currentFileFullName: request.currentFile.name,
         outputPath: request.outputPath,
         outputDir,
         outputFileName: removeExtension(outputFileFullName),
         outputFileFullName,
-        outputExtension: getPathExtension(outputFileFullName),
+        outputExtension: extname(outputFileFullName),
         attachmentFolderPath: resolveAttachmentFolder(vaultDir, currentDir, request.vault),
         embedDirs: getEmbedDirs(request, vaultDir),
         fromFormat: request.vault?.config?.useMarkdownLinks ?

@@ -1,11 +1,12 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { PreviewPager } from '../../../src/pandoc/gui/obsidian/renderers/previewControls';
+import { createPreviewArea } from './guiFixture';
 
 describe('PreviewPager', () => {
     it('counts the viewport-fitted size as 100%', () => {
-        const container = withObsidianDomHelpers(document.createElement('div'));
-        const pager = new PreviewPager(container);
+        const area = createPreviewArea();
+        const pager = new PreviewPager(area);
         const page = pager.stage.createDiv();
         page.style.width = '800px';
         page.style.height = '1000px';
@@ -16,19 +17,19 @@ describe('PreviewPager', () => {
 
         expect(pager.host.style.getPropertyValue('--pem-pandoc-preview-fit-scale')).toBe('0.4200');
         expect(pager.host.style.getPropertyValue('--pem-pandoc-preview-zoom')).toBe('0.4200');
-        expect(pager.host.querySelector<HTMLInputElement>('[aria-label="Zoom percentage"]')?.value).toBe('100%');
+        expect(area.toolbar.left.querySelector<HTMLInputElement>('[aria-label="Zoom percentage"]')?.value).toBe('100%');
     });
 
     it('applies edited zoom percentages relative to the fitted size', () => {
-        const container = withObsidianDomHelpers(document.createElement('div'));
-        const pager = new PreviewPager(container);
+        const area = createPreviewArea();
+        const pager = new PreviewPager(area);
         const page = pager.stage.createDiv();
         page.style.width = '800px';
         page.style.height = '1000px';
         defineDimension(pager.viewport, 'clientWidth', 400);
         defineDimension(pager.viewport, 'clientHeight', 500);
         pager.refreshFit();
-        const zoomInput = pager.host.querySelector<HTMLInputElement>('[aria-label="Zoom percentage"]');
+        const zoomInput = area.toolbar.left.querySelector<HTMLInputElement>('[aria-label="Zoom percentage"]');
 
         expect(zoomInput).not.toBeNull();
         zoomInput!.value = '114%';
@@ -40,8 +41,8 @@ describe('PreviewPager', () => {
     });
 
     it('keeps the fit of an enlarged page when the viewport changes', () => {
-        const container = withObsidianDomHelpers(document.createElement('div'));
-        const pager = new PreviewPager(container);
+        const area = createPreviewArea();
+        const pager = new PreviewPager(area);
         const page = pager.stage.createDiv();
         // Browsers scale the rectangle of an element inside a CSS zoom, but not its offset size.
         const zoom = () => Number(pager.host.style.getPropertyValue('--pem-pandoc-preview-zoom'));
@@ -51,7 +52,7 @@ describe('PreviewPager', () => {
         defineDimension(pager.viewport, 'clientWidth', 400);
         defineDimension(pager.viewport, 'clientHeight', 500);
         pager.refreshFit();
-        const zoomInput = pager.host.querySelector<HTMLInputElement>('[aria-label="Zoom percentage"]')!;
+        const zoomInput = area.toolbar.left.querySelector<HTMLInputElement>('[aria-label="Zoom percentage"]')!;
         zoomInput.value = '300%';
         zoomInput.dispatchEvent(new Event('change'));
 
@@ -61,8 +62,8 @@ describe('PreviewPager', () => {
     });
 
     it('does not treat existing scroll overflow as available viewport space', () => {
-        const container = withObsidianDomHelpers(document.createElement('div'));
-        const pager = new PreviewPager(container);
+        const area = createPreviewArea();
+        const pager = new PreviewPager(area);
         const page = pager.stage.createDiv();
         page.style.width = '800px';
         page.style.height = '1000px';
@@ -80,8 +81,8 @@ describe('PreviewPager', () => {
     });
 
     it('fits scrollable previews by width without shrinking long content to height', () => {
-        const container = withObsidianDomHelpers(document.createElement('div'));
-        const pager = new PreviewPager(container, { fitMode: 'width' });
+        const area = createPreviewArea();
+        const pager = new PreviewPager(area, { fitMode: 'width' });
         const page = pager.stage.createDiv();
         page.style.width = '800px';
         page.style.height = '3000px';
@@ -95,8 +96,8 @@ describe('PreviewPager', () => {
     });
 
     it('fits DOCX page shells without measuring clipped source fragments', () => {
-        const container = withObsidianDomHelpers(document.createElement('div'));
-        const pager = new PreviewPager(container);
+        const area = createPreviewArea();
+        const pager = new PreviewPager(area);
         const preview = pager.stage.createDiv({ cls: 'pem-pandoc-docx-preview' });
         const shell = preview.createDiv({ cls: 'pem-pandoc-docx-page-shell' });
         const viewport = shell.createDiv({ cls: 'pem-pandoc-docx-page-viewport' });
@@ -114,8 +115,8 @@ describe('PreviewPager', () => {
     });
 
     it('keeps side navigation outside the scroll viewport', () => {
-        const container = withObsidianDomHelpers(document.createElement('div'));
-        const pager = new PreviewPager(container);
+        const area = createPreviewArea();
+        const pager = new PreviewPager(area);
 
         const overlay = pager.host.querySelector('.pem-pandoc-paged-preview-side-nav-overlay');
         const zones = pager.host.querySelectorAll('.pem-pandoc-paged-preview-side-nav-zone');
@@ -133,8 +134,8 @@ describe('PreviewPager', () => {
     });
 
     it('sets side navigation hover state when entering side zones', () => {
-        const container = withObsidianDomHelpers(document.createElement('div'));
-        const pager = new PreviewPager(container, { initialPageCount: 3 });
+        const area = createPreviewArea();
+        const pager = new PreviewPager(area, { initialPageCount: 3 });
         const leftZone = pager.host.querySelector<HTMLElement>(
             '.pem-pandoc-paged-preview-side-nav-zone.is-left'
         );
@@ -161,8 +162,8 @@ describe('PreviewPager', () => {
     });
 
     it('uses SVG chevrons for side navigation buttons', () => {
-        const container = withObsidianDomHelpers(document.createElement('div'));
-        const pager = new PreviewPager(container);
+        const area = createPreviewArea();
+        const pager = new PreviewPager(area);
         const previous = pager.host.querySelector<HTMLButtonElement>('[aria-label="Previous page"]');
         const next = pager.host.querySelector<HTMLButtonElement>('[aria-label="Next page"]');
 
@@ -173,8 +174,8 @@ describe('PreviewPager', () => {
     });
 
     it('disables previous on the first page and next on the last page', () => {
-        const container = withObsidianDomHelpers(document.createElement('div'));
-        const pager = new PreviewPager(container, { initialPageCount: 3 });
+        const area = createPreviewArea();
+        const pager = new PreviewPager(area, { initialPageCount: 3 });
         const previous = pager.host.querySelector<HTMLButtonElement>('[aria-label="Previous page"]');
         const next = pager.host.querySelector<HTMLButtonElement>('[aria-label="Next page"]');
 
@@ -187,32 +188,6 @@ describe('PreviewPager', () => {
         expect(next?.disabled).toBe(true);
     });
 });
-
-function withObsidianDomHelpers(element: HTMLElement): HTMLElement {
-    const helper = element as HTMLElement & {
-        createDiv(options?: { cls?: string }): HTMLElement;
-        createEl(
-            tag: string,
-            options?: { cls?: string; text?: string; attr?: Record<string, string> }
-        ): HTMLElement;
-    };
-    helper.createDiv = options => {
-        const div = withObsidianDomHelpers(document.createElement('div'));
-        if (options?.cls) div.className = options.cls;
-        element.appendChild(div);
-        return div;
-    };
-    helper.createEl = (tag, options) => {
-        const child = withObsidianDomHelpers(document.createElement(tag));
-        if (options?.cls) child.className = options.cls;
-        if (options?.text) child.textContent = options.text;
-        Object.entries(options?.attr ?? {}).forEach(([name, value]) => child.setAttribute(name, value));
-        element.appendChild(child);
-        return child;
-    };
-
-    return helper;
-}
 
 function defineDimension(element: HTMLElement, name: string, value: number): void {
     Object.defineProperty(element, name, {

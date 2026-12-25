@@ -7,9 +7,10 @@ import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 import type { App, PluginManifest } from 'obsidian';
 
-import { PandocExportManager } from '../../../src/pandoc/gui/obsidian/export';
-import { normalizePandocExportSettings } from '../../../src/pandoc/core';
-import type { ExportProfile } from '../../../src/pandoc/core';
+import { normalizePandocExportSettings } from '../../../src/pandoc/core/settings/settings';
+import { PandocExportManager } from '../../../src/pandoc/gui/obsidian/PandocExportManager';
+import { createPandocDependencies } from '../../../src/pandoc/obsidianDependencies';
+import type { ExportProfile } from '../../../src/pandoc/core/export/types';
 
 const luaFilters = resolve(__dirname, '../../../lua_filter');
 const pluginDir = '.obsidian/plugins/pandoc-extended-markdown';
@@ -27,13 +28,12 @@ describe('Pandoc export conversion', () => {
             const manager = new PandocExportManager({
                 app: createApp(vaultDir),
                 manifest: { id: 'pandoc-extended-markdown', dir: pluginDir } as PluginManifest,
-                settings: normalizePandocExportSettings({ enabled: true, openOutputFile: false })
-            });
+                settings: { pandocExport: normalizePandocExportSettings({ enabled: true, openOutputFile: false }) },
+                saveSettings: async () => undefined
+            }, createPandocDependencies());
 
             const result = await manager.exportFile({
-                currentFilePath: 'note.md',
-                currentFileName: 'note.md',
-                currentFileBaseName: 'note',
+                currentFile: { path: 'note.md', name: 'note.md', basename: 'note' },
                 outputFolder: join(vaultDir, 'out'),
                 profile: createHtmlProfile()
             });

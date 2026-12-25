@@ -4,7 +4,6 @@ import { renderHtmlPreview } from './htmlRenderer';
 import { renderPdfPreview } from './pdfRenderer';
 import { renderPptxPreview } from './pptxRenderer';
 import { renderOdtPreview } from './previewOdtRenderer';
-import { resetPreviewSizing } from './previewSizing';
 import { renderTextPreview, renderUnsupportedPreview } from './textRenderer';
 import type {
     PandocPreviewArtifact,
@@ -12,7 +11,7 @@ import type {
     PandocPreviewRendererPort,
     PandocSystemPort
 } from '../../../core';
-import type { PreviewRenderer } from './types';
+import type { PreviewArea, PreviewRenderer } from './types';
 
 const RENDERERS: Record<PandocPreviewRendererId, PreviewRenderer> = {
     html: renderHtmlPreview,
@@ -25,25 +24,25 @@ const RENDERERS: Record<PandocPreviewRendererId, PreviewRenderer> = {
     unsupported: renderUnsupportedPreview
 };
 
-/** Shows preview files in `container`, one after the other. */
+/** Shows preview files in `area`, one after the other. */
 export class ObsidianPandocPreviewRendererPort implements PandocPreviewRendererPort {
-    private readonly container: HTMLElement;
+    private readonly area: PreviewArea;
     private readonly system: Pick<PandocSystemPort, 'readBinary' | 'readText'>;
     private disposers: Array<() => void> = [];
 
-    constructor(container: HTMLElement, system: Pick<PandocSystemPort, 'readBinary' | 'readText'>) {
-        this.container = container;
+    constructor(area: PreviewArea, system: Pick<PandocSystemPort, 'readBinary' | 'readText'>) {
+        this.area = area;
         this.system = system;
     }
 
     async render(artifact: PandocPreviewArtifact): Promise<void> {
+        const { container, toolbar } = this.area;
         this.dispose();
-        resetPreviewSizing(this.container);
-        this.container.empty();
-        this.container.addClass('pem-pandoc-preview-rendered');
+        [container, toolbar.left, toolbar.center].forEach(element => element.empty());
 
         await RENDERERS[artifact.rendererId]({
-            container: this.container,
+            container,
+            toolbar,
             artifact,
             readText: path => this.system.readText(path),
             readBinary: path => this.system.readBinary(path),

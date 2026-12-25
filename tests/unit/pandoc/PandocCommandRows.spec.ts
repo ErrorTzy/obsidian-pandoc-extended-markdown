@@ -1,37 +1,22 @@
 /**
  * @jest-environment jsdom
  */
-import { describe, expect, it, jest } from '@jest/globals';
-import { App, Modal } from 'obsidian';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { App } from 'obsidian';
 
-import { PandocFormatEditorModal } from '../../../src/pandoc/gui/obsidian/modals/PandocFormatEditor';
-import { renderPandocRows } from '../../../src/pandoc/gui/obsidian/modals/PandocCommandRows';
-import { PandocOptionSearchModal } from '../../../src/pandoc/gui/obsidian/modals/PandocOptionSearchModal';
 import { buildTemplateVariableContext } from '../../../src/pandoc/core/templates/templateVariables';
-import type { ProfileDraft } from '../../../src/pandoc/core';
+import { renderPandocRows } from '../../../src/pandoc/gui/obsidian/modals/PandocCommandRows';
+import { PandocFormatEditorModal } from '../../../src/pandoc/gui/obsidian/modals/PandocFormatEditor';
+import { PandocOptionSearchModal } from '../../../src/pandoc/gui/obsidian/modals/PandocOptionSearchModal';
 import type { ExportVariables } from '../../../src/pandoc/core/export/types';
+import type { ProfileDraft } from '../../../src/pandoc/core/types';
+import type { PandocCommandRowsHost } from '../../../src/pandoc/gui/obsidian/modals/PandocCommandRows';
 import { BUNDLED_CATALOG, FORMAT_EXTENSION_CATALOG } from './catalogFixture';
-
-const variables: ExportVariables = {
-    vaultDir: '/vault',
-    pluginDir: '/plugin',
-    luaFilterDir: '/plugin/lua_filter',
-    currentPath: '/vault/note.md',
-    currentDir: '/vault',
-    currentFileName: 'note',
-    currentFileFullName: 'note.md',
-    outputPath: '/exports/note.html',
-    outputDir: '/exports',
-    outputFileName: 'note',
-    outputFileFullName: 'note.html',
-    attachmentFolderPath: '/vault/assets',
-    embedDirs: '/vault/assets',
-    fromFormat: 'markdown',
-    metadata: {}
-};
+import { createDraft as createDraftWithRows, VARIABLES } from './draftFixture';
+import { createContainer, createDesktop } from './guiFixture';
 
 const absoluteFolderVariables: ExportVariables = {
-    ...variables,
+    ...VARIABLES,
     pluginDir: '/vault/.obsidian/plugins/pandoc-extended-markdown',
     luaFilterDir: '/vault/.obsidian/plugins/pandoc-extended-markdown/lua_filter',
     currentPath: '/vault/folder/note.md',
@@ -39,27 +24,22 @@ const absoluteFolderVariables: ExportVariables = {
     outputPath: '/vault/exports/note.html',
     outputDir: '/vault/exports',
     attachmentFolderPath: '/vault/folder/assets',
-    embedDirs: '/vault/folder/assets',
-    outputExtension: '.html'
+    embedDirs: '/vault/folder/assets'
 };
 
 describe('Pandoc command rows', () => {
-    it('renders path browse buttons, flag rows, and enum choices', () => {
-        window.requestAnimationFrame = jest.fn(callback => {
+    beforeEach(() => {
+        window.requestAnimationFrame = callback => {
             callback(0);
             return 0;
-        });
+        };
+    });
+
+    it('renders path browse buttons, flag rows, and enum choices', () => {
         const container = createContainer();
         const draft = createDraft();
 
-        renderPandocRows(container, draft, BUNDLED_CATALOG, {
-            nextOptionIndex: () => 1,
-            getTemplateContext: () => buildTemplateVariableContext(variables),
-            openFormatEditor: () => undefined,
-            openOptionSearch: () => undefined,
-            render: () => undefined,
-            onChange: () => undefined
-        });
+        renderPandocRows(container, draft, createHost());
 
         const rows = Array.from(container.querySelectorAll('.pem-pandoc-builder-row'));
         expect(rowHasBrowseButton(rows, '--resource-path')).toBe(true);
@@ -89,7 +69,7 @@ describe('Pandoc command rows', () => {
 
     it('can fold command options by default for compact panels', () => {
         const openContainer = createContainer();
-        renderPandocRows(openContainer, createDraft(), BUNDLED_CATALOG, commandActions());
+        renderPandocRows(openContainer, createDraft(), createHost());
 
         expect(openContainer.querySelector<HTMLDetailsElement>('.pem-pandoc-option-section')?.open)
             .toBe(true);
@@ -99,8 +79,7 @@ describe('Pandoc command rows', () => {
         renderPandocRows(
             foldedContainer,
             createDraft(),
-            BUNDLED_CATALOG,
-            commandActions(),
+            createHost(),
             { open: false, onToggle }
         );
 
@@ -113,17 +92,13 @@ describe('Pandoc command rows', () => {
     });
 
     it('renders hybrid enum, style, and file option values explicitly', () => {
-        window.requestAnimationFrame = jest.fn(callback => {
-            callback(0);
-            return 0;
-        });
         const presetContainer = createContainer();
         const presetDraft = createDraft();
         presetDraft.optionRows = [
-            { id: 'highlight', key: '--syntax-highlighting', value: 'default', enabled: true }
+            { key: '--syntax-highlighting', value: 'default' }
         ];
 
-        renderPandocRows(presetContainer, presetDraft, BUNDLED_CATALOG, commandActions());
+        renderPandocRows(presetContainer, presetDraft, createHost());
 
         const presetRow = findRow(presetContainer, '--syntax-highlighting');
         const presetSelects = Array.from(presetRow.querySelectorAll('.pem-pandoc-value-cell select')) as HTMLSelectElement[];
@@ -136,14 +111,12 @@ describe('Pandoc command rows', () => {
         const fileDraft = createDraft();
         fileDraft.optionRows = [
             {
-                id: 'highlight-file',
                 key: '--syntax-highlighting',
-                value: '${pluginDir}/theme.theme',
-                enabled: true
+                value: '${pluginDir}/theme.theme'
             }
         ];
 
-        renderPandocRows(fileContainer, fileDraft, BUNDLED_CATALOG, commandActions());
+        renderPandocRows(fileContainer, fileDraft, createHost());
 
         const fileRow = findRow(fileContainer, '--syntax-highlighting');
         const typeSelect = fileRow.querySelector('.pem-pandoc-value-type-select') as HTMLSelectElement;
@@ -158,14 +131,11 @@ describe('Pandoc command rows', () => {
         const draft = createDraft();
         const onChange = jest.fn();
         draft.optionRows = [
-            { id: 'metadata-long', key: '--metadata', value: 'title:My note', enabled: true },
-            { id: 'metadata-short', key: '-M', value: 'author=Jane Doe', enabled: true }
+            { key: '--metadata', value: 'title:My note' },
+            { key: '-M', value: 'author=Jane Doe' }
         ];
 
-        renderPandocRows(container, draft, BUNDLED_CATALOG, {
-            ...commandActions(),
-            onChange
-        });
+        renderPandocRows(container, draft, createHost({ onChange }));
 
         const row = findRow(container, '--metadata');
         const typeSelect = row.querySelector('.pem-pandoc-value-type-select') as HTMLSelectElement;
@@ -193,9 +163,9 @@ describe('Pandoc command rows', () => {
         const keyOnlyContainer = createContainer();
         const keyOnlyDraft = createDraft();
         keyOnlyDraft.optionRows = [
-            { id: 'metadata', key: '--metadata', value: 'title', enabled: true }
+            { key: '--metadata', value: 'title' }
         ];
-        renderPandocRows(keyOnlyContainer, keyOnlyDraft, BUNDLED_CATALOG, commandActions());
+        renderPandocRows(keyOnlyContainer, keyOnlyDraft, createHost());
         const keyOnlyRow = findRow(keyOnlyContainer, '--metadata');
         const keyOnlyTypeSelect = keyOnlyRow.querySelector('.pem-pandoc-value-type-select') as HTMLSelectElement;
         keyOnlyTypeSelect.value = 'KEY:VAL';
@@ -208,7 +178,7 @@ describe('Pandoc command rows', () => {
         const container = createContainer();
         const draft = createDraft();
         const onChange = jest.fn();
-        renderPandocRows(container, draft, BUNDLED_CATALOG, { ...commandActions(), onChange });
+        renderPandocRows(container, draft, createHost({ onChange }));
 
         const input = findValueInput(container, '--columns');
         input.value = '72';
@@ -222,8 +192,8 @@ describe('Pandoc command rows', () => {
     it('edits a list of numbers as text', () => {
         const container = createContainer();
         const draft = createDraft();
-        draft.optionRows = [{ id: 'offset', key: '--number-offset', value: '1,4', enabled: true }];
-        renderPandocRows(container, draft, BUNDLED_CATALOG, commandActions());
+        draft.optionRows = [{ key: '--number-offset', value: '1,4' }];
+        renderPandocRows(container, draft, createHost());
 
         const input = findValueInput(container, '--number-offset');
         expect(input.type).toBe('text');
@@ -231,25 +201,16 @@ describe('Pandoc command rows', () => {
     });
 
     it('renders template variable suggestions with resolved preview values', () => {
-        window.requestAnimationFrame = jest.fn(callback => {
-            callback(0);
-            return 0;
-        });
         const container = createContainer();
         const draft = createDraft();
         const availableVariables: ExportVariables = {
-            ...variables,
+            ...VARIABLES,
             customToolDir: '/custom/tool'
         };
 
-        renderPandocRows(container, draft, BUNDLED_CATALOG, {
-            nextOptionIndex: () => 1,
-            getTemplateContext: () => buildTemplateVariableContext(availableVariables),
-            openFormatEditor: () => undefined,
-            openOptionSearch: () => undefined,
-            render: () => undefined,
-            onChange: () => undefined
-        });
+        renderPandocRows(container, draft, createHost({
+            getTemplateContext: () => buildTemplateVariableContext(availableVariables)
+        }));
 
         const input = findValueInput(container, '--resource-path');
         input.focus();
@@ -283,27 +244,15 @@ describe('Pandoc command rows', () => {
     });
 
     it('suggests opted-in runtime env variables after built-in export variables', () => {
-        window.requestAnimationFrame = jest.fn(callback => {
-            callback(0);
-            return 0;
-        });
         const container = createContainer();
         const draft = createDraft();
 
-        renderPandocRows(container, draft, BUNDLED_CATALOG, {
-            nextOptionIndex: () => 1,
-            getTemplateContext: () => buildTemplateVariableContext(variables, {
-                includeRuntimeEnv: true,
-                runtimeEnv: {
-                    PEM_ENV_DIR: '/env/dir',
-                    currentDir: '/env/current'
-                }
-            }),
-            openFormatEditor: () => undefined,
-            openOptionSearch: () => undefined,
-            render: () => undefined,
-            onChange: () => undefined
-        });
+        renderPandocRows(container, draft, createHost({
+            getTemplateContext: () => buildTemplateVariableContext(VARIABLES, {
+                PEM_ENV_DIR: '/env/dir',
+                currentDir: '/env/current'
+            })
+        }));
 
         const input = findValueInput(container, '--resource-path');
         input.focus();
@@ -317,22 +266,13 @@ describe('Pandoc command rows', () => {
     });
 
     it('renders blurred option values as absolute paths with appended prefixes muted', () => {
-        window.requestAnimationFrame = jest.fn(callback => {
-            callback(0);
-            return 0;
-        });
         const container = createContainer();
         const draft = createDraft();
 
-        renderPandocRows(container, draft, BUNDLED_CATALOG, {
-            nextOptionIndex: () => 1,
+        renderPandocRows(container, draft, createHost({
             getTemplateContext: () => buildTemplateVariableContext(absoluteFolderVariables),
-            fadeVaultDir: true,
-            openFormatEditor: () => undefined,
-            openOptionSearch: () => undefined,
-            render: () => undefined,
-            onChange: () => undefined
-        });
+            fadeVaultDir: true
+        }));
 
         expect(findValueInput(container, 'input file').value).toBe('/vault/folder/note.md');
         expect(valueDisplayParts(container, 'input file')).toEqual([
@@ -366,10 +306,7 @@ describe('Pandoc command rows', () => {
         const draft = createDraft();
         const onChange = jest.fn();
 
-        renderPandocRows(container, draft, BUNDLED_CATALOG, {
-            ...commandActions(),
-            onChange
-        });
+        renderPandocRows(container, draft, createHost({ onChange }));
 
         const [folderInput, fileInput] = outputFileInputs(container);
         expect(draft.optionRows.find(row => row.key === '-o')?.value)
@@ -392,14 +329,10 @@ describe('Pandoc command rows', () => {
     });
 
     it('suggests variables from output file folder and name controls', () => {
-        window.requestAnimationFrame = jest.fn(callback => {
-            callback(0);
-            return 0;
-        });
         const container = createContainer();
         const draft = createDraft();
 
-        renderPandocRows(container, draft, BUNDLED_CATALOG, commandActions());
+        renderPandocRows(container, draft, createHost());
 
         const [folderInput, fileInput] = outputFileInputs(container);
         folderInput.focus();
@@ -414,22 +347,12 @@ describe('Pandoc command rows', () => {
     });
 
     it('mutes the whole resolved path when a root-level directory variable is empty', () => {
-        window.requestAnimationFrame = jest.fn(callback => {
-            callback(0);
-            return 0;
-        });
         const container = createContainer();
         const draft = createDraft();
 
-        renderPandocRows(container, draft, BUNDLED_CATALOG, {
-            nextOptionIndex: () => 1,
-            getTemplateContext: () => buildTemplateVariableContext(variables),
-            fadeVaultDir: true,
-            openFormatEditor: () => undefined,
-            openOptionSearch: () => undefined,
-            render: () => undefined,
-            onChange: () => undefined
-        });
+        renderPandocRows(container, draft, createHost({
+            fadeVaultDir: true
+        }));
 
         expect(valueDisplayParts(container, '--resource-path')).toEqual([
             { text: '/vault', muted: true }
@@ -437,24 +360,13 @@ describe('Pandoc command rows', () => {
     });
 
     it('renders format rows as text fields with editor helpers', () => {
-        window.requestAnimationFrame = jest.fn(callback => {
-            callback(0);
-            return 0;
-        });
         const container = createContainer();
         const draft = createDraft();
-        const openFormatEditor = jest.fn();
         draft.optionRows.find(row => row.key === '-f')!.value = '${fromFormat}';
         draft.optionRows.find(row => row.key === '-t')!.value = 'commonmark_x-attributes';
+        const host = createHost({ catalog: FORMAT_EXTENSION_CATALOG, render: jest.fn() });
 
-        renderPandocRows(container, draft, FORMAT_EXTENSION_CATALOG, {
-            nextOptionIndex: () => 1,
-            getTemplateContext: () => buildTemplateVariableContext(variables),
-            openFormatEditor,
-            openOptionSearch: () => undefined,
-            render: () => undefined,
-            onChange: () => undefined
-        });
+        renderPandocRows(container, draft, host);
 
         const rows = Array.from(container.querySelectorAll('.pem-pandoc-builder-row'));
         expect(findValueInput(container, 'from format').value).toBe('markdown');
@@ -464,26 +376,26 @@ describe('Pandoc command rows', () => {
         expect(container.querySelector('.pem-pandoc-format-extension')).toBeNull();
         expect(container.textContent).not.toContain('default markdown');
 
+        const open = jest.spyOn(PandocFormatEditorModal.prototype, 'open');
         rowButton(rows, 'from format', 'Edit pandoc format').click();
-        expect(openFormatEditor).toHaveBeenCalledWith(
-            draft.optionRows.find(row => row.key === '-f'),
-            expect.objectContaining({ valueKind: 'format' })
-        );
+        const editor = open.mock.contexts[0] as PandocFormatEditorModal;
+        const formatSelect = editor.contentEl.querySelector('select')!;
+        formatSelect.value = 'commonmark_x';
+        formatSelect.dispatchEvent(new Event('change'));
+        Array.from(editor.contentEl.querySelectorAll('button'))
+            .find(button => button.textContent === 'Confirm')!.click();
+
+        expect(draft.optionRows.find(row => row.key === '-f')?.value).toBe('commonmark_x');
+        expect(host.render).toHaveBeenCalledTimes(1);
+        open.mockRestore();
     });
 
     it('does not suggest core format and output options for custom rows', () => {
         const container = createContainer();
         const draft = createDraft();
-        draft.optionRows.push({ id: 'custom', key: '', value: '', enabled: true });
+        draft.optionRows.push({ key: '', value: '' });
 
-        renderPandocRows(container, draft, BUNDLED_CATALOG, {
-            nextOptionIndex: () => 1,
-            getTemplateContext: () => buildTemplateVariableContext(variables),
-            openFormatEditor: () => undefined,
-            openOptionSearch: () => undefined,
-            render: () => undefined,
-            onChange: () => undefined
-        });
+        renderPandocRows(container, draft, createHost());
 
         const inputs = Array.from(container.querySelectorAll('.pem-pandoc-key-input'));
         const input = inputs.at(-1) as HTMLInputElement;
@@ -547,9 +459,9 @@ describe('Pandoc command rows', () => {
         const row = draft.optionRows.find(item => item.key === '-f')!;
         const modal = new PandocFormatEditorModal(new App(), {
             row,
-            spec: { key: '-f', aliases: [], name: 'from', description: '', valueKind: 'format', mapsTo: 'from' },
+            field: 'from',
             catalog: FORMAT_EXTENSION_CATALOG,
-            variables,
+            variables: VARIABLES,
             onApply: () => undefined
         });
 
@@ -567,47 +479,26 @@ describe('Pandoc command rows', () => {
     });
 });
 
-function createContainer(): HTMLElement {
-    return new Modal(new App()).contentEl;
-}
-
 function createDraft(): ProfileDraft {
-    return {
-        id: 'html',
-        name: 'HTML',
-        type: 'pandoc',
-        extension: '.html',
-        from: '',
-        to: '',
-        standalone: false,
-        resourcePaths: [],
-        luaFilters: [],
-        metadata: {},
-        optionRows: [
-            { id: 'input', key: 'input file', value: '${currentPath}', enabled: true, role: 'input' },
-            { id: 'from', key: '-f', value: 'markdown', enabled: true },
-            { id: 'to', key: '-t', value: 'html', enabled: true },
-            { id: 'output', key: '-o', value: '${outputDir}/${currentFileName}${outputExtension}', enabled: true },
-            { id: 'resource', key: '--resource-path', value: '${currentDir}', enabled: true },
-            { id: 'lua', key: '-L', value: '${luaFilterDir}/CustomLabelList.lua', enabled: true },
-            { id: 'columns', key: '--columns', value: '80', enabled: true },
-            { id: 'standalone', key: '-s', value: '', enabled: true },
-            { id: 'toc', key: '--toc', value: '', enabled: true },
-            { id: 'eol', key: '--eol', value: 'lf', enabled: true }
-        ],
-        customCommandTemplate: '',
-        customShell: false
-    };
+    return createDraftWithRows([
+        ['--resource-path', '${currentDir}'],
+        ['-L', '${luaFilterDir}/CustomLabelList.lua'],
+        ['--columns', '80'],
+        ['-s'],
+        ['--toc'],
+        ['--eol', 'lf']
+    ]);
 }
 
-function commandActions() {
+function createHost(overrides: Partial<PandocCommandRowsHost> = {}): PandocCommandRowsHost {
     return {
-        nextOptionIndex: () => 1,
-        getTemplateContext: () => buildTemplateVariableContext(variables),
-        openFormatEditor: () => undefined,
-        openOptionSearch: () => undefined,
+        app: new App(),
+        catalog: BUNDLED_CATALOG,
+        desktop: createDesktop(),
+        getTemplateContext: () => buildTemplateVariableContext(VARIABLES),
         render: () => undefined,
-        onChange: () => undefined
+        onChange: () => undefined,
+        ...overrides
     };
 }
 

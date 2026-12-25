@@ -1,5 +1,5 @@
-import { createBundledCatalog } from '../../../src/pandoc/core';
-import type { PandocOptionCatalog } from '../../../src/pandoc/core';
+import { createBundledCatalog } from '../../../src/pandoc/core/catalog/bundledCatalog';
+import type { PandocOptionCatalog } from '../../../src/pandoc/core/types';
 
 export const BUNDLED_CATALOG = createBundledCatalog();
 

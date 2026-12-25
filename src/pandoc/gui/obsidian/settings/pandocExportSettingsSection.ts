@@ -3,17 +3,13 @@ import { Notice, Platform, Setting } from 'obsidian';
 import { PandocExportAdvancedSettingsModal } from './PandocExportAdvancedSettingsModal';
 import { PandocProfileEditorModal } from '../modals/PandocProfileEditorModal';
 import { addBrowseButton } from '../modals/PandocPathBrowse';
-import type {
-    ObsidianPandocGuiDependencies
-} from '../dependencies';
-import type { PandocExportPlugin } from '../exportPlugin';
+import { findPandocVersion, joinPath } from '../../../core';
 import { getPandocCallOptions } from '../pandocCalls';
 import { getVaultDir } from '../workspace/exportVariables';
-import {
-    WEBODF_ADDON_VERSION
-} from '../workspace/odtPreviewAddon';
-import { joinPath } from '../../../core';
+import { WEBODF_ADDON_VERSION } from '../workspace/odtPreviewAddon';
 import type { OdtPreviewAddonSettings, PandocExportSettings } from '../../../core';
+import type { ObsidianPandocGuiDependencies } from '../dependencies';
+import type { PandocExportPlugin } from '../exportPlugin';
 
 type QueuedSettingsSave = () => Promise<void>;
 
@@ -82,12 +78,11 @@ function renderPandocPathSetting(
         .addButton(button => button
             .setButtonText('Check')
             .onClick(async () => {
-                const version = await dependencies.catalogProcess?.getVersion(
+                const version = await findPandocVersion(
+                    dependencies.system,
                     getPandocCallOptions(plugin, dependencies)
                 );
-                new Notice(version?.available ?
-                    `Pandoc ${version.version} found` :
-                    'Pandoc was not found');
+                new Notice(version ? `Pandoc ${version} found` : 'Pandoc was not found');
             }));
 }
 
@@ -160,7 +155,7 @@ function renderCustomOutputFolderSetting(
                     });
                     void saveSettings();
                 },
-                dependencies.pathBrowser
+                dependencies.desktop
             );
         });
 }
@@ -224,9 +219,7 @@ function renderOdtAddonSettings(
                 .onClick(async () => {
                     if (settings.preview.odtAddon.status === 'installed') return;
                     if (!confirmOdtAddonInstall()) return;
-                    const result = await dependencies.installOdtPreviewAddon({
-                        installDir: getAddonInstallDir(plugin)
-                    });
+                    const result = await dependencies.installOdtPreviewAddon(getAddonInstallDir(plugin));
                     settings.preview.odtAddon = result;
                     await plugin.saveSettings();
                     render();

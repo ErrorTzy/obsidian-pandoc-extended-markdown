@@ -1,46 +1,25 @@
+import { compileProfileDraft, createProfileDraft } from './profileDraft';
 import { DEFAULT_EXPORT_PROFILES } from './settings/defaultProfiles';
+import { validateProfileDraft, validateProfileDraftNames } from './validation';
 import type { ExportProfile } from './export/types';
-import {
-    compileProfileDraft,
-    createDefaultPandocRows,
-    createProfileDraft,
-    createProfileDrafts
-} from './profileDraft';
-import type {
-    PandocOptionCatalog,
-    ProfileDraft
-} from './types';
+import type { PandocOptionCatalog, ProfileDraft, ValidationIssue } from './types';
 
 interface PresetEntry {
     draft: ProfileDraft;
+    /** A new preset has none. */
     savedDraft?: ProfileDraft;
-    defaultDraft?: ProfileDraft;
-    defaultProfile?: ExportProfile;
     deleted: boolean;
 }
 
+/** Edits the presets of one dialog. “Preset” is what the UI calls an export profile. */
 export class PandocPresetManager {
     private entries: PresetEntry[];
     private selectedId: string;
 
-    constructor(
-        profiles: ExportProfile[],
-        defaultProfiles: ExportProfile[] = DEFAULT_EXPORT_PROFILES
-    ) {
-        const defaultProfileMap = new Map(defaultProfiles.map(profile => [profile.id, profile]));
-        const defaultDrafts = new Map(createProfileDrafts(defaultProfiles).map(draft => [draft.id, draft]));
-        this.entries = createProfileDrafts(profiles).map(draft => ({
-            draft,
-            savedDraft: cloneDraft(draft),
-            defaultDraft: defaultDrafts.get(draft.id) ?
-                cloneDraft(defaultDrafts.get(draft.id)!) :
-                undefined,
-            defaultProfile: defaultProfileMap.get(draft.id) ?
-                cloneProfile(defaultProfileMap.get(draft.id)!) :
-                undefined,
-            deleted: false
-        }));
-        this.selectedId = this.visibleDrafts()[0]?.id ?? '';
+    /** There must be at least one profile, as in the normalized settings. */
+    constructor(profiles: ExportProfile[]) {
+        this.entries = profiles.map(createSavedEntry);
+        this.selectedId = profiles[0].id;
     }
 
     visibleDrafts(): ProfileDraft[] {
@@ -49,72 +28,59 @@ export class PandocPresetManager {
             .map(entry => entry.draft);
     }
 
-    selectedDraft(): ProfileDraft | undefined {
-        return this.selectedEntry()?.draft ?? this.visibleDrafts()[0];
-    }
-
-    selectedDraftId(): string {
-        return this.selectedDraft()?.id ?? '';
+    selectedDraft(): ProfileDraft {
+        return this.selectedEntry().draft;
     }
 
     select(id: string): void {
-        if (this.entries.some(entry => !entry.deleted && entry.draft.id === id)) {
+        if (this.visibleDrafts().some(draft => draft.id === id)) {
             this.selectedId = id;
         }
     }
 
     addPreset(): ProfileDraft {
-        const existingNames = this.visibleDrafts().map(draft => draft.name);
-        const name = uniqueName('New preset', existingNames);
-        const draft: ProfileDraft = {
-            id: uniqueId(slugifyName(name), this.allIds()),
+        const name = uniqueName('New preset', this.visibleDrafts().map(draft => draft.name));
+        const draft = createProfileDraft({
+            id: uniqueId(slugifyName(name), this.entries.map(entry => entry.draft.id)),
             name,
             type: 'pandoc',
             extension: '.html',
-            from: '',
-            to: '',
-            standalone: false,
-            resourcePaths: [],
-            luaFilters: [],
-            metadata: {},
-            optionRows: createDefaultPandocRows(),
-            customCommandTemplate: '',
-            customShell: false
-        };
+            from: 'markdown',
+            to: 'html',
+            standalone: true
+        });
         this.entries.push({ draft, deleted: false });
         this.selectedId = draft.id;
         return draft;
     }
 
     deleteSelected(): boolean {
+        if (!this.canDeleteSelected()) return false;
         const entry = this.selectedEntry();
-        if (!entry || this.visibleDrafts().length <= 1) return false;
         if (entry.savedDraft) {
             entry.deleted = true;
         } else {
             this.entries.splice(this.entries.indexOf(entry), 1);
         }
-        this.selectedId = this.visibleDrafts()[0]?.id ?? '';
+        this.selectedId = this.visibleDrafts()[0].id;
         return true;
     }
 
-    resetSelected(): boolean {
+    /** Drops the unsaved changes. */
+    resetSelected(): void {
         const entry = this.selectedEntry();
-        if (!entry?.savedDraft || !this.canResetSelected()) return false;
-        entry.draft = cloneDraft(entry.savedDraft);
-        return true;
+        if (entry.savedDraft) entry.draft = clone(entry.savedDraft);
     }
 
-    restoreSelected(): boolean {
+    /** Makes a built-in preset what it was at first. */
+    restoreSelected(): void {
         const entry = this.selectedEntry();
-        if (!entry?.defaultDraft || !this.canRestoreSelected()) return false;
-        entry.draft = cloneDraft(entry.defaultDraft);
-        return true;
+        entry.draft = createBuiltInDraft(entry.draft.id) ?? entry.draft;
     }
 
     canResetSelected(): boolean {
-        const entry = this.selectedEntry();
-        return Boolean(entry?.savedDraft && !sameDraft(entry.draft, entry.savedDraft));
+        const { draft, savedDraft } = this.selectedEntry();
+        return savedDraft !== undefined && !sameDraft(draft, savedDraft);
     }
 
     canDeleteSelected(): boolean {
@@ -122,22 +88,34 @@ export class PandocPresetManager {
     }
 
     canRestoreSelected(): boolean {
-        const entry = this.selectedEntry();
-        return Boolean(entry?.defaultDraft && !sameDraft(entry.draft, entry.defaultDraft));
+        const draft = this.selectedDraft();
+        const builtIn = createBuiltInDraft(draft.id);
+        return builtIn !== undefined && !sameDraft(draft, builtIn);
     }
 
     selectedIsSaved(): boolean {
-        return Boolean(this.selectedEntry()?.savedDraft);
+        return this.selectedEntry().savedDraft !== undefined;
     }
 
+    validateSelected(catalog: PandocOptionCatalog, variableNames: string[]): ValidationIssue[] {
+        return [
+            ...validateProfileDraftNames(this.visibleDrafts()),
+            ...validateProfileDraft(this.selectedDraft(), catalog, variableNames)
+        ];
+    }
+
+    validateAll(catalog: PandocOptionCatalog, variableNames: string[]): ValidationIssue[] {
+        const drafts = this.visibleDrafts();
+        return [
+            ...validateProfileDraftNames(drafts),
+            ...drafts.flatMap(draft => validateProfileDraft(draft, catalog, variableNames))
+        ];
+    }
+
+    /** Saves the selected preset, and returns all presets as they are saved now. */
     saveSelected(catalog: PandocOptionCatalog): ExportProfile[] {
         const entry = this.selectedEntry();
-        if (!entry) return this.compileSavedProfiles(catalog);
-        const profile = this.compileEntryDraft(entry, catalog);
-        entry.savedDraft = createProfileDraft(profile);
-        entry.draft = cloneDraft(entry.savedDraft);
-        entry.deleted = false;
-
+        Object.assign(entry, createSavedEntry(compilePreset(entry.draft, catalog)));
         return this.compileSavedProfiles(catalog);
     }
 
@@ -148,70 +126,49 @@ export class PandocPresetManager {
     }
 
     saveAll(catalog: PandocOptionCatalog): ExportProfile[] {
-        const profiles = this.visibleDrafts()
-            .map(draft => this.compileEntryDraft(this.entryForDraft(draft), catalog));
-        this.entries.splice(0, this.entries.length, ...profiles.map(profile => {
-            const draft = createProfileDraft(profile);
-            return {
-                draft,
-                savedDraft: cloneDraft(draft),
-                defaultDraft: this.defaultDraftFor(profile.id),
-                defaultProfile: this.defaultProfileFor(profile.id),
-                deleted: false
-            };
-        }));
-        this.selectedId = this.visibleDrafts()[0]?.id ?? '';
+        const profiles = this.visibleDrafts().map(draft => compilePreset(draft, catalog));
+        this.entries = profiles.map(createSavedEntry);
         return profiles;
     }
 
-    isSelectedBuiltIn(): boolean {
-        return Boolean(this.selectedEntry()?.defaultDraft);
+    private selectedEntry(): PresetEntry {
+        return this.entries.find(entry => !entry.deleted && entry.draft.id === this.selectedId)!;
     }
 
-    private selectedEntry(): PresetEntry | undefined {
-        return this.entries.find(entry => !entry.deleted && entry.draft.id === this.selectedId) ??
-            this.entries.find(entry => !entry.deleted);
-    }
-
+    /** Includes the presets whose deletion is not saved yet. */
     private compileSavedProfiles(catalog: PandocOptionCatalog): ExportProfile[] {
-        return this.entries.flatMap(entry => {
-            if (!entry.savedDraft) return [];
-            return [this.compileEntrySavedDraft(entry, catalog)];
-        });
+        return this.entries.flatMap(({ savedDraft }) =>
+            savedDraft ? [compilePreset(savedDraft, catalog)] : []);
     }
+}
 
-    private compileEntryDraft(entry: PresetEntry, catalog: PandocOptionCatalog): ExportProfile {
-        if (entry.defaultDraft && entry.defaultProfile && sameDraft(entry.draft, entry.defaultDraft)) {
-            return cloneProfile(entry.defaultProfile);
-        }
-        return compileProfileDraft(entry.draft, catalog);
-    }
+function createSavedEntry(profile: ExportProfile): PresetEntry {
+    return {
+        draft: createProfileDraft(profile),
+        savedDraft: createProfileDraft(profile),
+        deleted: false
+    };
+}
 
-    private compileEntrySavedDraft(entry: PresetEntry, catalog: PandocOptionCatalog): ExportProfile {
-        if (entry.defaultDraft && entry.defaultProfile && entry.savedDraft &&
-            sameDraft(entry.savedDraft, entry.defaultDraft)) {
-            return cloneProfile(entry.defaultProfile);
-        }
-        return compileProfileDraft(entry.savedDraft!, catalog);
-    }
+/**
+ * An unchanged built-in preset stays exactly as it is. Compiling its draft would move `--metadata`
+ * out of its `extraArgs`, and “Restore preset” would then take it for a changed one.
+ */
+function compilePreset(draft: ProfileDraft, catalog: PandocOptionCatalog): ExportProfile {
+    const builtIn = findBuiltInProfile(draft.id);
 
-    private allIds(): string[] {
-        return this.entries.map(entry => entry.draft.id);
-    }
+    return builtIn && sameDraft(draft, createProfileDraft(builtIn)) ?
+        clone(builtIn) :
+        compileProfileDraft(draft, catalog);
+}
 
-    private defaultDraftFor(id: string): ProfileDraft | undefined {
-        const profile = DEFAULT_EXPORT_PROFILES.find(item => item.id === id);
-        return profile ? createProfileDraft(profile) : undefined;
-    }
+function createBuiltInDraft(id: string): ProfileDraft | undefined {
+    const profile = findBuiltInProfile(id);
+    return profile && createProfileDraft(profile);
+}
 
-    private defaultProfileFor(id: string): ExportProfile | undefined {
-        const profile = DEFAULT_EXPORT_PROFILES.find(item => item.id === id);
-        return profile ? cloneProfile(profile) : undefined;
-    }
-
-    private entryForDraft(draft: ProfileDraft): PresetEntry {
-        return this.entries.find(entry => entry.draft === draft)!;
-    }
+function findBuiltInProfile(id: string): ExportProfile | undefined {
+    return DEFAULT_EXPORT_PROFILES.find(profile => profile.id === id);
 }
 
 function uniqueName(base: string, existing: string[]): string {
@@ -226,7 +183,7 @@ function uniqueName(base: string, existing: string[]): string {
 }
 
 function uniqueId(base: string, existing: string[]): string {
-    let candidate = base || 'preset';
+    let candidate = base;
     let index = 2;
     while (existing.includes(candidate)) {
         candidate = `${base}-${index}`;
@@ -236,19 +193,14 @@ function uniqueId(base: string, existing: string[]): string {
 }
 
 function slugifyName(name: string): string {
-    const slug = name.trim()
+    return name.trim()
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '');
-    return slug || 'preset';
 }
 
-function cloneDraft(draft: ProfileDraft): ProfileDraft {
-    return JSON.parse(JSON.stringify(draft)) as ProfileDraft;
-}
-
-function cloneProfile(profile: ExportProfile): ExportProfile {
-    return JSON.parse(JSON.stringify(profile)) as ExportProfile;
+function clone<T>(value: T): T {
+    return JSON.parse(JSON.stringify(value)) as T;
 }
 
 function sameDraft(a: ProfileDraft, b: ProfileDraft): boolean {

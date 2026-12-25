@@ -176,20 +176,19 @@ export class PandocExportAdvancedSettingsModal extends Modal {
 
     private templateContext(): TemplateVariableContext {
         const settings = this.plugin.settings.pandocExport!;
-        const system = this.dependencies.exportSystem;
+        const { runtimeEnv, system } = this.dependencies;
         const variables = buildExampleVariables({
             app: this.plugin.app,
             manifest: this.plugin.manifest,
             settings,
-            extension: settings.profiles[0]?.extension ?? '.html',
-            pathDelimiter: system.pathDelimiter(),
-            windowsPaths: system.platform().os === 'windows'
+            extension: settings.profiles[0].extension,
+            system
         });
 
-        return buildTemplateVariableContext(variables, {
-            includeRuntimeEnv: this.draft.suggestRuntimeEnvVariables,
-            runtimeEnv: this.dependencies.runtimeEnv
-        });
+        return buildTemplateVariableContext(
+            variables,
+            this.draft.suggestRuntimeEnvVariables ? runtimeEnv : {}
+        );
     }
 }
 

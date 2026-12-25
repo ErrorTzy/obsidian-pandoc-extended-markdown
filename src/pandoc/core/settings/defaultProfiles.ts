@@ -71,7 +71,6 @@ export const DEFAULT_PANDOC_EXPORT_SETTINGS: PandocExportSettings = {
     revealOutputFile: false,
     suggestRuntimeEnvVariables: false,
     preview: {
-        enabled: true,
         debounceMs: 700,
         odtAddon: {
             enabled: false,

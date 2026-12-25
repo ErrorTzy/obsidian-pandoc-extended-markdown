@@ -1,7 +1,10 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { inferOutputExtension, PandocPreviewSession, selectPreviewFormat } from '../../../src/pandoc/core';
-import type { OdtPreviewAddonSettings, PandocPreviewArtifact } from '../../../src/pandoc/core';
+import { inferOutputExtension } from '../../../src/pandoc/core/export/outputExtension';
+import { selectPreviewFormat } from '../../../src/pandoc/core/preview/previewFormats';
+import { PandocPreviewSession } from '../../../src/pandoc/core/preview/previewSession';
+import type { OdtPreviewAddonSettings } from '../../../src/pandoc/core/export/types';
+import type { PandocPreviewArtifact } from '../../../src/pandoc/core/preview/types';
 import { BUNDLED_CATALOG } from './catalogFixture';
 
 const INSTALLED_ADDON: OdtPreviewAddonSettings = {
@@ -67,10 +70,9 @@ function firstArtifact(
     odtAddon: OdtPreviewAddonSettings = { enabled: false, status: 'not-installed' }
 ): Promise<PandocPreviewArtifact | undefined> {
     return selectPreviewFormat(to, extension).stages[0].createArtifact({
-        run: { id: 1, outputPath: '/tmp/preview' },
         outputPath: '/tmp/preview',
         odtAddon,
-        session: new PandocPreviewSession({ makeTempPath: async () => '', removeFile: async () => undefined }),
+        session: new PandocPreviewSession({ makeTempPath: async () => '', remove: async () => undefined }),
         convertFile: async () => ({ ok: false })
     });
 }

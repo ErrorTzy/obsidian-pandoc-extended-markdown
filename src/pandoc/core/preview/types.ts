@@ -1,5 +1,5 @@
 import type { OdtPreviewAddonSettings, PandocExportResult, PandocPreviewConversion } from '../export/types';
-import type { PandocPreviewRun, PandocPreviewSession } from './previewSession';
+import type { PandocPreviewSession } from './previewSession';
 
 /** Each id has a renderer in `gui/obsidian/renderers`. */
 export type PandocPreviewRendererId =
@@ -37,7 +37,6 @@ export interface PandocPreviewStage {
 }
 
 export interface PandocPreviewStageRequest {
-    run: PandocPreviewRun;
     /** The file which Pandoc wrote for the preview. */
     outputPath: string;
     odtAddon: OdtPreviewAddonSettings;

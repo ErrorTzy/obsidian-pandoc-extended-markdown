@@ -1,327 +1,104 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
 
-import {
-    ExportProfile,
-    normalizePandocExportSettings,
-    PandocExportManager,
-    PandocExportSettings,
-    PandocProcessRunner,
-    PandocRunRequest,
-    PandocRunResult
-} from '../../../src/pandoc';
-
-function createResult(request: PandocRunRequest): PandocRunResult {
-    return {
-        executable: request.executable,
-        args: [...request.args],
-        cwd: request.cwd,
-        exitCode: 0,
-        signal: null,
-        stdout: '',
-        stderr: '',
-        timedOut: false,
-        durationMs: 1,
-        ok: true
-    };
-}
-
-function createApp() {
-    return {
-        vault: {
-            adapter: {
-                getBasePath: () => '/vault',
-                getFullPath: (path: string) => `/vault/${path}`
-            },
-            config: {},
-            configDir: '.obsidian'
-        },
-        metadataCache: {
-            getCache: () => null,
-            getFirstLinkpathDest: () => null
-        }
-    } as any;
-}
-
-function profileOf(settings: PandocExportSettings, id: string): ExportProfile {
-    return settings.profiles.find(profile => profile.id === id)!;
-}
+import { normalizePandocExportSettings } from '../../../src/pandoc/core/settings/settings';
+import { PandocExportManager } from '../../../src/pandoc/gui/obsidian/PandocExportManager';
+import type { PandocExportSettings } from '../../../src/pandoc/core/export/types';
+import type { ObsidianPandocGuiDependencies } from '../../../src/pandoc/gui/obsidian/dependencies';
+import { createApp, createDependencies, createDesktop, createSystem, recordRuns } from './guiFixture';
 
 describe('PandocExportManager', () => {
-    it('calls PandocService with argument arrays for pandoc profiles', async () => {
-        const requests: PandocRunRequest[] = [];
-        const runner: PandocProcessRunner = async request => {
-            requests.push(request);
-            return createResult(request);
-        };
-        const settings = normalizePandocExportSettings({
-            pandocPath: '/bin/pandoc',
-            openOutputFile: false
-        });
-        const manager = new PandocExportManager({
-            app: createApp(),
-            manifest: { id: 'pandoc-extended-markdown', dir: '.obsidian/plugins/pem' } as any,
-            settings,
-            service: {
-                run: (args: string[], options: { pandocPath?: string; cwd?: string; env?: Record<string, string> }) =>
-                    runner({
-                        executable: options.pandocPath ?? 'pandoc',
-                        args,
-                        cwd: options.cwd,
-                        env: options.env
-                    })
-            } as any,
-            fileSystem: {
-                exists: async () => false,
-                ensureDir: async () => undefined
-            },
-            desktop: {
-                chooseFolder: async () => undefined,
-                confirmOverwrite: async () => undefined,
-                openPath: async () => undefined,
-                revealPath: async () => undefined
-            }
-        });
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
 
-        const result = await manager.exportFile({
-            currentFilePath: 'note.md',
-            currentFileName: 'note.md',
-            currentFileBaseName: 'note',
-            profile: profileOf(settings, 'html'),
-            outputFolder: '/exports'
-        });
+    it('exports a file with the variables of the vault', async () => {
+        const { requests, runProcess } = recordRuns();
+        const { manager, request } = createManager({}, { system: createSystem({ runProcess }) });
 
-        expect(result.ok).toBe(true);
+        await expect(manager.exportFile(request)).resolves.toEqual({ ok: true, outputPath: '/exports/note.html' });
         expect(requests[0]).toMatchObject({
-            executable: '/bin/pandoc',
-            cwd: '/vault',
+            executable: 'pandoc',
+            cwd: '/vault/folder',
             args: expect.arrayContaining([
-                '/vault/note.md',
-                '-o',
+                '/vault/folder/note.md',
                 '/exports/note.html',
-                '--lua-filter',
                 '/vault/.obsidian/plugins/pem/lua_filter/FencedDivExtendedSyntax.lua'
             ])
         });
     });
 
     it('converts previews in the same environment as exports', async () => {
-        const requests: PandocRunRequest[] = [];
-        const manager = new PandocExportManager({
-            app: createApp(),
-            manifest: { id: 'pandoc-extended-markdown' } as any,
-            settings: normalizePandocExportSettings({ env: { TEXINPUTS: '${pluginDir}/tex:' } }),
+        const { requests, runProcess } = recordRuns();
+        const { manager, request } = createManager({ env: { TEXINPUTS: '${pluginDir}/tex:' } }, {
+            system: createSystem({ runProcess }),
             platformEnvDefaults: { PATH: '/opt/homebrew/bin:${PATH}' },
-            runtimeEnv: { HOME: '/home/test', PATH: '/usr/bin' },
-            service: {
-                run: async (args: string[], options: { env?: Record<string, string> }) => {
-                    requests.push({ executable: 'pandoc', args, env: options.env });
-                    return createResult(requests[0]);
-                }
-            } as any,
-            fileSystem: {
-                exists: async () => false,
-                ensureDir: async () => undefined
-            }
+            runtimeEnv: { HOME: '/home/test', PATH: '/usr/bin' }
         });
 
+        await manager.exportFile(request);
         await manager.convertPreviewFile({
             inputPath: '/tmp/preview.odt',
             outputPath: '/tmp/preview.html',
             to: 'html'
         });
 
-        expect(requests[0].env).toEqual({
+        expect(requests[1].env).toEqual({
             HOME: '/home/test',
             PATH: '/opt/homebrew/bin:/usr/bin',
-            TEXINPUTS: '/vault/.obsidian/plugins/pandoc-extended-markdown/tex:'
+            TEXINPUTS: '/vault/.obsidian/plugins/pem/tex:'
         });
+        expect(requests[0].env).toEqual(requests[1].env);
     });
 
-    it('gates advanced custom profiles behind explicit shell opt-in', async () => {
-        const settings = normalizePandocExportSettings({
-            openOutputFile: false,
-            profiles: [{
-                id: 'custom',
-                name: 'Custom',
-                type: 'custom',
-                extension: '.txt',
-                commandTemplate: 'echo ${outputPath}'
-            }]
+    it('uses the variables of the system in profiles only if the settings allow it', async () => {
+        const { requests, runProcess } = recordRuns();
+        const { manager, plugin, request } = createManager({}, {
+            system: createSystem({ runProcess }),
+            runtimeEnv: { PEM_DIR: '/env/resources' }
         });
-        const manager = new PandocExportManager({
-            app: createApp(),
-            manifest: { id: 'pandoc-extended-markdown' } as any,
-            settings,
-            fileSystem: {
-                exists: async () => false,
-                ensureDir: async () => undefined
-            },
-            desktop: {
-                chooseFolder: async () => undefined,
-                confirmOverwrite: async () => undefined,
-                openPath: async () => undefined,
-                revealPath: async () => undefined
-            }
-        });
+        const profile = { ...request.profile, resourcePaths: ['${PEM_DIR}'] } as typeof request.profile;
 
-        const result = await manager.exportFile({
-            currentFilePath: 'note.md',
-            currentFileName: 'note.md',
-            currentFileBaseName: 'note',
-            profile: profileOf(settings, 'custom'),
-            outputFolder: '/exports'
-        });
-
-        expect(result.ok).toBe(false);
-        expect(result.error).toContain('Custom shell profile');
-    });
-
-    it('keeps successful exports successful when post-export open fails', async () => {
-        const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-        const requests: PandocRunRequest[] = [];
-        const runner: PandocProcessRunner = async request => {
-            requests.push(request);
-            return createResult(request);
+        await manager.exportFile({ ...request, profile });
+        // The settings may be replaced by a new object.
+        plugin.settings = {
+            pandocExport: { ...plugin.settings.pandocExport, suggestRuntimeEnvVariables: true }
         };
-        const settings = normalizePandocExportSettings({
-            openOutputFile: true
-        });
-        const manager = new PandocExportManager({
-            app: createApp(),
-            manifest: { id: 'pandoc-extended-markdown', dir: '.obsidian/plugins/pem' } as any,
-            settings,
-            service: {
-                run: (args: string[], options: { pandocPath?: string; cwd?: string; env?: Record<string, string> }) =>
-                    runner({
-                        executable: options.pandocPath ?? 'pandoc',
-                        args,
-                        cwd: options.cwd,
-                        env: options.env
-                    })
-            } as any,
-            fileSystem: {
-                exists: async () => false,
-                ensureDir: async () => undefined
-            },
-            desktop: {
-                chooseFolder: async () => undefined,
-                confirmOverwrite: async () => undefined,
-                openPath: async () => {
-                    throw new Error('open failed');
-                },
-                revealPath: async () => undefined
-            }
-        });
+        await manager.exportFile({ ...request, profile });
 
-        const result = await manager.exportFile({
-            currentFilePath: 'note.md',
-            currentFileName: 'note.md',
-            currentFileBaseName: 'note',
-            profile: profileOf(settings, 'html'),
-            outputFolder: '/exports'
-        });
-
-        expect(result.ok).toBe(true);
-        expect(result.outputPath).toBe('/exports/note.html');
-        expect(requests).toHaveLength(1);
-        expect(warnSpy).toHaveBeenCalledWith(
-            'Failed to open exported file.',
-            expect.any(Error)
-        );
-        warnSpy.mockRestore();
+        expect(requests[0].args).toContain('${PEM_DIR}');
+        expect(requests[1].args).toContain('/env/resources');
     });
 
-    it('does not wait for post-export open to finish before reporting success', async () => {
-        const settings = normalizePandocExportSettings({
-            openOutputFile: true
-        });
-        const manager = new PandocExportManager({
-            app: createApp(),
-            manifest: { id: 'pandoc-extended-markdown', dir: '.obsidian/plugins/pem' } as any,
-            settings,
-            service: {
-                run: (args: string[], options: { pandocPath?: string; cwd?: string; env?: Record<string, string> }) =>
-                    Promise.resolve(createResult({
-                        executable: options.pandocPath ?? 'pandoc',
-                        args,
-                        cwd: options.cwd,
-                        env: options.env
-                    }))
-            } as any,
-            fileSystem: {
-                exists: async () => false,
-                ensureDir: async () => undefined
-            },
-            desktop: {
-                chooseFolder: async () => undefined,
-                confirmOverwrite: async () => undefined,
-                openPath: () => new Promise(() => undefined),
-                revealPath: async () => undefined
-            }
+    it('logs a failure after the export', async () => {
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const error = new Error('open failed');
+        const { manager, request } = createManager({ openOutputFile: true }, {
+            desktop: createDesktop({ openOutput: () => Promise.reject(error) })
         });
 
-        await expect(manager.exportFile({
-            currentFilePath: 'note.md',
-            currentFileName: 'note.md',
-            currentFileBaseName: 'note',
-            profile: profileOf(settings, 'html'),
-            outputFolder: '/exports'
-        })).resolves.toMatchObject({
-            ok: true,
-            outputPath: '/exports/note.html'
-        });
-    });
-
-    it('runs previews with a temp output override without persisting settings', async () => {
-        const requests: PandocRunRequest[] = [];
-        const saveSettings = jest.fn<() => Promise<void>>(async () => undefined);
-        const settings = normalizePandocExportSettings({
-            profiles: [{
-                id: 'html',
-                name: 'HTML',
-                type: 'pandoc',
-                to: 'html',
-                extension: '.html',
-                extraArgs: ['--output=real.html']
-            }]
-        });
-        const manager = new PandocExportManager({
-            app: createApp(),
-            manifest: { id: 'pandoc-extended-markdown', dir: '.obsidian/plugins/pem' } as any,
-            settings,
-            saveSettings,
-            service: {
-                run: (args: string[], options: { pandocPath?: string; cwd?: string; env?: Record<string, string> }) => {
-                    const request = {
-                        executable: options.pandocPath ?? 'pandoc',
-                        args,
-                        cwd: options.cwd,
-                        env: options.env
-                    };
-                    requests.push(request);
-                    return Promise.resolve(createResult(request));
-                }
-            } as any,
-            fileSystem: {
-                exists: async () => false,
-                ensureDir: async () => undefined
-            }
-        });
-
-        const result = await manager.previewFile({
-            currentFilePath: 'note.md',
-            currentFileName: 'note.md',
-            currentFileBaseName: 'note',
-            profile: profileOf(settings, 'html'),
-            outputFolder: '/exports',
-            outputFileName: 'note.html'
-        }, '/tmp/preview.html');
-
-        expect(result.ok).toBe(true);
-        expect(requests[0].args).toEqual(expect.arrayContaining(['-o', '/tmp/preview.html']));
-        expect(requests[0].args).not.toContain('--output=real.html');
-        expect(saveSettings).not.toHaveBeenCalled();
-        expect(settings.lastExportProfileId).toBeUndefined();
-        expect(settings.lastOutputFolder).toBeUndefined();
+        await expect(manager.exportFile(request)).resolves.toMatchObject({ ok: true });
+        expect(warn).toHaveBeenCalledWith('Failed to open exported file.', error);
     });
 });
+
+function createManager(
+    settings: Partial<PandocExportSettings>,
+    dependencies: Partial<ObsidianPandocGuiDependencies>
+) {
+    const plugin = {
+        app: createApp(),
+        manifest: { id: 'pandoc-extended-markdown', dir: '.obsidian/plugins/pem' } as never,
+        settings: { pandocExport: normalizePandocExportSettings({ openOutputFile: false, ...settings }) },
+        saveSettings: async () => undefined
+    };
+
+    return {
+        plugin,
+        manager: new PandocExportManager(plugin, createDependencies(dependencies)),
+        request: {
+            currentFile: { path: 'folder/note.md', name: 'note.md', basename: 'note' },
+            outputFolder: '/exports',
+            profile: plugin.settings.pandocExport.profiles.find(({ id }) => id === 'html')!
+        }
+    };
+}

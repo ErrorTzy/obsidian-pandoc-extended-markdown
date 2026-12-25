@@ -1,15 +1,9 @@
 import { importDesktopModule } from './nodeModule';
-
-export interface PandocDesktopAdapter {
-    chooseFolder(defaultPath?: string): Promise<string | undefined>;
-    confirmOverwrite(path: string): Promise<string | undefined>;
-    openPath(path: string): Promise<void>;
-    revealPath(path: string): Promise<void>;
-}
+import type { PandocDesktopPort } from '../../core';
 
 type ElectronModule = typeof import('electron');
 
-export class ElectronPandocDesktopAdapter implements PandocDesktopAdapter {
+export class ElectronPandocDesktop implements PandocDesktopPort {
     async chooseFile(defaultPath?: string): Promise<string | undefined> {
         const electron = await importElectron();
         const result = await electron.remote.dialog.showOpenDialog({
@@ -40,12 +34,13 @@ export class ElectronPandocDesktopAdapter implements PandocDesktopAdapter {
         return result.canceled ? undefined : result.filePath;
     }
 
-    async openPath(path: string): Promise<void> {
+    async openOutput(path: string): Promise<void> {
         const electron = await importElectron();
-        await electron.remote.shell.openPath(path);
+        const error = await electron.remote.shell.openPath(path);
+        if (error) throw new Error(error);
     }
 
-    async revealPath(path: string): Promise<void> {
+    async revealOutput(path: string): Promise<void> {
         const electron = await importElectron();
         electron.remote.shell.showItemInFolder(path);
     }

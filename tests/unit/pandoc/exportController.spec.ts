@@ -1,18 +1,16 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 
-import {
-    buildExportVariables,
-    PandocCoreExportController
-} from '../../../src/pandoc/core';
-import type {
-    ExportProfile,
-    ExportVariables,
-    PandocControllerPreviewRequest,
-    PandocExportRequest
-} from '../../../src/pandoc/core';
+import { PandocExportController } from '../../../src/pandoc/core/export/exportController';
+import { buildExportVariables } from '../../../src/pandoc/core/export/variables';
+import { buildTemplateVariableContext } from '../../../src/pandoc/core/templates/templateVariables';
+import type { PandocExportControllerConfig } from '../../../src/pandoc/core/export/exportController';
+import type { ExportProfile } from '../../../src/pandoc/core/export/types';
+import type { PandocPreviewRequest, PandocPreviewResult } from '../../../src/pandoc/core/preview/previewWorkflow';
 import { BUNDLED_CATALOG } from './catalogFixture';
 
-const profiles: ExportProfile[] = [{
+const FILE = { path: 'note.md', name: 'note.md', basename: 'note' };
+
+const PROFILES: ExportProfile[] = [{
     id: 'html',
     name: 'HTML',
     type: 'pandoc',
@@ -25,233 +23,154 @@ const profiles: ExportProfile[] = [{
     type: 'pandoc',
     extension: '.docx',
     to: 'docx',
-    outputPath: '${outputPath}'
+    outputPath: '${outputDir}/custom-${currentFileName}.docx'
+}, {
+    id: 'custom',
+    name: 'Custom',
+    type: 'custom',
+    extension: '.txt',
+    commandTemplate: 'echo ${outputPath}'
 }];
 
-describe('PandocCoreExportController', () => {
-    it('loads the catalog and selects profile drafts', async () => {
+describe('PandocExportController', () => {
+    it('starts with the preset which was used last, or the first one', () => {
+        expect(createController({ initialProfileId: 'docx' }).request().profile.id).toBe('docx');
+        expect(createController({ initialProfileId: 'missing' }).request().profile.id).toBe('html');
+        expect(createController().request().profile.id).toBe('html');
+    });
+
+    it('asks for a file with the extension of the selected preset', () => {
         const controller = createController();
+        expect(controller.templateContext().variables.outputPath).toBe('/exports/note.html');
 
-        await expect(controller.loadCatalog()).resolves.toBe(BUNDLED_CATALOG);
-        await expect(controller.selectProfile('docx')).resolves.toMatchObject({
-            id: 'docx',
-            type: 'pandoc'
-        });
-        expect(controller.currentProfile()).toMatchObject({
-            id: 'docx',
-            extension: '.docx'
-        });
+        controller.presets.select('docx');
+
+        expect(controller.templateContext().variables.outputPath).toBe('/exports/note.docx');
+        expect(controller.request()).toMatchObject({ currentFile: FILE, outputFolder: '/exports' });
     });
 
-    it('edits option rows and output target state', async () => {
+    it('shows the command and the problems of the selected preset', () => {
         const controller = createController();
-        const row = controller.currentDraft().optionRows.find(item => item.key === '-t');
-        if (!row) throw new Error('Expected a to-format row.');
+        expect(controller.commandLine()).toContain('-t html');
+        expect(controller.commandLine()).toContain('-o /exports/note.html');
+        expect(controller.validationIssues()).toEqual([]);
 
-        await controller.editOptionRow(row.id, {
-            value: 'markdown',
-            enabled: false
-        });
-        await controller.setOutputTarget({
-            fileName: 'custom.md',
-            folder: '/custom',
-            overwrite: true
-        });
+        addError(controller);
 
-        expect(row).toMatchObject({
-            value: 'markdown',
-            enabled: false
-        });
-        expect(controller.currentOutputFileName()).toBe('custom.md');
-        expect(controller.currentOutputFolder()).toBe('/custom');
-        expect(controller.currentOverwrite()).toBe(true);
+        expect(controller.validationIssues()).toEqual([expect.objectContaining({ severity: 'error' })]);
     });
 
-    it('manages preset drafts while preserving the active export profile', async () => {
-        const controller = createController();
+    describe('preview', () => {
+        it('shows the output format in a file with the extension of the real one', async () => {
+            const { controller, renderPreview } = createPreviewController('${outputDir}/${currentFileName}.pdf');
 
-        const draft = controller.addPreset();
-        draft.name = 'Temporary HTML';
-        expect(controller.selectedDraftId()).toBe(draft.id);
-        expect(controller.currentProfile()).toMatchObject({
-            id: draft.id,
-            name: 'Temporary HTML'
+            await expect(controller.refreshPreview()).resolves.toEqual({ status: 'ready' });
+            expect(renderPreview).toHaveBeenCalledWith(expect.objectContaining({ to: 'html', extension: '.pdf' }));
         });
 
-        const savedProfiles = controller.saveSelectedPreset();
-        expect(savedProfiles.map(item => item.name)).toContain('Temporary HTML');
+        it('is blocked while the command has errors', async () => {
+            const { controller, renderPreview } = createPreviewController();
+            addError(controller);
 
-        controller.currentDraft().name = 'Edited temporary HTML';
-        expect(controller.canResetSelectedPreset()).toBe(true);
-        expect(controller.resetSelectedPreset()).toBe(true);
-        expect(controller.currentDraft().name).toBe('Temporary HTML');
-
-        await controller.selectProfile('docx');
-        expect(controller.deleteSelectedPreset()).toBe(true);
-        expect(controller.savePresetDeletions().map(item => item.id)).toEqual(['html', draft.id]);
-        expect(controller.currentProfile().id).toBe('html');
-    });
-
-    it('delegates preview, export, and cancel callbacks when supplied', async () => {
-        let cancelled = false;
-        const controller = createController({
-            callbacks: {
-                cancel: async () => {
-                    cancelled = true;
-                },
-                export: async () => ({ ok: true, outputPath: '/exports/note.html' }),
-                refreshPreview: async () => ({
-                    artifact: {
-                        filePath: '/tmp/preview.html',
-                        kind: 'html',
-                        label: 'HTML preview'
-                    }
-                })
-            }
+            await expect(controller.refreshPreview()).resolves.toMatchObject({ status: 'blocked' });
+            expect(renderPreview).not.toHaveBeenCalled();
         });
 
-        await expect(controller.refreshPreview()).resolves.toMatchObject({
-            artifact: { kind: 'html' }
-        });
-        await expect(controller.export()).resolves.toMatchObject({
-            ok: true,
-            outputPath: '/exports/note.html'
-        });
-        await controller.cancel();
-        expect(cancelled).toBe(true);
-    });
+        it('does not exist for custom commands', async () => {
+            const { controller, renderPreview } = createPreviewController();
+            controller.presets.select('custom');
 
-    it('returns explicit errors when preview and export callbacks are not configured', async () => {
-        const controller = createController();
-
-        await expect(controller.refreshPreview()).resolves.toMatchObject({
-            error: 'Pandoc preview is not configured.'
-        });
-        await expect(controller.export()).resolves.toMatchObject({
-            ok: false,
-            error: 'Pandoc export is not configured.'
+            await expect(controller.refreshPreview()).resolves.toMatchObject({ status: 'unavailable' });
+            expect(renderPreview).not.toHaveBeenCalled();
         });
     });
 
-    it('previews a PDF when the output path of the profile ends in .pdf', async () => {
-        const requests: PandocControllerPreviewRequest[] = [];
-        const controller = createController({
-            profiles: [{ ...profiles[0], outputPath: '${outputDir}/${currentFileName}.pdf' } as ExportProfile],
-            runtime: {
-                getExportRequest: createRequest,
-                getValidationIssues: () => [],
-                getVariables: () => createVariables(),
-                renderPreview: async request => {
-                    requests.push(request);
-                    return {};
-                }
-            }
+    describe('export', () => {
+        it('stops the preview, and tells the user about progress and success', async () => {
+            const { events, config } = recordEvents();
+
+            await expect(createController(config).export())
+                .resolves.toEqual({ ok: true, outputPath: '/exports/note.html' });
+            expect(events).toEqual([
+                'stop preview',
+                'progress: Exporting with Pandoc...',
+                'export',
+                'success: Exported /exports/note.html',
+                'progress closed'
+            ]);
         });
 
-        await controller.refreshPreview();
+        it('shows why an export failed', async () => {
+            const { events, config } = recordEvents();
+            const runExport = async () => ({ ok: false, error: 'Unknown option --x.' });
 
-        expect(requests[0]).toMatchObject({ to: 'html', extension: '.pdf' });
-    });
-
-    it('blocks the preview of an invalid command', async () => {
-        const invalid = createController({
-            runtime: {
-                getExportRequest: createRequest,
-                getValidationIssues: () => [{ severity: 'error', message: 'Invalid option' }],
-                renderPreview: async () => ({})
-            }
-        });
-        await expect(invalid.refreshPreview()).resolves.toMatchObject({
-            error: 'Fix command errors before previewing.'
-        });
-    });
-
-    it('coordinates export runtime hooks, progress, and notices', async () => {
-        const events: string[] = [];
-        const controller = createController({
-            runtime: {
-                user: {
-                    showError: message => events.push(`error:${message}`),
-                    showSuccess: message => events.push(`success:${message}`),
-                    showProgress: message => {
-                        events.push(`progress:${message}`);
-                        return {
-                            update: next => events.push(`progress:${next}`),
-                            close: () => events.push('progress:close')
-                        };
-                    }
-                },
-                cleanupPreview: async () => events.push('cleanup'),
-                getExportRequest: createRequest,
-                getValidationIssues: () => [],
-                runExport: async () => ({ ok: true, outputPath: '/exports/note.html' })
-            }
+            await expect(createController({ ...config, runExport }).export()).resolves.toMatchObject({ ok: false });
+            expect(events.slice(2)).toEqual(['error: Unknown option --x.', 'progress closed']);
         });
 
-        await expect(controller.export()).resolves.toMatchObject({
-            ok: true,
-            outputPath: '/exports/note.html'
-        });
-        expect(events).toEqual([
-            'cleanup',
-            'progress:Exporting with Pandoc...',
-            'success:Exported /exports/note.html',
-            'progress:close'
-        ]);
-    });
+        it('does not start while the command has errors', async () => {
+            const { events, config } = recordEvents();
+            const controller = createController(config);
+            addError(controller);
 
-    it('reports validation errors through the runtime user port before export', async () => {
-        const events: string[] = [];
-        const controller = createController({
-            runtime: {
-                user: {
-                    showError: message => events.push(message),
-                    showProgress: () => ({ update: () => undefined, close: () => undefined }),
-                    showSuccess: () => undefined
-                },
-                getExportRequest: createRequest,
-                getValidationIssues: () => [{ severity: 'error', message: 'Invalid option' }],
-                runExport: async () => ({ ok: true, outputPath: '/exports/note.html' })
-            }
+            await expect(controller.export()).resolves.toMatchObject({ ok: false });
+            expect(events).toEqual(['error: Fix 1 Pandoc export error(s) before exporting.']);
         });
-
-        await expect(controller.export()).resolves.toMatchObject({
-            ok: false,
-            error: 'Fix 1 Pandoc export error(s) before exporting.'
-        });
-        expect(events).toEqual(['Fix 1 Pandoc export error(s) before exporting.']);
     });
 });
 
-function createController(
-    overrides: Partial<ConstructorParameters<typeof PandocCoreExportController>[0]> = {}
-): PandocCoreExportController {
-    return new PandocCoreExportController({
-        profiles,
+function createController(config: Partial<PandocExportControllerConfig> = {}): PandocExportController {
+    return new PandocExportController({
+        profiles: PROFILES,
         catalog: BUNDLED_CATALOG,
-        currentFileBaseName: 'note',
-        initialOutputFolder: '/exports',
-        initialOverwrite: false,
-        ...overrides
-    });
-}
-
-function createVariables(): ExportVariables {
-    return buildExportVariables({
-        vault: { adapter: { getBasePath: () => '/vault' } },
-        currentFile: { path: 'note.md' },
-        outputPath: '/exports/note.html',
-        pluginDir: '/vault/.obsidian/plugins/pem'
-    });
-}
-
-function createRequest(): PandocExportRequest {
-    return {
-        currentFilePath: 'note.md',
-        currentFileName: 'note.md',
-        currentFileBaseName: 'note',
+        currentFile: FILE,
         outputFolder: '/exports',
-        outputFileName: 'note.html',
-        profile: profiles[0]
+        platform: { os: 'linux' },
+        notices: { showProgress: () => () => undefined, showError: () => undefined, showSuccess: () => undefined },
+        createTemplateContext: outputPath => buildTemplateVariableContext(buildExportVariables({
+            vault: { adapter: { getBasePath: () => '/vault' } },
+            currentFile: FILE,
+            outputPath,
+            pluginDir: '/vault/.obsidian/plugins/pem'
+        })),
+        renderPreview: async () => ({ status: 'ready' }),
+        stopPreview: async () => undefined,
+        runExport: async () => ({ ok: true, outputPath: '/exports/note.html' }),
+        ...config
+    });
+}
+
+function createPreviewController(outputPath = '${outputPath}') {
+    const renderPreview = jest.fn(async (_request: PandocPreviewRequest): Promise<PandocPreviewResult> => ({ status: 'ready' }));
+    const profiles = [{ ...PROFILES[0], outputPath } as ExportProfile, ...PROFILES.slice(1)];
+
+    return { controller: createController({ profiles, renderPreview }), renderPreview };
+}
+
+function recordEvents() {
+    const events: string[] = [];
+    const config: Partial<PandocExportControllerConfig> = {
+        notices: {
+            showProgress: message => {
+                events.push(`progress: ${message}`);
+                return () => events.push('progress closed');
+            },
+            showError: message => events.push(`error: ${message}`),
+            showSuccess: message => events.push(`success: ${message}`)
+        },
+        stopPreview: async () => {
+            events.push('stop preview');
+        },
+        runExport: async () => {
+            events.push('export');
+            return { ok: true, outputPath: '/exports/note.html' };
+        }
     };
+
+    return { events, config };
+}
+
+/** A preset must have a name. */
+function addError(controller: PandocExportController): void {
+    controller.presets.selectedDraft().name = '';
 }

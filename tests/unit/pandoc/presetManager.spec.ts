@@ -1,10 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
-import {
-    DEFAULT_EXPORT_PROFILES,
-    PandocPresetManager,
-    validateProfileDraftNames
-} from '../../../src/pandoc';
+import { PandocPresetManager } from '../../../src/pandoc/core/presetManager';
+import { DEFAULT_EXPORT_PROFILES } from '../../../src/pandoc/core/settings/defaultProfiles';
 import type { ExportProfile } from '../../../src/pandoc/core/export/types';
 import { BUNDLED_CATALOG } from './catalogFixture';
 
@@ -20,20 +17,6 @@ describe('Pandoc preset manager', () => {
         expect(draft.id).toBe('new-preset-2');
     });
 
-    it('validates duplicate preset names without relying on visible ids', () => {
-        const manager = new PandocPresetManager([
-            profile('html', 'HTML'),
-            profile('custom-html', 'HTML')
-        ]);
-
-        expect(validateProfileDraftNames(manager.visibleDrafts())).toEqual(expect.arrayContaining([
-            expect.objectContaining({
-                severity: 'error',
-                message: 'Preset name "HTML" is already used.'
-            })
-        ]));
-    });
-
     it('saves only the selected preset when saving current', () => {
         const manager = new PandocPresetManager([
             profile('html', 'HTML'),
@@ -41,7 +24,7 @@ describe('Pandoc preset manager', () => {
         ]);
         manager.visibleDrafts()[0].name = 'Unsaved HTML';
         manager.select('docx');
-        manager.selectedDraft()!.name = 'Saved DOCX';
+        manager.selectedDraft().name = 'Saved DOCX';
 
         const profiles = manager.saveSelected(BUNDLED_CATALOG);
 
@@ -96,11 +79,11 @@ describe('Pandoc preset manager', () => {
         const manager = new PandocPresetManager([
             profile('html', 'HTML')
         ]);
-        manager.selectedDraft()!.name = 'Edited HTML';
+        manager.selectedDraft().name = 'Edited HTML';
 
         expect(manager.canResetSelected()).toBe(true);
-        expect(manager.resetSelected()).toBe(true);
-        expect(manager.selectedDraft()!.name).toBe('HTML');
+        manager.resetSelected();
+        expect(manager.selectedDraft().name).toBe('HTML');
     });
 
     it('restores a selected built-in preset to the shipped default', () => {
@@ -113,7 +96,7 @@ describe('Pandoc preset manager', () => {
         ]);
 
         expect(manager.canRestoreSelected()).toBe(true);
-        expect(manager.restoreSelected()).toBe(true);
+        manager.restoreSelected();
         expect(manager.saveAll(BUNDLED_CATALOG)[0]).toMatchObject({
             id: 'html',
             name: 'HTML',

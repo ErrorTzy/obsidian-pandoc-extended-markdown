@@ -6,6 +6,6 @@ import type { PandocExtendedMarkdownSettings } from '../../../shared/types/setti
 export interface PandocExportPlugin {
     app: App;
     manifest: PluginManifest;
-    settings: PandocExtendedMarkdownSettings;
+    settings: Pick<PandocExtendedMarkdownSettings, 'pandocExport'>;
     saveSettings: () => Promise<void>;
 }

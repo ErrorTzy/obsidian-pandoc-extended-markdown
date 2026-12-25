@@ -1,12 +1,8 @@
 import { describe, expect, it } from '@jest/globals';
 
-import {
-    createCustomShellDisabledResult,
-    DEFAULT_EXPORT_PROFILES,
-    normalizePandocExportSettings,
-    resolveDefaultOutputFolder,
-    selectExportProfile
-} from '../../../src/pandoc/core';
+import { resolveDefaultOutputFolder, selectExportProfile } from '../../../src/pandoc/core/export/exportPlan';
+import { DEFAULT_EXPORT_PROFILES } from '../../../src/pandoc/core/settings/defaultProfiles';
+import { normalizePandocExportSettings } from '../../../src/pandoc/core/settings/settings';
 
 describe('pandoc export planning core', () => {
     it('selects the last used profile, else the first one', () => {
@@ -47,13 +43,5 @@ describe('pandoc export planning core', () => {
             vaultDir: '/vault',
             fullCurrentPath: '/vault/folder/note.md'
         })).toBe('/vault/exports');
-    });
-
-    it('models disabled custom shell profiles as failed process results', () => {
-        expect(createCustomShellDisabledResult('echo ${outputPath}')).toMatchObject({
-            executable: 'echo ${outputPath}',
-            ok: false,
-            error: 'Custom shell profile is not explicitly enabled.'
-        });
     });
 });

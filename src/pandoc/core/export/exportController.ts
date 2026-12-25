@@ -1,263 +1,108 @@
-import type {
-    PandocExportController,
-    PandocOptionRowPatch,
-    PandocOutputTarget,
-    PandocUserInteractionPort
-} from '../ports';
+import { buildCommandLine } from '../args/commandLine';
+import { resolveProfileOutputPath } from '../args/profileArgs';
+import { PandocPresetManager } from '../presetManager';
+import { compileProfileDraft } from '../profileDraft';
+import { extname } from '../utils/pathUtils';
+import { templateVariableNames } from '../templates/templateVariables';
+import { resolveRequestedOutputPath } from './exportPlan';
+import type { PandocNoticePort, PandocPlatformInfo } from '../ports';
 import type { PandocPreviewRequest, PandocPreviewResult } from '../preview/previewWorkflow';
-import type {
-    CommandPreview,
-    PandocOptionCatalog,
-    ProfileDraft,
-    ValidationIssue
-} from '../types';
-import {
-    extname
-} from '../utils/pathUtils';
-import {
-    hasValidationErrors
-} from '../validation';
+import type { TemplateVariableContext } from '../templates/templateVariables';
+import type { PandocOptionCatalog, ValidationIssue } from '../types';
 import type {
     ExportProfile,
-    ExportVariables,
+    PandocCurrentFile,
     PandocExportRequest,
     PandocExportResult
 } from './types';
-import {
-    PandocExportDraftController
-} from './exportDraftController';
-import type {
-    PandocExportDraftControllerConfig,
-    PandocExportDraftCurrentFile
-} from './exportDraftController';
 
-export interface PandocExportControllerCallbacks {
-    cancel?: () => Promise<void>;
-    export?: () => Promise<PandocExportResult>;
-    refreshPreview?: () => Promise<PandocPreviewResult>;
+export interface PandocExportControllerConfig {
+    profiles: ExportProfile[];
+    initialProfileId?: string;
+    catalog: PandocOptionCatalog;
+    currentFile: PandocCurrentFile;
+    outputFolder: string;
+    platform: PandocPlatformInfo;
+    notices: PandocNoticePort;
+    /** `outputPath` is the file which the user asks for. */
+    createTemplateContext: (outputPath: string) => TemplateVariableContext;
+    renderPreview: (request: PandocPreviewRequest) => Promise<PandocPreviewResult>;
+    stopPreview: () => Promise<void>;
+    runExport: (request: PandocExportRequest) => Promise<PandocExportResult>;
 }
 
-export interface PandocExportControllerRuntime {
-    user?: Pick<PandocUserInteractionPort, 'showError' | 'showProgress' | 'showSuccess'>;
-    cleanupPreview?: () => Promise<void>;
-    getExportRequest?: () => PandocExportRequest;
-    getValidationIssues?: () => ValidationIssue[];
-    getVariables?: () => ExportVariables;
-    renderPreview?: (request: PandocPreviewRequest) => Promise<PandocPreviewResult>;
-    runExport?: (request: PandocExportRequest) => Promise<PandocExportResult>;
-}
+/** The state and the actions of the export dialog, without its UI. */
+export class PandocExportController {
+    readonly presets: PandocPresetManager;
+    private readonly config: PandocExportControllerConfig;
 
-export interface PandocCoreExportControllerConfig extends PandocExportDraftControllerConfig {
-    callbacks?: PandocExportControllerCallbacks;
-    runtime?: PandocExportControllerRuntime;
-}
-
-export class PandocCoreExportController implements PandocExportController {
-    private readonly callbacks: PandocExportControllerCallbacks;
-    private readonly catalog: PandocOptionCatalog;
-    private readonly draftController: PandocExportDraftController;
-    private readonly runtime?: PandocExportControllerRuntime;
-
-    constructor(config: PandocCoreExportControllerConfig) {
-        this.callbacks = config.callbacks ?? {};
-        this.catalog = config.catalog;
-        this.draftController = new PandocExportDraftController(config);
-        this.runtime = config.runtime;
+    constructor(config: PandocExportControllerConfig) {
+        this.config = config;
+        this.presets = new PandocPresetManager(config.profiles);
+        if (config.initialProfileId) this.presets.select(config.initialProfileId);
     }
 
-    loadCatalog(): Promise<PandocOptionCatalog> {
-        return Promise.resolve(this.catalog);
+    request(): PandocExportRequest {
+        const { catalog, currentFile, outputFolder } = this.config;
+        return { currentFile, outputFolder, profile: compileProfileDraft(this.presets.selectedDraft(), catalog) };
     }
 
-    selectProfile(profileId: string): Promise<ProfileDraft> {
-        const draft = this.draftController.selectProfile(profileId);
-        if (!draft) {
-            return Promise.reject(new Error('Pandoc export profile not found.'));
-        }
-
-        return Promise.resolve(draft);
+    templateContext(): TemplateVariableContext {
+        return this.config.createTemplateContext(resolveRequestedOutputPath(this.request()));
     }
 
-    editOptionRow(rowId: string, patch: PandocOptionRowPatch): Promise<ProfileDraft> {
-        const row = this.currentDraft().optionRows.find(item => item.id === rowId);
-        if (!row) {
-            return Promise.reject(new Error('Pandoc option row not found.'));
-        }
-
-        Object.assign(row, patch);
-        return Promise.resolve(this.currentDraft());
+    commandLine(): string {
+        return buildCommandLine(this.request().profile, this.templateContext().variables, this.config.platform);
     }
 
-    setOutputTarget(target: PandocOutputTarget): Promise<void> {
-        if (target.folder !== undefined) {
-            this.draftController.updateOutputFolder(target.folder);
-        }
-        if (target.fileName !== undefined) {
-            this.draftController.updateOutputFileName(target.fileName);
-        }
-        if (target.overwrite !== undefined) {
-            this.draftController.setOverwrite(target.overwrite);
-        }
-
-        return Promise.resolve();
+    validationIssues(): ValidationIssue[] {
+        return this.presets.validateSelected(this.config.catalog, templateVariableNames(this.templateContext()));
     }
 
     async refreshPreview(): Promise<PandocPreviewResult> {
-        if (!this.runtime) {
-            return this.callbacks.refreshPreview?.() ?? {
-                error: 'Pandoc preview is not configured.'
-            };
-        }
-        if (hasValidationErrors(this.runtime.getValidationIssues?.() ?? [])) {
-            return { error: 'Fix command errors before previewing.' };
+        if (this.validationIssues().some(isError)) {
+            return { status: 'blocked', error: 'Fix command errors before previewing.' };
         }
 
-        const profile = this.currentProfile();
+        const request = this.request();
+        const { profile } = request;
         if (profile.type !== 'pandoc') {
-            return { error: 'Preview is available for Pandoc profiles only.' };
-        }
-        if (!this.runtime.renderPreview || !this.runtime.getExportRequest || !this.runtime.getVariables) {
-            return { error: 'Pandoc preview is not configured.' };
+            return { status: 'unavailable', error: 'Preview is available for Pandoc profiles only.' };
         }
 
-        const outputPath = this.draftController.outputPath(this.runtime.getVariables());
-        return this.runtime.renderPreview({
-            request: this.runtime.getExportRequest(),
+        const outputPath = resolveProfileOutputPath(profile, this.templateContext().variables);
+        return this.config.renderPreview({
+            request,
             to: profile.to,
             extension: extname(outputPath) || profile.extension
         });
     }
 
     async export(): Promise<PandocExportResult> {
-        if (!this.runtime) {
-            return this.callbacks.export?.() ?? {
-                ok: false,
-                error: 'Pandoc export is not configured.'
-            };
-        }
-
-        const errors = (this.runtime.getValidationIssues?.() ?? [])
-            .filter(issue => issue.severity === 'error');
+        const { notices, runExport, stopPreview } = this.config;
+        const errors = this.validationIssues().filter(isError);
         if (errors.length > 0) {
-            return this.failExport(`Fix ${errors.length} Pandoc export error(s) before exporting.`);
-        }
-        if (!this.runtime.runExport || !this.runtime.getExportRequest) {
-            return this.failExport('Pandoc export is not configured.');
+            const error = `Fix ${errors.length} Pandoc export error(s) before exporting.`;
+            notices.showError(error);
+            return { ok: false, error };
         }
 
-        await this.runtime.cleanupPreview?.();
-        const progress = this.runtime.user?.showProgress('Exporting with Pandoc...');
-
+        await stopPreview();
+        const closeProgress = notices.showProgress('Exporting with Pandoc...');
         try {
-            const result = await this.runtime.runExport(this.runtime.getExportRequest());
-            if (!result.ok) {
-                return this.failExport(result.error ?? 'Pandoc export failed.', result);
+            const result = await runExport(this.request());
+            if (result.ok) {
+                notices.showSuccess(`Exported ${result.outputPath}`);
+            } else {
+                notices.showError(result.error ?? 'Pandoc export failed.');
             }
-
-            this.runtime.user?.showSuccess(`Exported ${result.outputPath}`);
             return result;
         } finally {
-            progress?.close();
+            closeProgress();
         }
     }
+}
 
-    cancel(): Promise<void> {
-        return this.callbacks.cancel?.() ?? Promise.resolve();
-    }
-
-    commandPreview(variables: ExportVariables): CommandPreview {
-        return this.draftController.commandPreview(variables);
-    }
-
-    currentDraft(): ProfileDraft {
-        return this.draftController.currentDraft();
-    }
-
-    visibleDrafts(): ProfileDraft[] {
-        return this.draftController.visibleDrafts();
-    }
-
-    selectedDraftId(): string {
-        return this.draftController.selectedDraftId();
-    }
-
-    addPreset(): ProfileDraft {
-        return this.draftController.addPreset();
-    }
-
-    deleteSelectedPreset(): boolean {
-        return this.draftController.deleteSelectedPreset();
-    }
-
-    resetSelectedPreset(): boolean {
-        return this.draftController.resetSelectedPreset();
-    }
-
-    restoreSelectedPreset(): boolean {
-        return this.draftController.restoreSelectedPreset();
-    }
-
-    canDeleteSelectedPreset(): boolean {
-        return this.draftController.canDeleteSelectedPreset();
-    }
-
-    canResetSelectedPreset(): boolean {
-        return this.draftController.canResetSelectedPreset();
-    }
-
-    canRestoreSelectedPreset(): boolean {
-        return this.draftController.canRestoreSelectedPreset();
-    }
-
-    selectedPresetIsSaved(): boolean {
-        return this.draftController.selectedPresetIsSaved();
-    }
-
-    saveSelectedPreset(): ExportProfile[] {
-        return this.draftController.saveSelectedPreset();
-    }
-
-    savePresetDeletions(): ExportProfile[] {
-        return this.draftController.savePresetDeletions();
-    }
-
-    currentOutputFileName(): string {
-        return this.draftController.currentOutputFileName();
-    }
-
-    currentOutputFolder(): string {
-        return this.draftController.currentOutputFolder();
-    }
-
-    currentOverwrite(): boolean {
-        return this.draftController.currentOverwrite();
-    }
-
-    currentProfile(): ExportProfile {
-        return this.draftController.currentProfile();
-    }
-
-    exportRequest(currentFile: PandocExportDraftCurrentFile): PandocExportRequest {
-        return this.draftController.exportRequest(currentFile);
-    }
-
-    nextOptionIndex(): number {
-        return this.draftController.nextOptionIndex();
-    }
-
-    outputFileNameForProfile(): string {
-        return this.draftController.outputFileNameForProfile();
-    }
-
-    validationIssues(knownTemplateNames: string[]): ValidationIssue[] {
-        return this.draftController.validationIssues(knownTemplateNames);
-    }
-
-    private failExport(message: string, result?: PandocExportResult): PandocExportResult {
-        this.runtime?.user?.showError(message);
-        return result ?? {
-            ok: false,
-            error: message
-        };
-    }
+function isError(issue: ValidationIssue): boolean {
+    return issue.severity === 'error';
 }

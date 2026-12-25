@@ -2,66 +2,16 @@ export interface PandocRunRequest {
     executable: string;
     args: string[];
     cwd?: string;
+    /** Added to the environment of the process. */
     env?: Record<string, string>;
-    input?: string;
-    timeoutMs?: number;
 }
 
 export interface PandocRunResult {
-    executable: string;
-    args: string[];
-    cwd?: string;
-    exitCode: number | null;
-    signal: string | null;
+    ok: boolean;
     stdout: string;
     stderr: string;
+    /** Why the process could not run, unlike `stderr`, which it writes itself. */
     error?: string;
-    timedOut: boolean;
-    durationMs: number;
-    ok: boolean;
-}
-
-export type PandocProcessRunner = (
-    request: PandocRunRequest
-) => Promise<PandocRunResult>;
-
-export type PandocExecutableResolver = (
-    pandocPath?: string
-) => string | Promise<string>;
-
-export interface PandocServiceConfig {
-    pandocPath?: string;
-    env?: Record<string, string>;
-    executableResolver?: PandocExecutableResolver;
-    timeoutMs?: number;
-    runner?: PandocProcessRunner;
-}
-
-export interface PandocCommandOptions {
-    pandocPath?: string;
-    cwd?: string;
-    env?: Record<string, string>;
-    timeoutMs?: number;
-}
-
-export interface PandocVersionInfo {
-    available: boolean;
-    version?: string;
-    rawVersionLine?: string;
-    result: PandocRunResult;
-}
-
-export interface PandocConvertRequest extends PandocCommandOptions {
-    input?: string;
-    inputPath?: string;
-    from?: string;
-    to: string;
-    outputPath?: string;
-    standalone?: boolean;
-    resourcePaths?: string[];
-    luaFilters?: string[];
-    metadata?: Record<string, string>;
-    extraArgs?: string[];
 }
 
 export type PandocOutputFolderMode = 'last' | 'current' | 'vault' | 'custom';
@@ -94,7 +44,6 @@ export interface OdtPreviewAddonSettings {
 }
 
 export interface PandocPreviewSettings {
-    enabled: boolean;
     debounceMs: number;
     odtAddon: OdtPreviewAddonSettings;
 }
@@ -111,7 +60,7 @@ export interface ExportVariables extends Record<string, unknown> {
     outputDir: string;
     outputFileName: string;
     outputFileFullName: string;
-    outputExtension?: string;
+    outputExtension: string;
     attachmentFolderPath: string;
     embedDirs: string;
     fromFormat: string;
@@ -148,14 +97,17 @@ export interface CustomExportProfile extends BaseExportProfile {
 
 export type ExportProfile = PandocExportProfile | CustomExportProfile;
 
+/** The note to export, like `TFile` of Obsidian. */
+export interface PandocCurrentFile {
+    path: string;
+    name: string;
+    basename: string;
+}
+
 export interface PandocExportRequest {
-    currentFilePath: string;
-    currentFileName: string;
-    currentFileBaseName: string;
+    currentFile: PandocCurrentFile;
     profile: ExportProfile;
-    outputFolder?: string;
-    outputFileName?: string;
-    overwrite?: boolean;
+    outputFolder: string;
 }
 
 /** Turns the output of a preview into a format which can be shown. */
@@ -169,7 +121,5 @@ export interface PandocPreviewConversion {
 export interface PandocExportResult {
     ok: boolean;
     outputPath?: string;
-    profile?: ExportProfile;
-    result?: PandocRunResult;
     error?: string;
 }

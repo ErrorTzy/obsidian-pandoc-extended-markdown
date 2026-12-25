@@ -23,8 +23,8 @@ export const ODT_PREVIEW: PandocPreviewFormat = {
     ]
 };
 
-async function convertToHtml({ run, outputPath, session, convertFile }: PandocPreviewStageRequest) {
-    const htmlPath = await session.createTempFile(run, '.html');
+async function convertToHtml({ outputPath, session, convertFile }: PandocPreviewStageRequest) {
+    const htmlPath = await session.createTempFile('.html');
     const result = await convertFile({
         inputPath: outputPath,
         outputPath: htmlPath,

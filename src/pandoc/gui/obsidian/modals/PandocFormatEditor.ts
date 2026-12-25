@@ -9,7 +9,7 @@ import { createSelect } from './controls';
 import type {
     ExportVariables,
     FormatExtensionSpec,
-    OptionSpec,
+    OptionField,
     PandocOptionCatalog,
     ProfileOptionRow
 } from '../../../core';
@@ -21,7 +21,8 @@ type LockedModifier = {
 
 export interface PandocFormatEditorModalConfig {
     row: ProfileOptionRow;
-    spec: OptionSpec;
+    /** Which formats can be chosen: those of the input, of the output, or all. */
+    field?: OptionField;
     catalog: PandocOptionCatalog;
     variables: ExportVariables;
     onApply(value: string): void;
@@ -34,7 +35,7 @@ export class PandocFormatEditorModal extends Modal {
     private readonly originalResolvedBase: string;
     private selectedExtensions: Set<string>;
     private lockedModifiers: LockedModifier[];
-    private previewEl?: HTMLElement;
+    private valueEl?: HTMLElement;
     private activeExtensionName?: string;
 
     constructor(app: App, config: PandocFormatEditorModalConfig) {
@@ -71,7 +72,7 @@ export class PandocFormatEditorModal extends Modal {
         const panel = this.contentEl.createDiv({ cls: 'pem-pandoc-format-panel' });
         this.renderFormatColumn(panel);
         this.renderExtensionColumn(panel);
-        this.updatePreview();
+        this.updateValue();
     }
 
     private renderFormatColumn(container: HTMLElement): void {
@@ -96,7 +97,7 @@ export class PandocFormatEditorModal extends Modal {
 
         const preview = column.createDiv({ cls: 'pem-pandoc-format-preview' });
         preview.createEl('div', { cls: 'pem-pandoc-command-label', text: 'Preview' });
-        this.previewEl = preview.createEl('code');
+        this.valueEl = preview.createEl('code');
 
         new Setting(column.createDiv({ cls: 'pem-pandoc-format-footer' }))
             .addButton(button => button
@@ -209,8 +210,8 @@ export class PandocFormatEditorModal extends Modal {
     }
 
     private availableFormats(): string[] {
-        if (this.config.spec.mapsTo === 'from') return this.config.catalog.inputFormats;
-        if (this.config.spec.mapsTo === 'to') return this.config.catalog.outputFormats;
+        if (this.config.field === 'from') return this.config.catalog.inputFormats;
+        if (this.config.field === 'to') return this.config.catalog.outputFormats;
         return Array.from(new Set([
             ...this.config.catalog.inputFormats,
             ...this.config.catalog.outputFormats
@@ -244,8 +245,8 @@ export class PandocFormatEditorModal extends Modal {
         return this.baseFormat === this.originalResolvedBase ? this.baseToken : this.baseFormat;
     }
 
-    private updatePreview(): void {
-        this.previewEl?.setText(this.rawValue());
+    private updateValue(): void {
+        this.valueEl?.setText(this.rawValue());
     }
 
     private renderValue(value: string): string {

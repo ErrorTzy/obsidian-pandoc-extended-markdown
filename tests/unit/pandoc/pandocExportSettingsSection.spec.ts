@@ -1,15 +1,14 @@
 import { describe, expect, it, jest } from '@jest/globals';
 
-import {
-    normalizePandocExportSettings
-} from '../../../src/pandoc';
+import { normalizePandocExportSettings } from '../../../src/pandoc/core/settings/settings';
 import {
     renderPandocExportSettingsSection
 } from '../../../src/pandoc/gui/obsidian/settings/pandocExportSettingsSection';
 import {
     PandocExportAdvancedSettingsModal
 } from '../../../src/pandoc/gui/obsidian/settings/PandocExportAdvancedSettingsModal';
-import { createApp, createDependencies, createRunResult } from './guiFixture';
+import type { PandocRunRequest } from '../../../src/pandoc/core/export/types';
+import { createApp, createDependencies, createDesktop, createRunResult, createSystem } from './guiFixture';
 
 describe('Pandoc export settings section', () => {
     it('shows the custom output folder setting only when custom output is selected', async () => {
@@ -44,7 +43,7 @@ describe('Pandoc export settings section', () => {
     });
 
     it('checks for Pandoc in the environment of an export', async () => {
-        const getVersion = jest.fn(async () => ({ available: true, version: '3.11', result: createRunResult() }));
+        const runProcess = jest.fn(async (_request: PandocRunRequest) => createRunResult({ stdout: 'pandoc 3.11' }));
         const container = document.createElement('div');
 
         renderPandocExportSettingsSection({
@@ -53,13 +52,14 @@ describe('Pandoc export settings section', () => {
             settings: { pandocExport: normalizePandocExportSettings() } as never,
             saveSettings: async () => undefined
         }, container, createDependencies({
-            catalogProcess: { run: async () => createRunResult(), getVersion },
+            system: createSystem({ runProcess }),
             platformEnvDefaults: { PATH: '/opt/homebrew/bin:${PATH}' },
             runtimeEnv: { PATH: '/usr/bin' }
         }));
         await clickButton(container, 'Check');
 
-        expect(getVersion).toHaveBeenCalledWith(expect.objectContaining({
+        expect(runProcess).toHaveBeenCalledWith(expect.objectContaining({
+            args: ['--version'],
             env: expect.objectContaining({ PATH: '/opt/homebrew/bin:/usr/bin' })
         }));
     });
@@ -71,10 +71,7 @@ describe('Pandoc export settings section', () => {
         });
         const saveSettings = jest.fn(async () => undefined);
         const dependencies = createDependencies({
-            pathBrowser: {
-                chooseFile: jest.fn(async () => undefined),
-                chooseFolder: jest.fn(async () => '/exports')
-            }
+            desktop: createDesktop({ chooseFolder: jest.fn(async () => '/exports') })
         });
         const container = document.createElement('div');
 
@@ -87,7 +84,7 @@ describe('Pandoc export settings section', () => {
 
         await clickButton(getSettingRow(container, 'Custom output folder'), 'Browse');
 
-        expect(dependencies.pathBrowser?.chooseFolder).toHaveBeenCalledWith('/old');
+        expect(dependencies.desktop.chooseFolder).toHaveBeenCalledWith('/old');
         expect(settings.customOutputFolder).toBe('/exports');
         expect(getSettingRow(container, 'Custom output folder')
             .querySelector<HTMLInputElement>('input')?.value).toBe('/exports');
@@ -198,9 +195,7 @@ describe('Pandoc export settings section', () => {
 
         await clickButton(container, 'Install');
 
-        expect(dependencies.installOdtPreviewAddon).toHaveBeenCalledWith({
-            installDir: '/vault/.obsidian/pandoc-preview-addons'
-        });
+        expect(dependencies.installOdtPreviewAddon).toHaveBeenCalledWith('/vault/.obsidian/pandoc-preview-addons');
         expect(settings.preview.odtAddon).toMatchObject({
             enabled: true,
             status: 'installed',

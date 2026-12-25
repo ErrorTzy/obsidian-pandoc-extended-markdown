@@ -1,7 +1,8 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
-import type { PandocPreviewArtifact } from '../../../src/pandoc/core';
+import type { PandocPreviewArtifact } from '../../../src/pandoc/core/preview/types';
 import { ObsidianPandocPreviewRendererPort } from '../../../src/pandoc/gui/obsidian/renderers/rendererPort';
+import { createPreviewArea } from './guiFixture';
 
 const mockEpubBook = {
     ready: Promise.resolve(),
@@ -10,7 +11,7 @@ const mockEpubBook = {
         generate: async () => undefined,
         length: () => 4
     },
-    renderTo: jest.fn(() => ({ display: async () => undefined })),
+    renderTo: jest.fn((_element: HTMLElement, _options: object) => ({ display: async () => undefined })),
     destroy: jest.fn()
 };
 jest.mock('epubjs', () => ({ __esModule: true, default: () => mockEpubBook }));
@@ -23,6 +24,10 @@ const ODT_ARTIFACT: PandocPreviewArtifact = {
 };
 
 describe('ObsidianPandocPreviewRendererPort', () => {
+    beforeEach(() => {
+        answerOdtFrames({ type: 'ready', text: 'Rendered ODT', imageCount: 1, pageCount: 3 });
+    });
+
     it('shows text as scrollable content', async () => {
         const { container, port } = createPort({ readText: async () => '# Heading\n\nBody' });
 
@@ -64,14 +69,18 @@ describe('ObsidianPandocPreviewRendererPort', () => {
         );
     });
 
-    it('replaces the last preview', async () => {
-        const { container, port } = createPort();
+    it('replaces the last preview and its controls', async () => {
+        const { container, port, toolbar } = createPort();
 
-        await port.render({ rendererId: 'html', filePath: '/tmp/preview.html' });
+        await port.render(ODT_ARTIFACT);
+        expect(toolbar.left.textContent).toBe('-+');
+        expect(toolbar.center.textContent).toBe('Pageof 3');
         await port.render({ rendererId: 'text', filePath: '/tmp/preview.md' });
 
         expect(container.children).toHaveLength(1);
         expect(container.querySelector('iframe')).toBeNull();
+        expect(toolbar.left.textContent).toBe('');
+        expect(toolbar.center.textContent).toBe('');
     });
 
     it('frees an EPUB book when another file is shown and when the preview ends', async () => {
@@ -119,8 +128,8 @@ describe('ObsidianPandocPreviewRendererPort', () => {
     });
 
     it('reports the errors of WebODF', async () => {
-        const { container, port } = createPort();
-        container.dataset.pemFrameError = 'WebODF rendered an empty ODT preview.';
+        answerOdtFrames({ type: 'error', message: 'WebODF rendered an empty ODT preview.' });
+        const { port } = createPort();
 
         await expect(port.render(ODT_ARTIFACT)).rejects.toThrow('WebODF rendered an empty ODT preview.');
     });
@@ -130,72 +139,22 @@ function createPort({
     readText = async (_path: string) => '',
     readBinary = async (_path: string) => new Uint8Array()
 } = {}) {
-    const container = withObsidianDomHelpers(document.createElement('div'));
-    return { container, port: new ObsidianPandocPreviewRendererPort(container, { readText, readBinary }) };
+    const area = createPreviewArea();
+    return { ...area, port: new ObsidianPandocPreviewRendererPort(area, { readText, readBinary }) };
 }
 
-function withObsidianDomHelpers(element: HTMLElement): HTMLElement {
-    const helper = element as HTMLElement & {
-        empty(): void;
-        addClass(cls: string): void;
-        createDiv(options?: { cls?: string }): HTMLElement;
-        createEl(
-            tag: string,
-            options?: { cls?: string; text?: string; attr?: Record<string, string> }
-        ): HTMLElement;
-    };
-    helper.empty = () => {
-        element.replaceChildren();
-    };
-    helper.addClass = cls => {
-        element.classList.add(cls);
-    };
-    helper.createDiv = options => {
-        const div = withObsidianDomHelpers(document.createElement('div'));
-        if (options?.cls) div.className = options.cls;
-        element.appendChild(div);
-        return div;
-    };
-    helper.createEl = (tag, options) => {
-        const child = withObsidianDomHelpers(document.createElement(tag));
-        (child as HTMLElement & { setText(text: string): void }).setText = text => {
-            child.textContent = text;
-        };
-        Object.entries(options?.attr ?? {}).forEach(([name, value]) => child.setAttribute(name, value));
-        if (options?.cls) child.className = options.cls;
-        if (options?.text) child.textContent = options.text;
-        if (tag === 'iframe') installReadyIframe(child as HTMLIFrameElement, element);
-        element.appendChild(child);
-        return child;
-    };
-
-    return helper;
-}
-
-function installReadyIframe(frame: HTMLIFrameElement, container: HTMLElement): void {
+/** jsdom does not run frames. This answers like the script in the frame of an ODT preview. */
+function answerOdtFrames(answer: object): void {
     let srcdoc = '';
-    Object.defineProperty(frame, 'srcdoc', {
+    Object.defineProperty(HTMLIFrameElement.prototype, 'srcdoc', {
+        configurable: true,
         get: () => srcdoc,
-        set: value => {
+        set: (value: string) => {
             srcdoc = value;
-            const token = value.match(/const token = "([^"]+)"/)?.[1];
-            if (!token) return;
-            const error = container.closest<HTMLElement>('[data-pem-frame-error]')?.dataset.pemFrameError;
+            const token = /const token = "([^"]+)"/.exec(value)?.[1];
             window.setTimeout(() => {
-                window.dispatchEvent(new MessageEvent('message', {
-                    data: error ? {
-                        token,
-                        type: 'error',
-                        message: error
-                    } : {
-                        token,
-                        type: 'ready',
-                        text: 'Rendered ODT',
-                        imageCount: 1,
-                        pageCount: 3
-                    }
-                }));
-            }, 0);
+                window.dispatchEvent(new MessageEvent('message', { data: { token, ...answer } }));
+            });
         }
     });
 }

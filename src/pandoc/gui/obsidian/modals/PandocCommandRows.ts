@@ -1,11 +1,10 @@
+import type { App } from 'obsidian';
+
 import { createButton } from './controls';
-import { createPandocCommandRowSlots } from './PandocCommandRowSlots';
+import { optionHasValueControl, renderValueControl } from './PandocCommandValueControls';
+import { PandocOptionSearchModal } from './PandocOptionSearchModal';
 import {
-    optionHasValueControl,
-    renderValueControl
-} from './PandocCommandValueControls';
-import {
-    createEmptyOptionRow,
+    addEmptyOptionRow,
     findOptionSpec,
     isCoreOption,
     optionLabel,
@@ -14,15 +13,12 @@ import {
 } from '../../../core';
 import type {
     OptionField,
-    OptionSpec,
+    PandocDesktopPort,
     PandocOptionCatalog,
     ProfileDraft,
     ProfileOptionRow,
     TemplateVariableContext
 } from '../../../core';
-import type {
-    PandocPathBrowser
-} from './PandocPathBrowse';
 
 const CORE_OPTION_LABELS: Partial<Record<OptionField, string>> = {
     from: 'from format',
@@ -30,14 +26,14 @@ const CORE_OPTION_LABELS: Partial<Record<OptionField, string>> = {
     output: 'output file'
 };
 
-export interface PandocCommandRowActions {
-    nextOptionIndex(): number;
+/** The dialog which shows the rows. */
+export interface PandocCommandRowsHost {
+    app: App;
+    catalog: PandocOptionCatalog;
+    desktop: Pick<PandocDesktopPort, 'chooseFile' | 'chooseFolder'>;
     getTemplateContext(): TemplateVariableContext;
     fadeVaultDir?: boolean;
-    openFormatEditor(row: ProfileOptionRow, spec: OptionSpec): void;
-    openOptionSearch(onChoose: (option: OptionSpec) => void): void;
-    pathBrowser?: PandocPathBrowser;
-    /** Draws all rows anew, after a change which moves or replaces some of them. */
+    /** Draws the dialog anew, after a change of more than one value. */
     render(): void;
     /** Updates everything outside of the rows, after a change of one value. */
     onChange(): void;
@@ -51,8 +47,7 @@ export interface PandocCommandRowsOptions {
 export function renderPandocRows(
     container: HTMLElement,
     draft: ProfileDraft,
-    catalog: PandocOptionCatalog,
-    actions: PandocCommandRowActions,
+    host: PandocCommandRowsHost,
     options: PandocCommandRowsOptions = {}
 ): void {
     const section = container.createEl('details', { cls: 'pem-pandoc-option-section' });
@@ -61,15 +56,15 @@ export function renderPandocRows(
     const summary = section.createEl('summary', { cls: 'pem-pandoc-option-summary' });
     // eslint-disable-next-line obsidianmd/ui/sentence-case
     summary.createEl('h3', { text: 'Command Options' });
-    const fixedLabels = fixedRowLabels(draft.optionRows, catalog);
+    const fixedLabels = fixedRowLabels(draft.optionRows, host.catalog);
 
     for (const row of draft.optionRows) {
-        renderOptionRow(section, draft, row, catalog, actions, fixedLabels.get(row.id));
+        renderOptionRow(section, draft, row, host, fixedLabels.get(row));
     }
 
     createButton(section, '+', () => {
-        draft.optionRows.push(createEmptyOptionRow(actions.nextOptionIndex()));
-        actions.render();
+        addEmptyOptionRow(draft);
+        host.render();
     }, 'Add option');
 }
 
@@ -77,16 +72,15 @@ function renderOptionRow(
     container: HTMLElement,
     draft: ProfileDraft,
     row: ProfileOptionRow,
-    catalog: PandocOptionCatalog,
-    actions: PandocCommandRowActions,
+    host: PandocCommandRowsHost,
     fixedLabel: string | undefined
 ): void {
-    const slots = createPandocCommandRowSlots(container);
-    let spec = findOptionSpec(catalog, row.key);
+    const slots = createRowSlots(container);
+    let spec = findOptionSpec(host.catalog, row.key);
     const renderValueCells = () => {
         slots.separator.textContent = row.role === 'input' || optionHasValueControl(spec) ? ':' : '';
         slots.value.empty();
-        renderValueControl(slots.value, row, spec, actions);
+        renderValueControl(slots.value, row, spec, host);
         slots.type.textContent = row.role === 'input' ? 'FILE' : optionValueTypeText(spec);
     };
     renderValueCells();
@@ -96,23 +90,22 @@ function renderOptionRow(
         return;
     }
 
-    renderKeyInput(slots.key, row, catalog, actions, () => {
-        const nextSpec = findOptionSpec(catalog, row.key);
+    renderKeyInput(slots.key, row, host, () => {
+        const nextSpec = findOptionSpec(host.catalog, row.key);
         if (nextSpec === spec) return;
         spec = nextSpec;
         renderValueCells();
     });
     createButton(slots.actions, 'x', () => {
-        draft.optionRows = draft.optionRows.filter(item => item.id !== row.id);
-        actions.render();
+        draft.optionRows = draft.optionRows.filter(item => item !== row);
+        host.render();
     }, 'Remove option');
 }
 
 function renderKeyInput(
     cell: HTMLElement,
     row: ProfileOptionRow,
-    catalog: PandocOptionCatalog,
-    actions: PandocCommandRowActions,
+    host: PandocCommandRowsHost,
     onKeyChange: () => void
 ): void {
     const input = cell.createEl('input', {
@@ -122,17 +115,17 @@ function renderKeyInput(
     });
     const suggestions = cell.createDiv({ cls: 'pem-pandoc-key-suggestions' });
     createButton(cell, '...', () => {
-        actions.openOptionSearch(option => {
+        new PandocOptionSearchModal(host.app, host.catalog, option => {
             row.key = option.key;
-            actions.render();
-        });
+            host.render();
+        }).open();
     }, 'Search pandoc options');
     input.value = row.key;
     input.oninput = () => {
         row.key = input.value;
-        renderKeySuggestions(suggestions, row, input.value, catalog, actions);
+        renderKeySuggestions(suggestions, row, input.value, host);
         onKeyChange();
-        actions.onChange();
+        host.onChange();
     };
     input.onblur = () => {
         // The click on a suggestion comes after the blur.
@@ -144,35 +137,45 @@ function renderKeySuggestions(
     container: HTMLElement,
     row: ProfileOptionRow,
     query: string,
-    catalog: PandocOptionCatalog,
-    actions: PandocCommandRowActions
+    host: PandocCommandRowsHost
 ): void {
     container.empty();
-    for (const { option } of searchOptionKeys(catalog, query, 6)
+    for (const { option } of searchOptionKeys(host.catalog, query, 6)
         .filter(result => !isCoreOption(result.option))) {
         const button = container.createEl('button', { text: optionLabel(option) });
         button.onmousedown = event => event.preventDefault();
         button.onclick = () => {
             row.key = option.key;
-            actions.render();
+            host.render();
         };
     }
 }
 
+function createRowSlots(container: HTMLElement) {
+    const row = container.createDiv({ cls: 'pem-pandoc-builder-row' });
+    return {
+        key: row.createDiv({ cls: 'pem-pandoc-key-cell' }),
+        separator: row.createEl('span', { cls: 'pem-pandoc-row-separator' }),
+        value: row.createDiv({ cls: 'pem-pandoc-value-cell' }),
+        type: row.createEl('span', { cls: 'pem-pandoc-row-type' }),
+        actions: row.createDiv({ cls: 'pem-pandoc-row-actions' })
+    };
+}
+
 /** The names of the rows which every preset has. They cannot be renamed or removed. */
-function fixedRowLabels(rows: ProfileOptionRow[], catalog: PandocOptionCatalog): Map<string, string> {
-    const labels = new Map<string, string>();
+function fixedRowLabels(rows: ProfileOptionRow[], catalog: PandocOptionCatalog): Map<ProfileOptionRow, string> {
+    const labels = new Map<ProfileOptionRow, string>();
     const seen = new Set<OptionField>();
 
     for (const row of rows) {
         if (row.role === 'input') {
-            labels.set(row.id, 'input file');
+            labels.set(row, 'input file');
             continue;
         }
         const field = findOptionSpec(catalog, row.key)?.mapsTo;
         const label = field && CORE_OPTION_LABELS[field];
         if (!label || seen.has(field)) continue;
-        labels.set(row.id, label);
+        labels.set(row, label);
         seen.add(field);
     }
 

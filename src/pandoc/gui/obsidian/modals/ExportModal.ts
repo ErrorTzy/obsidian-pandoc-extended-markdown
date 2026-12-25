@@ -1,61 +1,45 @@
-import { Modal, Notice } from 'obsidian';
+import { Modal, Notice, Setting } from 'obsidian';
 import type { TFile } from 'obsidian';
 
-import { PandocExportModalActions } from './ExportModalActions';
-import { PandocFormatEditorModal } from './PandocFormatEditor';
-import { PandocOptionSearchModal } from './PandocOptionSearchModal';
-import { refreshTemplateDisplays } from './PandocTemplateValueInput';
-import type {
-    ObsidianPandocGuiDependencies
-} from '../dependencies';
-import { createPandocExportManager } from '../export';
-import type { PandocExportPlugin } from '../exportPlugin';
-import { loadPandocCatalog } from '../pandocCalls';
-import { buildFileVariables, getDefaultOutputFolder } from '../workspace/exportVariables';
-import {
-    renderCommandPreview,
-    renderFooter,
-    renderPreviewPane,
-    renderValidation
-} from './ExportModalRenderers';
-import {
-    renderExportModalOutputActions
-} from './ExportModalOutputActions';
-import {
-    renderExportModalPresetOptions
-} from './ExportModalPresetActions';
+import { createCommandLine, showProblems } from './controls';
+import { ExportPreviewPane } from './ExportPreviewPane';
 import { renderPandocRows } from './PandocCommandRows';
+import { refreshTemplateDisplays } from './PandocTemplateValueInput';
+import { PresetOptions } from './PresetOptions';
 import {
     buildTemplateVariableContext,
-    joinPath,
-    PandocCoreExportController,
-    selectExportProfile,
-    validateProfileDraftNames
+    PandocExportController,
+    PandocPreviewSession,
+    PandocPreviewWorkflowService,
+    selectExportProfile
 } from '../../../core';
-import {
-    ObsidianPandocUserInteractionPort
-} from '../notices/userInteractionPort';
+import { obsidianPandocNotices } from '../notices';
+import { loadPandocCatalog } from '../pandocCalls';
+import { PandocExportManager } from '../PandocExportManager';
+import { ObsidianPandocPreviewRendererPort } from '../renderers/rendererPort';
+import { buildFileVariables, getDefaultOutputFolder } from '../workspace/exportVariables';
 import type {
+    PandocExportSettings,
     PandocOptionCatalog,
-    PandocExportRequest,
-    ProfileDraft,
-    TemplateVariableContext,
-    ValidationIssue
+    TemplateVariableContext
 } from '../../../core';
+import type { ObsidianPandocGuiDependencies } from '../dependencies';
+import type { PandocExportPlugin } from '../exportPlugin';
 
+const OUTPUT_ACTIONS = [
+    { key: 'showOverwriteConfirmation', name: 'Confirm before replacing files' },
+    { key: 'openOutputFile', name: 'Open output file after export' },
+    { key: 'revealOutputFile', name: 'Reveal output file after export' }
+] as const;
 
+/** Exports one note: a preview on the left, and the options of the command on the right. */
 export class PandocExportModal extends Modal {
     private readonly plugin: PandocExportPlugin;
     private readonly currentFile: TFile;
     private readonly dependencies: ObsidianPandocGuiDependencies;
-    private readonly actions: PandocExportModalActions;
-    private catalog?: PandocOptionCatalog;
-    private controller?: PandocCoreExportController;
-    private previewEl?: HTMLElement;
-    private validationEl?: HTMLElement;
-    private previewStatusEl?: HTMLElement;
-    private previewRefreshButtonEl?: HTMLButtonElement;
-    private previewBodyEl?: HTMLElement;
+    private readonly manager: PandocExportManager;
+    private readonly disposers: Array<() => void> = [];
+    private isClosed = false;
     private commandOptionsOpen = false;
 
     constructor(
@@ -67,20 +51,11 @@ export class PandocExportModal extends Modal {
         this.plugin = plugin;
         this.currentFile = currentFile;
         this.dependencies = dependencies;
-        this.actions = new PandocExportModalActions({
-            plugin,
-            dependencies,
-            getController: () => this.controller,
-            getPreviewBodyEl: () => this.previewBodyEl,
-            setPreviewStatus: text => this.setPreviewStatus(text),
-            setPreviewMessage: text => this.setPreviewMessage(text),
-            close: () => this.close()
-        });
+        this.manager = new PandocExportManager(plugin, dependencies);
     }
 
     onOpen(): void {
-        const settings = this.plugin.settings.pandocExport;
-        if (!settings?.enabled) {
+        if (!this.plugin.settings.pandocExport?.enabled) {
             new Notice('Pandoc export is disabled.');
             this.close();
             return;
@@ -88,249 +63,163 @@ export class PandocExportModal extends Modal {
 
         this.modalEl.addClass('pem-pandoc-export-preview-modal');
         this.titleEl.setText('Export with pandoc');
-        this.renderLoading();
-        void this.loadCatalog();
+        this.contentEl.createEl('p', { text: 'Loading pandoc options...' });
+        void loadPandocCatalog(this.plugin, this.dependencies).then(catalog => {
+            if (!this.isClosed) this.renderContent(catalog);
+        });
     }
 
     onClose(): void {
-        this.actions.dispose();
+        this.isClosed = true;
+        this.disposers.forEach(dispose => dispose());
         this.modalEl.removeClass('pem-pandoc-export-preview-modal');
         this.contentEl.empty();
     }
 
-    private async loadCatalog(): Promise<void> {
-        const settings = this.plugin.settings.pandocExport!;
-        this.catalog = await loadPandocCatalog(this.plugin, this.dependencies);
-        this.controller = new PandocCoreExportController({
-            profiles: settings.profiles,
-            catalog: this.catalog,
-            currentFileBaseName: this.currentFile.basename,
-            initialProfileId: selectExportProfile(settings)?.id,
-            initialOutputFolder: getDefaultOutputFolder(this.app, settings, this.currentFile.path),
-            initialOverwrite: !settings.showOverwriteConfirmation,
-            commandPreviewPlatform: this.commandPreviewPlatform(),
-            runtime: {
-                user: new ObsidianPandocUserInteractionPort({
-                    createNotice: (message, timeout) => new Notice(message, timeout)
-                }),
-                cleanupPreview: async () => {
-                    await this.actions.cleanup();
-                },
-                getExportRequest: () => this.currentExportRequest(),
-                getValidationIssues: () => this.currentValidationIssues(),
-                getVariables: () => this.templateContext().variables,
-                renderPreview: request => this.actions.renderPreview(request),
-                runExport: request =>
-                    createPandocExportManager(this.plugin, this.dependencies).exportFile(request)
-            }
-        });
-        this.render();
-        this.actions.refreshPreviewDebounced(0);
-    }
-
-    private renderLoading(): void {
+    private renderContent(catalog: PandocOptionCatalog): void {
         this.contentEl.empty();
-        this.contentEl.createEl('p', { text: 'Loading pandoc options...' });
-    }
-
-    private render(): void {
-        const content = this.contentEl;
-        content.empty();
-        if (!this.catalog || !this.controller) {
-            this.renderLoading();
-            return;
-        }
-
-        const draft = this.controller.currentDraft();
-        const layout = content.createDiv({ cls: 'pem-pandoc-export-preview-layout' });
-        const previewPane = renderPreviewPane(layout, () => this.actions.refreshPreviewDebounced(0));
-        this.previewStatusEl = previewPane.statusEl;
-        this.previewRefreshButtonEl = previewPane.refreshButtonEl;
-        this.previewBodyEl = previewPane.bodyEl;
-        const builder = layout.createDiv({ cls: 'pem-pandoc-command-builder pem-pandoc-export-builder' });
-        this.previewEl = renderCommandPreview(builder, this.commandPreviewDisplay());
-        renderExportModalOutputActions(builder, this.plugin, this.controller);
-        renderExportModalPresetOptions(builder, {
-            plugin: this.plugin,
-            controller: this.controller,
-            catalog: this.catalog,
-            knownTemplateNames: () => this.knownTemplateNames(),
-            selectProfile: profileId => {
-                void this.selectProfile(profileId);
-            },
-            onDraftChange: () => this.updateAfterDraftChange(),
-            render: () => this.render(),
-            refreshPreviewNow: () => this.actions.refreshPreviewDebounced(0)
+        const layout = this.contentEl.createDiv({ cls: 'pem-pandoc-export-preview-layout' });
+        const pane = new ExportPreviewPane(layout, {
+            refresh: () => controller.refreshPreview(),
+            debounceMs: () => this.settings.preview.debounceMs
         });
-        if (draft.type === 'pandoc') {
-            this.renderCommandRows(builder, draft);
-        }
-        this.validationEl = builder.createDiv();
-        this.updateValidation();
-        renderFooter(
-            content,
-            () => this.close(),
-            () => {
-                void this.actions.export();
-            }
-        );
+        const controller = this.createController(catalog, pane);
+        const builder = layout.createDiv({ cls: 'pem-pandoc-command-builder pem-pandoc-export-builder' });
+
+        this.renderOptions(builder, catalog, controller, pane);
+        this.renderFooter(controller);
+        pane.refreshAfter(0);
     }
 
-    private renderCommandRows(container: HTMLElement, draft: ProfileDraft): void {
-        renderPandocRows(
-            container,
-            draft,
-            this.catalog!,
-            {
-                nextOptionIndex: () => this.controller!.nextOptionIndex(),
-                getTemplateContext: () => this.templateContext(),
-                pathBrowser: this.dependencies.pathBrowser,
-                openFormatEditor: (row, spec) => {
-                    new PandocFormatEditorModal(this.app, {
-                        row,
-                        spec,
-                        catalog: this.catalog!,
-                        variables: this.templateContext().variables,
-                        onApply: value => {
-                            row.value = value;
-                            this.updateAfterDraftChange();
-                            this.render();
-                        }
-                    }).open();
-                },
-                openOptionSearch: onChoose => {
-                    new PandocOptionSearchModal(
-                        this.app,
-                        this.catalog!,
-                        option => {
-                            onChoose(option);
-                            this.updateAfterDraftChange();
-                        }
-                    ).open();
-                },
-                render: () => {
-                    this.render();
-                    this.actions.refreshPreviewDebounced();
-                },
-                onChange: () => this.updateAfterDraftChange()
+    private createController(catalog: PandocOptionCatalog, pane: ExportPreviewPane): PandocExportController {
+        const { system } = this.dependencies;
+        const renderer = new ObsidianPandocPreviewRendererPort(pane, system);
+        const previews = new PandocPreviewWorkflowService({
+            exportManager: this.manager,
+            odtAddon: this.settings.preview.odtAddon,
+            renderer,
+            session: new PandocPreviewSession(system)
+        });
+        const stopPreview = () => {
+            pane.cancelRefresh();
+            return previews.cleanup();
+        };
+        this.disposers.push(() => {
+            pane.dispose();
+            renderer.dispose();
+            void stopPreview();
+        });
+
+        return new PandocExportController({
+            profiles: this.settings.profiles,
+            initialProfileId: selectExportProfile(this.settings)?.id,
+            catalog,
+            currentFile: this.currentFile,
+            outputFolder: getDefaultOutputFolder(this.app, this.settings, this.currentFile.path),
+            platform: system.platform(),
+            notices: obsidianPandocNotices,
+            createTemplateContext: outputPath => this.createTemplateContext(outputPath),
+            renderPreview: request => previews.refresh(request),
+            stopPreview,
+            runExport: request => this.manager.exportFile(request)
+        });
+    }
+
+    /** Fills `builder`. After changes of single values only what depends on them is drawn anew. */
+    private renderOptions(
+        builder: HTMLElement,
+        catalog: PandocOptionCatalog,
+        controller: PandocExportController,
+        pane: ExportPreviewPane
+    ): void {
+        const { presets } = controller;
+        const render = (previewDelayMs?: number) => {
+            this.renderOptions(builder, catalog, controller, pane);
+            pane.refreshAfter(previewDelayMs);
+        };
+        const update = () => {
+            commandLineEl.setText(controller.commandLine());
+            showProblems(problemsEl, controller.validationIssues());
+            presetOptions.updateButtons();
+            refreshTemplateDisplays(builder);
+        };
+        const onChange = () => {
+            update();
+            pane.refreshAfter();
+        };
+
+        builder.empty();
+        const commandLineEl = createCommandLine(builder);
+        this.renderOutputActions(builder);
+        const presetOptions = new PresetOptions(builder, {
+            presets,
+            validate: () => controller.validationIssues(),
+            saveSelected: () => presets.saveSelected(catalog),
+            saveDeletions: () => presets.saveDeletions(catalog),
+            writeSettings: profiles => {
+                this.settings.profiles = profiles;
+                return this.plugin.saveSettings();
             },
-            {
+            render: () => render(0),
+            onNameChange: onChange
+        });
+        if (presets.selectedDraft().type === 'pandoc') {
+            renderPandocRows(builder, presets.selectedDraft(), {
+                app: this.app,
+                catalog,
+                desktop: this.dependencies.desktop,
+                getTemplateContext: () => controller.templateContext(),
+                render: () => render(),
+                onChange
+            }, {
                 open: this.commandOptionsOpen,
                 onToggle: open => {
                     this.commandOptionsOpen = open;
                 }
-            }
-        );
-    }
-
-    private async selectProfile(profileId: string): Promise<void> {
-        if (!this.controller) return;
-
-        try {
-            await this.controller.selectProfile(profileId);
-        } catch {
-            return;
+            });
         }
-
-        this.render();
-        this.actions.refreshPreviewDebounced(0);
+        const problemsEl = builder.createDiv();
+        update();
     }
 
-    /** Updates what is derived from the draft. It keeps the input fields, so that they keep the focus. */
-    private updateAfterDraftChange(): void {
-        this.updateCommandPreview();
-        this.updateValidation();
-        this.refreshPresetActionStates();
-        refreshTemplateDisplays(this.contentEl);
-        this.actions.refreshPreviewDebounced();
-    }
+    private renderOutputActions(container: HTMLElement): void {
+        const section = container.createDiv({ cls: 'pem-pandoc-preset-section' });
+        // eslint-disable-next-line obsidianmd/ui/sentence-case
+        section.createEl('h3', { text: 'Output Actions' });
 
-    private updateCommandPreview(): void {
-        if (!this.previewEl || !this.controller || !this.catalog) return;
-        this.previewEl.setText(this.commandPreviewDisplay());
-    }
-
-    private updateValidation(): void {
-        if (this.validationEl) renderValidation(this.validationEl, this.currentValidationIssues());
-    }
-
-    private commandPreviewDisplay(): string {
-        if (!this.controller || !this.catalog) return '';
-        return this.controller.commandPreview(this.templateContext().variables).display;
-    }
-
-    private currentExportRequest(): PandocExportRequest {
-        return this.controller!.exportRequest(this.currentFile);
-    }
-
-    private currentValidationIssues(): ValidationIssue[] {
-        if (!this.controller || !this.catalog) return [];
-        return [
-            ...validateProfileDraftNames(this.controller.visibleDrafts()),
-            ...this.controller.validationIssues(this.knownTemplateNames())
-        ];
-    }
-
-    private templateContext(): TemplateVariableContext {
-        const outputPath = joinPath(
-            this.controller!.currentOutputFolder(),
-            this.controller!.outputFileNameForProfile()
-        );
-        const variables = buildFileVariables(
-            this.plugin,
-            this.currentFile,
-            outputPath,
-            this.dependencies.exportSystem.pathDelimiter()
-        );
-
-        return buildTemplateVariableContext(variables, {
-            includeRuntimeEnv: this.plugin.settings.pandocExport?.suggestRuntimeEnvVariables,
-            runtimeEnv: this.dependencies.runtimeEnv
-        });
-    }
-
-    private knownTemplateNames(): string[] {
-        const context = this.templateContext();
-        return [...context.builtInNames, ...context.runtimeEnvNames];
-    }
-
-    private commandPreviewPlatform(): 'posix' | 'windows' {
-        return this.dependencies.exportSystem.platform().os === 'windows' ? 'windows' : 'posix';
-    }
-
-    private setPreviewStatus(text: string): void {
-        this.previewStatusEl?.setText(text);
-        this.updatePreviewRefreshButton(text);
-    }
-
-    private updatePreviewRefreshButton(status: string): void {
-        if (!this.previewRefreshButtonEl) return;
-
-        const loading = status === 'Refreshing...' || status === 'Preview pending';
-        this.previewRefreshButtonEl.disabled = loading;
-        this.previewRefreshButtonEl.classList.toggle('is-loading', loading);
-        this.previewRefreshButtonEl.setText(loading ? '' : 'Refresh');
-        this.previewRefreshButtonEl.setAttribute('aria-label', loading ? status : 'Refresh');
-    }
-
-    private refreshPresetActionStates(): void {
-        if (!this.controller) return;
-
-        const buttons = Array.from(
-            this.contentEl.querySelectorAll<HTMLButtonElement>('.pem-pandoc-preset-actions button')
-        );
-        for (const button of buttons) {
-            if (button.textContent === 'Reset current') {
-                button.disabled = !this.controller.canResetSelectedPreset();
-            }
-            if (button.textContent === 'Restore preset') {
-                button.disabled = !this.controller.canRestoreSelectedPreset();
-            }
+        for (const { key, name } of OUTPUT_ACTIONS) {
+            new Setting(section).setName(name).addToggle(toggle => toggle
+                .setValue(this.settings[key])
+                .onChange(value => {
+                    this.settings[key] = value;
+                    void this.plugin.saveSettings();
+                }));
         }
     }
 
-    private setPreviewMessage(text: string): void {
-        this.previewBodyEl?.empty(); this.previewBodyEl?.createEl('p', { cls: 'pem-pandoc-preview-message', text });
+    private renderFooter(controller: PandocExportController): void {
+        new Setting(this.contentEl.createDiv({ cls: 'pem-pandoc-command-footer' }))
+            .addButton(button => button
+                .setButtonText('Cancel')
+                .onClick(() => this.close()))
+            .addButton(button => button
+                .setButtonText('Export')
+                .setCta()
+                .onClick(async () => {
+                    const result = await controller.export();
+                    if (result.ok) this.close();
+                }));
     }
 
+    private createTemplateContext(outputPath: string): TemplateVariableContext {
+        const { system, runtimeEnv } = this.dependencies;
+        return buildTemplateVariableContext(
+            buildFileVariables(this.plugin, this.currentFile, outputPath, system.pathDelimiter()),
+            this.settings.suggestRuntimeEnvVariables ? runtimeEnv : {}
+        );
+    }
+
+    private get settings(): PandocExportSettings {
+        return this.plugin.settings.pandocExport!;
+    }
 }

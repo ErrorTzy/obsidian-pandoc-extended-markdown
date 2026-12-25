@@ -1,0 +1,110 @@
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
+
+import { DesktopPandocSystem } from '../../../src/pandoc/os/common/desktopSystem';
+import { getPandocPlatformEnvDefaults } from '../../../src/pandoc/os/common/environment';
+import { resolvePandocExecutable } from '../../../src/pandoc/os/common/pandocExecutable';
+
+describe('DesktopPandocSystem', () => {
+    const system = new DesktopPandocSystem();
+    let dir: string;
+
+    beforeEach(() => {
+        dir = realpathSync(mkdtempSync(join(tmpdir(), 'pandoc-system-')));
+    });
+
+    afterEach(() => {
+        rmSync(dir, { recursive: true, force: true });
+    });
+
+    it('writes, reads and removes files', async () => {
+        const path = `${dir}/new/folder/note.html`;
+        expect(await system.exists(path)).toBe(false);
+
+        await system.writeFile(path, 'é');
+        expect(await system.exists(path)).toBe(true);
+        expect(await system.readText(path)).toBe('é');
+        expect(await system.readBinary(path)).toEqual(new Uint8Array([0xc3, 0xa9]));
+
+        await system.remove(`${dir}/new`);
+        expect(await system.exists(path)).toBe(false);
+    });
+
+    it('creates the folder of a file', async () => {
+        await system.ensureParentDir(`${dir}/a/b/note.html`);
+
+        expect(await system.exists(`${dir}/a/b`)).toBe(true);
+        expect(await system.exists(`${dir}/a/b/note.html`)).toBe(false);
+    });
+
+    it('gives each preview file its own path', async () => {
+        const first = await system.makeTempPath('.html');
+        const second = await system.makeTempPath('.html');
+
+        expect(first).toMatch(/\.html$/);
+        expect(second).not.toBe(first);
+    });
+
+    it('runs a process in a folder and environment', async () => {
+        const script = 'process.stdout.write([process.cwd(), process.env.PEM_TEST, process.argv[1]].join("|"))';
+        const result = await system.runProcess({
+            executable: process.execPath,
+            args: ['-e', script, 'two words'],
+            cwd: dir,
+            env: { PEM_TEST: 'value' }
+        });
+
+        expect(result).toEqual({ ok: true, stdout: `${dir}|value|two words`, stderr: '' });
+    });
+
+    it('keeps characters which arrive in two parts', async () => {
+        const script = `
+            process.stderr.write(Buffer.from([0xc3]));
+            setTimeout(() => process.stderr.write(Buffer.from([0xa9])), 50);
+        `;
+
+        expect((await system.runProcess({ executable: process.execPath, args: ['-e', script] })).stderr).toBe('é');
+    });
+
+    it('reports a process which fails or cannot be started', async () => {
+        const failed = await system.runProcess({
+            executable: process.execPath,
+            args: ['-e', 'console.error("wrong"); process.exit(3)']
+        });
+        const missing = await system.runProcess({ executable: `${dir}/missing`, args: [] });
+
+        expect(failed).toEqual({ ok: false, stdout: '', stderr: 'wrong\n' });
+        expect(missing).toMatchObject({ ok: false, error: expect.stringContaining('ENOENT') });
+    });
+
+    it('runs a shell command', async () => {
+        const result = await system.runShell({ command: 'echo one && echo two', cwd: dir });
+
+        expect(result.ok).toBe(true);
+        expect(result.stdout.split(/\s+/)).toEqual(['one', 'two', '']);
+    });
+});
+
+describe('platform rules', () => {
+    it('gives Pandoc the variables which only one platform needs', () => {
+        expect(getPandocPlatformEnvDefaults({ os: 'mac' }).PATH).toContain('/opt/homebrew/bin');
+        expect(getPandocPlatformEnvDefaults({ os: 'windows' }))
+            .toEqual({ TEXINPUTS: '${pluginDir}/textemplate/;' });
+        expect(getPandocPlatformEnvDefaults({ os: 'linux' })).toEqual({});
+        expect(getPandocPlatformEnvDefaults({ os: 'unknown' })).toEqual({});
+    });
+
+    it('looks for Pandoc on Windows unless a path is configured', async () => {
+        const find = async () => 'C:\\Tools\\Pandoc\\pandoc.exe';
+
+        await expect(resolvePandocExecutable('pandoc', { os: 'windows' }, find))
+            .resolves.toBe('C:\\Tools\\Pandoc\\pandoc.exe');
+        await expect(resolvePandocExecutable('pandoc', { os: 'windows' }, async () => undefined))
+            .resolves.toBe('pandoc');
+        await expect(resolvePandocExecutable('D:\\pandoc.exe', { os: 'windows' }, find))
+            .resolves.toBe('D:\\pandoc.exe');
+        await expect(resolvePandocExecutable('pandoc', { os: 'linux' }, find)).resolves.toBe('pandoc');
+    });
+});
