@@ -41,7 +41,8 @@ export class FancyListMarkerWidget extends BaseWidget {
 // Widget for hash auto-numbering
 export class HashListMarkerWidget extends BaseWidget {
     constructor(
-        private number: number,
+        /** The marker with the number of the item, such as `1.`. */
+        private marker: string,
         view?: EditorView,
         pos?: number
     ) {
@@ -54,12 +55,12 @@ export class HashListMarkerWidget extends BaseWidget {
 
     protected setContent(element: HTMLElement): void {
         const innerSpan = this.createElement('span', CSS_CLASSES.LIST_NUMBER,
-            `${this.number}. `); // Space already included
+            `${this.marker} `);
         element.appendChild(innerSpan);
     }
 
     eq(other: HashListMarkerWidget): boolean {
-        return other.number === this.number;
+        return other.marker === this.marker;
     }
 }
 

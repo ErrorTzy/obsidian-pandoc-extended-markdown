@@ -223,8 +223,12 @@ function getParsedLineIndentColumns(parsedLine: ParsedLine): number {
 }
 
 function createListElement({ metadata, type }: ParsedLine): HTMLOListElement {
-    if (type !== 'fancy') {
-        return createExtendedList({ type: type === 'example' ? type : 'hash', start: 1, delimiter: '.' });
+    if (type === 'example') {
+        return createExtendedList({ type, start: 1, delimiter: '()' });
+    }
+    if (type === 'hash') {
+        const { delimiter } = splitOrderedMarker((metadata as HashListData).marker);
+        return createExtendedList({ type, start: 1, delimiter });
     }
     const data = metadata as FancyListData;
     return createExtendedList({

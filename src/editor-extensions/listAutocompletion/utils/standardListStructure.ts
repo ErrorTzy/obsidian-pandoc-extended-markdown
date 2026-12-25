@@ -25,7 +25,7 @@ import { getPandocOrderedMarkerSpacing } from '../../../shared/utils/pandocListM
 export type StandardListMarkerType =
     | { kind: 'ordered'; style: OrderedListMarkerStyle; taskState: TaskState }
     | { kind: 'unordered'; marker: string; taskState: TaskState }
-    | { kind: 'hash'; taskState: TaskState }
+    | { kind: 'hash'; marker: string; taskState: TaskState }
     | { kind: 'example'; taskState: TaskState }
     | { kind: 'custom-label'; taskState: null }
     | { kind: 'definition'; marker: ':' | '~'; taskState: null };
@@ -182,9 +182,8 @@ export function parseStructuralListItem(
 export function formatNonOrderedMarker(markerType: Exclude<StandardListMarkerType, { kind: 'ordered' }>): string {
     switch (markerType.kind) {
         case 'unordered':
-            return markerType.marker;
         case 'hash':
-            return LIST_MARKERS.HASH_NUMBERED;
+            return markerType.marker;
         case 'example':
             return LIST_MARKERS.EXAMPLE_FULL;
         case 'custom-label':
@@ -552,8 +551,8 @@ export function baseMarkerTypesEqual(
 
     return left.kind === 'ordered'
         ? left.style === (right as { kind: 'ordered'; style: OrderedListMarkerStyle }).style
-        : left.kind === 'unordered'
-            ? left.marker === (right as { kind: 'unordered'; marker: string }).marker
+        : left.kind === 'unordered' || left.kind === 'hash'
+            ? left.marker === (right as { kind: 'unordered' | 'hash'; marker: string }).marker
             : left.kind === right.kind;
 }
 
@@ -600,7 +599,7 @@ function resolveMarkerType(
     }
 
     if (item.kind === 'hash') {
-        return { kind: 'hash', taskState: item.taskState };
+        return { kind: 'hash', marker: item.marker, taskState: item.taskState };
     }
 
     if (item.kind === 'example') {
@@ -705,7 +704,7 @@ function resolveFallbackMarkerType(
     }
 
     if (fallbackMarkerType?.kind === 'hash') {
-        return { kind: 'hash', taskState: fallbackMarkerType.taskState };
+        return { ...fallbackMarkerType };
     }
 
     if (fallbackMarkerType?.kind === 'example') {

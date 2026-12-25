@@ -11,7 +11,7 @@ export function parseFancyListMarker(line: string): FancyListMarker | null {
             indent: hashMatch[1],
             marker: hashMatch[2],
             type: 'hash',
-            delimiter: '.',
+            delimiter: splitOrderedMarker(hashMatch[2]).delimiter,
             value: undefined
         };
     }

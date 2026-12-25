@@ -7,7 +7,7 @@ import { HashListMarkerWidget } from '../../widgets';
 import { BaseStructuralProcessor } from './BaseStructuralProcessor';
 
 /**
- * Processes hash lists (#.) - only handles structural elements
+ * Processes hash lists (#.), whose items get the numbers of Pandoc - only handles structural elements
  */
 export class HashListProcessor extends BaseStructuralProcessor {
     name = 'hash-list';
@@ -30,8 +30,9 @@ export class HashListProcessor extends BaseStructuralProcessor {
             return { decorations: [] };
         }
 
-        // Check if this list item is in an invalid block
-        if (this.isInvalidPandocListLine(line, context)) {
+        // Check if this list item is in an invalid block, or in a place where it is just text
+        const shownMarker = context.hashMarkers.get(line.number - 1);
+        if (shownMarker === undefined || this.isInvalidPandocListLine(line, context)) {
             return { decorations: [] };
         }
 
@@ -49,11 +50,7 @@ export class HashListProcessor extends BaseStructuralProcessor {
             ? checkboxStart + 3 + taskPrefix.trailingSpaces.length
             : markerEnd;
 
-        // Create the widget for the marker
-        const widget = new HashListMarkerWidget(context.hashCounter.value, context.view, markerStart);
-
-        // Increment counter for next hash list
-        context.hashCounter.value++;
+        const widget = new HashListMarkerWidget(shownMarker, context.view, markerStart);
 
         // Use the base class method for standard list processing
         return this.processStandardList(

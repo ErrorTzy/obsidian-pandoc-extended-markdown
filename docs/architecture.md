@@ -142,7 +142,7 @@ All structural processors extend `BaseStructuralProcessor` which provides:
 |-----------|----------|---------|-------------|---------|
 
 * CustomLabelProcessor is modularized into `/customLabel/` subdirectory for better organization
-| **HashListProcessor** | 10 | Auto-number `#.` lists | `^\s*#\.` | BaseStructuralProcessor |
+| **HashListProcessor** | 10 | Auto-number `#.`, `#)`, and `(#)` lists | `ListPatterns.HASH_LIST` | BaseStructuralProcessor |
 | **CustomLabelProcessor*** | 15 | Process `{::LABEL}` markers | `^\s*\{::` | StructuralProcessor |
 | **FencedDivProcessor** | 18 | Render fenced div open/content/close lines | unindented `:::` with Pandoc-recognized attributes, plus readable shorthand when enabled, at block boundaries | BaseStructuralProcessor |
 | **FancyListProcessor** | 20 | Letter/Roman lists | `^\s*[A-Za-z0-9]+[.)]` | BaseStructuralProcessor |
@@ -886,6 +886,13 @@ those of their source in order. If the source has more of them, such as in a com
 the words of their first lines. Printed footnotes are found by their items, as they are in the order of
 their references.
 
+#### Hash Lists
+
+`readHashMarkers()` in `/shared/utils/hashListMarkers` gives items such as `#. x` the markers of
+Pandoc: they count within their list and continue the style of its first item. Live Preview shows
+them, and does not count by itself, since a list can start before the visible lines. Reading mode
+creates `<ol>` elements, which count on their own.
+
 #### Example Numbers
 
 `DocumentExamples` in `/shared/utils/exampleNumbers` reads the examples of a whole document and
@@ -1068,7 +1075,6 @@ contains. `tests/unit/shared/textStyles/longDocuments.spec.ts` checks that this 
    `CodeRegionIndex` then finds the code around a position without reading all regions.
 
 4. State Retrieval
-   - Get hash counter
    - Get definition state
    - Get placeholder context
 

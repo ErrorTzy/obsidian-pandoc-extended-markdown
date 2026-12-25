@@ -380,10 +380,13 @@ describe('List Autocompletion', () => {
             expect(press('Enter', '(1) x\n(2) y')).toBe('(1) x\n(2) y\n(3) ');
             expect(press('Enter', '(iv) x')).toBe('(iv) x\n(v) ');
             expect(press('Enter', '(A) [x] y')).toBe('(A) [x] y\n(B) [ ] ');
+            expect(press('Enter', '(#) x')).toBe('(#) x\n(#) ');
+            expect(press('Enter', '#) x')).toBe('#) x\n#) ');
         });
 
         it('ends the list at an empty item', () => {
             expect(press('Enter', '(a) x\n(b) ')).toBe('(a) x\n');
+            expect(press('Enter', '(#) x\n(#) ')).toBe('(#) x\n');
         });
 
         it('indents an item with the next marker of the cycle', () => {

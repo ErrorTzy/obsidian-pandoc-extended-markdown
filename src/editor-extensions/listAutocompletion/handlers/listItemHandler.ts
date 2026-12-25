@@ -114,7 +114,7 @@ function getNextNonStandardListMarker(
         : null;
     if (hashMatch) {
         return {
-            marker: LIST_MARKERS.HASH_NUMBERED,
+            marker: hashMatch[2],
             indent: hashMatch[1],
             spaces: hashMatch[3]
         };
@@ -306,7 +306,7 @@ function getNonOrderedMarkerType(
     }
 
     if (item.kind === 'hash') {
-        return { kind: 'hash', taskState: item.taskState };
+        return { kind: 'hash', marker: item.marker, taskState: item.taskState };
     }
 
     if (item.kind === 'example') {

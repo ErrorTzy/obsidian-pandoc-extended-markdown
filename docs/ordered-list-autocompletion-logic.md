@@ -46,9 +46,9 @@ Unordered markers are `-`, `+`, and `*`. They are standard Markdown markers, not
 ordered styles, and are never inserted into the ordered-style cycle. They can
 still participate in chunk-local depth preferences.
 
-Hash markers are `#.`. Hash markers participate in structural depth inference as
+Hash markers are `#.`, `#)`, and `(#)`. Hash markers participate in structural depth inference as
 their own marker type and behave like unordered markers for autocompletion: they
-repeat as `#.` at the same depth, return to parent depth from empty nested items,
+repeat with their delimiters at the same depth, return to parent depth from empty nested items,
 and never participate in ordered renumbering. They are not part of the unordered
 marker cycle.
 
@@ -471,7 +471,7 @@ For a non-empty list item with no immediately following deeper nonblank block:
 - If the current item is taskful, insert unchecked task syntax regardless of
   whether the current item is checked or unchecked.
 - Preserve the current unordered marker exactly for unordered items.
-- Preserve hash marker type by inserting `#.`.
+- Preserve hash marker type by inserting `#.`, `#)`, or `(#)`.
 - Preserve example-list marker type by inserting `(@)` and placing the cursor
   between `@` and `)` when the inserted item is not taskful.
 - Preserve custom-label marker type by inserting `{::}` and placing the cursor

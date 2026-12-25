@@ -86,7 +86,7 @@ export class ProcessingContextFactory {
         tableLines?: ReadonlySet<number>;
         codeRegions: CodeRegion[];
     }): ProcessingContext {
-        const { customLabels, examples, fencedDivLabels, invalidLines, lines } = args.scan;
+        const { customLabels, examples, fencedDivLabels, hashMarkers, invalidLines, lines } = args.scan;
         return {
             document: args.view.state.doc,
             documentLines: lines,
@@ -113,7 +113,7 @@ export class ProcessingContextFactory {
             contentRegions: [],
             structuralDecorations: [],
             inlineDecorations: [],
-            hashCounter: { value: 1 },
+            hashMarkers,
             definitionState: {
                 lastWasItem: false,
                 pendingBlankLine: false

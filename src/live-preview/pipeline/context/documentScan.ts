@@ -7,13 +7,11 @@ import type { FencedDivReference } from '../../../shared/types/fencedDivTypes';
 import type { ResolvedOrderedListItem } from '../../../shared/utils/orderedListMarkers';
 import { PandocExtendedMarkdownSettings } from '../../../core/settings';
 
-// Patterns
-import { ListPatterns } from '../../../shared/patterns';
-
 // Utils
 import { isCustomLabelListsEnabled, isSyntaxFeatureEnabled } from '../../../shared/types/settingsTypes';
 import { DocumentLabels } from '../../../shared/utils/documentLabels';
 import { DocumentExamples } from '../../../shared/utils/exampleNumbers';
+import { readHashMarkers } from '../../../shared/utils/hashListMarkers';
 import { ListBlockValidator } from '../../../shared/utils/listBlockValidator';
 import { resolveOrderedListItems } from '../../../shared/utils/orderedListMarkers';
 import { createTableOptions } from '../../../shared/utils/tableOptions';
@@ -41,6 +39,8 @@ export class DocumentScan {
     readonly documentLabels: DocumentLabels;
     readonly customLabels: CustomLabelScanResult;
     readonly fencedDivLabels: Map<string, FencedDivReference>;
+    /** The numbers which items like `#. x` get, by the indexes of their lines. */
+    readonly hashMarkers: ReadonlyMap<number, string>;
     /** Whether something before a line can change how it is shown. */
     readonly hasPrecedingState: boolean;
     private readonly orderedItems = new Map<string, ResolvedOrderedListItem[]>();
@@ -67,8 +67,10 @@ export class DocumentScan {
         this.fencedDivLabels = hasFencedDivs
             ? scanFencedDivs(doc, settings, this.codeBlocks)
             : new Map<string, FencedDivReference>();
-        this.hasPrecedingState = hasFencedDivs ||
-            this.lines.some(line => ListPatterns.isHashList(line));
+        this.hashMarkers = isSyntaxFeatureEnabled(settings, 'enableHashAutoNumber')
+            ? readHashMarkers(this.lines, createTableOptions(settings))
+            : new Map<number, string>();
+        this.hasPrecedingState = hasFencedDivs;
     }
 
     static of(doc: Text, settings: PandocExtendedMarkdownSettings): DocumentScan {

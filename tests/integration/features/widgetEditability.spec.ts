@@ -30,7 +30,7 @@ describe('Widget Editability', () => {
         });
 
         it('HashListMarkerWidget should allow all events through', () => {
-            const widget = new HashListMarkerWidget(1);
+            const widget = new HashListMarkerWidget('1.');
             
             const keyboardEvent = new Event('keydown');
             const inputEvent = new Event('input');

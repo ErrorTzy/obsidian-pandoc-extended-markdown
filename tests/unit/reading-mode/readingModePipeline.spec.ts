@@ -462,6 +462,20 @@ describe('reading mode pipeline', () => {
         expect(Array.from(list?.children ?? [], ({ textContent }) => textContent)).toEqual(items);
     });
 
+    it.each([
+        ['#. x', []],
+        ['#) x', ['pem-list-paren']],
+        ['(#) x', ['pem-list-two-parens']]
+    ])('keeps the delimiters of %s', (markdown, classes) => {
+        const element = document.createElement('div');
+        element.innerHTML = `<p>${markdown}</p>`;
+
+        processReadingMode(element, createPostProcessorContext(markdown), createConfig());
+
+        expect(Array.from(element.querySelector('ol')?.classList ?? ['no list'])).toEqual(classes);
+        expect(element.querySelector('li')?.textContent).toBe('x');
+    });
+
     it('does not validate an interrupted extended list against an earlier duplicate line', () => {
         const markdown = [
             'A.  duplicate',

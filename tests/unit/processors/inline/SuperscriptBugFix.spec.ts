@@ -30,7 +30,7 @@ describe('Superscript and Subscript Bug Fix', () => {
             contentRegions: [],
             structuralDecorations: [],
             inlineDecorations: [],
-            hashCounter: { value: 1 },
+            hashMarkers: new Map(),
             definitionState: {
                 lastWasItem: false,
                 pendingBlankLine: false

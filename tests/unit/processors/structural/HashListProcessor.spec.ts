@@ -45,7 +45,7 @@ describe('HashListProcessor', () => {
             contentRegions: [],
             structuralDecorations: [],
             inlineDecorations: [],
-            hashCounter: { value: 1 },
+            hashMarkers: new Map([[0, '1.']]),
             definitionState: {
                 lastWasItem: false,
                 pendingBlankLine: false
@@ -104,11 +104,17 @@ describe('HashListProcessor', () => {
             expect(result.skipFurtherProcessing).toBe(true);
         });
         
-        it('should increment hash counter', () => {
-            const line = view.state.doc.line(1);
-            const initialValue = context.hashCounter.value;
-            processor.process(line, context);
-            expect(context.hashCounter.value).toBe(initialValue + 1);
+        it('should show the marker which Pandoc gives to the item', () => {
+            context = { ...context, hashMarkers: new Map([[0, 'B.']]) };
+            const { decorations } = processor.process(view.state.doc.line(1), context);
+            const widget = decorations.map(({ decoration }) => decoration.spec?.widget).find(Boolean);
+
+            expect(widget?.toDOM(view).textContent).toBe('B. ');
+        });
+
+        it('should keep the source where Pandoc has no list', () => {
+            context = { ...context, hashMarkers: new Map() };
+            expect(processor.process(view.state.doc.line(1), context)).toEqual({ decorations: [] });
         });
         
         it('should mark content region correctly', () => {

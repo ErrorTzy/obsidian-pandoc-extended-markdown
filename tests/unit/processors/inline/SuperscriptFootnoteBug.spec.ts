@@ -44,7 +44,7 @@ describe('SuperscriptProcessor - Footnote Bug', () => {
         contentRegions: [],
         structuralDecorations: [],
         inlineDecorations: [],
-        hashCounter: { value: 1 },
+        hashMarkers: new Map(),
         definitionState: {
             lastWasItem: false,
             pendingBlankLine: false

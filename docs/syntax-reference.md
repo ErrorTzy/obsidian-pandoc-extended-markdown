@@ -88,7 +88,9 @@ Supported ordered markers include:
 - Uppercase letters: `A.`, `A)`, `(A)`
 - Lowercase Roman numerals: `i.`, `i)`, `(i)`
 - Uppercase Roman numerals: `I.`, `I)`, `(I)`
-- Hash auto-numbering: `#.`
+- Hash auto-numbering: `#.`, `#)`, `(#)`
+
+Items with `#` get the next number of their list, and continue the style of its first marker: `#.` shows `B.` after `A.`, and each new list starts at one again.
 
 Items with other delimiters start another list, as `b)` does after `a.`. A paragraph which starts with a marker such as `(1)` or `(a)` and a space is a list as well. To keep it as text, write `\(1)`.
 
@@ -336,7 +338,7 @@ The plugin adds these commands:
 | --- | --- | --- |
 | Pandoc list lenient spacing | On | Enables Pandoc's `lists_without_preceding_blankline`: lists may interrupt paragraphs, including within containers. Turning it off keeps such markers in the paragraph. It does not require a trailing blank line. |
 | Readable fenced div shorthand | On | Enables plugin-specific readable fenced div opener forms in addition to native Pandoc attributes. |
-| Hash auto-number lists | On | Enables `#.` rendering and continuation. |
+| Hash auto-number lists | On | Enables rendering and continuation of `#.`, `#)`, and `(#)`. |
 | Fancy lists | On | Enables alphabetic and Roman numeral lists. |
 | Example lists | On | Enables `(@label)` examples and references. |
 | Definition lists | On | Enables Pandoc definition lists. |

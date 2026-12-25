@@ -11,7 +11,7 @@ export const PARENTHESIZED_MARKER = String.raw`\((?:\d+|[A-Za-z]|[IVXLCDM]+|[ivx
 
 export class ListPatterns {
     // Base patterns as static readonly properties
-    static readonly HASH_LIST = /^(\s*)(#\.)(\s+)/;
+    static readonly HASH_LIST = /^(\s*)(\(#\)|#[.)])(\s+)/;
     static readonly FANCY_LIST = new RegExp(
         String.raw`^(\s*)(${PARENTHESIZED_MARKER}|(?:[A-Z]+|[a-z]+)[.)])(\s+)`);
     static readonly EXAMPLE_LIST = new RegExp(
@@ -37,7 +37,7 @@ export class ListPatterns {
     
     // Combined fancy list pattern for validation (includes numbers)
     static readonly FANCY_LIST_WITH_NUMBERS = new RegExp(
-        String.raw`^(\s*)(${PARENTHESIZED_MARKER}|(?:[A-Z]+|[a-z]+|[0-9]+|#)[.)])(\s+)`);
+        String.raw`^(\s*)(${PARENTHESIZED_MARKER}|\(#\)|(?:[A-Z]+|[a-z]+|[0-9]+|#)[.)])(\s+)`);
     static readonly ROMAN_NUMERALS = /^[IVXLCDM]+$/;
     static readonly LOWER_ROMAN_NUMERALS = /^[ivxlcdm]+$/;
     
@@ -63,7 +63,7 @@ export class ListPatterns {
     static readonly DEFINITION_MARKER_ONLY = /^[~:]$/;
     
     // Empty list item patterns
-    static readonly EMPTY_HASH_LIST = /^(\s*)(#\.)(\s*)$/;
+    static readonly EMPTY_HASH_LIST = /^(\s*)(\(#\)|#[.)])(\s*)$/;
     static readonly EMPTY_DECIMAL_ORDERED_LIST = /^(\s*)\d+[.)](\s*)$/;
     static readonly EMPTY_FANCY_LIST = new RegExp(
         String.raw`^(\s*)(${PARENTHESIZED_MARKER}|[A-Za-z]+[.)])(\s*)$`);

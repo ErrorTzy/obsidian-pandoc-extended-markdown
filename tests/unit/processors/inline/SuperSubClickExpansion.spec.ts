@@ -48,7 +48,7 @@ describe('Superscript and Subscript Click Expansion', () => {
         contentRegions: [],
         structuralDecorations: [],
         inlineDecorations: [],
-        hashCounter: { value: 1 },
+        hashMarkers: new Map(),
         definitionState: {
             lastWasItem: false,
             pendingBlankLine: false

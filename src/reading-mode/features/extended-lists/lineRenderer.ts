@@ -6,6 +6,7 @@
  */
 
 import { CSS_CLASSES } from '../../../core/constants';
+import { joinOrderedMarker, splitOrderedMarker } from '../../../shared/utils/orderedListMarkers';
 import { renderDefinitionListAt } from '../definition-lists/parsedLineAdapter';
 import { appendMathContent } from './mathContentRenderer';
 
@@ -103,7 +104,8 @@ export class ReadingModeRenderer {
         
         const span = document.createElement('span');
         span.className = `${CSS_CLASSES.FANCY_LIST}-hash`;
-        span.textContent = `${number || '#'}. `;
+        const { delimiter } = splitOrderedMarker(data.marker);
+        span.textContent = `${joinOrderedMarker(String(number || '#'), delimiter)} `;
         elements.push(span);
         
         if (data.content) {

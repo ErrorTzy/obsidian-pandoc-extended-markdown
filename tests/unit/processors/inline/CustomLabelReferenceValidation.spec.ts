@@ -50,7 +50,7 @@ describe('CustomLabelReferenceProcessor - Reference Validation', () => {
                 contentRegions: [],
                 structuralDecorations: [],
                 inlineDecorations: [],
-                hashCounter: { value: 1 },
+                hashMarkers: new Map(),
                 definitionState: { lastWasItem: false, pendingBlankLine: false }
             };
             
@@ -88,7 +88,7 @@ describe('CustomLabelReferenceProcessor - Reference Validation', () => {
                 contentRegions: [],
                 structuralDecorations: [],
                 inlineDecorations: [],
-                hashCounter: { value: 1 },
+                hashMarkers: new Map(),
                 definitionState: { lastWasItem: false, pendingBlankLine: false }
             };
             
@@ -134,7 +134,7 @@ describe('CustomLabelReferenceProcessor - Reference Validation', () => {
                 contentRegions: [],
                 structuralDecorations: [],
                 inlineDecorations: [],
-                hashCounter: { value: 1 },
+                hashMarkers: new Map(),
                 definitionState: { lastWasItem: false, pendingBlankLine: false }
             };
             
@@ -177,7 +177,7 @@ describe('CustomLabelReferenceProcessor - Reference Validation', () => {
                 contentRegions: [],
                 structuralDecorations: [],
                 inlineDecorations: [],
-                hashCounter: { value: 1 },
+                hashMarkers: new Map(),
                 definitionState: { lastWasItem: false, pendingBlankLine: false }
             };
             

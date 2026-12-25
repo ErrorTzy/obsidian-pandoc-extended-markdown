@@ -2,9 +2,6 @@
 import { CodeRegion } from '../../../shared/types/codeTypes';
 import { ProcessingContext } from '../types';
 
-// Patterns
-import { ListPatterns } from '../../../shared/patterns';
-
 // Utils
 import { isFencedDivExtrasEnabled, isSyntaxFeatureEnabled } from '../../../shared/types/settingsTypes';
 import {
@@ -90,7 +87,6 @@ export function primeContextBetweenLines(
             context.listContext = undefined;
         }
 
-        primeHashCounter(lineText, context);
         primeFencedDivState(lineText, lineNum, fencedDivCanOpenAtCurrentLine, context);
 
         fencedDivCanOpenAtCurrentLine = allowsFencedDivOpeningAfterLine(lineText) ||
@@ -98,15 +94,6 @@ export function primeContextBetweenLines(
     }
 
     context.fencedDivCanOpenAtCurrentLine = fencedDivCanOpenAtCurrentLine;
-}
-
-function primeHashCounter(lineText: string, context: ProcessingContext): void {
-    if (
-        isSyntaxFeatureEnabled(context.settings, 'enableHashAutoNumber') &&
-        ListPatterns.isHashList(lineText)
-    ) {
-        context.hashCounter.value++;
-    }
 }
 
 function primeFencedDivState(

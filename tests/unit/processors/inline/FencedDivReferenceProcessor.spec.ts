@@ -40,7 +40,7 @@ describe('FencedDivReferenceProcessor', () => {
             contentRegions: [],
             structuralDecorations: [],
             inlineDecorations: [],
-            hashCounter: { value: 1 },
+            hashMarkers: new Map(),
             definitionState: {
                 lastWasItem: false,
                 pendingBlankLine: false

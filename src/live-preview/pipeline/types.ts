@@ -77,7 +77,8 @@ export interface ProcessingContext {
     inlineDecorations: Array<{from: number, to: number, decoration: Decoration}>;
     
     // State tracking
-    hashCounter: { value: number };
+    /** The numbers of items like `#. x`, by the indexes of their lines. */
+    hashMarkers: ReadonlyMap<number, string>;
     definitionState: {
         lastWasItem: boolean;
         pendingBlankLine: boolean;
