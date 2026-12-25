@@ -1,4 +1,4 @@
-import { getIndentColumns } from '../../../shared/utils/orderedListMarkers';
+import { getIndentColumns } from '../../../shared/utils/indentation';
 import { ListBlockValidator } from '../../../shared/utils/listBlockValidator';
 import {
     FenceState,

@@ -2,7 +2,7 @@ import {
     PandocFootnoteBody,
     projectPandocFootnoteBodies
 } from '../../../shared/utils/pandocFootnoteBodies';
-import { getIndentColumns } from '../../../shared/utils/orderedListMarkers';
+import { getIndentColumns } from '../../../shared/utils/indentation';
 
 import { createLinesCache } from '../../utils/documentCache';
 import { NativeListItemMatch, NativeListSourceLine } from './sourceDomMatcher';

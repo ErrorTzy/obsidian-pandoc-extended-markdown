@@ -22,7 +22,8 @@ import { appendExtendedListItemContent } from './taskListItem';
 import { ReadingModeContext } from '../../pipeline/types';
 import { numberExample } from '../example-lists/exampleItems';
 import { changeManyNodes } from '../../../shared/utils/documentChanges';
-import { getIndentColumns, splitOrderedMarker } from '../../../shared/utils/orderedListMarkers';
+import { getIndentColumns } from '../../../shared/utils/indentation';
+import { splitOrderedMarker } from '../../../shared/utils/orderedListMarkers';
 import { ListBlockValidator } from '../../../shared/utils/listBlockValidator';
 
 export function tryRenderSemanticListParagraph(

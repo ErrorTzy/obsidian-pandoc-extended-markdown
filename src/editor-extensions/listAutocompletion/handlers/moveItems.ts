@@ -1,9 +1,9 @@
 import { EditorSelection, SelectionRange } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
-import { INDENTATION } from '../../../core/constants';
 import type { PandocExtendedMarkdownSettings } from '../../../shared/types/settingsTypes';
-import { getListIndentColumns, type TaskState } from '../../../shared/utils/listContext';
+import { getIndentColumns } from '../../../shared/utils/indentation';
+import type { TaskState } from '../../../shared/utils/listContext';
 import {
     findChildBlock,
     findNodeAtLine,
@@ -24,6 +24,9 @@ import {
 } from '../utils/markerType';
 import { renumberSiblings } from '../utils/renumbering';
 import { getNextUnorderedMarker, resolveMarkerTypeAtDepth } from '../utils/targetMarkerType';
+
+/** What an item is indented by, unless it joins others. */
+const DEFAULT_INDENT = '    ';
 
 export type MoveDirection = 'indent' | 'outdent';
 
@@ -81,7 +84,7 @@ function removeIndent(line: string, { indent, indentColumns }: ListNode): string
         return line.slice(indent.length);
     }
     const lineIndent = getLineIndent(line);
-    const columns = getListIndentColumns(lineIndent) - indentColumns;
+    const columns = getIndentColumns(lineIndent) - indentColumns;
     return `${' '.repeat(columns)}${line.slice(lineIndent.length)}`;
 }
 
@@ -118,7 +121,7 @@ function planMoves(
                 parentLineIndex: newParentLineIndex ?? null,
                 markerType: resolveMovedMarkerType(owner, depth, joinedMarkerType, settings)
             },
-            targetIndent: joined?.indent ?? `${node.indent}${INDENTATION.FOUR_SPACES}`,
+            targetIndent: joined?.indent ?? `${node.indent}${DEFAULT_INDENT}`,
             continuationLines: getContinuationLines(lines, owner)
         });
     }

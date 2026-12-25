@@ -5,7 +5,7 @@ import {
     isPandocThematicBreak
 } from './pandocListMarkers';
 import { getRawTexCommandBlockEndIndex } from './pandocRawTexBlocks';
-import { getIndentColumns } from './orderedListMarkers';
+import { getIndentColumns } from './indentation';
 
 export interface FenceState {
     character: '`' | '~';

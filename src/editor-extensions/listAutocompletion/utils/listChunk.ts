@@ -1,5 +1,5 @@
 import type { PandocExtendedMarkdownSettings } from '../../../shared/types/settingsTypes';
-import { getListIndentColumns } from '../../../shared/utils/listContext';
+import { getIndentColumns } from '../../../shared/utils/indentation';
 import { ParsedMarkerCache, parseOrderedListMarker } from '../../../shared/utils/orderedListMarkers';
 import { getLineIndent, ListItem, parseListItem } from './listItem';
 import { getMarkerType, haveSameMarker, MarkerType } from './markerType';
@@ -160,7 +160,7 @@ export function findOwner(
     const chunk = knownChunk && knownChunk.startIndex <= lineIndex && lineIndex <= knownChunk.endIndex
         ? knownChunk
         : parseListChunk(lines, lineIndex, settings);
-    const indentColumns = getIndentColumns(lines[lineIndex]);
+    const indentColumns = getLineIndentColumns(lines[lineIndex]);
     let deepestIndentColumns = 0;
     const node = findNodeAtLine(chunk, lineIndex) ?? findPreviousNode(chunk, lineIndex, candidate => {
         // Text after the children of an item does not belong to it.
@@ -175,7 +175,7 @@ export function findOwner(
 export function getContinuationLines(lines: string[], { chunk, node }: ListOwner): number[] {
     const lineIndices: number[] = [];
     for (let index = node.lineIndex + 1; index <= chunk.endIndex; index++) {
-        if (findNodeAtLine(chunk, index) || getIndentColumns(lines[index]) <= node.indentColumns) {
+        if (findNodeAtLine(chunk, index) || getLineIndentColumns(lines[index]) <= node.indentColumns) {
             break;
         }
         lineIndices.push(index);
@@ -211,6 +211,6 @@ function isInGroup(node: ListNode, { depth, parentLineIndex, markerType }: Sibli
         haveSameMarker(node.markerType, markerType);
 }
 
-function getIndentColumns(line: string): number {
-    return getListIndentColumns(getLineIndent(line));
+function getLineIndentColumns(line: string): number {
+    return getIndentColumns(getLineIndent(line));
 }

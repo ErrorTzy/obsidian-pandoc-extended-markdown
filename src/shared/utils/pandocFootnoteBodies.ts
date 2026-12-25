@@ -1,4 +1,4 @@
-import { getIndentColumns } from './orderedListMarkers';
+import { getIndentColumns } from './indentation';
 import {
     FenceState,
     getBlockQuoteDepth,

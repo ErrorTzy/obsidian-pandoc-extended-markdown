@@ -7,7 +7,8 @@ import {
     isSyntaxFeatureEnabled
 } from '../types/settingsTypes';
 import { ORDERED_MARKER } from '../patterns';
-import { getListIndentColumns, parseStandardListItem } from './listContext';
+import { getIndentColumns } from './indentation';
+import { parseStandardListItem } from './listContext';
 import { letterToNumber, numberToRoman, romanToNumber } from './numerals';
 
 export type OrderedListMarkerDelimiter = '.' | ')' | '()';
@@ -51,10 +52,6 @@ const DECIMAL_STYLES = new Set<OrderedListMarkerStyle>([
     'decimal-one-paren'
 ]);
 const ROMAN_CHARS = /^[ivxlcdm]+$/i;
-
-export function getIndentColumns(indent: string): number {
-    return getListIndentColumns(indent);
-}
 
 export function parseOrderedListMarker(
     line: string,

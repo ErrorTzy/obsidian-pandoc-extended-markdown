@@ -6,9 +6,3 @@ export const LIST_MARKERS = {
     UNORDERED_STAR: '*',
     UNORDERED_PLUS: '+',
 } as const;
-
-export const INDENTATION = {
-    TAB_SIZE: 4,
-    TAB: '\t',
-    FOUR_SPACES: '    ',
-} as const;

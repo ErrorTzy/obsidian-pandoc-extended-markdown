@@ -22,7 +22,7 @@ import {
     isStandaloneBlock,
     isYamlMetadataStart
 } from './pandocBlockBoundaries';
-import { getIndentColumns } from './orderedListMarkers';
+import { getIndentColumns } from './indentation';
 import {
     PandocListAnalysisRegion,
     projectPandocFootnoteBodies

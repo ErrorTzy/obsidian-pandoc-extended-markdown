@@ -1,6 +1,6 @@
 import { EXAMPLE_LABEL, ORDERED_NUMERAL, PAGE_NUMBER } from '../patterns';
 import { letterToNumber, romanToNumber } from './numerals';
-import { getIndentColumns } from './orderedListMarkers';
+import { getIndentColumns } from './indentation';
 
 export type PandocListMarkerKind = 'bullet' | 'ordered' | 'definition';
 

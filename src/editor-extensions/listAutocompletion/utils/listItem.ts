@@ -4,8 +4,8 @@ import {
     isCustomLabelListsEnabled,
     isSyntaxFeatureEnabled
 } from '../../../shared/types/settingsTypes';
+import { getIndentColumns } from '../../../shared/utils/indentation';
 import {
-    getListIndentColumns,
     parseStandardListItem,
     ParsedStandardListItem,
     parseTaskCheckboxPrefix
@@ -78,7 +78,7 @@ export function parseListItem(
         return {
             kind,
             indent,
-            indentColumns: getListIndentColumns(indent),
+            indentColumns: getIndentColumns(indent),
             marker,
             spaces: task?.spaces ?? spaces,
             content: task?.content ?? content,

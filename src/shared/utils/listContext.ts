@@ -1,5 +1,5 @@
-import { INDENTATION } from '../../core/constants';
 import { ORDERED_MARKER } from '../patterns';
+import { getIndentColumns } from './indentation';
 
 export type StandardListMarkerKind = 'ordered' | 'unordered';
 export type TaskState = 'unchecked' | 'checked' | null;
@@ -31,16 +31,6 @@ const STANDARD_LIST_ITEM = new RegExp(
 const UNORDERED_MARKER = /^[-+*]$/;
 const TASK_CHECKBOX_PREFIX = /^(\s+)\[([ xX])\](?:(\s+)(.*))?$/;
 
-export function getListIndentColumns(indent: string): number {
-    let columns = 0;
-    for (const character of indent) {
-        columns += character === INDENTATION.TAB
-            ? INDENTATION.TAB_SIZE - columns % INDENTATION.TAB_SIZE
-            : 1;
-    }
-    return columns;
-}
-
 export function parseStandardListItem(line: string): ParsedStandardListItem | null {
     const match = line.match(STANDARD_LIST_ITEM);
     if (!match) {
@@ -57,7 +47,7 @@ export function parseStandardListItem(line: string): ParsedStandardListItem | nu
     return {
         kind: UNORDERED_MARKER.test(marker) ? 'unordered' : 'ordered',
         indent,
-        indentColumns: getListIndentColumns(indent),
+        indentColumns: getIndentColumns(indent),
         marker,
         spaces: taskPrefix?.spaces ?? spaces,
         content: taskPrefix?.content ?? content,

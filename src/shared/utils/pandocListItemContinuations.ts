@@ -1,5 +1,5 @@
 import { getBlockQuoteDepth, isStandaloneBlock } from './pandocBlockBoundaries';
-import { getIndentColumns } from './orderedListMarkers';
+import { getIndentColumns } from './indentation';
 import { getPandocContainerContent, ParsedPandocListMarker, parsePandocListMarker } from './pandocListMarkers';
 
 export interface LiteralListContinuation {

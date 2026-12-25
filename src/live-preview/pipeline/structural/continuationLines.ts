@@ -2,7 +2,7 @@ import type { LineDecorator } from '../types';
 
 import { Decoration } from '@codemirror/view';
 import { CSS_CLASSES } from '../../../core/constants';
-import { getListIndentColumns } from '../../../shared/utils/listContext';
+import { getIndentColumns } from '../../../shared/utils/indentation';
 import { ListContinuationIndentWidget } from '../../widgets/ListContinuationIndentWidget';
 import { getListLineClasses, getListTextClass } from '../listClasses';
 import { decorateLine, isDecorated, markText } from './listItem';
@@ -15,7 +15,7 @@ const COLUMN_WIDTH_PX = 6;
 export const decorateContinuationLine: LineDecorator = (line, { continuedItem }, { settings }) => {
     const indent = line.text.slice(0, line.text.search(/\S|$/));
     if (!continuedItem || continuedItem.kind === 'definition' || !isDecorated(continuedItem, settings) ||
-        getListIndentColumns(indent) < MIN_INDENT_COLUMNS) {
+        getIndentColumns(indent) < MIN_INDENT_COLUMNS) {
         return [];
     }
     const { contentColumns, level } = continuedItem;
