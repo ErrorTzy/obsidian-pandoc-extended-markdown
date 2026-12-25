@@ -239,14 +239,34 @@ describe('blocks in containers', () => {
         });
     });
 
-    it('are shown in footnotes', async () => {
-        const reference = '<p>a<sup><a data-footref="n" href="#fn-1">[1]</a></sup></p>';
-        const note = (content: string): string =>
-            `<section class="footnotes"><ol><li id="fn-1">${content}</li></ol></section>`;
-        await show('a[^n]\n\n[^n]: note\n\n    ::: tip\n    T\n    :   d\n    :::', [
-            [reference, 0], [note('<p>note</p><p>::: tip<br>T<br>:   d<br>:::</p>'), 6]
+    describe('in a footnote', () => {
+        const showNote = (footnote: string, content: string): Promise<void> => show(`a[^n]\n\n[^n]: ${footnote}`, [
+            ['<p>a<sup><a data-footref="n" href="#fn-1">[1]</a></sup></p>', 0],
+            [`<section class="footnotes"><ol><li id="fn-1">${content}</li></ol></section>`, 9]
         ]);
-        expect(getHtml('li')).toBe('<p>note</p><div><dl><dt>T</dt><dd>d</dd></dl></div>');
+
+        it('are shown', async () => {
+            await showNote('note\n\n    ::: tip\n    T\n    :   d\n    :::',
+                '<p>note</p><p>::: tip<br>T<br>:   d<br>:::</p>');
+            expect(getHtml('li')).toBe('<p>note</p><div><dl><dt>T</dt><dd>d</dd></dl></div>');
+        });
+
+        it('leave the lists around them as they are', async () => {
+            await showNote('note\n\n    + x\n    + y\n\n    ::: tip\n    in\n    :::',
+                '<p>note</p><ul><li data-line="-5">x</li><li data-line="-4">y</li></ul><p>::: tip<br>in<br>:::</p>');
+            expect(getHtml('li')).toBe('<p>note</p><ul><li>x</li><li>y</li></ul><div><p>in</p></div>');
+            const items = Array.from(preview.container.querySelectorAll('li li'));
+            expect(items.map(item => item.getAttribute('data-line'))).toEqual(['-5', '-4']);
+            items.forEach(item => expect(item.matches('.pem-unordered-list-marker-plus')).toBe(true));
+            expect(preview.container.querySelectorAll('.list-bullet')).toHaveLength(2);
+        });
+
+        it('leave text which is no list as it is', async () => {
+            preview.settings.enableListsWithoutPrecedingBlankline = false;
+            await showNote('note\n    (a) x\n\n    ::: tip\n    in\n    :::',
+                '<p>note<br>(a) x</p><p>::: tip<br>in<br>:::</p>');
+            expect(getHtml('li')).toBe('<p>note<br>(a) x</p><div><p>in</p></div>');
+        });
     });
 
     it('do not change while nothing else does', async () => {

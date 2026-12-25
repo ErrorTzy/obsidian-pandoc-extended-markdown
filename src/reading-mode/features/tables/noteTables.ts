@@ -3,8 +3,6 @@ import { MarkdownRenderChild } from 'obsidian';
 import type { ReadingModeContext } from '../../pipeline/types';
 import type { TableSource } from './tableSource';
 
-import { markEscapedBlocks } from '../../../shared/textStyles/escapedText';
-import { styleContentOfSource } from '../text-styles/textStyles';
 import { createDocumentRenderer } from './documentRenderer';
 import { RenderedNotes } from './renderedNotes';
 import { createFragmentSource } from './tableSource';
@@ -50,21 +48,15 @@ function renderNote(
         context,
         source,
         component,
-        new RenderedNotes(Array.from(item.childNodes), findReference)
-    );
-    const { blocks } = source;
-    const { content } = renderer.renderSurroundings(
-        { lineStart: 0, lineEnd: source.lines.length - 1 },
-        blocks
+        new RenderedNotes(Array.from(item.childNodes), findReference),
+        context.sectionInfo?.lineStart
     );
     const backReferences = Array.from(item.querySelectorAll(BACK_REFERENCE));
-    item.replaceChildren(...Array.from(content.childNodes));
-    markEscapedBlocks(item, source.text, source.options);
-    renderer.processContent(item);
-    styleContentOfSource(item, source.text, context.config);
-    renderer.insertBlocks(item, blocks);
-    // Like Pandoc, put the way back in the last paragraph, or after another block.
-    const lastBlock = item.lastElementChild;
-    (lastBlock?.tagName === 'P' ? lastBlock : item).append(...backReferences);
-    return renderer.whenLateContentRendered(item, blocks);
+    renderer.renderAll(content => {
+        item.replaceChildren(content);
+        // Like Pandoc, put the way back in the last paragraph, or after another block.
+        const lastBlock = item.lastElementChild;
+        (lastBlock?.tagName === 'P' ? lastBlock : item).append(...backReferences);
+    });
+    return renderer.whenLateContentRendered(item, source.blocks);
 }

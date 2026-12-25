@@ -20,17 +20,13 @@ import { markEscapedBlocks } from '../../../shared/textStyles/escapedText';
 import { parseTaskCheckboxPrefix } from '../../../shared/utils/listContext';
 import { createInternalFragmentTarget } from '../../utils/internalFragment';
 import { rememberExample, showExampleNumber } from '../example-lists/exampleItems';
-import {
-    SourceNumbering,
-    createExampleContext,
-    readDocumentExamples
-} from '../example-lists/exampleNumbering';
+import { SourceNumbering, readDocumentExamples } from '../example-lists/exampleNumbering';
 import { createExtendedList } from '../extended-lists/listElement';
 import { RenderedTaskItem, appendExtendedListItemContent } from '../extended-lists/taskListItem';
 import { readSourceDivs } from '../fenced-divs/sourceDivs';
 import { styleContentOfSource } from '../text-styles/textStyles';
 import { processFragmentMarkers } from '../unordered-lists/markerPreviews';
-import { CellProcessor, createTableCellProcessor, createTextProcessor } from './cellProcessor';
+import { createTableCellProcessor, createTextProcessor } from './cellProcessor';
 import { completeListItems, readSourceItems } from './listItems';
 import { createPlaceholderSource, findPlaceholder } from './placeholderSource';
 import { createFragmentSource } from './tableSource';
@@ -42,8 +38,6 @@ const LATE_CONTENT = '.internal-embed, .math, pre > code[class]';
 
 /** Renders the blocks of one source text for reading mode. */
 export class ReadingTableRenderer {
-    /** Processes the syntax of this plugin in content which is not part of the pipeline. */
-    readonly processContent: CellProcessor;
     private readonly pending: Array<() => Promise<unknown>> = [];
 
     constructor(
@@ -55,9 +49,7 @@ export class ReadingTableRenderer {
         private readonly renderDefinitions: DefinitionRenderer,
         /** The first line of the section which shows the blocks, if they are in one. */
         private readonly sectionStart?: number
-    ) {
-        this.processContent = createTableCellProcessor(context);
-    }
+    ) {}
 
     renderBlock({ content }: SourceBlock): HTMLElement {
         if ('table' in content) {
@@ -111,28 +103,43 @@ export class ReadingTableRenderer {
 
     /** Render lines which Obsidian has not rendered as they are, along with the blocks in them. */
     private renderPart(part: SourcePart, place: (content: DocumentFragment) => void): void {
-        const { config } = this.context;
-        const source = createFragmentSource(part, this.source, config);
-        const { blocks, documentText, lines, text } = source;
-        const examples = SourceNumbering.ofDocument(readDocumentExamples(documentText, config));
         const renderer = new ReadingTableRenderer(
-            this.context, source, this.component, this.notes, this.renderDefinitions, this.sectionStart);
-        const { content, loaded } = renderer.renderSurroundings(
+            this.context,
+            createFragmentSource(part, this.source, this.context.config),
+            this.component,
+            this.notes,
+            this.renderDefinitions,
+            this.sectionStart
+        );
+        renderer.renderAll(place);
+        this.pending.push(() => renderer.whenRendered());
+    }
+
+    /**
+     * Render all lines of the source with the blocks in them, and do for them what the pipeline
+     * does for a section.
+     */
+    renderAll(place: (content: DocumentFragment) => void): void {
+        const { config } = this.context;
+        const { blocks, lines, options, text } = this.source;
+        const { content, loaded } = this.renderSurroundings(
             { lineStart: 0, lineEnd: lines.length - 1 }, blocks);
         const showContent = (): void => {
-            markEscapedBlocks(content, text, source.options);
-            completeListItems(content, readSourceItems(source), this.sectionStart);
-            createTextProcessor({ ...this.context, ...createExampleContext(examples, config) })(content);
+            markEscapedBlocks(content, text, options);
+            completeListItems(content, readSourceItems(this.source), this.sectionStart);
+            createTextProcessor(this.context)(content);
             processFragmentMarkers(content, text, config);
             styleContentOfSource(content, text, config);
-            renderer.insertBlocks(content, blocks);
+            this.insertBlocks(content, blocks);
             const fragment = document.createDocumentFragment();
             fragment.append(...Array.from(content.childNodes));
             place(fragment);
         };
-        this.pending.push(content.hasChildNodes() || text.trim() === ''
-            ? (showContent(), () => renderer.whenRendered())
-            : () => loaded.then(showContent).then(() => renderer.whenRendered()));
+        if (content.hasChildNodes() || text.trim() === '') {
+            showContent();
+        } else {
+            this.pending.push(() => loaded.then(showContent));
+        }
     }
 
     private renderDefinitionList(definitions: PandocDefinitionListBlock): HTMLElement {
@@ -184,7 +191,10 @@ export class ReadingTableRenderer {
     }
 
     async whenRendered(): Promise<void> {
-        await Promise.all(this.pending.map(wait => wait()));
+        // Content which was loaded late can have blocks which are still to be rendered.
+        while (this.pending.length > 0) {
+            await Promise.all(this.pending.splice(0).map(wait => wait()));
+        }
     }
 
     /** Wait for content which changes its height after Obsidian measured its section. */
