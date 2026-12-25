@@ -7,6 +7,7 @@ import { getCellEditorHost } from './cellEditorHost';
 import { tableCellController } from './tableCellController';
 import type { TableCellController } from './tableCellController';
 import { getCellOffset } from './tableCellMapping';
+import { getRenderKey } from './tableRenderContext';
 import { PandocTableView } from './tableView';
 
 const ESTIMATED_ROW_HEIGHT = 32;
@@ -18,17 +19,8 @@ export class PandocTableWidget extends WidgetType {
     constructor(readonly content: TableViewContent & { startLine: number }) {
         super();
         const { located, sourceLines, context } = content;
-        const { options, linkDefinitions, precedingNotes, sourcePath, transformText, textStyles } =
-            context;
-        const source = sourceLines.join('\n');
         this.key = JSON.stringify([
-            transformText(source),
-            textStyles,
-            options,
-            linkDefinitions,
-            Array.from(context.noteLabels).filter(label => source.includes(`[^${label}]`)),
-            precedingNotes,
-            sourcePath,
+            getRenderKey(sourceLines.join('\n'), context),
             located.containerColumns,
             located.quoteDepth,
             located.fencedDivDepth

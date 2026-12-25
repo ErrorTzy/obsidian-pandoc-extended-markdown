@@ -16,6 +16,7 @@ import type { TableCellIndex } from '../../shared/tables/editing/tableEditor';
 import { isInCellEditor } from './cellEditorHost';
 import { TableCellView } from './tableCellView';
 import { addSourceClick, addTableLinks } from './tableInteractions';
+import { getRenderKey } from './tableRenderContext';
 
 const MAX_FENCED_DIV_DEPTH = 6;
 /** Obsidian's own class for the button in the corner of a rendered block. */
@@ -106,34 +107,19 @@ export class PandocTableView {
 
     private renderContents(): void {
         const { located, context } = this.content;
-        const { divs, examples, noteLabels, transformText, textStyles } = context;
+        const { divs, examples, noteLabels } = context;
         const views = this.caption ? [this.caption, ...this.cells] : this.cells;
         let precedingNotes = context.precedingNotes;
         getPandocTableContents(located.table).forEach((content, index) => {
             const { source } = content;
             const notes = countNoteReferences(source, noteLabels);
-            const ownExamples = examples?.own.filter(({ cell }) => cell === index) ?? [];
-            const ownDivs = divs?.filter(({ cell }) => cell === index) ?? [];
-            views[index].update({
-                key: JSON.stringify([
-                    transformText(source),
-                    textStyles,
-                    notes > 0 ? precedingNotes : 0,
-                    notes,
-                    content.blocks ? context.options : null,
-                    context.linkDefinitions,
-                    context.sourcePath,
-                    ownExamples.map(({ number }) => number),
-                    ownDivs.map(({ reference }) => reference.blockTitleText)
-                ]),
-                content,
-                context: {
-                    ...context,
-                    precedingNotes,
-                    examples: examples && { ...examples, own: ownExamples },
-                    divs: ownDivs
-                }
-            });
+            const cellContext = {
+                ...context,
+                precedingNotes: notes > 0 ? precedingNotes : 0,
+                examples: examples && { ...examples, own: examples.own.filter(({ cell }) => cell === index) },
+                divs: divs?.filter(({ cell }) => cell === index)
+            };
+            views[index].update({ key: getRenderKey(source, cellContext), content, context: cellContext });
             precedingNotes += notes;
         });
     }

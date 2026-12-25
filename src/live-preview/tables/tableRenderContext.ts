@@ -13,6 +13,27 @@ import { createNoteCounter, getUsedLinkDefinitions } from '../../shared/tables/d
 import { getEnabledTextStyles } from '../../shared/textStyles/textStyles';
 import { DocumentScan } from '../pipeline/context/documentScan';
 
+/**
+ * Identify what a source is rendered as, so that only what has changed is rendered again.
+ * Every property of the context which affects that has to be in here.
+ */
+export function getRenderKey(source: string, context: TableRenderContext): string {
+    const {
+        divs, examples, linkDefinitions, noteLabels, options, precedingNotes, sourcePath, textStyles, transformText
+    } = context;
+    return JSON.stringify([
+        transformText(source),
+        textStyles,
+        options,
+        linkDefinitions,
+        Array.from(noteLabels).filter(label => source.includes(`[^${label}]`)),
+        precedingNotes,
+        sourcePath,
+        examples?.own.map(({ number }) => number),
+        divs?.map(({ reference }) => reference.blockTitleText)
+    ]);
+}
+
 /** Creates per-table contexts, scanning the document only when a table needs it. */
 export class TableRenderContextFactory {
     private references: ReferenceContext | undefined;
