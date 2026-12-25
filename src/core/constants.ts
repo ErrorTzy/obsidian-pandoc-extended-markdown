@@ -26,8 +26,7 @@ export const MESSAGES = {
     FORMAT_SUCCESS: 'Document formatted to pandoc standard',
     FORMAT_ALREADY_COMPLIANT: 'Document already follows pandoc standard',
     PANDOC_COMPLIANT: 'Document follows pandoc formatting standards',
-    TOGGLE_BOLD_SUCCESS: 'Definition terms bold style toggled',
-    TOGGLE_UNDERLINE_SUCCESS: 'Definition terms underline style toggled',
+    TERM_STYLE_TOGGLED: (name: string) => `Definition terms ${name} style toggled`,
     LABEL_COPIED: 'Label copied to clipboard',
 
     // Error messages

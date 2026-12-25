@@ -15,9 +15,6 @@ import { createProcessorConfig } from '../shared/types/processorConfig';
 // Constants
 import { MESSAGES, COMMANDS, UI_CONSTANTS, ICONS } from './constants';
 
-// Patterns
-import { ListPatterns } from '../shared/patterns';
-
 // Internal modules
 import { pandocExtendedMarkdownExtension } from '../live-preview/extension';
 import { editTableSource } from '../live-preview/tables/tableCellController';
@@ -36,6 +33,13 @@ import { FencedDivReferenceSuggest } from '../editor-extensions/suggestions/fenc
 import { formatToPandocStandard, checkPandocFormatting } from '../editor-extensions/pandocFormatting';
 import { createListAutocompletionKeymap } from '../editor-extensions/listAutocompletion';
 import { createListEditFilter } from '../editor-extensions/listAutocompletion/utils/listEdit';
+import {
+    BOLD_TERM,
+    TermStyle,
+    toggleTermStyle,
+    UNDERLINED_TERM
+} from '../shared/textStyles/definitionTermStyles';
+import { createTableOptions } from '../shared/utils/tableOptions';
 import { pluginStateManager } from './state/pluginStateManager';
 import { ListPanelView, VIEW_TYPE_LIST_PANEL } from '../views/panels/ListPanelView';
 import { registerPandocExportCommands } from '../pandoc/gui/obsidian/commands/registerPandocCommands';
@@ -218,40 +222,9 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
             }
         });
         
-        // Add command to toggle bold style for definition terms
-        this.addCommand({
-            id: COMMANDS.TOGGLE_DEFINITION_BOLD,
-            name: 'Toggle definition list bold style',
-            editorCallback: (editor: Editor) => {
-                const content = editor.getValue();
-                const toggled = this.toggleDefinitionBoldStyle(content);
-                
-                if (content !== toggled) {
-                    editor.setValue(toggled);
-                    new Notice(MESSAGES.TOGGLE_BOLD_SUCCESS);
-                } else {
-                    new Notice(MESSAGES.NO_DEFINITION_TERMS);
-                }
-            }
-        });
-        
-        // Add command to toggle underline style for definition terms
-        this.addCommand({
-            id: COMMANDS.TOGGLE_DEFINITION_UNDERLINE,
-            name: 'Toggle definition list underline style',
-            editorCallback: (editor: Editor) => {
-                const content = editor.getValue();
-                const toggled = this.toggleDefinitionUnderlineStyle(content);
-                
-                if (content !== toggled) {
-                    editor.setValue(toggled);
-                    new Notice(MESSAGES.TOGGLE_UNDERLINE_SUCCESS);
-                } else {
-                    new Notice(MESSAGES.NO_DEFINITION_TERMS);
-                }
-            }
-        });
-        
+        this.addTermStyleCommand(COMMANDS.TOGGLE_DEFINITION_BOLD, 'bold', BOLD_TERM);
+        this.addTermStyleCommand(COMMANDS.TOGGLE_DEFINITION_UNDERLINE, 'underline', UNDERLINED_TERM);
+
         // Add command to show the source of a table whose cells are edited in place
         this.addCommand({
             id: COMMANDS.EDIT_TABLE_SOURCE,
@@ -265,6 +238,24 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
             name: 'Open list panel',
             callback: () => {
                 void this.activateListPanelView();
+            }
+        });
+    }
+
+    private addTermStyleCommand(id: string, name: string, style: TermStyle): void {
+        this.addCommand({
+            id,
+            name: `Toggle definition list ${name} style`,
+            editorCallback: (editor: Editor) => {
+                const content = editor.getValue();
+                const toggled = toggleTermStyle(content, style, createTableOptions(this.settings));
+
+                if (content !== toggled) {
+                    editor.setValue(toggled);
+                    new Notice(MESSAGES.TERM_STYLE_TOGGLED(name));
+                } else {
+                    new Notice(MESSAGES.NO_DEFINITION_TERMS);
+                }
             }
         });
     }
@@ -360,131 +351,6 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
         } finally {
             this.settingsSaveRunning = false;
         }
-    }
-    
-    private isDefinitionTerm(lines: string[], index: number): boolean {
-        if (index + 1 >= lines.length) {
-            return false;
-        }
-        
-        const nextLine = lines[index + 1].trim();
-        if (ListPatterns.isDefinitionMarker(nextLine)) {
-            return true;
-        }
-        
-        // Check line after empty line
-        if (nextLine === '' && index + 2 < lines.length) {
-            const lineAfterEmpty = lines[index + 2].trim();
-            return ListPatterns.isDefinitionMarker(lineAfterEmpty) !== null;
-        }
-        
-        return false;
-    }
-
-    private identifyDefinitionTerms(lines: string[]): {terms: {index: number, hasBold: boolean}[], anyHasBold: boolean} {
-        const definitionTerms: {index: number, hasBold: boolean}[] = [];
-        let anyHasBold = false;
-        
-        for (let i = 0; i < lines.length; i++) {
-            const trimmedLine = lines[i].trim();
-            
-            // Skip empty lines and lines that are definition markers
-            if (!trimmedLine || ListPatterns.isDefinitionMarker(trimmedLine)) {
-                continue;
-            }
-            
-            if (this.isDefinitionTerm(lines, i)) {
-                const hasBold = ListPatterns.BOLD_TEXT.test(trimmedLine);
-                definitionTerms.push({index: i, hasBold});
-                if (hasBold) {
-                    anyHasBold = true;
-                }
-            }
-        }
-        
-        return { terms: definitionTerms, anyHasBold };
-    }
-    
-    private identifyDefinitionTermsWithUnderline(lines: string[]): {terms: {index: number, hasUnderline: boolean}[], anyHasUnderline: boolean} {
-        const definitionTerms: {index: number, hasUnderline: boolean}[] = [];
-        let anyHasUnderline = false;
-        
-        for (let i = 0; i < lines.length; i++) {
-            const trimmedLine = lines[i].trim();
-            
-            // Skip empty lines and lines that are definition markers
-            if (!trimmedLine || ListPatterns.isDefinitionMarker(trimmedLine)) {
-                continue;
-            }
-            
-            if (this.isDefinitionTerm(lines, i)) {
-                const hasUnderline = ListPatterns.UNDERLINE_SPAN.test(trimmedLine);
-                definitionTerms.push({index: i, hasUnderline});
-                if (hasUnderline) {
-                    anyHasUnderline = true;
-                }
-            }
-        }
-        
-        return { terms: definitionTerms, anyHasUnderline };
-    }
-
-    toggleDefinitionBoldStyle(content: string): string {
-        const lines = content.split('\n');
-        const modifiedLines = [...lines];
-        
-        const { terms, anyHasBold } = this.identifyDefinitionTerms(lines);
-        
-        // Apply unified formatting
-        for (const term of terms) {
-            const line = lines[term.index];
-            const trimmedLine = line.trim();
-            const originalIndent = ListPatterns.getIndent(line);
-            
-            if (anyHasBold) {
-                // Remove bold from all terms
-                const match = trimmedLine.match(ListPatterns.BOLD_TEXT);
-                if (match) {
-                    modifiedLines[term.index] = originalIndent + match[1];
-                }
-            } else {
-                // Add bold to all terms
-                if (!ListPatterns.BOLD_TEXT.test(trimmedLine)) {
-                    modifiedLines[term.index] = originalIndent + '**' + trimmedLine + '**';
-                }
-            }
-        }
-        
-        return modifiedLines.join('\n');
-    }
-    
-    toggleDefinitionUnderlineStyle(content: string): string {
-        const lines = content.split('\n');
-        const modifiedLines = [...lines];
-        
-        const { terms, anyHasUnderline } = this.identifyDefinitionTermsWithUnderline(lines);
-        
-        // Apply unified formatting
-        for (const term of terms) {
-            const line = lines[term.index];
-            const trimmedLine = line.trim();
-            const originalIndent = ListPatterns.getIndent(line);
-            
-            if (anyHasUnderline) {
-                // Remove underline from all terms
-                const match = trimmedLine.match(ListPatterns.UNDERLINE_SPAN);
-                if (match) {
-                    modifiedLines[term.index] = originalIndent + match[1];
-                }
-            } else {
-                // Add underline to all terms
-                if (!ListPatterns.UNDERLINE_SPAN.test(trimmedLine)) {
-                    modifiedLines[term.index] = originalIndent + '<span class="underline">' + trimmedLine + '</span>';
-                }
-            }
-        }
-        
-        return modifiedLines.join('\n');
     }
 }
 
