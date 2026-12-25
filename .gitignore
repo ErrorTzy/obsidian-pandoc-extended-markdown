@@ -30,14 +30,10 @@ npm-debug.log*
 
 
 # Development notes
-*.txt
+/*.txt
 CLAUDE.md
 WARP.md
-AGENTS.md
 scripts/
-
-# Package lock (keep package.json)
-package-lock.json
 
 
 .obsidian-cache/

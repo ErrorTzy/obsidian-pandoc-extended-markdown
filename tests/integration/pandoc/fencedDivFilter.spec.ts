@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 
-const filterPath = resolve(__dirname, 'FencedDivExtendedSyntax.lua');
+const filterPath = resolve(__dirname, '../../../lua_filter/FencedDivExtendedSyntax.lua');
 const CITED_DIVS = '::: {.theorem #thm title="Theorem &"}\nA\n:::\n\n::: {.lemma #lem title="Lemma &"}\nB\n:::';
 
 interface PandocBlock {

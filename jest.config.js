@@ -10,7 +10,7 @@ module.exports = {
   transform: {
     '\\.txt$': '<rootDir>/__mocks__/textTransformer.js'
   },
-  testMatch: ['**/*.spec.ts', '**/*.test.ts'],
+  testMatch: ['**/*.spec.ts'],
   collectCoverageFrom: [
     'src/**/*.ts',
     '!src/**/*.d.ts',

@@ -18,6 +18,30 @@ const hostModules = ['electron', 'fs', 'path', 'os', 'child_process', 'crypto', 
     .map(name => ({ name, message: hostModuleMessage }));
 const hostModulePaths = { group: ['node:*', 'fs/*'], message: hostModuleMessage };
 
+// Layers of the rest, as in docs/architecture.md. Everything can use shared/, which uses none of the others.
+const pluginEntryPattern = {
+    regex: '(^|/)core/(main|settings)$',
+    message: 'Only the plugin entry knows everything. Pass what is needed, or import its type.',
+    allowTypeImports: true
+};
+function restrictLayer(folder, otherFolders, ...patterns) {
+    return {
+        files: [`src/${folder}/**/*.ts`],
+        rules: {
+            '@typescript-eslint/no-restricted-imports': ['error', {
+                patterns: [
+                    pluginEntryPattern,
+                    {
+                        group: otherFolders.map(name => `**/${name}/**`),
+                        message: `src/${folder} must not depend on this folder. Move what both need to src/shared.`
+                    },
+                    ...patterns,
+                ],
+            }],
+        },
+    };
+}
+
 export default defineConfig([
     {
         ignores: [
@@ -26,7 +50,6 @@ export default defineConfig([
             'esbuild.config.mjs',
             'wdio.conf.mts',
             'tests/**',
-            'lua_filter/**/*.spec.ts',
             '__mocks__/**',
         ],
     },
@@ -52,6 +75,14 @@ export default defineConfig([
             'obsidianmd/prefer-active-doc': 'off',
         },
     },
+    restrictLayer('shared', ['live-preview', 'reading-mode', 'editor-extensions', 'views'], {
+        group: ['**/core/state/**', '**/pandoc/gui/**', '**/pandoc/os/**', '**/obsidianDependencies'],
+        message: 'src/shared only uses the constants of the plugin and the settings of the export.'
+    }),
+    restrictLayer('live-preview', ['reading-mode', 'editor-extensions', 'views', 'pandoc']),
+    restrictLayer('reading-mode', ['live-preview', 'editor-extensions', 'views', 'pandoc']),
+    restrictLayer('editor-extensions', ['live-preview', 'reading-mode', 'views', 'pandoc']),
+    restrictLayer('views', ['live-preview', 'reading-mode', 'editor-extensions', 'pandoc']),
     {
         files: ['src/pandoc/core/**/*.ts'],
         rules: {
