@@ -28,6 +28,15 @@
 - Place tests under `tests/unit/`, `tests/integration/`, and `tests/e2e/specs/`.
 - Naming: most tests use `.spec.ts`; some feature tests use `.test.ts`—match the local folder pattern. E2E uses `.e2e.ts`.
 - Reuse mocks in `__mocks__/` where possible.
+- By default, run E2E tests in an invisible desktop with its own D-Bus and configuration folder, so that their windows neither take the focus nor receive keys, and nothing uses the GPU. With KWin (add `-- --spec <file>` after `test:e2e` for a single spec, and run `npm run build` first, as the tests load `main.js`):
+
+  ```sh
+  dir=$(mktemp -d)
+  XDG_CONFIG_HOME=$dir XDG_STATE_HOME=$dir KWIN_COMPOSE=Q LIBGL_ALWAYS_SOFTWARE=1 \
+  __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json \
+  dbus-run-session -- kwin_wayland --virtual --xwayland --no-lockscreen --no-global-shortcuts \
+      --socket hidden-e2e --exit-with-session "env -u WAYLAND_DISPLAY npm run test:e2e"
+  ```
 
 ## Fenced Div Cross-Reference Notes
 - Pandoc fenced divs render ids/classes on the div but do not render class names as titles by default.
