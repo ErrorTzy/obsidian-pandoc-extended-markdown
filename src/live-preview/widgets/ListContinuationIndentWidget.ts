@@ -1,55 +1,33 @@
 import { WidgetType } from '@codemirror/view';
 import { CSS_CLASSES } from '../../core/constants';
+import { createElement } from './elements';
 
-/**
- * Widget that renders the visual indentation for a list continuation line.
- */
+const MAX_LEVEL_CLASS = 4;
+
+/** Indents a line up to the text of its list item, with the elements which Obsidian uses for that. */
 export class ListContinuationIndentWidget extends WidgetType {
-    private readonly width: number;
-    private readonly listLevel: number;
-
-    constructor(width: number, listLevel: number) {
+    constructor(private readonly width: number, private readonly level: number) {
         super();
-        this.width = Math.max(width, 0);
-        this.listLevel = listLevel;
     }
 
     eq(other: ListContinuationIndentWidget): boolean {
-        return this.width === other.width && this.listLevel === other.listLevel;
+        return this.width === other.width && this.level === other.level;
     }
 
     toDOM(): HTMLElement {
-        const outerSpacing = document.createElement('span');
-        outerSpacing.className = 'cm-indent-spacing';
-
-        const innerSpacing = document.createElement('span');
-        innerSpacing.className = 'cm-indent-spacing';
-        outerSpacing.appendChild(innerSpacing);
-
-        const indentSpan = document.createElement('span');
-        indentSpan.className = `cm-hmd-list-indent cm-hmd-list-indent-${this.getClampedLevel()} ${CSS_CLASSES.LIST_CONTINUATION_WIDGET}`;
-        indentSpan.setCssProps({
-            width: `${this.width}px`,
-            whiteSpace: 'pre'
-        });
-        indentSpan.textContent = '\u00A0';
-        indentSpan.setAttribute('aria-hidden', 'true');
-
-        innerSpacing.appendChild(indentSpan);
-        return outerSpacing;
+        const outer = createElement('span', 'cm-indent-spacing');
+        const inner = createElement('span', 'cm-indent-spacing');
+        const levelClass = `cm-hmd-list-indent-${Math.min(this.level, MAX_LEVEL_CLASS)}`;
+        const indent = createElement(
+            'span', `cm-hmd-list-indent ${levelClass} ${CSS_CLASSES.LIST_CONTINUATION_WIDGET}`, '\u00A0');
+        indent.setCssProps({ width: `${this.width}px` });
+        indent.setAttribute('aria-hidden', 'true');
+        inner.append(indent);
+        outer.append(inner);
+        return outer;
     }
 
     ignoreEvent(): boolean {
         return false;
-    }
-
-    private getClampedLevel(): number {
-        if (this.listLevel < 1) {
-            return 1;
-        }
-        if (this.listLevel > 4) {
-            return 4;
-        }
-        return this.listLevel;
     }
 }

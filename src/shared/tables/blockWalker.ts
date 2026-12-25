@@ -84,7 +84,7 @@ export interface PandocBlockContainer {
 }
 
 /** What a block is. A `definition` is a term with all of its definitions. */
-export type PandocBlockKind = 'paragraph' | 'definition' | 'other';
+export type PandocBlockKind = 'paragraph' | 'definition' | 'code' | 'other';
 
 type BlockReader = (container: PandocBlockContainer, index: number) => number | null;
 
@@ -149,29 +149,27 @@ class PandocBlockWalker {
     private readonly isDivOpening: (line: string) => boolean;
     /** The last ordered list of each container. */
     private readonly orderedLists = new WeakMap<PandocBlockContainer, OpenOrderedList>();
-    private readonly definitionReader: BlockReader =
-        (container, index) => this.readDefinition(container, index);
     /** Reader precedence matters: a bullet precedes a table, a number follows it. */
-    private readonly blockReaders: BlockReader[] = [
-        (container, index) => this.readFencedCode(container, index),
-        (container, index) => this.readMetadata(container, index),
-        (container, index) => this.readListItem(container, index, 'bullet'),
-        (container, index) => HTML_DIV.test(container.texts[index])
+    private readonly blockReaders: Array<{ kind?: PandocBlockKind; read: BlockReader }> = [
+        { kind: 'code', read: (container, index) => this.readFencedCode(container, index) },
+        { read: (container, index) => this.readMetadata(container, index) },
+        { read: (container, index) => this.readListItem(container, index, 'bullet') },
+        { read: (container, index) => HTML_DIV.test(container.texts[index])
             ? this.readHtml(container, index)
-            : null,
-        (container, index) => this.readFencedDivBoundary(container, index),
-        (container, index) => this.readHeading(container, index),
-        (container, index) => this.readHtml(container, index),
-        (container, index) => this.readTable(container, index),
-        (container, index) => this.readIndentedCode(container, index),
-        (container, index) => this.readRawTex(container, index),
-        (container, index) => this.readLineBlock(container, index),
-        (container, index) => this.readQuote(container, index),
-        (container, index) => isPandocThematicBreak(container.texts[index]) ? index + 1 : null,
-        (container, index) => this.readListItem(container, index, 'ordered'),
-        this.definitionReader,
-        (container, index) => this.readNote(container, index),
-        (container, index) => this.readReference(container, index)
+            : null },
+        { read: (container, index) => this.readFencedDivBoundary(container, index) },
+        { read: (container, index) => this.readHeading(container, index) },
+        { read: (container, index) => this.readHtml(container, index) },
+        { read: (container, index) => this.readTable(container, index) },
+        { kind: 'code', read: (container, index) => this.readIndentedCode(container, index) },
+        { read: (container, index) => this.readRawTex(container, index) },
+        { read: (container, index) => this.readLineBlock(container, index) },
+        { read: (container, index) => this.readQuote(container, index) },
+        { read: (container, index) => isPandocThematicBreak(container.texts[index]) ? index + 1 : null },
+        { read: (container, index) => this.readListItem(container, index, 'ordered') },
+        { kind: 'definition', read: (container, index) => this.readDefinition(container, index) },
+        { read: (container, index) => this.readNote(container, index) },
+        { read: (container, index) => this.readReference(container, index) }
     ];
 
     constructor(
@@ -195,10 +193,9 @@ class PandocBlockWalker {
     }
 
     private readBlock(container: PandocBlockContainer, index: number): number {
-        for (const reader of this.blockReaders) {
-            const next = reader(container, index);
+        for (const { kind = 'other', read } of this.blockReaders) {
+            const next = read(container, index);
             if (next !== null) {
-                const kind = reader === this.definitionReader ? 'definition' : 'other';
                 this.visitor.onBlock?.(container, index, next - 1, kind);
                 return next;
             }

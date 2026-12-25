@@ -3,7 +3,6 @@ import type { PandocExtendedMarkdownSettings } from '../../core/settings';
 import type { LineRange } from './moveBlock';
 
 import { DocumentScan } from '../pipeline/context/documentScan';
-import { isLineInCodeRegion } from '../pipeline/utils/codeDetection';
 
 /** Where a dragged block would go. */
 export interface DropTarget {
@@ -35,7 +34,7 @@ export function getDropTarget(
         insertLine,
         top: isLowerHalf ? bottom : top,
         isValid: !isBesideBlock(insertLine, block) &&
-            !isLineInCodeRegion(line, doc, DocumentScan.of(doc, settings).codeBlocks)
+            !DocumentScan.of(doc, settings).lines.get(line).isCode
     };
 }
 

@@ -1,7 +1,8 @@
 import type { PandocExtendedMarkdownSettings } from '../../src/shared/types/settingsTypes';
 
-import { PluginStateManager } from '../../src/core/state/pluginStateManager';
-import { ProcessingPipeline } from '../../src/live-preview/pipeline/ProcessingPipeline';
+import { EditorSelection, EditorState, SelectionRange } from '@codemirror/state';
+import { App, Component } from 'obsidian';
+import { createDecorations } from '../../src/live-preview/pipeline/createDecorations';
 import { normalizeSettings } from '../../src/shared/types/settingsTypes';
 import { createRenderedView, listDecorations } from './codemirror';
 
@@ -14,21 +15,20 @@ export interface ShownLine {
 
 interface ShowOptions {
     settings?: Partial<PandocExtendedMarkdownSettings>;
-    /** Where the cursor is, instead of below the text. */
-    cursor?: number;
-    /** One-based numbers of lines which are shown as tables. */
-    tableLines?: ReadonlySet<number>;
+    /** Where the cursor or the selection is, instead of below the text. */
+    cursor?: number | SelectionRange[];
 }
 
 /** Get what Live Preview shows for a text, except for what Obsidian renders on its own. */
-export function showLivePreview(text: string, { settings, cursor, tableLines }: ShowOptions = {}): ShownLine[] {
-    const view = createRenderedView(text);
+export function showLivePreview(text: string, { settings, cursor }: ShowOptions = {}): ShownLine[] {
+    const view = createRenderedView(text, { extensions: EditorState.allowMultipleSelections.of(true) });
     if (cursor !== undefined) {
-        view.dispatch({ selection: { anchor: cursor } });
+        const ranges = typeof cursor === 'number' ? [EditorSelection.cursor(cursor)] : cursor;
+        view.dispatch({ selection: EditorSelection.create(ranges) });
     }
-    const pipeline = new ProcessingPipeline(new PluginStateManager());
-    const shown = text.split('\n').map((line): ShownLine => ({ text: line, classes: [] }));
-    const decorations = listDecorations(pipeline.process(view, normalizeSettings(settings ?? {}), tableLines));
+    const shown = view.state.doc.toJSON().map((line): ShownLine => ({ text: line, classes: [] }));
+    const decorations = listDecorations(
+        createDecorations(view, normalizeSettings(settings ?? {}), { app: new App(), component: new Component() }));
     // From the end, so that the positions of the other decorations stay the same.
     for (const { from, to, spec } of decorations.reverse()) {
         const line = view.state.doc.lineAt(from);
@@ -41,5 +41,6 @@ export function showLivePreview(text: string, { settings, cursor, tableLines }: 
         }
     }
     view.destroy();
-    return shown;
+    // The editor has an empty line below the text.
+    return shown.slice(0, -1);
 }

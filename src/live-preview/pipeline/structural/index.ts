@@ -1,26 +1,19 @@
-import type { StructuralProcessor } from '../types';
+import type { LineDecorator } from '../types';
 
-import { CustomLabelProcessor } from './CustomLabelProcessor';
-import { DefinitionProcessor } from './DefinitionProcessor';
-import { ExampleListProcessor } from './ExampleListProcessor';
-import { FancyListProcessor } from './FancyListProcessor';
-import { FencedDivProcessor } from './FencedDivProcessor';
-import { HashListProcessor } from './HashListProcessor';
-import { ListContinuationProcessor } from './ListContinuationProcessor';
-import { StandardListProcessor } from './StandardListProcessor';
+import { decorateContinuationLine } from './continuationLines';
+import { decorateCustomLabel } from './customLabels';
+import { decorateDefinition } from './definitions';
+import { decorateFencedDiv } from './fencedDivs';
+import { decorateOrderedItem } from './orderedLists';
+import { decorateLiteralMarker, decorateUnorderedItem } from './unorderedLists';
 
-/** Create the processors in the order in which they see a line, until one of them skips the rest. */
-export function createStructuralProcessors(): StructuralProcessor[] {
-    return [
-        // Containers only style the lines of the blocks in them.
-        new FencedDivProcessor(),
-        new DefinitionProcessor(),
-        new HashListProcessor(),
-        new CustomLabelProcessor(),
-        new FancyListProcessor(),
-        new StandardListProcessor(),
-        new ExampleListProcessor(),
-        // It indents lines which no list item starts on.
-        new ListContinuationProcessor()
-    ];
-}
+/** What a line is. Several of them can decorate the same line, whatever their order. */
+export const LINE_DECORATORS: readonly LineDecorator[] = [
+    decorateFencedDiv,
+    decorateDefinition,
+    decorateOrderedItem,
+    decorateUnorderedItem,
+    decorateCustomLabel,
+    decorateContinuationLine,
+    decorateLiteralMarker
+];

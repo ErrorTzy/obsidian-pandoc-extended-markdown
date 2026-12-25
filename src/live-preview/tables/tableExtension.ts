@@ -1,7 +1,6 @@
 import {
     EditorState,
     Extension,
-    Facet,
     Prec,
     Range,
     StateField,
@@ -15,6 +14,7 @@ import type { RenderedTable } from './tableModel';
 
 import { parseTableDocument } from '../../shared/tables/documentTables';
 import { createTableOptions } from '../../shared/utils/tableOptions';
+import { findOpenCodeFence } from '../openCodeFence';
 import { getCellEditorHost, getEditorView, isCellEditor } from './cellEditorHost';
 import { isRenderedNatively } from './nativeTables';
 import { tableCellController } from './tableCellController';
@@ -35,20 +35,14 @@ interface ParsedTable extends RenderedTable {
 interface TableState {
     livePreview: boolean;
     tables: ParsedTable[];
-    tableLines: ReadonlySet<number>;
     /** Tables which show their source. */
     sourceRanges: DocumentRange[];
     decorations: DecorationSet;
 }
 
-/** One-based numbers of lines which belong to tables rendered by this plugin. */
-export const renderedTableLines = Facet.define<ReadonlySet<number>, ReadonlySet<number>>({
-    combine: values => values[0] ?? new Set()
-});
-
 /**
- * Tables replace whole lines, which CodeMirror only accepts from a state field,
- * so they are separate from the viewport-based processing pipeline.
+ * Tables replace whole lines, which CodeMirror only accepts from a state field, so they are
+ * separate from the other decorations, which only exist for visible lines.
  */
 export function pandocTableExtension(
     getSettings: () => PandocExtendedMarkdownSettings,
@@ -61,7 +55,6 @@ export function pandocTableExtension(
         update: (value, transaction) => updateTableState(value, transaction, parse),
         provide: self => [
             EditorView.decorations.from(self, value => value.decorations),
-            renderedTableLines.from(self, value => value.tableLines),
             renderedTables.from(self, value => value.tables)
         ]
     });
@@ -127,15 +120,11 @@ function createTableState(
     tables: ParsedTable[],
     livePreview = isLivePreview(state)
 ): TableState {
-    const tableLines = new Set<number>();
     const sourceRanges: DocumentRange[] = [];
     const decorations = tables
         .filter(table => !table.isNative)
         .flatMap((table): Range<Decoration>[] => {
             const { startLine, endLine, from, to, widget } = table;
-            for (let line = startLine; line <= endLine; line++) {
-                tableLines.add(line);
-            }
             if (table.showsSource) {
                 sourceRanges.push({ from, to });
                 return createSourceLineDecorations(state, startLine, endLine);
@@ -147,7 +136,6 @@ function createTableState(
     return {
         livePreview,
         tables,
-        tableLines,
         sourceRanges,
         decorations: Decoration.set(decorations)
     };
@@ -202,7 +190,7 @@ function findTables(
 ): ParsedTable[] {
     const lines = state.doc.toString().split('\n');
     const options = createTableOptions(settings);
-    const document = parseTableDocument(lines, options);
+    const document = parseTableDocument(lines.slice(0, findOpenCodeFence(lines)), options);
     const contexts = new TableRenderContextFactory(
         state.doc,
         lines,

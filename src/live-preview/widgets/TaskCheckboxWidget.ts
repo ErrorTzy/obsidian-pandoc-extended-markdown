@@ -1,66 +1,38 @@
-import { EditorView } from '@codemirror/view';
+import type { EditorView } from '@codemirror/view';
 
 import { BaseWidget } from './BaseWidget';
+import { createElement } from './elements';
 
+/** The checkbox of an item in a list which Obsidian does not know. */
 export class TaskCheckboxWidget extends BaseWidget {
-    constructor(
-        private sourceCharacter: ' ' | 'x' | 'X',
-        view: EditorView,
-        checkboxStart: number
-    ) {
-        super(view, checkboxStart);
+    protected readonly movesCursor = false;
+
+    constructor(private readonly character: ' ' | 'x' | 'X') {
+        super();
     }
 
-    protected createRootElement(): HTMLElement {
-        return document.createElement('label');
-    }
-
-    protected applyStyles(element: HTMLElement): void {
-        element.className = 'task-list-label';
-    }
-
-    protected setContent(element: HTMLElement): void {
-        const checkbox = document.createElement('input');
-        checkbox.className = 'task-list-item-checkbox';
+    protected render(view: EditorView): HTMLElement {
+        const element = createElement('label', 'task-list-label');
+        const checkbox = createElement('input', 'task-list-item-checkbox');
         checkbox.type = 'checkbox';
-        checkbox.checked = this.sourceCharacter !== ' ';
-        checkbox.dataset.task = this.sourceCharacter;
-        element.appendChild(checkbox);
-    }
-
-    protected setupClickHandler(): void {
-        // The checkbox input owns interaction instead of moving the editor cursor.
-    }
-
-    protected setupAdditionalHandlers(element: HTMLElement): void {
-        const checkbox = element.querySelector<HTMLInputElement>('input');
-        element.addEventListener('mousedown', event => {
-            event.preventDefault();
-        }, { signal: this.controller.signal });
-        checkbox?.addEventListener('input', () => {
-            const view = this.view;
-            const checkboxStart = this.getPosition(element);
-            if (!view || checkboxStart === undefined) {
-                return;
-            }
-
-            const characterPosition = checkboxStart + 1;
-            const currentCharacter = view.state.doc.sliceString(characterPosition, characterPosition + 1);
-            if (!/^[ xX]$/.test(currentCharacter)) {
-                return;
-            }
-
-            view.dispatch({
-                changes: {
-                    from: characterPosition,
-                    to: characterPosition + 1,
-                    insert: currentCharacter === ' ' ? 'x' : ' '
-                }
-            });
-        }, { signal: this.controller.signal });
+        checkbox.checked = this.character !== ' ';
+        checkbox.dataset.task = this.character;
+        checkbox.addEventListener('input', () => toggleTask(view, view.posAtDOM(element)));
+        element.addEventListener('mousedown', event => event.preventDefault());
+        element.append(checkbox);
+        return element;
     }
 
     eq(other: TaskCheckboxWidget): boolean {
-        return other.sourceCharacter === this.sourceCharacter;
+        return other.character === this.character;
+    }
+}
+
+function toggleTask(view: EditorView, checkboxStart: number): void {
+    const from = checkboxStart + 1;
+    const to = from + 1;
+    const character = view.state.doc.sliceString(from, to);
+    if (/^[ xX]$/.test(character)) {
+        view.dispatch({ changes: { from, to, insert: character === ' ' ? 'x' : ' ' } });
     }
 }

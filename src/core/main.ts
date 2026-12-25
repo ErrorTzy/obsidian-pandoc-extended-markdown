@@ -1,5 +1,5 @@
 // External libraries
-import { Plugin, Notice, Editor, MarkdownView, TFile, WorkspaceLeaf, addIcon, Component } from 'obsidian';
+import { Plugin, Notice, Editor, TFile, WorkspaceLeaf, addIcon } from 'obsidian';
 import { Prec } from '@codemirror/state';
 import { keymap } from '@codemirror/view';
 
@@ -109,12 +109,7 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
         // Register CodeMirror extension for live preview with settings
         this.registerEditorExtension(pandocExtendedMarkdownExtension(
             () => this.settings,
-            () => {
-                const activeView = this.app.workspace.getActiveViewOfType(MarkdownView);
-                return activeView?.file?.path || null;
-            },
-            () => this.app,
-            () => this as Component
+            { app: this.app, component: this }
         ));
         
         // Register list autocompletion keymap with highest priority

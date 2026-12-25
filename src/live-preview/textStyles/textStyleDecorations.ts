@@ -12,10 +12,10 @@ import type { DocumentRange, DocumentSpan } from '../../shared/textStyles/docume
 import { CSS_CLASSES } from '../../core/constants';
 
 import { TEXT_STYLE_DEFINITIONS } from '../../shared/textStyles/textStyles';
-import { getProcessingRange } from '../pipeline/context/processingRange';
-import { scanStyledText } from '../scanners/textStyleScanner';
-import { InlineMathWidget } from '../widgets';
+import { getVisibleLines } from '../pipeline/context/visibleLines';
+import { InlineMathWidget } from '../widgets/InlineMathWidget';
 import { findBracketedFormatting } from './bracketedFormatting';
+import { scanStyledText } from './styledTextScan';
 
 /** Holds the destination of a link which this plugin opens. */
 export const LINK_TARGET_ATTRIBUTE = 'data-pem-href';
@@ -32,9 +32,11 @@ export function createTextStyleDecorations(
     if (spans.length === 0) {
         return Decoration.none;
     }
-    const { renderRanges } = getProcessingRange(view);
+    const { doc } = view.state;
+    const ranges = getVisibleLines(view)
+        .map(({ first, last }) => ({ from: doc.line(first).from, to: doc.line(last).to }));
     const visible = spans.filter(({ from, to }) =>
-        renderRanges.some(range => to > range.from && from < range.to));
+        ranges.some(range => to > range.from && from < range.to));
     if (visible.length === 0) {
         return Decoration.none;
     }
@@ -100,7 +102,7 @@ class TextStyleDecorationBuilder {
         }
         const source = doc.sliceString(content[0].from, content[0].to);
         const isDisplay = doc.sliceString(opening[0].from, opening[0].to).startsWith('$$');
-        const widget = new InlineMathWidget(source, isDisplay, this.view, from);
+        const widget = new InlineMathWidget(source, isDisplay);
         return [Decoration.replace({ widget }).range(from, to)];
     }
 

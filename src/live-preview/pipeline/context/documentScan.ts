@@ -1,72 +1,39 @@
-// External libraries
-import { Text } from '@codemirror/state';
+import type { Text } from '@codemirror/state';
+import type { PandocExtendedMarkdownSettings } from '../../../core/settings';
 
-// Types
-import { CodeRegion } from '../../../shared/types/codeTypes';
-import type { ResolvedOrderedListItem } from '../../../shared/utils/orderedListMarkers';
-import { PandocExtendedMarkdownSettings } from '../../../core/settings';
-
-// Utils
 import { isCustomLabelListsEnabled, isSyntaxFeatureEnabled } from '../../../shared/types/settingsTypes';
 import { DocumentDivs } from '../../../shared/utils/documentDivs';
 import { DocumentLabels } from '../../../shared/utils/documentLabels';
 import { DocumentExamples } from '../../../shared/utils/exampleNumbers';
 import { readHashMarkers } from '../../../shared/utils/hashListMarkers';
-import { ListBlockValidator } from '../../../shared/utils/listBlockValidator';
-import { resolveOrderedListItems } from '../../../shared/utils/orderedListMarkers';
 import { createTableOptions } from '../../../shared/utils/tableOptions';
-import { detectMarkdownCodeBlockRegions } from '../utils/codeDetection';
-
-// Internal modules
-import { CustomLabelScanResult, createCustomLabelScanResult } from '../../scanners/customLabelScanner';
-import { DefinitionLines, readDefinitionLines } from './definitionLines';
-import { createExampleScanResult, ExampleScanResult } from './exampleLabelScan';
+import { DocumentLines } from './documentLines';
 
 /**
- * What the decorations of a document depend on besides its visible lines. The document is only
- * read once until it changes, although each move of the cursor needs new decorations. Results
- * are shared, so callers must not change them.
+ * What the decorations of a line can depend on. The document is only read once until it changes,
+ * although each move of the cursor needs new decorations. Syntax which is turned off is not found.
  */
 export class DocumentScan {
     private static readonly scans = new WeakMap<Text, { settingsKey: string; scan: DocumentScan }>();
 
-    readonly lines: string[];
-    readonly codeBlocks: CodeRegion[];
-    /** One-based numbers of lines which are no list items although they look like them. */
-    readonly invalidLines: Set<number>;
-    readonly documentExamples: DocumentExamples;
-    readonly examples: ExampleScanResult;
-    readonly documentLabels: DocumentLabels;
-    readonly customLabels: CustomLabelScanResult;
+    readonly lines: DocumentLines;
+    readonly examples: DocumentExamples;
+    readonly labels: DocumentLabels;
     readonly fencedDivs: DocumentDivs;
-    readonly definitions: DefinitionLines;
-    /** The numbers which items like `#. x` get, by the indexes of their lines. */
+    /** The markers which items like `#. x` get, by the indexes of their lines. */
     readonly hashMarkers: ReadonlyMap<number, string>;
-    private readonly orderedItems = new Map<string, ResolvedOrderedListItem[]>();
 
-    private constructor(doc: Text, private readonly settings: PandocExtendedMarkdownSettings) {
+    private constructor(doc: Text, settings: PandocExtendedMarkdownSettings) {
         const text = doc.toString();
-        this.lines = text.split('\n');
-        this.codeBlocks = text.includes('```') || text.includes('~~~')
-            ? detectMarkdownCodeBlockRegions(doc)
-            : [];
-        this.invalidLines = new Set(Array.from(
-            ListBlockValidator.validateListBlocks(this.lines, settings), index => index + 1));
-        this.documentExamples = DocumentExamples.read(
-            isSyntaxFeatureEnabled(settings, 'enableExampleLists') ? text : '',
-            createTableOptions(settings)
-        );
-        this.examples = createExampleScanResult(this.documentExamples);
-        this.documentLabels = DocumentLabels.read(
-            isCustomLabelListsEnabled(settings) ? text : '',
-            createTableOptions(settings)
-        );
-        this.customLabels = createCustomLabelScanResult(this.documentLabels);
-        this.fencedDivs = DocumentDivs.read(this.lines, settings);
-        this.definitions = readDefinitionLines(this.lines, settings);
-        this.hashMarkers = isSyntaxFeatureEnabled(settings, 'enableHashAutoNumber')
-            ? readHashMarkers(this.lines, createTableOptions(settings))
-            : new Map<number, string>();
+        const lines = text.split('\n');
+        const options = createTableOptions(settings);
+        this.examples = DocumentExamples.read(
+            isSyntaxFeatureEnabled(settings, 'enableExampleLists') ? text : '', options);
+        this.labels = DocumentLabels.read(isCustomLabelListsEnabled(settings) ? text : '', options);
+        this.fencedDivs = DocumentDivs.read(lines, settings);
+        this.hashMarkers = readHashMarkers(
+            isSyntaxFeatureEnabled(settings, 'enableHashAutoNumber') ? lines : [], options);
+        this.lines = DocumentLines.read(lines, options, this.labels);
     }
 
     static of(doc: Text, settings: PandocExtendedMarkdownSettings): DocumentScan {
@@ -78,24 +45,5 @@ export class DocumentScan {
         const scan = new DocumentScan(doc, settings);
         DocumentScan.scans.set(doc, { settingsKey, scan });
         return scan;
-    }
-
-    /** Resolve the ordered items among some lines, whose indices are those in the document. */
-    getOrderedItems(startIndex: number, endIndex: number): readonly ResolvedOrderedListItem[] {
-        const key = `${startIndex}-${endIndex}`;
-        let items = this.orderedItems.get(key);
-        if (!items) {
-            items = resolveOrderedListItems(
-                this.lines.slice(startIndex, endIndex + 1), this.settings
-            ).map(item => ({
-                ...item,
-                lineIndex: startIndex + item.lineIndex,
-                parentLineIndex: item.parentLineIndex === undefined
-                    ? undefined
-                    : startIndex + item.parentLineIndex
-            }));
-            this.orderedItems.set(key, items);
-        }
-        return items;
     }
 }

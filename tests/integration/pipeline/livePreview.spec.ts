@@ -144,14 +144,14 @@ describe('fenced divs in Live Preview', () => {
 
     it('frames the lines of tables, which have no other syntax', () => {
         const text = '::: note\nA.  B\n--- ---\nA.  H~2~O\n:::\n\nA.  item';
-        const lines = showLivePreview(text, { tableLines: new Set([2, 3, 4]) });
+        const lines = showLivePreview(text);
 
         expect(lines.map(line => line.text))
             .toEqual(['«Note»', 'A.  B', '--- ---', 'A.  H~2~O', '«»', '', '«A. »item']);
         expect(findLines(lines, FRAME)).toEqual([1, 2, 3, 4, 5]);
         expect(findLines(lines, 'HyperMD-list-line')).toEqual([7]);
-        // Without the table, the same lines are list items.
-        expect(findLines(showLivePreview(text), 'HyperMD-list-line')).toEqual([2, 4, 7]);
+        const settings = { enableSimpleTables: false };
+        expect(findLines(showLivePreview(text, { settings }), 'HyperMD-list-line')).toEqual([2, 4, 7]);
     });
 
     it.each([

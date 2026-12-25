@@ -3,7 +3,7 @@ import { EditorView } from '@codemirror/view';
 
 import { CSS_CLASSES } from '../../../../src/core/constants';
 import { createTextStyleDecorations } from '../../../../src/live-preview/textStyles/textStyleDecorations';
-import { InlineMathWidget } from '../../../../src/live-preview/widgets';
+import { InlineMathWidget } from '../../../../src/live-preview/widgets/InlineMathWidget';
 import * as documentSpans from '../../../../src/shared/textStyles/documentSpans';
 import { normalizeSettings } from '../../../../src/shared/types/settingsTypes';
 import { listDecorations } from '../../../helpers/codemirror';

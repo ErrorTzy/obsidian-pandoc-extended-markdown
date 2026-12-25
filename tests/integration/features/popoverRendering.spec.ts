@@ -1,47 +1,44 @@
-/**
- * @jest-environment jsdom
- */
+import { App, Component, MarkdownRenderer } from 'obsidian';
 
-import { App, Component, MarkdownRenderer, setTooltip } from 'obsidian';
+import { createDecorations } from '../../../src/live-preview/pipeline/createDecorations';
+import { normalizeSettings } from '../../../src/shared/types/settingsTypes';
+import { createRenderedView, listWidgets } from '../../helpers/codemirror';
 
-import { CustomLabelReferenceWidget } from '../../../src/live-preview/widgets/customLabelWidget';
-import { ExampleReferenceWidget } from '../../../src/live-preview/widgets/referenceWidget';
+const NOTE = [
+    '(@a) one', '(@b) *see* (@a)', '', '{::P(#a)} from', '{::P(#b)} *to* {::P(#a)}', '',
+    '::: {.theorem #thm title="Theorem &"}', 'after (@a)', ':::', ''
+].join('\n');
 
-jest.mock('obsidian', () => ({
-    ...jest.requireActual('../../../__mocks__/obsidian'),
-    setTooltip: jest.fn(),
-    MarkdownRenderer: { render: jest.fn(() => Promise.resolve()) }
-}));
+describe('previews of references in Live Preview', () => {
+    beforeEach(() => jest.spyOn(MarkdownRenderer, 'render').mockReset().mockResolvedValue(undefined));
 
-describe('hover previews of references', () => {
-    const app = {} as App;
-    const component = {} as Component;
-    const context = {
-        getExampleNumber: () => 1,
-        getCustomLabel: () => 'P1',
-        getDivReference: () => undefined
+    const showReference = (note: string, reference: string): HTMLElement => {
+        const view = createRenderedView(`${note}\nsee ${reference}`);
+        const decorations = createDecorations(
+            view, normalizeSettings({}), { app: new App(), component: new Component() });
+        return listWidgets(decorations).slice(-1)[0].toDOM(view);
     };
-
-    const getRenderedText = (element: HTMLElement): string => {
+    const getPreview = (element: HTMLElement): string | undefined => {
         element.dispatchEvent(new MouseEvent('mouseenter'));
-        return jest.mocked(MarkdownRenderer.render).mock.lastCall?.[1] ?? '';
+        return jest.mocked(MarkdownRenderer.render).mock.lastCall?.[1];
     };
 
-    beforeEach(() => jest.clearAllMocks());
-
-    it('renders the Markdown of an example, with the references in it', () => {
-        const widget = new ExampleReferenceWidget(2, '*reference* to (@a)', undefined, 0, app, component, context);
-        expect(getRenderedText(widget.toDOM())).toBe('*reference* to (1)');
+    it.each([
+        ['(@b)', '(2)', '*see* (1)'],
+        ['{::P(#b)}', '(P2)', '*to* (P1)'],
+        ['@thm', 'Theorem 1', 'after (1)']
+    ])('renders the Markdown of %s, with the references in it', (reference, text, preview) => {
+        const element = showReference(NOTE, reference);
+        expect(element.textContent).toBe(text);
+        expect(getPreview(element)).toBe(preview);
     });
 
-    it('renders the Markdown of a custom label item, with the references in it', () => {
-        const widget = new CustomLabelReferenceWidget(
-            'P2', '*From* {::P(#a)}', undefined as never, 0, app, component, context);
-        expect(getRenderedText(widget.toDOM())).toBe('*From* (P1)');
+    it('tells apart what is referred to', () => {
+        expect(showReference(NOTE, '@thm').dataset).toMatchObject({ pandocDivRef: 'thm' });
+        expect(showReference(NOTE, '{::P(#b)}').dataset).toMatchObject({ customLabelRef: 'P2' });
     });
 
-    it('shows the source in a tooltip if nothing can be rendered', () => {
-        const element = new ExampleReferenceWidget(1, '*text*').toDOM();
-        expect(setTooltip).toHaveBeenCalledWith(element, '*text*', expect.anything());
+    it('shows no preview of an empty item', () => {
+        expect(getPreview(showReference('(@a)\n\nText\n', '(@a)'))).toBeUndefined();
     });
 });

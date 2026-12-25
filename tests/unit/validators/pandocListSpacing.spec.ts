@@ -1,4 +1,4 @@
-import { ListBlockValidator } from '../../../src/live-preview/validators/listBlockValidator';
+import { ListBlockValidator } from '../../../src/shared/utils/listBlockValidator';
 import { PandocExtendedMarkdownSettings } from '../../../src/core/settings';
 
 describe('Pandoc list spacing validation', () => {

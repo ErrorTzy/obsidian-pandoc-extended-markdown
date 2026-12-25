@@ -47,6 +47,8 @@ export class DocumentLabels {
     /** Knows the numbers of placeholders, and must not be changed anymore. */
     readonly placeholders = new PlaceholderContext();
     private readonly rawLabels: ReadonlySet<string>;
+    private readonly byLine: ReadonlyMap<number, LabelItem>;
+    private readonly byLabel: ReadonlyMap<string, LabelItem>;
 
     private constructor(items: readonly Omit<LabelItem, 'label'>[]) {
         this.all = items.map(item => ({
@@ -54,6 +56,9 @@ export class DocumentLabels {
             label: this.placeholders.processLabel(item.rawLabel)
         }));
         this.rawLabels = new Set(items.map(({ rawLabel }) => rawLabel));
+        this.byLine = new Map(this.all.map(item => [item.line, item]));
+        // The first item with a label comes last, so that it is the one which stays.
+        this.byLabel = new Map([...this.all].reverse().map(item => [item.label, item]));
     }
 
     /** Find the items like `CustomLabelList.lua`, which only have an order in the source. */
@@ -66,6 +71,16 @@ export class DocumentLabels {
     /** Create the labels of items whose source is not known. */
     static ofItems(rawLabels: readonly string[]): DocumentLabels {
         return new DocumentLabels(rawLabels.map((rawLabel, line) => ({ line, rawLabel, content: '' })));
+    }
+
+    /** Get the last item which starts on a line, or in the table which starts there. */
+    getAt(line: number): LabelItem | null {
+        return this.byLine.get(line) ?? null;
+    }
+
+    /** Get the item which references with a label refer to. */
+    getLabeled(label: string): LabelItem | null {
+        return this.byLabel.get(label) ?? null;
     }
 
     /** Whether an item has exactly this label. */

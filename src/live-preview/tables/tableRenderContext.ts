@@ -53,7 +53,7 @@ export class TableRenderContextFactory {
     }
 
     private findExamples(startLine: number): FragmentExamples {
-        const { documentExamples: document } = DocumentScan.of(this.doc, this.settings);
+        const { examples: document } = DocumentScan.of(this.doc, this.settings);
         return { document, own: document.getInTable(startLine) };
     }
 
@@ -64,10 +64,10 @@ export class TableRenderContextFactory {
     }
 
     private scanReferences(): ReferenceContext {
-        const { documentExamples, documentLabels, fencedDivs } = DocumentScan.of(this.doc, this.settings);
+        const { examples, labels, fencedDivs } = DocumentScan.of(this.doc, this.settings);
         return {
-            getExampleNumber: label => documentExamples.getLabeled(label)?.number,
-            getCustomLabel: rawLabel => documentLabels.getLabel(rawLabel),
+            getExampleNumber: label => examples.getLabeled(label)?.number,
+            getCustomLabel: rawLabel => labels.getLabel(rawLabel),
             getDivReference: id => fencedDivs.labels.get(id)?.referenceText
         };
     }

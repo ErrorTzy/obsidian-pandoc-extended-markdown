@@ -1,20 +1,17 @@
-import type { InlineProcessor } from '../types';
+import type { InlineMatcher } from '../types';
 
-import { CustomLabelReferenceProcessor } from './CustomLabelReferenceProcessor';
-import { ExampleReferenceProcessor } from './ExampleReferenceProcessor';
-import { FencedDivReferenceProcessor } from './FencedDivReferenceProcessor';
-import { SmartDashProcessor } from './SmartDashProcessor';
-import { SubscriptProcessor } from './SubscriptProcessor';
-import { SuperscriptProcessor } from './SuperscriptProcessor';
+import { findCustomLabelReferences } from './customLabelReferences';
+import { findExampleReferences } from './exampleReferences';
+import { findFencedDivReferences } from './fencedDivReferences';
+import { findSubscripts, findSuperscripts } from './scripts';
+import { findSmartDashes } from './smartDashes';
 
-/** Create the processors of inline syntax. The first one wins if several find a match at a position. */
-export function createInlineProcessors(): InlineProcessor[] {
-    return [
-        new ExampleReferenceProcessor(),
-        new FencedDivReferenceProcessor(),
-        new SuperscriptProcessor(),
-        new SubscriptProcessor(),
-        new SmartDashProcessor(),
-        new CustomLabelReferenceProcessor()
-    ];
-}
+/** The syntax in the text of lines. The first one wins if several start at a position. */
+export const INLINE_MATCHERS: readonly InlineMatcher[] = [
+    findExampleReferences,
+    findFencedDivReferences,
+    findSuperscripts,
+    findSubscripts,
+    findSmartDashes,
+    findCustomLabelReferences
+];
