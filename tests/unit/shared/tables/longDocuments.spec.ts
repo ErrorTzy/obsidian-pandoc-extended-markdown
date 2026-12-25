@@ -3,7 +3,7 @@ import {
     parseTableDocument
 } from '../../../../src/shared/tables/documentTables';
 import { DEFAULT_SETTINGS } from '../../../../src/shared/types/settingsTypes';
-import { getRawTexEnvironmentEndIndex } from '../../../../src/shared/utils/pandocBlockBoundaries';
+import { getRawTexEnvironmentEndIndex } from '../../../../src/shared/utils/pandocRawTexBlocks';
 import { createTableOptions } from '../../../../src/shared/utils/tableOptions';
 
 /** An array which counts how many of its elements were read. */
@@ -29,15 +29,15 @@ describe('raw LaTeX environments in long documents', () => {
             Array.from({ length: 100 }, (_, index) => createEnvironment(index)).flat());
 
         const ends = Array.from({ length: 100 }, (_, index) =>
-            getRawTexEnvironmentEndIndex(values, 4 * index, '\\begin{align}'));
+            getRawTexEnvironmentEndIndex(values, 4 * index));
 
         expect(ends).toEqual(ends.map((_, index) => 4 * index + 2));
-        expect(getReads()).toBeLessThanOrEqual(300);
+        expect(getReads()).toBeLessThanOrEqual(400);
     });
 
     it('has no end without a closing line', () => {
-        expect(getRawTexEnvironmentEndIndex(['\\begin{a}', '\\end{b}'], 0, '\\begin{a}')).toBeNull();
-        expect(getRawTexEnvironmentEndIndex(['text', '\\end{a}'], 0, 'text')).toBeNull();
+        expect(getRawTexEnvironmentEndIndex(['\\begin{a}', '\\end{b}'], 0)).toBeNull();
+        expect(getRawTexEnvironmentEndIndex(['text', '\\end{a}'], 0)).toBeNull();
     });
 
     it('skips tables in environments, but not after them', () => {

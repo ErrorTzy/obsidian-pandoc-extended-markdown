@@ -828,10 +828,8 @@ contains. `tests/unit/shared/textStyles/longDocuments.spec.ts` checks that this 
 | **fencedDivReferenceMetadata** | Fenced-div title, numbering, and reference metadata | Live Preview, Reading mode, panels, export parity tests |
 | **inlineText** | Text of inline Markdown without its markup, for the titles of shorthand openings | Fenced-div parser |
 | **numerals** | Letters and Roman numerals of list markers | List markers |
-| **pandocListMarkers** | Pandoc list-start grammar, ambiguity rules, and safe marker escaping | Shared list block validation and Reading mode source rendering |
-| **pandocBlockBoundaries** | Pandoc paragraph-interrupting block, container, table, raw block, reference-definition, and block/inline fence recognition | Shared list block validation and Reading mode source rendering |
-| **listBlockValidator** | Tracks Pandoc paragraph/list block state for `lists_without_preceding_blankline` | Live Preview and Reading mode |
-| **pandocListItemContinuations** | Tracks nested-list item frames and reports literal paragraph/code continuation ranges in source coordinates | Shared list validation and Reading Mode reconciliation |
+| **pandocListMarkers** | The markers which start a list item or definition for Pandoc, and how to escape them | Block walker, list autocompletion, table editing |
+| **pandocHtmlBlocks**, **pandocRawTexBlocks**, **pandocReferenceDefinitions** | Where raw HTML, raw TeX, and link definitions end | Block walker |
 | **lineStarts** | Offsets of lines, and the line at an offset | Text styles |
 | **lineSearch**, **textSearch** | Find the end of a block or of inline syntax, and remember what is never closed | Scanners of both modes, tables |
 | **texEnvironments** | Last `\end` of each TeX environment in a text | Block scanners |
@@ -841,8 +839,6 @@ contains. `tests/unit/shared/textStyles/longDocuments.spec.ts` checks that this 
 | **citationReader** | Reads citations like Pandoc, with the text around their keys and the citations in it. A citation is only replaced if all of its keys are ids of divs. The rules for the shown text are the same as in `show_citation` of `FencedDivExtendedSyntax.lua` | citations |
 | **inlineContent** | Reads the text of rendered paragraphs, which can be in many nodes | Reading mode inline processors, text styles |
 | **placeholderProcessor** | Process `#a`, `#b` | Custom labels |
-| **cursorUtils** | Cursor position calculations | Inline processors |
-| **contextUtils** | Reference context building | Inline processors, widgets |
 
 #### Reading Mode Utilities (`/reading-mode/utils/`)
 

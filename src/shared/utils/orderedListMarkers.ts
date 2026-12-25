@@ -12,7 +12,6 @@ import { parseStandardListItem } from './listContext';
 import { letterToNumber, numberToRoman, romanToNumber } from './numerals';
 
 export type OrderedListMarkerDelimiter = '.' | ')' | '()';
-export type OrderedListOwnership = 'native' | 'extended' | 'bridge';
 
 export interface ParsedOrderedListMarker {
     indent: string;
@@ -24,22 +23,8 @@ export interface ParsedOrderedListMarker {
     content: string;
 }
 
-export interface ResolvedOrderedListItem extends ParsedOrderedListMarker {
-    lineIndex: number;
-    markerText: string;
-    styleId: OrderedListMarkerStyle;
-    ownership: OrderedListOwnership;
-    parentLineIndex?: number;
-}
-
 /** Markers by their line, for several calls with the same lines, which must not change. */
 export type ParsedMarkerCache = Map<number, ParsedOrderedListMarker | null>;
-
-interface ListAncestor {
-    indentColumns: number;
-    lineIndex: number;
-    ownership: OrderedListOwnership;
-}
 
 const ORDERED_LINE = new RegExp(String.raw`^(\s*)(${ORDERED_MARKER})(\s*)(.*)$`);
 const DELIMITER_NAMES: Record<OrderedListMarkerDelimiter, string> = {
@@ -118,7 +103,7 @@ export function splitOrderedMarker(
         : { numeral: marker.slice(0, -1), delimiter: marker.endsWith(')') ? ')' : '.' };
 }
 
-export function joinOrderedMarker(numeral: string, delimiter: string): string {
+function joinOrderedMarker(numeral: string, delimiter: string): string {
     return delimiter === '()' ? `(${numeral})` : `${numeral}${delimiter}`;
 }
 
@@ -132,131 +117,6 @@ export function getAvailableOrderedMarkerStyles(
     return normalizeOrderedListMarkerOrder(settings.orderedListMarkerOrder)
         .filter(style => DECIMAL_STYLES.has(style) ||
             isSyntaxFeatureEnabled(settings, 'enableFancyLists'));
-}
-
-export function isOrderedMarkerStyleAvailable(
-    style: OrderedListMarkerStyle,
-    settings: Partial<PandocExtendedMarkdownSettings>
-): boolean {
-    return DECIMAL_STYLES.has(style) || isSyntaxFeatureEnabled(settings, 'enableFancyLists');
-}
-
-export function resolveOrderedListItem(
-    lines: string[],
-    lineIndex: number,
-    settings: Partial<PandocExtendedMarkdownSettings> = {}
-): ResolvedOrderedListItem | null {
-    return resolveOrderedListItems(lines, settings).find(item => item.lineIndex === lineIndex) ?? null;
-}
-
-export function resolveOrderedListLine(
-    line: string,
-    lines?: string[],
-    lineIndex?: number,
-    settings: Partial<PandocExtendedMarkdownSettings> = {}
-): ResolvedOrderedListItem | null {
-    if (lines && lineIndex !== undefined) {
-        return resolveOrderedListItem(lines, lineIndex, settings);
-    }
-
-    const parsed = parseOrderedListMarker(line);
-    return parsed ? createResolvedItem(parsed, 0, undefined, settings) : null;
-}
-
-export function resolveOrderedListItems(
-    lines: string[],
-    settings: Partial<PandocExtendedMarkdownSettings> = {}
-): ResolvedOrderedListItem[] {
-    const items: ResolvedOrderedListItem[] = [];
-    const stack: ListAncestor[] = [];
-    const parsedMarkerCache: ParsedMarkerCache = new Map();
-
-    lines.forEach((line, lineIndex) => {
-        if (!line.trim()) {
-            stack.length = 0;
-            return;
-        }
-
-        const parsed = parseOrderedListMarker(line, lines, lineIndex, parsedMarkerCache);
-        const standardItem = parseStandardListItem(line);
-        const indentColumns = standardItem?.indentColumns ??
-            parsed?.indentColumns ??
-            getIndentColumns(line.match(/^(\s*)/)?.[1] ?? '');
-
-        while (stack.length > 0 && stack[stack.length - 1].indentColumns >= indentColumns) {
-            stack.pop();
-        }
-
-        if (!standardItem) {
-            if (indentColumns === 0) {
-                stack.length = 0;
-            }
-            return;
-        }
-
-        const parent = stack[stack.length - 1];
-        if (!parsed) {
-            stack.push({
-                indentColumns,
-                lineIndex,
-                ownership: resolveUnorderedOwnership(settings)
-            });
-            return;
-        }
-
-        const item = createResolvedItem(parsed, lineIndex, parent, settings);
-        items.push(item);
-        stack.push(item);
-    });
-
-    return items;
-}
-
-export function isPluginOwnedOrderedListItem(item: ResolvedOrderedListItem): boolean {
-    return item.ownership === 'extended' || item.ownership === 'bridge';
-}
-
-function createResolvedItem(
-    parsed: ParsedOrderedListMarker,
-    lineIndex: number,
-    parent: ListAncestor | undefined,
-    settings: Partial<PandocExtendedMarkdownSettings>
-): ResolvedOrderedListItem {
-    const ownership = resolveOwnership(parsed.style, parent, settings);
-
-    return {
-        ...parsed,
-        lineIndex,
-        markerText: formatOrderedListMarker(parsed.style, parsed.ordinal),
-        styleId: parsed.style,
-        ownership,
-        parentLineIndex: parent?.lineIndex
-    };
-}
-
-function resolveOwnership(
-    style: OrderedListMarkerStyle,
-    parent: ListAncestor | undefined,
-    settings: Partial<PandocExtendedMarkdownSettings>
-): OrderedListOwnership {
-    if (style === 'decimal-period') {
-        return parent && parent.ownership !== 'native' ? 'bridge' : 'native';
-    }
-
-    if (isOrderedMarkerStyleAvailable(style, settings)) {
-        return 'extended';
-    }
-
-    return 'native';
-}
-
-function resolveUnorderedOwnership(
-    settings: Partial<PandocExtendedMarkdownSettings>
-): OrderedListOwnership {
-    return isSyntaxFeatureEnabled(settings, 'enableUnorderedListMarkerStyles') ||
-        isSyntaxFeatureEnabled(settings, 'enableUnorderedListMarkerCycling')
-        ? 'extended'
-        : 'native';
 }
 
 function getStyleForToken(

@@ -1,11 +1,9 @@
-import { findPandocDefinitionListBlocks } from '../../../src/shared/utils/definitionListParser';
 import { replaceReferences } from '../../../src/shared/rendering/references';
 import { joinInlineLines } from '../../../src/shared/tables/cellSource';
 import { parseTableDocument } from '../../../src/shared/tables/documentTables';
 import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
+import { readDefinedTerms } from '../../../src/shared/utils/documentDefinitions';
 import { readDefinedNotes } from '../../../src/shared/utils/documentNotes';
-import { ListBlockValidator } from '../../../src/shared/utils/listBlockValidator';
-import { PandocBlockEntryWhitespace } from '../../../src/shared/utils/pandocBlockEntryWhitespace';
 import { createTableOptions } from '../../../src/shared/utils/tableOptions';
 
 /**
@@ -14,14 +12,12 @@ import { createTableOptions } from '../../../src/shared/utils/tableOptions';
  */
 const MAX_DURATION_MS = 2000;
 
-const analyzeLists = (text: string): unknown => ListBlockValidator.analyzeListBlocks(
-    text.split('\n'), { enableListsWithoutPrecedingBlankline: true }, true);
 const parseTables = (text: string): unknown => parseTableDocument(
     text.split('\n'), createTableOptions(DEFAULT_SETTINGS));
 const parseInterruptedParagraphs = (text: string): unknown => parseTableDocument(
     text.split('\n'), createTableOptions({ ...DEFAULT_SETTINGS, enableListsWithoutPrecedingBlankline: true }));
 const parseDefinitions = (text: string): unknown =>
-    findPandocDefinitionListBlocks(text, DEFAULT_SETTINGS);
+    readDefinedTerms(text, createTableOptions(DEFAULT_SETTINGS));
 const readNotes = (text: string): unknown =>
     readDefinedNotes(text, createTableOptions(DEFAULT_SETTINGS));
 const processReferences = (text: string): unknown => replaceReferences(text, {
@@ -36,10 +32,9 @@ const createStairs = (indentation: string, steps: number, content: string): stri
 
 describe('corrupted documents', () => {
     it.each<[string, (text: string) => unknown, string]>([
-        ['LaTeX environments (lists)', analyzeLists, '\\begin{x}\n\n'.repeat(10_000)],
-        ['LaTeX environments (definitions)', parseDefinitions, '\\begin{x}\n\n: a\n\n'.repeat(10_000)],
+        ['LaTeX environments', parseDefinitions, '\\begin{x}\n\n: a\n\n'.repeat(10_000)],
         ['HTML comments', joinInlineLines, '<!-- a '.repeat(100_000)],
-        ['HTML tables', analyzeLists, '<table>\n\n'.repeat(30_000)],
+        ['HTML tables', parseTables, '<table>\n\n'.repeat(30_000)],
         ['footnote references', readNotes, `[^a]: b\n\n${'[^'.repeat(120_000)}`],
         ['custom labels', processReferences, '{::'.repeat(80_000)],
         ['wikilinks', joinInlineLines, '[[a'.repeat(80_000)],
@@ -70,32 +65,11 @@ describe('corrupted documents', () => {
         expect(parseTables(text)).toMatchObject({ tables: [{ table: { kind: 'pipe' } }] });
     });
 
-    it('finds definitions in up to a hundred quotes', () => {
-        const createDefinition = (depth: number): string =>
-            ['Term', ':   Text'].map(line => '> '.repeat(depth) + line).join('\n');
-
-        expect(findPandocDefinitionListBlocks(createDefinition(100))).toHaveLength(1);
-        expect(findPandocDefinitionListBlocks(createDefinition(101))).toEqual([]);
-    });
-
     it('still finds tables in a hundred containers', () => {
         const createTable = (depth: number): string =>
             ['| a |', '|---|', '| b |'].map(line => '> '.repeat(depth) + line).join('\n');
 
         expect(parseTables(createTable(99))).toMatchObject({ tables: [{}] });
         expect(parseTables(createTable(200))).toMatchObject({ tables: [] });
-    });
-
-    it('closes the HTML containers around a closing tag', () => {
-        const whitespace = new PandocBlockEntryWhitespace();
-        const lines = ['<table>', '<tr>', '<td>', 'a'];
-        lines.slice(0, 3).forEach((line, index) => whitespace.openHtml(lines, index, line));
-
-        expect(whitespace.closeHtml('text')).toBe(false);
-        expect(whitespace.closeHtml('</div>')).toBe(false);
-        expect(whitespace.closeHtml('</tr>')).toBe(true);
-        expect(whitespace.closeHtml('</td>')).toBe(false);
-        expect(whitespace.closeHtml('</tr>')).toBe(false);
-        expect(whitespace.closeHtml('</table>')).toBe(true);
     });
 });

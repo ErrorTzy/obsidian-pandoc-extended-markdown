@@ -10,13 +10,7 @@ import type {
 } from './types';
 
 import { LineSearch } from '../utils/lineSearch';
-import {
-    getRawHtmlBlockEndIndex,
-    getRawTexEnvironmentEndIndex,
-    isFencedDivOpening,
-    isHtmlBlockBoundary,
-    isLineBlockContinuation
-} from '../utils/pandocBlockBoundaries';
+import { getRawHtmlBlockEndIndex, isHtmlBlockBoundary } from '../utils/pandocHtmlBlocks';
 import type { FirstExample, OpenOrderedList } from '../utils/pandocOrderedLists';
 import { isPandocThematicBreak, parsePandocListMarker } from '../utils/pandocListMarkers';
 import {
@@ -24,7 +18,7 @@ import {
     continuesOrderedList,
     readOrderedListMarker
 } from '../utils/pandocOrderedLists';
-import { getRawTexCommandBlockEndIndex } from '../utils/pandocRawTexBlocks';
+import { getRawTexCommandBlockEndIndex, getRawTexEnvironmentEndIndex } from '../utils/pandocRawTexBlocks';
 import { getReferenceDefinitionEndIndex } from '../utils/pandocReferenceDefinitions';
 import { getFencedCodeEnd } from './fencedCode';
 import { getParagraphEndLine, interruptsParagraph } from './paragraphEnd';
@@ -95,7 +89,9 @@ const NOTE_PREFIX = /^ {0,3}\[\^[^\s^[\]]+\]:/;
 const HTML_DIV = /^ {0,3}<\/?div\b/i;
 /** Tags after which Pandoc also reads the spaces on the next line. */
 const SPACE_AFTER = /^ {0,3}<(?:\?|(?!div\b)[a-z])/i;
+const DIV_OPENING = /^:{3,} *(?:\{[^}]*\}|[^ :{}][^ {}]*) *$/;
 const LINE_BLOCK = /^\|(?: |$)/;
+const LINE_BLOCK_CONTINUATION = /^ +\S/;
 const INDENTED_CODE = /^ {4}/;
 const EXAMPLE_MARKER = /^ {0,3}\(?@/;
 const CONTINUATION_COLUMNS = 4;
@@ -183,7 +179,7 @@ class PandocBlockWalker {
         private readonly visitor: PandocBlockVisitor,
         private readonly firstExample: FirstExample = { label: null }
     ) {
-        this.isDivOpening = options.isFencedDivOpening ?? isFencedDivOpening;
+        this.isDivOpening = options.isFencedDivOpening ?? (line => DIV_OPENING.test(line));
     }
 
     walk(container: PandocBlockContainer): void {
@@ -297,7 +293,7 @@ class PandocBlockWalker {
         if (!/^ {0,3}</.test(line)) {
             return null;
         }
-        const rawEnd = getRawHtmlBlockEndIndex(texts, index, line);
+        const rawEnd = getRawHtmlBlockEndIndex(texts, index);
         if (rawEnd !== null) {
             return SPACE_AFTER.test(line) ? this.removeIndentation(container, rawEnd + 1) : rawEnd + 1;
         }
@@ -346,7 +342,7 @@ class PandocBlockWalker {
         if (!/^ {0,3}\\/.test(texts[index])) {
             return null;
         }
-        const environmentEnd = getRawTexEnvironmentEndIndex(texts, index, texts[index]);
+        const environmentEnd = getRawTexEnvironmentEndIndex(texts, index);
         if (environmentEnd !== null) {
             return environmentEnd + 1;
         }
@@ -363,7 +359,7 @@ class PandocBlockWalker {
         let end = index + 1;
         for (; end < texts.length; end++) {
             const startsLine = LINE_BLOCK.test(texts[end]);
-            if (!startsLine && !isLineBlockContinuation(texts[end])) {
+            if (!startsLine && !LINE_BLOCK_CONTINUATION.test(texts[end])) {
                 break;
             }
             if (startsLine) {

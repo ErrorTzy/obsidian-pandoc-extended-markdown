@@ -1,8 +1,5 @@
+import { getFencedCodeEnd } from '../../../shared/tables/fencedCode';
 import { readInlineChunk } from '../../../shared/tables/inlineChunks';
-import {
-    findFenceClosing,
-    getFenceOpening
-} from '../../../shared/utils/pandocBlockBoundaries';
 
 const MARKDOWN_BREAK = /(?: {2,}|\\)(?=\n[ \t]*\S)/y;
 const HTML_BREAK = /^<br\b/i;
@@ -29,12 +26,14 @@ export class LineBreaks {
         const parts: string[] = [];
         let textStart = 0;
         for (let index = 0; index < lines.length; index++) {
-            const fence = getFenceOpening(lines, index, lines[index]);
-            if (fence) {
-                parts.push(markInText(lines.slice(textStart, index).join('\n'), this.mark));
-                textStart = (findFenceClosing(lines, index, fence) ?? index) + 1;
-                parts.push(lines.slice(index, textStart).join('\n'));
-                index = textStart - 1;
+            const codeEnd = getFencedCodeEnd(lines, index);
+            if (codeEnd !== null) {
+                parts.push(
+                    markInText(lines.slice(textStart, index).join('\n'), this.mark),
+                    lines.slice(index, codeEnd + 1).join('\n')
+                );
+                textStart = codeEnd + 1;
+                index = codeEnd;
             }
         }
         parts.push(markInText(lines.slice(textStart).join('\n'), this.mark));

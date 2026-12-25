@@ -4,7 +4,7 @@ import type {
     PandocTableParseContext
 } from './types';
 
-import { isHtmlBlockBoundary } from '../utils/pandocBlockBoundaries';
+import { isHtmlBlockBoundary } from '../utils/pandocHtmlBlocks';
 import { BracketReader } from './bracketReader';
 import { readInlineChunk } from './inlineChunks';
 import { getParagraphEndLine } from './paragraphEnd';

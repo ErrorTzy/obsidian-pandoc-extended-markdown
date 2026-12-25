@@ -2,6 +2,7 @@ import { BracketSyntax, LinePosition, LineSearch } from './lineSearch';
 import { getPandocContainerContent } from './pandocListMarkers';
 import { isPandocInlineTexCommand } from './pandocTexCommandNames';
 
+const ENVIRONMENT = /^ {0,3}\\begin\{([^}]+)\}/;
 /** Only these take an optional argument after a braced one, as in `\newcommand{\x}[1]{...}`. */
 const DEFINITION_COMMAND = /^(?:(?:re)?new|provide|Declare)/;
 const ARGUMENT_SYNTAX: Record<string, BracketSyntax> = {
@@ -9,6 +10,13 @@ const ARGUMENT_SYNTAX: Record<string, BracketSyntax> = {
     '{': { opening: '{', closing: '}', hasComments: true },
     '<': { opening: '<', closing: '>', hasComments: true }
 };
+
+/** Get the line which closes the environment that starts at `index`. */
+export function getRawTexEnvironmentEndIndex(lines: string[], index: number): number | null {
+    const environment = lines[index].match(ENVIRONMENT)?.[1];
+    const end = environment ? LineSearch.of(lines).findEnvironmentEnd(environment, index) : -1;
+    return end < 0 ? null : end;
+}
 
 /** A raw command block starts in column zero and contains complete commands. */
 export function getRawTexCommandBlockEndIndex(lines: string[], index: number): number | null {

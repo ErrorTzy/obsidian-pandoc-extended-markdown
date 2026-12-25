@@ -1,24 +1,10 @@
 import {
     formatOrderedListMarker,
     getAvailableOrderedMarkerStyles,
-    parseOrderedListMarker,
-    resolveOrderedListItem,
-    resolveOrderedListItems
+    parseOrderedListMarker
 } from '../../../src/shared/utils/orderedListMarkers';
-import { PandocExtendedMarkdownSettings } from '../../../src/shared/types/settingsTypes';
 
 describe('orderedListMarkers', () => {
-    const settings: Partial<PandocExtendedMarkdownSettings> = {
-        enableFancyLists: true,
-        enableOrderedListMarkerCycling: true,
-        orderedListMarkerOrder: [
-            'decimal-period',
-            'lower-alpha-period',
-            'lower-roman-period',
-            'upper-alpha-period'
-        ]
-    };
-
     it('parses decimal, alpha, and roman markers with delimiters', () => {
         expect(parseOrderedListMarker('  12) item')).toMatchObject({
             indent: '  ',
@@ -57,8 +43,8 @@ describe('orderedListMarkers', () => {
 
     it('tells lists apart by their delimiters', () => {
         const lines = ['(a) x', '(i) y', '', 'h) x', 'i) y', '(i) z', '(ii) z'];
-        expect(resolveOrderedListItems(lines, settings).map(({ styleId }) => styleId)).toEqual([
-            'lower-alpha-two-parens', 'lower-alpha-two-parens', 'lower-alpha-one-paren',
+        expect(lines.map((line, index) => parseOrderedListMarker(line, lines, index)?.style)).toEqual([
+            'lower-alpha-two-parens', 'lower-alpha-two-parens', undefined, 'lower-alpha-one-paren',
             'lower-alpha-one-paren', 'lower-roman-two-parens', 'lower-roman-two-parens'
         ]);
     });
@@ -166,56 +152,4 @@ describe('orderedListMarkers', () => {
             ]
         })).toEqual(['decimal-period', 'decimal-one-paren']);
     });
-
-    it('marks standalone decimal-period lists as native', () => {
-        expect(resolveOrderedListItem(['1. item'], 0, settings)).toMatchObject({
-            style: 'decimal-period',
-            ownership: 'native'
-        });
-    });
-
-    it('marks nested decimal-period items under fancy ordered ancestors as bridge items', () => {
-        const items = resolveOrderedListItems(['I) parent', '    1. child'], {
-            ...settings,
-            orderedListMarkerOrder: [
-                'decimal-period',
-                'upper-roman-one-paren'
-            ]
-        });
-
-        expect(items[0]).toMatchObject({
-            style: 'upper-roman-one-paren',
-            ownership: 'extended'
-        });
-        expect(items[1]).toMatchObject({
-            style: 'decimal-period',
-            ownership: 'bridge',
-            parentLineIndex: 0
-        });
-    });
-
-    it('marks decimal-period items under plugin-managed unordered ancestors as bridge items', () => {
-        const items = resolveOrderedListItems([
-            '- parent',
-            '    1. child',
-            '    2. child',
-            '        a. grandchild',
-            '        b. grandchild',
-            '    3. child'
-        ], settings);
-
-        expect(items.map(item => ({
-            lineIndex: item.lineIndex,
-            style: item.style,
-            ownership: item.ownership,
-            parentLineIndex: item.parentLineIndex
-        }))).toEqual([
-            { lineIndex: 1, style: 'decimal-period', ownership: 'bridge', parentLineIndex: 0 },
-            { lineIndex: 2, style: 'decimal-period', ownership: 'bridge', parentLineIndex: 0 },
-            { lineIndex: 3, style: 'lower-alpha-period', ownership: 'extended', parentLineIndex: 2 },
-            { lineIndex: 4, style: 'lower-alpha-period', ownership: 'extended', parentLineIndex: 2 },
-            { lineIndex: 5, style: 'decimal-period', ownership: 'bridge', parentLineIndex: 0 }
-        ]);
-    });
-
 });
