@@ -1,7 +1,6 @@
 import { MarkdownPostProcessorContext, TFile } from 'obsidian';
 
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
-import { normalizeNativeListText } from '../../../src/reading-mode/features/native-lists/sourceLine';
 import { processReadingMode } from '../../../src/reading-mode/processor';
 import * as inlineSpans from '../../../src/shared/textStyles/inlineSpans';
 import { createProcessorConfig } from '../../../src/shared/types/processorConfig';
@@ -233,11 +232,6 @@ describe('text styles in reading mode', () => {
         } as unknown as MarkdownPostProcessorContext, createProcessorConfig({}, {}));
 
         expect(element.innerHTML).toBe(`<p>${S}a</span></p>`);
-    });
-
-    it('compares list items regardless of their styles', () => {
-        expect(normalizeNativeListText('a [b [c]{.ul}]{.smallcaps #i} d')).toBe('a b c d');
-        expect(normalizeNativeListText('a [b]{.x} d')).toBe('a [b]{.x} d');
     });
 
     it('keeps the text of a document which cannot be parsed', () => {

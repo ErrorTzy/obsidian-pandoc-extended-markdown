@@ -16,8 +16,10 @@ interface Block {
 }
 
 const ITEM = /^( {0,3})([-+*]|\d+[.)])( +|$)(.*)$/;
-const RULE = /^ {0,3}([-*])(?:[ \t]*\1){2,}[ \t]*$/;
-const ENDS_PARAGRAPH = /^ {0,3}(?:>|[-+*] |1[.)] |`{3}|<pre)/;
+const RULE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
+/** What ends the text of a list item, which includes the quotes after it. */
+const ENDS_ITEM = /^ {0,3}(?:[-+*] |1[.)] |[`~]{3}|<pre|\*{3,}$|_{3,}$)/;
+const ENDS_PARAGRAPH = /^ {0,3}(?:>|[-+*] |1[.)] |[`~]{3}|<pre|\*{3,}$|_{3,}$)/;
 
 /** Render the blocks which Obsidian knows, like it does without a preview. */
 export function renderMarkdown(_app: App, markdown: string, target: HTMLElement): Promise<void> {
@@ -65,18 +67,20 @@ function readBlock(lines: Line[], hasLines: boolean): { html: string; length: nu
     if (RULE.test(text)) {
         return { html: '<hr>', length: 1 };
     }
-    if (text.startsWith('```')) {
-        const closing = lines.findIndex((line, index) => index > 0 && line.text.startsWith('```'));
+    const fence = text.match(/^(?:`{3}|~{3})/)?.[0];
+    if (fence) {
+        const closing = lines.findIndex((line, index) => index > 0 && line.text.startsWith(fence));
         const code = lines.slice(1, closing).map(line => line.text).join('\n');
         return { html: `<pre><code>${code}\n</code></pre>`, length: closing + 1 };
     }
     if (/^ {4}/.test(text)) {
         const length = countWhile(lines, line => isBlank(line) || line.text.startsWith('    '));
-        return { html: `<pre><code>${lines.slice(0, length).map(line => line.text.trim()).join('\n')}\n</code></pre>`, length };
+        const code = lines.slice(0, length).map(line => line.text.slice(4)).join('\n').trimEnd();
+        return { html: `<pre><code>${code}\n</code></pre>`, length };
     }
     if (/^ {0,3}>/.test(text)) {
         const length = countWhile(lines, ({ text: line }) => /^ {0,3}>/.test(line) ||
-            (line.trim() !== '' && !ENDS_PARAGRAPH.test(line)));
+            (line.trim() !== '' && !ENDS_PARAGRAPH.test(line) && !line.startsWith('    ')));
         const content = lines.slice(0, length).map(({ text: line, line: number }) =>
             ({ text: line.replace(/^ {0,3}> ?/, ''), line: number }));
         const isCallout = /^\[!\w+\]$/.test(content[0].text.trim());
@@ -96,7 +100,8 @@ function readParagraph(lines: Line[]): { html: string; length: number } {
         !isBlank(line) && (index === 0 || !ENDS_PARAGRAPH.test(line.text)));
     const content = lines.slice(0, length).map(line => line.text.trim()).join('<br>\n')
         .replace(/`([^`]+)`/g, '<code>$1</code>')
-        .replace(/\*([^*]+)\*/g, '<em>$1</em>');
+        .replace(/(?<!\\)\*([^*\n]+)\*/g, '<em>$1</em>')
+        .replace(/\\([-+*>.)])/g, '$1');
     return { html: `<p>${content}</p>`, length };
 }
 
@@ -111,7 +116,7 @@ function readList(lines: Line[], hasLines: boolean): { html: string; length: num
         const rest = lines.slice(length + 1);
         const count = countWhile(rest, (line, index) => isBlank(line) ||
             line.text.startsWith(' '.repeat(indent)) ||
-            (!isBlank(rest[index - 1] ?? first) && !ITEM.test(line.text) && !ENDS_PARAGRAPH.test(line.text)));
+            (!isBlank(rest[index - 1] ?? first) && !ITEM.test(line.text) && !ENDS_ITEM.test(line.text)));
         items.push([first, ...rest.slice(0, count).map(({ text, line }) =>
             ({ text: text.startsWith(' '.repeat(indent)) ? text.slice(indent) : text.trim(), line }))]);
         length += count + 1;

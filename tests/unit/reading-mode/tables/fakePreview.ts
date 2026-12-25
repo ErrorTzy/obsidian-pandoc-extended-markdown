@@ -19,6 +19,8 @@ interface FakeSection {
     lineStart: number;
     lineEnd: number;
     element: HTMLElement;
+    /** Like Obsidian's own property, which plugins can reset to have a section rendered again. */
+    rendered: boolean;
 }
 
 /** Text and line ranges of the elements which Obsidian would make of a document. */
@@ -36,6 +38,8 @@ export class FakePreview extends Component {
     readonly outdatedSections = new Set<HTMLElement>();
     renderRequests = 0;
     settings: Partial<PandocExtendedMarkdownSettings> = {};
+    /** The sections from this one on are not rendered at once, like those of long notes. */
+    firstLateSection = Infinity;
     private sections: FakeSection[] = [];
     private renderChildren: MarkdownRenderChild[] = [];
     private text = '';
@@ -69,22 +73,29 @@ export class FakePreview extends Component {
 
     render(text: string, inputs: SectionInput[]): void {
         const available = [...this.sections];
-        const added: FakeSection[] = [];
         this.text = text;
         this.sections = inputs.map(([html, lineStart, lineEnd = lineStart]) => {
             const index = available.findIndex(section => section.html === html);
             const section = index < 0
-                ? { html, lineStart, lineEnd, element: document.createElement('div') }
+                ? { html, lineStart, lineEnd, element: document.createElement('div'), rendered: false }
                 : available.splice(index, 1)[0];
             Object.assign(section, { lineStart, lineEnd });
-            if (index < 0) {
-                added.push(section);
-            }
             return section;
         });
-        added.forEach(section => this.renderSection(section));
+        this.renderMissing();
         this.container.replaceChildren(...this.sections.map(({ element }) => element));
         this.unloadRemovedChildren();
+    }
+
+    /** Remove a section from the document, like those which are far from the visible part. */
+    hide(index: number): void {
+        this.sections[index].element.remove();
+    }
+
+    /** Render the sections which are still missing. */
+    renderRest(): void {
+        this.firstLateSection = Infinity;
+        this.renderMissing();
     }
 
     /** Render all sections again into the same elements. */
@@ -106,16 +117,24 @@ export class FakePreview extends Component {
             return { onRendered };
         }
         const getText = (): string => this.text;
-        const getSections = (): object[] => this.sections.map(({ element, lineStart, lineEnd }) =>
-            ({
-                el: element,
-                start: { line: lineStart },
-                end: { line: lineEnd },
-                resetCompute: () => this.outdatedSections.add(element)
-            }));
+        const getSections = (): object[] => this.sections.map(section => ({
+            el: section.element,
+            start: { line: section.lineStart },
+            end: { line: section.lineEnd },
+            get rendered() {
+                return section.rendered;
+            },
+            set rendered(rendered: boolean) {
+                section.rendered = rendered;
+            },
+            resetCompute: () => this.outdatedSections.add(section.element)
+        }));
         return {
             onRendered,
-            queueRender: () => this.renderRequests++,
+            queueRender: () => {
+                this.renderRequests++;
+                this.renderMissing();
+            },
             sizerEl: this.container,
             get lastText() {
                 return getText();
@@ -124,6 +143,11 @@ export class FakePreview extends Component {
                 return getSections();
             }
         };
+    }
+
+    private renderMissing(): void {
+        this.sections.filter(({ rendered }, index) => !rendered && index < this.firstLateSection)
+            .forEach(section => this.renderSection(section));
     }
 
     private unloadRemovedChildren(): void {
@@ -135,7 +159,9 @@ export class FakePreview extends Component {
         removed.forEach(child => this.removeChild(child));
     }
 
-    private renderSection({ element, html }: FakeSection): void {
+    private renderSection(section: FakeSection): void {
+        const { element, html } = section;
+        section.rendered = true;
         element.replaceChildren(...parseHtml(html));
         element.classList.add(`el-${element.firstElementChild?.tagName.toLowerCase() ?? 'div'}`);
         const context = {

@@ -17,8 +17,7 @@ import {
     stripBlockQuoteDepth
 } from '../../../shared/utils/pandocBlockBoundaries';
 
-import { findFirstIndex } from '../../../shared/utils/textSearch';
-import { removeStyleDelimiters } from '../../../shared/textStyles/inlineSpans';
+import { isPandocThematicBreak } from '../../../shared/utils/pandocListMarkers';
 import { createLinesCache } from '../../utils/documentCache';
 
 export type NativeListKind = 'ul' | 'ol';
@@ -26,18 +25,17 @@ export type NativeListKind = 'ul' | 'ol';
 export interface ParsedNativeListLine {
     kind: NativeListKind;
     indentColumns: number;
-    itemText: string;
     startNumber?: number;
 }
 
+/** Read the marker of a list which Obsidian knows too. */
 export function parseNativeListLine(line: string): ParsedNativeListLine | null {
     const content = stripBlockQuotePrefix(line);
     const unorderedMatch = content.match(/^([ \t]*)([-+*])(?:[ \t]+|$)/);
-    if (unorderedMatch) {
+    if (unorderedMatch && !isPandocThematicBreak(content)) {
         return {
             kind: 'ul',
-            indentColumns: getIndentColumns(unorderedMatch[1]),
-            itemText: content.slice(unorderedMatch[0].length).trim()
+            indentColumns: getIndentColumns(unorderedMatch[1])
         };
     }
 
@@ -46,7 +44,6 @@ export function parseNativeListLine(line: string): ParsedNativeListLine | null {
         ? {
             kind: 'ol',
             indentColumns: getIndentColumns(orderedMatch[1]),
-            itemText: content.slice(orderedMatch[0].length).trim(),
             startNumber: Number(orderedMatch[2])
         }
         : null;
@@ -88,91 +85,11 @@ export function findSourceItemSubtreeEnd(
     return endIndex;
 }
 
-export function findInterruptedSourceSubtreeEnd(
-    startIndex: number,
-    parentIndent: number,
-    paragraphEndIndex: number,
-    includeMaterializedTail: boolean,
-    sourceLines: string[]
-): number {
-    const subtreeEndIndex = findSourceItemSubtreeEnd(
-        startIndex,
-        parentIndent,
-        sourceLines
-    );
-    if (subtreeEndIndex <= paragraphEndIndex || !includeMaterializedTail) {
-        return paragraphEndIndex;
-    }
-
-    const firstOutsideLine = sourceLines[paragraphEndIndex + 1];
-    if (firstOutsideLine === undefined ||
-        !/^[ \t]*$/.test(stripBlockQuotePrefix(firstOutsideLine))) {
-        return paragraphEndIndex;
-    }
-
-    return subtreeEndIndex;
-}
-
-interface NativeListOccurrences {
-    byText: Map<string, number[]>;
-    byIndentAndText: Map<string, number[]>;
-}
-
-/** Count the same list items with the same indentation before a source line, or return -1. */
-export function getNativeListSourceOccurrence(
-    lines: string[],
-    target: ParsedNativeListLine & { index: number }
-): number {
-    const { byIndentAndText } = getNativeListOccurrences(lines);
-    return countOccurrences(byIndentAndText.get(getIndentAndTextKey(target)), target.index);
-}
-
-/** Count the same list items before a source line, or return -1. */
-export function getNativeListSourceTextOccurrence(
-    lines: string[],
-    target: ParsedNativeListLine & { index: number }
-): number {
-    return countOccurrences(getNativeListOccurrences(lines).byText.get(getTextKey(target)), target.index);
-}
-
-function countOccurrences(indices: number[] = [], lastIndex: number): number {
-    return findFirstIndex(indices, lastIndex + 1) - 1;
-}
-
-const getNativeListOccurrences = createLinesCache((lines): NativeListOccurrences => {
-    const occurrences: NativeListOccurrences = { byText: new Map(), byIndentAndText: new Map() };
-    getRenderableSourceLineIndices(lines).forEach(index => {
-        const parsed = parseNativeListLine(lines[index]);
-        if (parsed) {
-            addOccurrence(occurrences.byText, getTextKey(parsed), index);
-            addOccurrence(occurrences.byIndentAndText, getIndentAndTextKey(parsed), index);
-        }
-    });
-    return occurrences;
-});
-
-function addOccurrence(occurrences: Map<string, number[]>, key: string, index: number): void {
-    const indices = occurrences.get(key);
-    if (indices) {
-        indices.push(index);
-    } else {
-        occurrences.set(key, [index]);
-    }
-}
-
-function getTextKey({ kind, itemText }: ParsedNativeListLine): string {
-    return `${kind} ${normalizeNativeListText(getComparableNativeListText(itemText))}`;
-}
-
-function getIndentAndTextKey(line: ParsedNativeListLine): string {
-    return `${line.indentColumns} ${getTextKey(line)}`;
-}
-
 export const getRenderableNativeListLineIndices = createLinesCache((lines): Set<number> =>
     new Set(Array.from(getRenderableSourceLineIndices(lines)).filter(index =>
         parseNativeListLine(lines[index]) !== null)));
 
-/** Shared source visibility for source-to-DOM matching, excluding opaque blocks. */
+/** Get the lines which are not in code, math, or another block with its own syntax. */
 export const getRenderableSourceLineIndices = createLinesCache((lines): Set<number> => {
     const indices = new Set<number>();
     let fence: FenceState | null = null;
@@ -219,61 +136,6 @@ export const getRenderableSourceLineIndices = createLinesCache((lines): Set<numb
 
     return indices;
 });
-
-export function getComparableNativeListText(sourceItemText: string): string {
-    const protectedCode: string[] = [];
-    const protectedEscapes: string[] = [];
-    const withProtectedEscapes = sourceItemText.replace(
-        /\\([!"#$%&'()*+,\-./:;<=>?@[\]^_`{|}~])/g,
-        (_match: string, literal: string) => {
-            const token = `\uE100${protectedEscapes.length}\uE101`;
-            protectedEscapes.push(literal);
-            return token;
-        }
-    );
-    const withProtectedCode = withProtectedEscapes.replace(
-        /(`+)(?!`)([\s\S]*?)\1(?!`)/g,
-        (_match: string, _ticks: string, code: string) => {
-            const token = `\uE000${protectedCode.length}\uE001`;
-            protectedCode.push(code.replace(/^ | $/g, '').replace(/\s+/g, ' '));
-            return token;
-        }
-    );
-    const comparable = stripMarkdownEmphasis(withProtectedCode)
-        .replace(/^\[[ xX]\]\s*/, '')
-        .replace(
-            /!?\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g,
-            (_match: string, target: string, alias?: string) => alias ?? target
-        )
-        .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-        .replace(/\[([^\]]+)\]\[[^\]]*\]/g, '$1')
-        .replace(/<(https?:\/\/[^>]+|mailto:[^>]+)>/g, (_match, target: string) =>
-            target.replace(/^mailto:/, ''))
-        .replace(/<[^>]+>/g, '');
-
-    const restoredCode = comparable.replace(
-        /\uE000(\d+)\uE001/g,
-        (_match: string, index: string) => protectedCode[Number(index)] ?? ''
-    );
-    const restored = restoredCode.replace(
-        /\uE100(\d+)\uE101/g,
-        (_match: string, index: string) => protectedEscapes[Number(index)] ?? ''
-    );
-    return decodeHtmlEntities(restored);
-}
-
-function stripMarkdownEmphasis(text: string): string {
-    return text
-        .replace(/(\*{3}|_{3})(?=\S)([\s\S]*?\S)\1/g, '$2')
-        .replace(/(\*{2}|_{2}|~~)(?=\S)([\s\S]*?\S)\1/g, '$2')
-        .replace(/\*(?=\S)([\s\S]*?\S)\*/g, '$1')
-        .replace(/(^|[^A-Za-z0-9])_(?=\S)([\s\S]*?\S)_(?![A-Za-z0-9])/g, '$1$2');
-}
-
-export function normalizeNativeListText(text: string): string {
-    return removeStyleDelimiters(text).replace(/\s+/g, ' ').trim();
-}
 
 export function rewriteIndentedBacktickCodeSpans(lines: string[]): string[] {
     const rewritten: Array<string | null> = [...lines];
@@ -428,19 +290,6 @@ function updateOpaqueBlockState(
     }
 
     return { ...baseState, isOpaque: false };
-}
-
-function decodeHtmlEntities(text: string): string {
-    if (typeof DOMParser === 'undefined') {
-        return text;
-    }
-    // Parsing is slow, and only removes leading spaces from text without markup.
-    if (!/[&<\0\r]/.test(text)) {
-        return text.replace(/^[ \t\n\f]+/, '');
-    }
-
-    const parsed = new DOMParser().parseFromString(text, 'text/html');
-    return parsed.documentElement.textContent ?? text;
 }
 
 function escapeHtml(text: string): string {

@@ -45,9 +45,9 @@ export function isMoved(section: HTMLElement): boolean {
     return getMarker(section) !== null;
 }
 
-/** Get the element which the content of a section was moved into. */
+/** Get the element which the content of a section was moved into, or the first part of it. */
 export function getContentTarget(section: HTMLElement): HTMLElement | null {
-    return getMarker(section)?.parentElement ?? null;
+    return (getMarker(section) ?? firstMarkers.get(section))?.parentElement ?? null;
 }
 
 /** Get the first element of what another element shows of a section. */

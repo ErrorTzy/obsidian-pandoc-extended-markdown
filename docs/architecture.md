@@ -371,8 +371,8 @@ section of its own. These sections must not reach the other processors.
   as they can have the fence of a div (`TableRegion.sharedSection`).
 - The original nodes of a section are kept, and return when its table is gone.
 - Obsidian does not render sections whose HTML stays the same, although an edit may
-  have moved a column border or removed a caption. `refreshTablePreviews()` runs on
-  `layout-change`, and when the metadata of the shown file changes, to compare all
+  have moved a column border or removed a caption. `refreshReadingPreviews()` runs on
+  `layout-change`, and when the metadata of the shown file changes. The tables then compare all
   regions with the current text. It does nothing if the text is the same as in the
   last refresh and no section was rendered since.
 - `processWithTables()` tells the fenced divs about every section, as the sections of a table
@@ -446,7 +446,7 @@ Obsidian removes the backslash from `\^a^` or `\--`, so that rendered text looks
 | **UnorderedListMarkerProcessor** | 20 | Adds or clears source-marker classes on rendered unordered list items |
 | **DefinitionListNormalizationProcessor** | 40 | Schedules delayed normalization/rebuild of rendered definition lists, using full source when available |
 | **FencedDivBlockProcessor** | 60 | Tells the preview of a section that its fenced divs may have changed, or schedules the DOM-based rendering if there is none |
-| **NativeListSpacingProcessor** | 70 | Reconciles assembled container DOM with Pandoc's `lists_without_preceding_blankline` block behavior |
+| **NativeListSpacingProcessor** | 70 | Schedules the correction of lists which Obsidian reads in another way than Pandoc, see [Native Lists](#native-lists) |
 | **ExtendedListBlockProcessor** | 120 | Preserves existing rendered behavior for hash, fancy, example, and source-backed definition list paragraphs. It leaves lines alone which Pandoc does not take for list items (`getTextMarkerLines()`), and notes without sections, whose lists are rendered from their source. Cells and captions with inline content only have no lists either: their paragraphs start with an empty span (`isInlineParagraph()`) |
 | **CustomLabelListProcessor** | 130 | Shows the markers of custom label items, and gives each item in a paragraph its own one. Any label which is left is a reference for the inline processors |
 | **InlineTextEngineProcessor** | 300 | Runs registered inline processors through the shared text-node replacement engine |
@@ -527,53 +527,33 @@ classifies the range as paragraph or code content. Footnote-body ranges are
 projected back to their original document indices before `ListBlockAnalysis` is
 returned.
 
-When Obsidian has already emitted native list DOM for a list Pandoc keeps inside
-a paragraph, `NativeListSpacingProcessor` escapes only the affected source
-markers and renders that source through Obsidian's Markdown renderer. The
-replacement is atomic and source-backed, preserving inline markup, task text,
-lazy continuations, and every nested marker. Matches are ordered against the
-full source and use renderer-derived lead-text signatures, so repeated or
-prefix-matching item text cannot redirect a replacement to an earlier valid
-list. Indented backtick spans that Obsidian initially materializes as fenced code
-are normalized back to inline code during the paragraph render. Replacement
-ranges stop at the analyzer's Pandoc block boundary, while an
-indented block suffix that Obsidian materialized under the consumed item is retained.
-Subtree ownership removes only the quote prefixes shared with the owning item, so
-a nested block quote keeps its physical indentation instead of being mistaken for
-a root sibling. When the first source-owned suffix block can be matched exactly,
-the processor promotes that block and every following source-owned block sibling
-intact. Otherwise it renders the complete source-owned subtree, preserving content
-without guessing at DOM ownership. A following outer list tail is merged into a
-promoted list only when Pandoc keeps both markers in the same group: unordered
-markers are compatible, while ordered markers must have the same numeral style and
-delimiter. Mixed list kinds and incompatible forms such as `1)` followed by `7.`
-remain separate blocks.
-Block-quote wrappers that Obsidian creates for a deeper marker inside an outer
-Pandoc paragraph are reconciled at the paragraph's actual container depth, and
-the excess quote markers remain literal text. DOM cleanup removes only matched
-list blocks or an otherwise source-owned quote wrapper; it never consumes the
-unmatched siblings between separate list segments. Paragraph replacements own
-the exact matched paragraph, not its preview wrapper. Cleanup prunes empty
-containers only, retaining unmatched wrapper children. Async replacements
-revalidate individual matched item identities after rendering, not just list
-or root membership.
-For a literal paragraph continuation whose indent remains before its parsed
-parent's content column, the processor passes the analyzer's structured range to
-`literalContinuationReconciler.ts`. This is marker-width-relative behavior; a
-wide ordered marker is one example, not a special case. The reconciler acts only
-when an exact intervening host code block matches the source range. It renders
-the escaped continuation as inline content, matches the parent and any following
-same-list sibling by rendered source signature, and preflights every node before
-mutation. The original parent item, following item, and compatible list nodes
-are retained; only the matched code block and an emptied split-list wrapper are
-removed. If source, topology, or a generation check no longer matches,
-reconciliation is a no-op, so unrelated siblings and live event handlers are
-never consumed.
-Per-preview generations cancel stale asynchronous work after source, mode, or
-setting changes. The plain-source fallback is used only when the application
-renderer is unavailable. Fenced-div assembly moves a native list together with
-its root list block, preserving nested list structure instead of detaching list
-items from their container.
+##### Native Lists
+
+Obsidian makes lists of some lines which are text for Pandoc, and puts others into another
+container. `findListCorrections()` finds these lines in the source, once for each version of a
+note. Each `ListCorrection` has the lines, and `find()` returns what to change in the DOM.
+
+| File | What it corrects |
+|------|------------------|
+| **literalItemQuotes.ts** | `> b` directly after `- a` is text |
+| **lazyQuoteContent.ts** | Code with `~~~`, rules, and indented lines directly after a quote belong to it |
+| **lazyListItems.ts** | So do list items, if lists need a blank line |
+| **footnoteListItems.ts** | Items without indentation after a footnote belong to it |
+| **literalContinuations.ts** | A marker between the indentation of an item and that of its text is text |
+| **interruptedParagraphs.ts** | Lists without the blank line which they need are part of the paragraph. `itemSuffix.ts` keeps their blocks after a blank line |
+
+- `ShownListItems` finds items by their source line: Obsidian sets `data-line` on them, relative
+  to the section which shows them. Never look for them by their text, which can repeat.
+- `NativeListPreview` corrects all rendered sections of a note, also those which are not in the
+  document, since Obsidian attaches sections without processing them again. It runs two frames
+  after a pass, as fenced divs come first, and lets Obsidian work in between.
+- `find()` runs again after Obsidian has rendered the new text, as the elements can have changed.
+- Items and blocks which stay valid are moved, not rendered again, and get the `data-line` of
+  their new section.
+- An edit such as a new blank line changes no HTML, so that Obsidian renders nothing. The preview
+  remembers which sections were corrected because of which lines. If those change, it lets
+  Obsidian render the sections again.
+
 Captured fenced-div closings use a source-checked list-prefix split: only the
 delimiter is removed, existing item subtrees move together, and a shared outside
 list tail retains its original list/item nodes and ordered numbering. Native
@@ -581,19 +561,8 @@ list items never enter the paragraph-fragment splitter. Delimiter removal
 preflights the entire text suffix before mutating live DOM.
 Captured prefixes are matched against renderer-derived source signatures when
 the application renderer is available, preserving inline-extension semantics.
-Fenced-div coordination awaits actual section assembly, including its deferred
-DOM pass, before native-list reconciliation starts.
-Lazy quote normalization also runs when the host produced a code block and no
-native list items. Whole source-region render signatures identify the owning
-quote; only source-matched code blocks, thematic breaks, or excess quote
-wrappers are reconciled. Literal quote-prefix restoration inserts text around
-the original inline nodes, retaining links, widgets, and event listeners.
-Footnote endnote-index lists are excluded from native-list matching; only a
-list rooted in a footnote body is eligible. When Obsidian materializes a lazy
-footnote list at the document root, its source label and generated reference
-target identify the exact footnote item before matched list items are moved.
-Strict paragraph demotion then runs inside that item, retaining the endnote
-index, footnote item, backlink DOM, unmatched list tails, and event listeners.
+
+##### Definition Lists
 
 Definition-list source parsing uses the same `ListBlockValidator` result and the
 current extension setting instead of assuming lenient spacing. It parses
@@ -706,7 +675,7 @@ Pipeline processors should orchestrate work only. Feature-specific parsing, rend
 | **definition-lists/** | Owns source-backed Pandoc definition-list parsing, rendering, parsed-line adaptation, and DOM normalization |
 | **fenced-divs/** | Owns fenced-div scheduling, source-opening validation, DOM candidate splitting, block rendering, label hydration, and reference hydration |
 | **custom-labels/** | Owns custom-label list parsing, marker rendering, definition paragraph rendering, and reference replacement |
-| **native-lists/** | Reconciles native-list paragraphs and blockquote/footnote container placement without dropping source-backed content or live DOM tails |
+| **native-lists/** | Corrects lists which Obsidian reads in another way than Pandoc, see [Native Lists](#native-lists) |
 | **tables/** | Shows Pandoc tables in place of the sections which Obsidian made of their lines, see [Tables](#tables-reading-modefeaturestables) |
 | **super-sub/** | Provides the legacy whole-element superscript/subscript processor used by focused tests and compatibility paths |
 | **text-styles/** | Shows underlined text and small caps in place of their brackets, see [Text Styles](#text-styles-reading-modefeaturestext-styles) |
@@ -739,14 +708,6 @@ Extended-list source/DOM responsibilities are similarly separated:
 | **sourceDataLineResolver.ts** | Maps rendered list lines to validator-approved source coordinates without DOM mutation |
 | **sourceBackedCandidate.ts** | Applies source ownership and definition-list boundaries to rendered candidates |
 | **semanticBlockRenderer.ts** | Parses and renders semantic list paragraphs after source ownership is resolved |
-
-Native-list files with source/DOM reconciliation responsibilities include:
-
-| File | Purpose |
-|------|---------|
-| **nativeListDom.ts** | Centralizes direct-item lookup, Obsidian list-wrapper ownership, ordered-item numbering, and safe empty-list cleanup |
-| **literalContinuationReconciler.ts** | Repairs source-proven literal paragraph continuations that Obsidian split into code/list blocks while preserving matched list-item identities |
-| **sourceOwnedBlockSuffix.ts** | Plans every source-owned list/quote suffix block and its safe promotion or complete-render fallback |
 
 Fenced-div file names describe their ownership:
 
@@ -782,7 +743,7 @@ sections, and not by what is rendered:
 - Divs which share a section are one region. It ends before the first section which Obsidian has not
   rendered yet, and goes on when that is done.
 - An edit which only removes a fence renders nothing. `DivPreview` observes the sections, and
-  `refreshFencedDivPreviews()` runs for the same events as `refreshTablePreviews()`.
+  `refreshReadingPreviews()` updates it too.
 - Divs in quotes, list items, footnotes, and definitions are not shown by `DivPreview`, but with the
   tables. They end with their container. `DocumentDivs` lists them as `contained`, since all divs
   of a note are numbered together, and leaves their fences out of its `shownLines`.
@@ -1164,7 +1125,7 @@ For each content region from Phase 1:
    - source-aware marker classes
    - delayed definition list normalization
    - section-scoped fenced div rendering
-   - Pandoc native-list/container reconciliation after fenced-div assembly
+   - native list correction after fenced-div assembly
    - extended list paragraph rendering
    - custom label items
    - shared inline text replacement

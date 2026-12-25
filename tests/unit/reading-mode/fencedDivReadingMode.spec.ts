@@ -76,55 +76,6 @@ describe('fenced div reading mode rendering', () => {
         expect(element.textContent).not.toContain('@thm:pythagoras');
     });
 
-    it('applies lists_without_preceding_blankline inside a fenced div without consuming content', () => {
-        const source = [
-            '::: note',
-            'paragraph',
-            '- parent',
-            '  - CHILD_MUST_STAY',
-            ':::',
-            '',
-            'AFTER_MUST_STAY'
-        ].join('\n');
-        const createElement = (): HTMLDivElement => {
-            const element = document.createElement('div');
-            element.innerHTML = [
-                '<p>::: note</p>',
-                '<p>paragraph</p>',
-                '<ul><li>parent<ul><li>CHILD_MUST_STAY</li></ul></li></ul>',
-                '<p>:::</p>',
-                '<p class="after">AFTER_MUST_STAY</p>'
-            ].join('');
-            return element;
-        };
-
-        const strictElement = createElement();
-        const strictAfter = strictElement.querySelector('.after');
-        processReadingMode(
-            strictElement,
-            createContext(source),
-            createConfig({ enableListsWithoutPrecedingBlankline: false })
-        );
-
-        const lenientElement = createElement();
-        const lenientList = lenientElement.querySelector('ul');
-        const lenientChild = lenientElement.querySelector('ul ul li');
-        processReadingMode(lenientElement, createContext(source), createConfig());
-
-        const strictDiv = strictElement.querySelector('.pem-fenced-div');
-        const lenientDiv = lenientElement.querySelector('.pem-fenced-div');
-        expect(strictDiv?.querySelectorAll('ul, ol')).toHaveLength(0);
-        expect(strictDiv?.textContent).toContain('paragraph\n- parent\n  - CHILD_MUST_STAY');
-        expect(lenientDiv?.querySelectorAll('ul')).toHaveLength(2);
-        expect(Array.from(lenientDiv?.querySelectorAll('li') ?? []).map(item => item.textContent))
-            .toEqual(['parentCHILD_MUST_STAY', 'CHILD_MUST_STAY']);
-        expect(lenientDiv?.querySelector('.pem-fenced-div-content > ul')).toBe(lenientList);
-        expect(lenientDiv?.querySelector('ul ul li')).toBe(lenientChild);
-        expect(strictElement.querySelector('.after')).toBe(strictAfter);
-        expect(strictDiv?.contains(strictAfter)).toBe(false);
-        expect(strictElement.textContent).toContain('AFTER_MUST_STAY');
-    });
-
     it('extracts a closing fence that Obsidian materializes inside a nested list item', () => {
         const source = [
             '::: note',

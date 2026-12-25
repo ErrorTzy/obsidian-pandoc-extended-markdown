@@ -6,6 +6,7 @@ import { scheduleCoordinatedFencedDivRun } from '../../features/fenced-divs/proc
 import { processHydratedFencedDivReferences } from '../../features/fenced-divs/rendering';
 import { readSourceDivs } from '../../features/fenced-divs/sourceDivs';
 import { showStaticDivs } from '../../features/fenced-divs/staticDivs';
+import { waitForFrames } from '../../utils/frames';
 import { isStaticDocument, readShownSource } from '../shownSource';
 import { readFullSourceText } from '../sourceText';
 import { BlockDomProcessor, ReadingModeContext } from '../types';
@@ -45,7 +46,7 @@ async function processStaticDocument(
 ): Promise<void> {
     const { config, counters, element, sourcePath } = context;
     const shownSource = context.shownSource ?? readShownSource(context);
-    await waitForPreviewDomToSettle();
+    await waitForFrames();
     const text = await shownSource;
     if (text === undefined || !isCurrent()) {
         return;
@@ -60,7 +61,7 @@ async function scheduleFencedDivProcessingWithFullSource(
     isCurrent: () => boolean
 ): Promise<void> {
     const fullSourcePromise = readFullSourceText(context.sourcePath, context.app);
-    await waitForPreviewDomToSettle();
+    await waitForFrames();
     const fullSourceText = await fullSourcePromise;
     // The text around such an element already has its divs, so that only wrong ones could be found.
     if (!isCurrent() || isInDivPreview(context.element)) {
@@ -85,14 +86,4 @@ async function scheduleFencedDivProcessingWithFullSource(
         sourceText,
         { capturedListClosingSignatures, isCurrent }
     );
-}
-
-function waitForPreviewDomToSettle(): Promise<void> {
-    return new Promise(resolve => {
-        if (typeof window.requestAnimationFrame !== 'function') {
-            window.setTimeout(resolve, 0);
-            return;
-        }
-        window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve()));
-    });
 }

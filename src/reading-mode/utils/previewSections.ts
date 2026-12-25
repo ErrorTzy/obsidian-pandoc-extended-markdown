@@ -1,4 +1,4 @@
-import type { App } from 'obsidian';
+import type { App, MarkdownPostProcessorContext } from 'obsidian';
 
 import type {
     ExtendedComponent,
@@ -79,6 +79,19 @@ export function readSectionPositions(
         [el, { text, lineStart: start.line, lineEnd: end.line }]));
 }
 
+/** Read the positions of the sections which are in the document, with what all plugins can use. */
+function readShownPositions(
+    container: HTMLElement,
+    context: MarkdownPostProcessorContext
+): ReadonlyMap<HTMLElement, SectionInfo> | null {
+    const positions = new Map(Array.from(container.children).flatMap(child => {
+        const element = child as HTMLElement;
+        const position = context.getSectionInfo?.(element);
+        return position ? [[element, position] as const] : [];
+    }));
+    return positions.size > 0 ? positions : null;
+}
+
 /** Whether an element is before another one, if both are in the same document. */
 export function isBeforeInDocument(element: Element, other: Element): boolean {
     const position = other.compareDocumentPosition(element);
@@ -100,6 +113,8 @@ export interface FoundSections {
 export class PreviewSections {
     private sectionsByLine: Map<number, HTMLElement[]> | null = null;
     private missingSections: Set<HTMLElement> | null = null;
+    private sectionElements: HTMLElement[] | null = null;
+    private indices: ReadonlyMap<HTMLElement, number> | null = null;
     private readonly changedSections = new Set<HTMLElement>();
 
     private constructor(
@@ -110,12 +125,25 @@ export class PreviewSections {
         readonly text: string
     ) {}
 
-    /** Returns null if the element does not hold the sections of an open note. */
-    static read(app: unknown, container: HTMLElement): PreviewSections | null {
+    /**
+     * Returns null if the element does not hold the sections of an open note. The renderer cannot be
+     * found if another plugin shows the note. The context then tells about the sections in the document.
+     */
+    static read(
+        app: unknown,
+        container: HTMLElement,
+        postProcessorContext?: MarkdownPostProcessorContext
+    ): PreviewSections | null {
         const renderer = findPreviewRenderer(app as App | undefined, container);
         const positions = readSectionPositions(renderer);
-        return positions &&
-            new PreviewSections(container, renderer, positions, renderer?.lastText ?? '');
+        if (positions) {
+            return new PreviewSections(container, renderer, positions, renderer?.lastText ?? '');
+        }
+        const shownPositions = postProcessorContext
+            ? readShownPositions(container, postProcessorContext)
+            : null;
+        const [first] = shownPositions?.values() ?? [];
+        return shownPositions && new PreviewSections(container, null, shownPositions, first.text);
     }
 
     find(startLine: number, endLine: number): FoundSections {
@@ -150,8 +178,9 @@ export class PreviewSections {
     }
 
     /** The elements of all sections. */
-    get sections(): HTMLElement[] {
-        return Array.from(this.positions.keys());
+    get sections(): readonly HTMLElement[] {
+        this.sectionElements ??= Array.from(this.positions.keys());
+        return this.sectionElements;
     }
 
     /** Get the lines of a section, or null if the note does not have it anymore. */
@@ -169,6 +198,64 @@ export class PreviewSections {
     /** Get the section which an element comes from, even if another section shows it. */
     getSection(element: HTMLElement): HTMLElement | null {
         return findSourceSection(element, candidate => this.positions.has(candidate));
+    }
+
+    /** Get the section which has an element in the document, even if it comes from another one. */
+    getShownSection(element: HTMLElement): HTMLElement | null {
+        let section: HTMLElement | null = element;
+        while (section && !this.positions.has(section)) {
+            section = section.parentElement;
+        }
+        return section;
+    }
+
+    /** Get the element before another one, which can be in the section before. */
+    getPrevious(element: HTMLElement): HTMLElement | null {
+        return this.getNeighbour(element, 'previousElementSibling', 'lastElementChild', -1);
+    }
+
+    /** Get the element after another one, which can be in the next section. */
+    getNext(element: HTMLElement): HTMLElement | null {
+        return this.getNeighbour(element, 'nextElementSibling', 'firstElementChild', 1);
+    }
+
+    private getNeighbour(
+        element: HTMLElement,
+        sibling: 'previousElementSibling' | 'nextElementSibling',
+        child: 'firstElementChild' | 'lastElementChild',
+        step: number
+    ): HTMLElement | null {
+        const section = element.parentElement;
+        if (element[sibling] || !section || !this.positions.has(section)) {
+            return element[sibling] as HTMLElement | null;
+        }
+        const { sections } = this;
+        this.indices ??= new Map(sections.map((current, index) => [current, index]));
+        for (let index = (this.indices.get(section) ?? 0) + step; sections[index]; index += step) {
+            const neighbour = sections[index];
+            if (!this.isRendered(neighbour) || neighbour.classList.contains('mod-ui')) {
+                return null;
+            }
+            // The content of a section without elements is shown by another one.
+            if (neighbour[child]) {
+                return neighbour[child] as HTMLElement;
+            }
+        }
+        return null;
+    }
+
+    /** Let Obsidian render sections again, which show something else than their source by now. */
+    renderAgain(sections: readonly HTMLElement[]): void {
+        if (sections.length === 0) {
+            return;
+        }
+        const outdated = new Set(sections);
+        this.missingSections = null;
+        this.renderer?.sections?.filter(({ el }) => outdated.has(el)).forEach(section => {
+            section.rendered = false;
+            section.el.replaceChildren();
+        });
+        this.renderer?.queueRender?.();
     }
 
     /** Remember that a section got other content than Obsidian rendered. */
@@ -191,13 +278,10 @@ export class PreviewSections {
         this.renderer?.queueRender?.();
     }
 
-    /** Get the section which shows the content of another one, or its own. */
-    private getHost(section: HTMLElement): HTMLElement {
-        let host = getContentTarget(section);
-        while (host && !this.positions.has(host)) {
-            host = host.parentElement;
-        }
-        return host ?? section;
+    /** Get the section which shows the content of another one, or the start of it. */
+    getHost(section: HTMLElement): HTMLElement {
+        const target = getContentTarget(section);
+        return (target && this.getShownSection(target)) ?? section;
     }
 
     private isShown(section: HTMLElement): boolean {

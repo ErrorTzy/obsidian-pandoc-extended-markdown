@@ -1,6 +1,5 @@
 import { App, MarkdownPostProcessorContext, MarkdownRenderChild, MarkdownRenderer } from 'obsidian';
 
-import { NativeListSpacingProcessor } from '../../../src/reading-mode/pipeline/processors/nativeListSpacingProcessor';
 import { FencedDivBlockProcessor } from '../../../src/reading-mode/pipeline/processors/fencedDivBlockProcessor';
 import { createReadingModeContext } from '../../../src/reading-mode/pipeline/registry';
 import { waitForFencedDivRun } from '../../../src/reading-mode/features/fenced-divs/processingCoordinator';
@@ -37,28 +36,6 @@ describe('document reference context in reading-mode fragments', () => {
 
     afterEach(() => {
         renderMock.mockImplementation(original);
-    });
-
-    it.each(['before', 'after'])('preserves document reference links defined %s an interrupted nested list', async position => {
-        const fragment = 'Paragraph [lead][ref]\n- [parent][ref]\n  - CHILD_MUST_STAY';
-        const definition = '[ref]: https://example.test';
-        const fullSource = position === 'before' ? `${definition}\n\n${fragment}` : `${fragment}\n\n${definition}`;
-        const section = document.createElement('div');
-        section.className = 'markdown-preview-section';
-        section.innerHTML = '<p>Paragraph <a href="https://example.test">lead</a></p>' +
-            '<ul><li><a href="https://example.test">parent</a><ul><li>CHILD_MUST_STAY</li></ul></li></ul>';
-        const context = createContext(section, fragment);
-        context.fullSource = fullSource;
-
-        new NativeListSpacingProcessor().process(context);
-        await new Promise(resolve => window.setTimeout(resolve, 80));
-
-        expect(section.querySelectorAll('ul')).toHaveLength(0);
-        expect(section.querySelectorAll('a')).toHaveLength(2);
-        expect(Array.from(section.querySelectorAll('a')).map(link => link.getAttribute('href')))
-            .toEqual(['https://example.test', 'https://example.test']);
-        expect(section.textContent).toContain('CHILD_MUST_STAY');
-        expect(section.textContent).not.toContain('[ref]');
     });
 
     it('resolves document references while validating a captured fenced-div closing', async () => {

@@ -1,5 +1,5 @@
 // External libraries
-import { Plugin, Notice, Editor, TFile, WorkspaceLeaf, addIcon } from 'obsidian';
+import { Plugin, Notice, Editor, WorkspaceLeaf, addIcon } from 'obsidian';
 import { Prec } from '@codemirror/state';
 import { keymap } from '@codemirror/view';
 
@@ -18,12 +18,7 @@ import { MESSAGES, COMMANDS, UI_CONSTANTS, ICONS } from './constants';
 import { pandocExtendedMarkdownExtension } from '../live-preview/extension';
 import { editTableSource } from '../live-preview/tables/tableCellController';
 import { styleEditorContent } from '../live-preview/textStyles/renderedContent';
-import { refreshLabelPreviews } from '../reading-mode/features/custom-labels/labelPreviews';
-import { refreshExamplePreviews } from '../reading-mode/features/example-lists/examplePreviews';
-import { refreshFencedDivPreviews } from '../reading-mode/features/fenced-divs/divPreviews';
-import { refreshTablePreviews } from '../reading-mode/features/tables/processor';
-import { refreshListMarkerPreviews } from '../reading-mode/features/unordered-lists/markerPreviews';
-import { processReadingMode } from '../reading-mode/processor';
+import { processReadingMode, refreshReadingPreviews } from '../reading-mode/processor';
 import { isInternalMarkdownFragment } from '../reading-mode/utils/fragmentRenderer';
 import { restoreScrollMethods } from '../reading-mode/utils/movedContentScroll';
 import { ExampleReferenceSuggest } from '../editor-extensions/suggestions/exampleReferenceSuggest';
@@ -107,18 +102,10 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
             return processReadingMode(element, context, config, this.app);
         });
 
-        const refreshPreviews = (changedFile?: TFile): void => {
-            refreshTablePreviews(this.app, changedFile);
-            refreshFencedDivPreviews(this.app, changedFile);
-            refreshExamplePreviews(this.app, changedFile);
-            refreshLabelPreviews(this.app, changedFile);
-            // Items in fenced divs have the lines which those give them.
-            refreshListMarkerPreviews(this.app, changedFile);
-        };
-        this.registerEvent(this.app.workspace.on('layout-change', () => refreshPreviews()));
+        this.registerEvent(this.app.workspace.on('layout-change', () => refreshReadingPreviews(this.app)));
         // Embedded notes get their new text from the same event, but after this plugin.
         this.registerEvent(this.app.metadataCache.on('changed', file => {
-            window.setTimeout(() => refreshPreviews(file));
+            window.setTimeout(() => refreshReadingPreviews(this.app, file));
         }));
     }
 
