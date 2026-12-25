@@ -1,15 +1,14 @@
-import { ListPanelView, VIEW_TYPE_LIST_PANEL } from '../../../src/views/panels/ListPanelView';
 import { App, MarkdownView, WorkspaceLeaf, Plugin } from 'obsidian';
+
+import { normalizeSettings } from '../../../src/shared/types/settingsTypes';
+import { ListPanelView, VIEW_TYPE_LIST_PANEL } from '../../../src/views/panels/ListPanelView';
 
 // Mock Obsidian modules
 jest.mock('obsidian');
 
 // Mock PandocExtendedMarkdownPlugin  
 class MockPlugin extends Plugin {
-    settings = { 
-        enableCustomLabelLists: true,
-        panelOrder: ['custom-labels', 'example-lists']
-    };
+    settings = normalizeSettings({ panelOrder: ['custom-labels', 'example-lists'] });
     registerHoverLinkSource() {}
 }
 
@@ -27,12 +26,6 @@ describe('ListPanelView', () => {
         // Create mock instances
         app = new App();
         plugin = new MockPlugin(app, {} as any);
-        
-        // Ensure settings are set before creating the view
-        plugin.settings = { 
-            enableCustomLabelLists: true,
-            panelOrder: ['custom-labels', 'example-lists']
-        };
         
         leaf = new WorkspaceLeaf(app);
         

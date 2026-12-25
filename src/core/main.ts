@@ -50,6 +50,7 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
     private settingsSavePending = false;
     private settingsSaveRunning = false;
     private settingsSavePromise = Promise.resolve();
+    /** Stays the same object, as controls and views hold it while it changes. */
     settings: PandocExtendedMarkdownSettings;
 
     async onload() {
@@ -354,8 +355,7 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
         try {
             while (this.settingsSavePending) {
                 this.settingsSavePending = false;
-                this.settings = normalizeSettings(this.settings);
-                await this.saveData(JSON.parse(JSON.stringify(this.settings)));
+                await this.saveData(JSON.parse(JSON.stringify(normalizeSettings(this.settings))));
             }
         } finally {
             this.settingsSaveRunning = false;

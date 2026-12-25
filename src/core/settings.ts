@@ -68,7 +68,6 @@ export class PandocExtendedMarkdownSettingTab extends PluginSettingTab {
     display(): void {
         const { containerEl } = this;
         containerEl.empty();
-        this.plugin.settings = normalizeSettings(this.plugin.settings);
 
         this.renderSyntaxFeatureSettings(containerEl);
         this.renderNonNativeSyntaxSettings(containerEl);

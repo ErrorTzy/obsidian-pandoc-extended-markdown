@@ -11,8 +11,7 @@ import { UI_CONSTANTS, ICONS, CSS_CLASSES } from '../../core/constants';
 import { handleError } from '../../shared/utils/errorHandler';
 import {
     isCustomLabelListsEnabled,
-    isSyntaxFeatureEnabled,
-    normalizeSettings
+    isSyntaxFeatureEnabled
 } from '../../shared/types/settingsTypes';
 
 // Internal modules
@@ -38,7 +37,6 @@ export class ListPanelView extends ItemView {
     constructor(leaf: WorkspaceLeaf, plugin: PandocExtendedMarkdownPlugin) {
         super(leaf);
         this.plugin = plugin;
-        this.plugin.settings = normalizeSettings(this.plugin.settings);
         
         this.hoverLinkSource = {
             display: 'List panel',
@@ -134,7 +132,6 @@ export class ListPanelView extends ItemView {
     }
     
     async onOpen() {
-        this.plugin.settings = normalizeSettings(this.plugin.settings);
         if (!this.plugin.settings.enableListPanel) {
             this.leaf.detach();
             return;
