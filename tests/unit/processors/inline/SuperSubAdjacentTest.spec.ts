@@ -1,6 +1,4 @@
 import { EditorView } from '@codemirror/view';
-import { EditorState } from '@codemirror/state';
-import { syntaxTree } from '@codemirror/language';
 import { ProcessingPipeline } from '../../../../src/live-preview/pipeline/ProcessingPipeline';
 import { SuperscriptProcessor } from '../../../../src/live-preview/pipeline/inline/SuperscriptProcessor';
 import { SubscriptProcessor } from '../../../../src/live-preview/pipeline/inline/SubscriptProcessor';
@@ -8,6 +6,7 @@ import { ProcessingContext, ContentRegion } from '../../../../src/live-preview/p
 import { PandocExtendedMarkdownSettings } from '../../../../src/core/settings';
 import { PluginStateManager } from '../../../../src/core/state/pluginStateManager';
 import { PlaceholderContext } from '../../../../src/shared/utils/placeholderProcessor';
+import { createRenderedView, listWidgets, SyntaxNode, syntaxNodes } from '../../../helpers/codemirror';
 
 describe('Adjacent Superscript and Subscript Processing', () => {
     let pipeline: ProcessingPipeline;
@@ -52,13 +51,9 @@ describe('Adjacent Superscript and Subscript Processing', () => {
     });
     
     function createView(content: string): EditorView {
-        setSyntaxTreeNodesForContent(content);
-        const state = EditorState.create({
-            doc: content
-        });
-        return new EditorView({
-            state,
-            parent: container
+        return createRenderedView(content, {
+            parent: container,
+            extensions: syntaxNodes(findCodeNodes)
         });
     }
     
@@ -111,40 +106,12 @@ describe('Adjacent Superscript and Subscript Processing', () => {
     }
     
     function getWidgetTexts(view: EditorView, pipeline: ProcessingPipeline, settings: PandocExtendedMarkdownSettings): string[] {
-        const decorations = pipeline.process(view, settings);
-        // console.log('decorations', decorations);
-        const widgets: string[] = [];
-        
-        // DecorationSet uses iter method
-        const iter = decorations.iter();
-        // console.log('iter', iter);
-        let count = 0;
-        while (iter.value) {
-            count++;
-            // console.log('Decoration', count, ':', {
-            //    value: iter.value,
-            //    spec: (iter.value as any).decoration?.spec,
-            //    widget: (iter.value as any).decoration?.spec?.widget
-            //});
-            const widget = (iter.value as any).decoration?.spec?.widget;
-            // console.log('widget', widget);
-            if (widget) {
-                // Access the private content field
-                const content = (widget as any).content;
-                // console.log('Widget content:', content);
-                if (content) {
-                    widgets.push(content);
-                }
-            }
-            iter.next();
-        }
-        
-        // console.log('Total decorations:', count, 'Widgets extracted:', widgets.length);
-        return widgets;
+        // Access the private content field
+        return listWidgets(pipeline.process(view, settings)).flatMap(widget => (widget as any).content || []);
     }
 
-    function setSyntaxTreeNodesForContent(content: string): void {
-        const nodes: Array<{ name: string; from: number; to: number }> = [];
+    function findCodeNodes(content: string): SyntaxNode[] {
+        const nodes: SyntaxNode[] = [];
         const codeBlocks = collectCodeBlockRanges(content);
         
         for (const block of codeBlocks) {
@@ -162,16 +129,7 @@ describe('Adjacent Superscript and Subscript Processing', () => {
             }
         }
         
-        const inlineNodes = collectInlineCodeNodes(content, codeBlocks);
-        nodes.push(...inlineNodes);
-        
-        syntaxTree.__setMockIterator?.((_state, config) => {
-            nodes.forEach(node => config.enter?.({
-                type: { name: node.name },
-                from: node.from,
-                to: node.to
-            }));
-        });
+        return [...nodes, ...collectInlineCodeNodes(content, codeBlocks)];
     }
 
     function collectCodeBlockRanges(content: string): Array<{ from: number; to: number; hasEnd: boolean }> {
@@ -208,8 +166,8 @@ describe('Adjacent Superscript and Subscript Processing', () => {
     function collectInlineCodeNodes(
         content: string,
         codeBlocks: Array<{ from: number; to: number }>
-    ): Array<{ name: string; from: number; to: number }> {
-        const nodes: Array<{ name: string; from: number; to: number }> = [];
+    ): SyntaxNode[] {
+        const nodes: SyntaxNode[] = [];
         let i = 0;
         
         while (i < content.length) {

@@ -8,6 +8,7 @@ import { SmartDashProcessor, SuperscriptProcessor } from '../../../src/live-prev
 import { ExampleListProcessor, HashListProcessor } from '../../../src/live-preview/pipeline/structural';
 import { SmartDashWidget, TaskCheckboxWidget } from '../../../src/live-preview/widgets';
 import { ListBlockValidator } from '../../../src/shared/utils/listBlockValidator';
+import { listWidgets, setVisibleRanges } from '../../helpers/codemirror';
 
 describe('long documents in live preview', () => {
     let pipeline: ProcessingPipeline;
@@ -27,25 +28,18 @@ describe('long documents in live preview', () => {
 
     const createView = (state: EditorState): EditorView => {
         const view = new EditorView({ state });
-        Object.assign(view, { viewport: { from: 0, to: state.doc.length } });
+        setVisibleRanges(view, { from: 0, to: state.doc.length });
         return view;
     };
 
-    const getWidgets = (view: EditorView): WidgetType[] => {
-        const { decorations } = pipeline.process(view, DEFAULT_SETTINGS) as unknown as {
-            decorations: Array<{ decoration: { spec: { widget?: WidgetType } } }>;
-        };
-        return decorations.flatMap(({ decoration: { spec } }) => spec.widget ?? []);
-    };
+    const getWidgets = (view: EditorView): WidgetType[] =>
+        listWidgets(pipeline.process(view, DEFAULT_SETTINGS));
 
     it('reads the document once while only the cursor moves', () => {
         const validate = jest.spyOn(ListBlockValidator, 'validateListBlocks');
-        const { doc } = createState('text\n\n#. one\n#. two -- three\n\n(@a) four');
-        const view = createView(createState(''));
+        const view = createView(createState('text\n\n#. one\n#. two -- three\n\n(@a) four'));
         for (let cursor = 0; cursor < 5; cursor++) {
-            const state = createState('', 0);
-            Object.assign(state, { doc, selection: EditorSelection.single(cursor) });
-            view.state = state;
+            view.dispatch({ selection: { anchor: cursor } });
             pipeline.process(view, DEFAULT_SETTINGS);
         }
 

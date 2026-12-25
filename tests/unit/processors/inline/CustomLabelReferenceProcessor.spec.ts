@@ -115,11 +115,13 @@ describe('CustomLabelReferenceProcessor', () => {
         });
         
         it('should find multiple custom label references', () => {
+            const text = '{::first} and {::second} references';
+            createView(text, text.length);
+            context = createContext();
             // Add the labels to customLabels to make them valid
             context.customLabels.set('first', 'First content');
             context.customLabels.set('second', 'Second content');
             
-            const text = '{::first} and {::second} references';
             const region: ContentRegion = {
                 from: 0,
                 to: text.length,

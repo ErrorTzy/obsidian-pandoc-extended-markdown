@@ -1,7 +1,6 @@
-import { EditorState, EditorSelection } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
 import { createListAutocompletionKeymap } from '../../../src/editor-extensions/listAutocompletion';
 import { PandocExtendedMarkdownSettings } from '../../../src/core/settings';
+import { CommandView, createCommandView } from '../../helpers/codemirror';
 
 describe('Definition list autocompletion', () => {
     let mockSettings: PandocExtendedMarkdownSettings;
@@ -36,71 +35,12 @@ describe('Definition list autocompletion', () => {
         keybindings = createListAutocompletionKeymap(mockSettings);
     });
 
-    function runKey(key: string, markedDoc: string): { handled: boolean; doc: string; view: EditorView } {
-        const cursorPos = markedDoc.indexOf('|');
-        const rawDoc = markedDoc.replace('|', '');
-        const needsTrailingLineForMock = rawDoc.includes('\n') && cursorPos === rawDoc.length;
-        const doc = needsTrailingLineForMock ? `${rawDoc}\nnext` : rawDoc;
-        const state = EditorState.create({
-            doc,
-            selection: EditorSelection.cursor(cursorPos)
-        });
-        const mockView = {
-            state,
-            dispatch: jest.fn((transaction) => {
-                const oldDoc = mockView.state.doc.toString();
-                const nextDoc = transaction?.newDoc?.toString?.() ??
-                    applyChangeSpecs(oldDoc, transaction?.changes);
-                mockView.lastTransaction = transaction;
-                if (typeof nextDoc === 'string') {
-                    mockView.state = EditorState.create({
-                        doc: nextDoc,
-                        selection: transaction.newSelection ?? mockView.state.selection
-                    });
-                }
-            }),
-            lastTransaction: null
-        } as any;
-        const handler = keybindings.find(binding => binding.key === key);
-        const handled = handler.run(mockView);
-        const resultDoc = mockView.state.doc.toString();
+    /** Press a key where `|` is in a text. */
+    function runKey(key: string, markedDoc: string): { handled: boolean; doc: string; view: CommandView } {
+        const view = createCommandView(markedDoc.replace('|', ''), markedDoc.indexOf('|'));
+        const handled = keybindings.find(binding => binding.key === key).run(view);
 
-        return {
-            handled,
-            doc: needsTrailingLineForMock && resultDoc.endsWith('\nnext')
-                ? resultDoc.slice(0, -'\nnext'.length)
-                : resultDoc,
-            view: mockView
-        };
-    }
-
-    function applyChangeSpecs(oldDoc: string, changes: any): string | null {
-        if (!changes) {
-            return null;
-        }
-
-        if (Array.isArray(changes)) {
-            return flattenChangeSpecs(changes)
-                .sort((left, right) => right.from - left.from)
-                .reduce((doc, change) => applySingleChangeSpec(doc, change), oldDoc);
-        }
-
-        if (changes.from !== undefined) {
-            return applySingleChangeSpec(oldDoc, changes);
-        }
-
-        return null;
-    }
-
-    function flattenChangeSpecs(changes: any[]): any[] {
-        return changes.flatMap(change => Array.isArray(change) ? flattenChangeSpecs(change) : [change]);
-    }
-
-    function applySingleChangeSpec(oldDoc: string, change: any): string {
-        const to = change.to ?? change.from;
-        const insert = change.insert?.toString?.() ?? change.insert ?? '';
-
-        return oldDoc.slice(0, change.from) + insert + oldDoc.slice(to);
+        return { handled, doc: view.state.doc.toString(), view };
     }
 
     it('continues colon and tilde definition items on Enter', () => {

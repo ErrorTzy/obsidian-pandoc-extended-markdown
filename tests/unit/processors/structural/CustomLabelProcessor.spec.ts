@@ -1,5 +1,5 @@
 import { EditorView } from '@codemirror/view';
-import { EditorState, Text, EditorSelection } from '@codemirror/state';
+import { EditorSelection } from '@codemirror/state';
 import { CustomLabelProcessor } from '../../../../src/live-preview/pipeline/structural/CustomLabelProcessor';
 import { ProcessingContext } from '../../../../src/live-preview/pipeline/types';
 import { PandocExtendedMarkdownSettings } from '../../../../src/core/settings';
@@ -8,6 +8,7 @@ import { DEFAULT_SETTINGS } from '../../../../src/shared/types/settingsTypes';
 import { DocumentLabels } from '../../../../src/shared/utils/documentLabels';
 import { PlaceholderContext } from '../../../../src/shared/utils/placeholderProcessor';
 import { createTableOptions } from '../../../../src/shared/utils/tableOptions';
+import { createRenderedView } from '../../../helpers/codemirror';
 
 describe('CustomLabelProcessor', () => {
     let processor: CustomLabelProcessor;
@@ -20,10 +21,7 @@ describe('CustomLabelProcessor', () => {
             view.dom.parentNode.removeChild(view.dom);
         }
         
-        view = new EditorView({
-            state: EditorState.create({ doc }),
-            parent: container
-        });
+        view = createRenderedView(doc, { parent: container });
         
         const placeholderContext = new PlaceholderContext();
         
@@ -122,20 +120,10 @@ describe('CustomLabelProcessor', () => {
             const result = processor.process(line, context);
             
             // When no placeholders and cursor is not in marker, should collapse to single widget
-            // But if cursor position is 0 (default), it might be considered in marker
-            // Let's check what we got
-            if (result.decorations.length === 4) {
-                // Got full display mode - check that parts are correct
-                expect(result.decorations[0].decoration.spec?.widget?.text).toBe('{');
-                expect(result.decorations[1].decoration.spec?.widget?.text).toBe('::');
-                expect(result.decorations[3].decoration.spec?.widget?.text).toBe('}');
-            } else {
-                // Got collapsed mode as expected
-                expect(result.decorations).toHaveLength(1);
-                expect(result.decorations[0].from).toBe(0);
-                expect(result.decorations[0].to).toBe(16); // Length of "{::SimpleLabel} "
-                expect(result.decorations[0].decoration.spec?.widget?.constructor.name).toBe('CustomLabelMarkerWidget');
-            }
+            expect(result.decorations).toHaveLength(1);
+            expect(result.decorations[0].from).toBe(0);
+            expect(result.decorations[0].to).toBe(16); // Length of "{::SimpleLabel} "
+            expect(result.decorations[0].decoration.spec?.widget?.constructor.name).toBe('CustomLabelMarkerWidget');
         });
         
         it('should create content region for inline processing', () => {
@@ -215,8 +203,8 @@ describe('CustomLabelProcessor', () => {
             // Test with cursor at different positions
             const line = context.document.line(1);
             
-            // Cursor outside marker - should be collapsed
-            view.dispatch({ selection: EditorSelection.cursor(20) });
+            // Cursor on the line below - should be collapsed
+            view.dispatch({ selection: EditorSelection.cursor(line.to + 1) });
             context.view = view; // Update context with new view state
             let result = processor.process(line, context);
             const collapsedWidget = result.decorations.find(d =>

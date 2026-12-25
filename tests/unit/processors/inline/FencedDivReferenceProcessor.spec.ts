@@ -3,6 +3,7 @@ import { EditorSelection, EditorState } from '@codemirror/state';
 import { FencedDivReferenceProcessor } from '../../../../src/live-preview/pipeline/inline/FencedDivReferenceProcessor';
 import { ProcessingContext, ContentRegion } from '../../../../src/live-preview/pipeline/types';
 import { PlaceholderContext } from '../../../../src/shared/utils/placeholderProcessor';
+import { createRenderedView } from '../../../helpers/codemirror';
 
 describe('FencedDivReferenceProcessor', () => {
     let processor: FencedDivReferenceProcessor;
@@ -88,8 +89,10 @@ describe('FencedDivReferenceProcessor', () => {
     });
 
     it('replaces what is not shown of a citation with other text', () => {
-        const region: ContentRegion = { from: 0, to: 100, type: 'normal' };
-        const matches = processor.findMatches('[see @thm:label] @thm:label [p]', region, context);
+        const text = '[see @thm:label] @thm:label [p]';
+        const region: ContentRegion = { from: 0, to: text.length, type: 'normal' };
+        context.view = createRenderedView(text);
+        const matches = processor.findMatches(text, region, context);
 
         expect(matches.map(({ from, to, type, isStyle, data }) => [from, to, type, isStyle, data.label, data.text]))
             .toEqual([

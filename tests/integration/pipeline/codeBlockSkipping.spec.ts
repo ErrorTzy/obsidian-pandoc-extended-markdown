@@ -1,6 +1,4 @@
-import { EditorState } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
-import { syntaxTree } from '@codemirror/language';
+import { DecorationSet } from '@codemirror/view';
 import { ProcessingPipeline } from '../../../src/live-preview/pipeline/ProcessingPipeline';
 import { PandocExtendedMarkdownSettings, DEFAULT_SETTINGS } from '../../../src/core/settings';
 import { PluginStateManager } from '../../../src/core/state/pluginStateManager';
@@ -8,35 +6,21 @@ import { ExampleReferenceProcessor } from '../../../src/live-preview/pipeline/in
 import { CustomLabelReferenceProcessor } from '../../../src/live-preview/pipeline/inline/CustomLabelReferenceProcessor';
 import { CustomLabelProcessor } from '../../../src/live-preview/pipeline/structural/CustomLabelProcessor';
 import { ExampleListProcessor } from '../../../src/live-preview/pipeline/structural/ExampleListProcessor';
+import { createRenderedView, listDecorations, SyntaxNode, syntaxNodes } from '../../helpers/codemirror';
 
-type SyntaxNodeMock = {
-    from: number;
-    to: number;
-    type: { name: string };
-};
-
-type SyntaxTreeMock = typeof syntaxTree & {
-    __setMockIterator?: (fn: (state: EditorState, config: { enter?: (node: SyntaxNodeMock) => boolean | void }) => void) => void;
-};
-
-const syntaxTreeMock = syntaxTree as SyntaxTreeMock;
-
-function configureSyntaxTreeMock(): void {
-    syntaxTreeMock.__setMockIterator?.((state, config) => {
-        const text = (state as unknown as { doc?: { toString?: () => string } })?.doc?.toString?.() ?? '';
-        const codeBlocks = findRegions(text, /```[\s\S]*?```/g, 'FencedCode');
-        const inlineBlocks = findRegions(text, /`[^`\n]+`/g, 'InlineCode', codeBlocks);
-        [...codeBlocks, ...inlineBlocks].forEach(node => config.enter?.(node));
-    });
+function findCodeNodes(text: string): SyntaxNode[] {
+    const codeBlocks = findRegions(text, /```[\s\S]*?```/g, 'FencedCode');
+    const inlineBlocks = findRegions(text, /`[^`\n]+`/g, 'InlineCode', codeBlocks);
+    return [...codeBlocks, ...inlineBlocks];
 }
 
 function findRegions(
     text: string, 
     regex: RegExp, 
     nodeName: string, 
-    exclude: SyntaxNodeMock[] = []
-): SyntaxNodeMock[] {
-    const regions: SyntaxNodeMock[] = [];
+    exclude: SyntaxNode[] = []
+): SyntaxNode[] {
+    const regions: SyntaxNode[] = [];
     let match: RegExpExecArray | null;
     while ((match = regex.exec(text)) !== null) {
         const from = match.index ?? 0;
@@ -44,7 +28,7 @@ function findRegions(
         if (exclude.some(region => from >= region.from && to <= region.to)) {
             continue;
         }
-        regions.push({ from, to, type: { name: nodeName } });
+        regions.push({ from, to, name: nodeName });
     }
     return regions;
 }
@@ -53,15 +37,11 @@ describe('Code Block and Inline Code Skipping', () => {
     let pipeline: ProcessingPipeline;
     let stateManager: PluginStateManager;
     let settings: PandocExtendedMarkdownSettings;
-    let view: EditorView;
 
-    beforeAll(() => {
-        configureSyntaxTreeMock();
-    });
-
-    afterAll(() => {
-        syntaxTreeMock.__setMockIterator?.(() => {});
-    });
+    const decorate = (text: string): DecorationSet => pipeline.process(
+        createRenderedView(text, { extensions: syntaxNodes(findCodeNodes) }),
+        settings
+    );
 
     beforeEach(() => {
         stateManager = new PluginStateManager();
@@ -80,20 +60,11 @@ describe('Code Block and Inline Code Skipping', () => {
 
     describe('Code blocks should not be processed', () => {
         it('should not process example references in code blocks', () => {
-            const doc = EditorState.create({
-                doc: `\`\`\`
+            const decorations = decorate(`\`\`\`
 (@a) XXX
 
 Reference to (@a)
-\`\`\``
-            }).doc;
-            
-            view = {
-                state: { doc, selection: null },
-                dom: document.createElement('div')
-            } as any;
-            
-            const decorations = pipeline.process(view, settings);
+\`\`\``);
             
             // The decorations should be empty since everything is in a code block
             // and no inline processors should have run
@@ -101,20 +72,11 @@ Reference to (@a)
         });
 
         it('should not process custom label references in code blocks', () => {
-            const doc = EditorState.create({
-                doc: `\`\`\`
+            const decorations = decorate(`\`\`\`
 {::label} content
 
 Reference to {::label}
-\`\`\``
-            }).doc;
-            
-            view = {
-                state: { doc, selection: null },
-                dom: document.createElement('div')
-            } as any;
-            
-            const decorations = pipeline.process(view, settings);
+\`\`\``);
             
             // The decorations should be empty since everything is in a code block
             expect(decorations.size).toBe(0);
@@ -123,32 +85,14 @@ Reference to {::label}
 
     describe('Inline code should not be processed', () => {
         it('should not process example references in inline code', () => {
-            const doc = EditorState.create({
-                doc: 'This is inline code `(@a)` that should not be processed'
-            }).doc;
-            
-            view = {
-                state: { doc, selection: null },
-                dom: document.createElement('div')
-            } as any;
-            
-            const decorations = pipeline.process(view, settings);
+            const decorations = decorate('This is inline code `(@a)` that should not be processed');
             
             // The decorations should be empty since the reference is in inline code
             expect(decorations.size).toBe(0);
         });
 
         it('should not process custom label references in inline code', () => {
-            const doc = EditorState.create({
-                doc: 'This is inline code `{::label}` that should not be processed'
-            }).doc;
-            
-            view = {
-                state: { doc, selection: null },
-                dom: document.createElement('div')
-            } as any;
-            
-            const decorations = pipeline.process(view, settings);
+            const decorations = decorate('This is inline code `{::label}` that should not be processed');
             
             // The decorations should be empty since the reference is in inline code
             expect(decorations.size).toBe(0);
@@ -157,36 +101,18 @@ Reference to {::label}
 
     describe('Normal content should still be processed', () => {
         it('should process example references outside code blocks', () => {
-            const doc = EditorState.create({
-                doc: `(@a) Example list item
+            const decorations = decorate(`(@a) Example list item
 
-Normal text with reference (@a) here`
-            }).doc;
-            
-            view = {
-                state: { doc, selection: null },
-                dom: document.createElement('div')
-            } as any;
-            
-            const decorations = pipeline.process(view, settings);
+Normal text with reference (@a) here`);
             
             // Should have decorations for the reference outside code
             expect(decorations.size).toBeGreaterThan(0);
         });
 
         it('should process custom label references outside code blocks', () => {
-            const doc = EditorState.create({
-                doc: `{::label} Custom label list
+            const decorations = decorate(`{::label} Custom label list
 
-Normal text with reference {::label} here`
-            }).doc;
-            
-            view = {
-                state: { doc, selection: null },
-                dom: document.createElement('div')
-            } as any;
-            
-            const decorations = pipeline.process(view, settings);
+Normal text with reference {::label} here`);
             
             // Should have decorations for the reference outside code
             expect(decorations.size).toBeGreaterThan(0);
@@ -195,19 +121,10 @@ Normal text with reference {::label} here`
 
     describe('References adjacent to inline code', () => {
         it('should process references that are next to inline code', () => {
-            const doc = EditorState.create({
-                doc: `{::P(#a)} First item (P1)
+            const decorations = decorate(`{::P(#a)} First item (P1)
 {::P(#a),(#b)} Second item (P1,2)
 
-Reference to {::P(#a)}=\`(P1)\` and {::(#b)}=\`(2)\`.`
-            }).doc;
-            
-            view = {
-                state: { doc, selection: null },
-                dom: document.createElement('div')
-            } as any;
-            
-            const decorations = pipeline.process(view, settings);
+Reference to {::P(#a)}=\`(P1)\` and {::(#b)}=\`(2)\`.`);
             
             // The references {::P(#a)} and {::(#b)} should be processed
             // even though they're next to inline code
@@ -215,20 +132,11 @@ Reference to {::P(#a)}=\`(P1)\` and {::(#b)}=\`(2)\`.`
         });
 
         it('should process references in lists with inline code', () => {
-            const doc = EditorState.create({
-                doc: `{::P(#a)} First item (P1)
+            const decorations = decorate(`{::P(#a)} First item (P1)
 {::P(#a),(#b)} Second item (P1,2)
 
 - Reference to {::P(#a)}=\`(P1)\` and {::(#b)}=\`(2)\`.
-1. Reference to {::P(#a)}=\`(P1)\` and {::(#b)}=\`(2)\`.`
-            }).doc;
-            
-            view = {
-                state: { doc, selection: null },
-                dom: document.createElement('div')
-            } as any;
-            
-            const decorations = pipeline.process(view, settings);
+1. Reference to {::P(#a)}=\`(P1)\` and {::(#b)}=\`(2)\`.`);
             
             // All references should be processed
             expect(decorations.size).toBeGreaterThan(0);
@@ -237,23 +145,15 @@ Reference to {::P(#a)}=\`(P1)\` and {::(#b)}=\`(2)\`.`
 
     describe('Mixed content', () => {
         it('should skip code blocks but process other content', () => {
-            const doc = EditorState.create({
-                doc: `(@a) Example list item
+            const text = `(@a) Example list item
 
 \`\`\`
 (@b) This should not be processed
 \`\`\`
 
 Normal text with reference (@a) here
-And inline code \`(@c)\` should not be processed`
-            }).doc;
-            
-            view = {
-                state: { doc, selection: null },
-                dom: document.createElement('div')
-            } as any;
-            
-            const decorations = pipeline.process(view, settings);
+And inline code \`(@c)\` should not be processed`;
+            const decorations = decorate(text);
             
             // Should have decorations only for (@a) references outside code
             // Should NOT have decorations for (@b) in code block or (@c) in inline code
@@ -261,8 +161,9 @@ And inline code \`(@c)\` should not be processed`
             // Check that decorations exist (for the valid references)
             expect(decorations.size).toBeGreaterThan(0);
             
-            // We can't directly check the positions without the between method,
-            // but the fact that other tests pass confirms the logic is working
+            const code = findCodeNodes(text);
+            expect(listDecorations(decorations).filter(({ from, to }) =>
+                code.some(node => from < node.to && to > node.from))).toEqual([]);
         });
     });
 });

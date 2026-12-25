@@ -4,6 +4,7 @@ import { SubscriptProcessor } from '../../../../src/live-preview/pipeline/inline
 import { ProcessingContext, ContentRegion } from '../../../../src/live-preview/pipeline/types';
 import { PandocExtendedMarkdownSettings } from '../../../../src/core/settings';
 import { PlaceholderContext } from '../../../../src/shared/utils/placeholderProcessor';
+import { createRenderedView } from '../../../helpers/codemirror';
 
 describe('SubscriptProcessor', () => {
     let processor: SubscriptProcessor;
@@ -87,6 +88,8 @@ describe('SubscriptProcessor', () => {
         
         it('should find multiple subscripts', () => {
             const text = '~first~ and ~second~ subscripts';
+            view = createRenderedView(text, { parent: container });
+            context = createContext();
             const region: ContentRegion = {
                 from: 0,
                 to: text.length,

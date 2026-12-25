@@ -1,12 +1,10 @@
-import { EditorState } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
-
 import { PluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { ProcessingPipeline } from '../../../src/live-preview/pipeline/ProcessingPipeline';
 import { SubscriptProcessor } from '../../../src/live-preview/pipeline/inline/SubscriptProcessor';
 import { FancyListProcessor } from '../../../src/live-preview/pipeline/structural/FancyListProcessor';
 import { FencedDivProcessor } from '../../../src/live-preview/pipeline/structural/FencedDivProcessor';
 import { normalizeSettings } from '../../../src/shared/types/settingsTypes';
+import { createRenderedView, listDecorations } from '../../helpers/codemirror';
 
 const DOCUMENT = [
     '::: note',
@@ -19,24 +17,17 @@ const DOCUMENT = [
 ].join('\n');
 
 function getDecorations(tableLines?: ReadonlySet<number>): Array<{ line: number; class: string }> {
-    const view = new EditorView({
-        state: EditorState.create({ doc: DOCUMENT }),
-        parent: document.createElement('div')
-    });
+    const view = createRenderedView(DOCUMENT);
     const pipeline = new ProcessingPipeline(new PluginStateManager());
     pipeline.registerStructuralProcessor(new FancyListProcessor());
     pipeline.registerStructuralProcessor(new FencedDivProcessor());
     pipeline.registerInlineProcessor(new SubscriptProcessor());
 
-    const found: Array<{ line: number; class: string }> = [];
-    (pipeline.process(view, normalizeSettings({}), tableLines) as any)
-        .iter((from: number, _to: number, decoration: any) => {
-            found.push({
-                line: view.state.doc.lineAt(from).number,
-                class: decoration.spec.class ?? decoration.spec.widget?.constructor.name ?? ''
-            });
-        });
-    return found;
+    return listDecorations(pipeline.process(view, normalizeSettings({}), tableLines))
+        .map(({ from, spec }) => ({
+            line: view.state.doc.lineAt(from).number,
+            class: spec.class ?? spec.widget?.constructor.name ?? ''
+        }));
 }
 
 describe('table lines in the processing pipeline', () => {

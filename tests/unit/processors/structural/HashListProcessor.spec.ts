@@ -1,9 +1,10 @@
 import { EditorView } from '@codemirror/view';
-import { EditorState, Text, EditorSelection } from '@codemirror/state';
+import { EditorState, EditorSelection } from '@codemirror/state';
 import { HashListProcessor } from '../../../../src/live-preview/pipeline/structural/HashListProcessor';
 import { ProcessingContext } from '../../../../src/live-preview/pipeline/types';
 import { PandocExtendedMarkdownSettings } from '../../../../src/core/settings';
 import { PlaceholderContext } from '../../../../src/shared/utils/placeholderProcessor';
+import { createRenderedView } from '../../../helpers/codemirror';
 
 describe('HashListProcessor', () => {
     let processor: HashListProcessor;
@@ -17,10 +18,7 @@ describe('HashListProcessor', () => {
         container = document.createElement('div');
         document.body.appendChild(container);
         
-        view = new EditorView({
-            state: EditorState.create({ doc: '#. Test item' }),
-            parent: container
-        });
+        view = createRenderedView('#. Test item', { parent: container });
         
         context = {
             document: view.state.doc,
@@ -66,10 +64,7 @@ describe('HashListProcessor', () => {
         if (view && view.dom?.parentNode) {
             view.dom.parentNode.removeChild(view.dom);
         }
-        view = new EditorView({
-            state: EditorState.create({ doc }),
-            parent: container
-        });
+        view = createRenderedView(doc, { parent: container });
         context.document = view.state.doc;
         context.view = view;
     };

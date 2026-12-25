@@ -1,2 +1,0 @@
-// Re-export everything from the main codemirror mock
-export { Text, EditorState, EditorSelection, StateField, StateEffect, Annotation, Transaction, Facet, Prec, RangeSetBuilder, Decoration, DecorationSet } from '../codemirror';

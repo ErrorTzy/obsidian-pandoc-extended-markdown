@@ -1,4 +1,3 @@
-import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { ProcessingPipeline } from '../../../src/live-preview/pipeline/ProcessingPipeline';
 import { FancyListProcessor } from '../../../src/live-preview/pipeline/structural/FancyListProcessor';
@@ -6,23 +5,16 @@ import { HashListProcessor } from '../../../src/live-preview/pipeline/structural
 import { CustomLabelProcessor } from '../../../src/live-preview/pipeline/structural/CustomLabelProcessor';
 import { DefinitionProcessor } from '../../../src/live-preview/pipeline/structural/DefinitionProcessor';
 import { ExampleListProcessor } from '../../../src/live-preview/pipeline/structural/ExampleListProcessor';
+import { PluginStateManager } from '../../../src/core/state/pluginStateManager';
+import { normalizeSettings } from '../../../src/shared/types/settingsTypes';
+import { createRenderedView, FoundDecoration, listDecorations } from '../../helpers/codemirror';
 
 describe('Widget Editability', () => {
     let pipeline: ProcessingPipeline;
     let view: EditorView;
     
     beforeEach(() => {
-        // Create a mock view
-        const state = EditorState.create({
-            doc: ''
-        });
-        
-        view = new EditorView({
-            state,
-            parent: document.createElement('div')
-        });
-        
-        pipeline = new ProcessingPipeline();
+        pipeline = new ProcessingPipeline(new PluginStateManager());
         
         // Register structural processors
         pipeline.registerStructuralProcessor(new HashListProcessor());
@@ -36,76 +28,38 @@ describe('Widget Editability', () => {
         view.destroy();
     });
     
-    it('should not set contenteditable="false" on widget elements', () => {
-        const testCases = [
-            'A. First item',
-            '#. Hash list item',
-            '(@example) Example list',
-            '{::LABEL} Custom label list',
-            ': Definition item'
-        ];
+    const findWidgetDecorations = (text: string): FoundDecoration[] => {
+        view = createRenderedView(text);
+        return listDecorations(pipeline.process(view, normalizeSettings({})))
+            .filter(({ spec }) => spec.widget);
+    };
+    
+    const testCases = [
+        'A.  First item',
+        '#. Hash list item',
+        '(@example) Example list',
+        '{::LABEL} Custom label list',
+        'Term\n: Definition item'
+    ];
+    
+    it.each(testCases)('should not set contenteditable="false" on widget elements of %j', text => {
+        const decorations = findWidgetDecorations(text);
         
-        testCases.forEach(text => {
-            // Update view with test content
-            view.dispatch({
-                changes: { from: 0, to: view.state.doc.length, insert: text }
-            });
+        expect(decorations).toHaveLength(1);
+        decorations.forEach(({ spec: { widget } }) => {
+            const element = widget!.toDOM(view);
             
-            // Process the content
-            const decorations = pipeline.process(view, {
-                enableCustomLabelLists: true,
-                enableListsWithoutPrecedingBlankline: true
-            });
-            
-            // Check that decorations don't explicitly set contentEditable
-            decorations.iter({
-                from: 0,
-                to: view.state.doc.length
-            }, (from: number, to: number, decoration: any) => {
-                if (decoration.spec?.widget) {
-                    const widget = decoration.spec.widget;
-                    const domEl = widget.toDOM(view);
-                    
-                    // Check that contentEditable is not explicitly set to 'false'
-                    expect(domEl.contentEditable).not.toBe('false');
-                    
-                    // Check that ignoreEvent returns false
-                    if (widget.ignoreEvent) {
-                        expect(widget.ignoreEvent()).toBe(false);
-                    }
-                }
-            });
+            expect(element.contentEditable).not.toBe('false');
+            expect(element.getAttribute('contenteditable')).not.toBe('false');
+            // The editor has to handle clicks on widgets.
+            expect(widget!.ignoreEvent(new MouseEvent('mousedown'))).toBe(false);
         });
     });
     
-    it('should use inclusive: false for all Decoration.replace calls', () => {
-        const testCases = [
-            'A. First item',
-            '#. Hash list item',
-            '(@example) Example list',
-            '{::LABEL} Custom label list',
-            ': Definition item'
-        ];
+    it.each(testCases)('should use inclusive: false for the Decoration.replace calls of %j', text => {
+        const decorations = findWidgetDecorations(text);
         
-        testCases.forEach(text => {
-            view.dispatch({
-                changes: { from: 0, to: view.state.doc.length, insert: text }
-            });
-            
-            const decorations = pipeline.process(view, {
-                enableCustomLabelLists: true,
-                enableListsWithoutPrecedingBlankline: true
-            });
-            
-            decorations.iter({
-                from: 0,
-                to: view.state.doc.length
-            }, (from: number, to: number, decoration: any) => {
-                if (decoration.spec?.widget) {
-                    // Check that inclusive is set to false for replace decorations
-                    expect(decoration.spec.inclusive).toBe(false);
-                }
-            });
-        });
+        expect(decorations).toHaveLength(1);
+        decorations.forEach(({ spec }) => expect(spec.inclusive).toBe(false));
     });
 });

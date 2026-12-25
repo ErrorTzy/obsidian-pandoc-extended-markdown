@@ -1566,7 +1566,7 @@ interface InlineTextProcessor extends ReadingModeProcessor {
 ```
 
 ### Testing
-- **Unit tests**: `/tests/unit/` - Mock dependencies
+- **Unit tests**: `/tests/unit/` - Mock `obsidian`, but use the real CodeMirror packages, with the helpers in `/tests/helpers/codemirror.ts`
 - **Integration tests**: `/tests/integration/` - Component interaction
 - **E2E tests**: `/tests/e2e/` - Real Obsidian environment
 - **Pandoc table fixture**: `/tests/fixtures/pandocTables.txt` - Documents with the tables Pandoc made of them. `pandocTables.spec.ts` compares the parsers with this recording, and `pandocTableOracle.spec.ts` compares them with the installed Pandoc, if there is one. `pandocTablesReadingMode.e2e.ts` compares the complete DOM of the same documents in Reading mode with the installed Pandoc.

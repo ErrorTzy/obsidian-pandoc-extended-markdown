@@ -1,9 +1,9 @@
-import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 
 import { StandardListProcessor } from '../../../../src/live-preview/pipeline/structural/StandardListProcessor';
 import { ProcessingContext } from '../../../../src/live-preview/pipeline/types';
 import { PlaceholderContext } from '../../../../src/shared/utils/placeholderProcessor';
+import { createRenderedView } from '../../../helpers/codemirror';
 
 describe('StandardListProcessor', () => {
     let processor: StandardListProcessor;
@@ -16,10 +16,7 @@ describe('StandardListProcessor', () => {
             view.dom.parentNode.removeChild(view.dom);
         }
 
-        view = new EditorView({
-            state: EditorState.create({ doc }),
-            parent: container
-        });
+        view = createRenderedView(doc, { parent: container });
 
         context.document = view.state.doc;
         context.view = view;
@@ -75,10 +72,7 @@ describe('StandardListProcessor', () => {
         container = document.createElement('div');
         document.body.appendChild(container);
 
-        view = new EditorView({
-            state: EditorState.create({ doc: '- item' }),
-            parent: container
-        });
+        view = createRenderedView('- item', { parent: container });
         context = createContext();
     });
 

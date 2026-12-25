@@ -1,3 +1,5 @@
+import { StateField } from '@codemirror/state';
+
 interface TooltipOptions {
   delay?: number;
 }
@@ -655,15 +657,13 @@ export const Keymap = {
   isModEvent: (_event: unknown) => false
 };
 
-// Mock editorInfoField
-export const editorInfoField = {};
+// The fields which Obsidian adds to its editors. Editors in tests only have those they are created with.
+const defineField = <T>(value: T): StateField<T> =>
+  StateField.define<T>({ create: () => value, update: current => current });
 
-// Mock editorLivePreviewField
-export const editorLivePreviewField = {
-  init: jest.fn(() => ({
-    provide: () => true
-  }))
-};
+export const editorInfoField = defineField<unknown>(null);
+export const editorEditorField = defineField<unknown>(null);
+export const editorLivePreviewField = defineField(true);
 
 export function setIcon(element: HTMLElement, icon: string): void {
   element.dataset.icon = icon;

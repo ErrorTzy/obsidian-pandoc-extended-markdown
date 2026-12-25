@@ -1,5 +1,4 @@
 import { EditorView } from '@codemirror/view';
-import { EditorState } from '@codemirror/state';
 import { ProcessingPipeline } from '../../../src/live-preview/pipeline/ProcessingPipeline';
 import { HashListProcessor } from '../../../src/live-preview/pipeline/structural/HashListProcessor';
 import { FancyListProcessor } from '../../../src/live-preview/pipeline/structural/FancyListProcessor';
@@ -9,6 +8,7 @@ import { SuperscriptProcessor } from '../../../src/live-preview/pipeline/inline/
 import { SubscriptProcessor } from '../../../src/live-preview/pipeline/inline/SubscriptProcessor';
 import { PandocExtendedMarkdownSettings } from '../../../src/core/settings';
 import { PluginStateManager } from '../../../src/core/state/pluginStateManager';
+import { createRenderedView } from '../../helpers/codemirror';
 
 describe('ProcessingPipeline', () => {
     let view: EditorView;
@@ -21,38 +21,14 @@ describe('ProcessingPipeline', () => {
         if (view && view.dom?.parentNode) {
             view.dom.parentNode.removeChild(view.dom);
         }
-        view = new EditorView({
-            state: EditorState.create({ doc }),
-            parent: container
-        });
-    };
-    
-    const hasDecorations = (decorationSet: any): boolean => {
-        if (!decorationSet) return false;
-        
-        // Check if it's a proper DecorationSet with content
-        if (decorationSet.iter) {
-            try {
-                const iter = decorationSet.iter();
-                return iter && iter.value !== null;
-            } catch (e) {
-                // If iter fails, check if it has size
-                return decorationSet.size > 0;
-            }
-        }
-        
-        // Fallback: check if it has size property
-        return decorationSet.size > 0;
+        view = createRenderedView(doc, { parent: container });
     };
     
     beforeEach(() => {
         container = document.createElement('div');
         document.body.appendChild(container);
         
-        view = new EditorView({
-            state: EditorState.create({ doc: '' }),
-            parent: container
-        });
+        view = createRenderedView('', { parent: container });
         
         stateManager = new PluginStateManager();
         pipeline = new ProcessingPipeline(stateManager);
@@ -101,13 +77,9 @@ describe('ProcessingPipeline', () => {
             updateView(doc);
             
             const decorations = pipeline.process(view, settings);
-            // console.log('Decorations:', decorations);
-            // console.log('Decorations type:', typeof decorations);
-            // console.log('Has iter?', decorations?.iter);
-            // console.log('Has size?', decorations?.size);
             
             expect(decorations).toBeDefined();
-            expect(hasDecorations(decorations)).toBe(true);
+            expect(decorations.size).toBeGreaterThan(0);
         });
         
         it('should process hash list with inline content', () => {
@@ -116,7 +88,7 @@ describe('ProcessingPipeline', () => {
             
             const decorations = pipeline.process(view, settings);
             expect(decorations).toBeDefined();
-            expect(hasDecorations(decorations)).toBe(true);
+            expect(decorations.size).toBeGreaterThan(0);
         });
     });
     
@@ -127,7 +99,7 @@ describe('ProcessingPipeline', () => {
             
             const decorations = pipeline.process(view, settings);
             expect(decorations).toBeDefined();
-            expect(hasDecorations(decorations)).toBe(true);
+            expect(decorations.size).toBeGreaterThan(0);
         });
         
         it('should process roman numeral lists', () => {
@@ -136,7 +108,7 @@ describe('ProcessingPipeline', () => {
             
             const decorations = pipeline.process(view, settings);
             expect(decorations).toBeDefined();
-            expect(hasDecorations(decorations)).toBe(true);
+            expect(decorations.size).toBeGreaterThan(0);
         });
     });
     
@@ -147,7 +119,7 @@ describe('ProcessingPipeline', () => {
             
             const decorations = pipeline.process(view, settings);
             expect(decorations).toBeDefined();
-            expect(hasDecorations(decorations)).toBe(true);
+            expect(decorations.size).toBeGreaterThan(0);
         });
         
         it('should handle duplicate example labels', () => {
@@ -156,7 +128,7 @@ describe('ProcessingPipeline', () => {
             
             const decorations = pipeline.process(view, settings);
             expect(decorations).toBeDefined();
-            expect(hasDecorations(decorations)).toBe(true);
+            expect(decorations.size).toBeGreaterThan(0);
         });
     });
     
@@ -167,7 +139,7 @@ describe('ProcessingPipeline', () => {
             
             const decorations = pipeline.process(view, settings);
             expect(decorations).toBeDefined();
-            expect(hasDecorations(decorations)).toBe(true);
+            expect(decorations.size).toBeGreaterThan(0);
         });
         
         it('should process references in list content', () => {
@@ -176,7 +148,7 @@ describe('ProcessingPipeline', () => {
             
             const decorations = pipeline.process(view, settings);
             expect(decorations).toBeDefined();
-            expect(hasDecorations(decorations)).toBe(true);
+            expect(decorations.size).toBeGreaterThan(0);
         });
     });
     
@@ -187,7 +159,7 @@ describe('ProcessingPipeline', () => {
             
             const decorations = pipeline.process(view, settings);
             expect(decorations).toBeDefined();
-            expect(hasDecorations(decorations)).toBe(true);
+            expect(decorations.size).toBeGreaterThan(0);
         });
         
         it('should process subscript', () => {
@@ -196,7 +168,7 @@ describe('ProcessingPipeline', () => {
             
             const decorations = pipeline.process(view, settings);
             expect(decorations).toBeDefined();
-            expect(hasDecorations(decorations)).toBe(true);
+            expect(decorations.size).toBeGreaterThan(0);
         });
         
         it('should process multiple inline formats', () => {
@@ -205,7 +177,7 @@ describe('ProcessingPipeline', () => {
             
             const decorations = pipeline.process(view, settings);
             expect(decorations).toBeDefined();
-            expect(hasDecorations(decorations)).toBe(true);
+            expect(decorations.size).toBeGreaterThan(0);
         });
     });
     
@@ -220,7 +192,7 @@ i. Roman with ~sub~ text`;
             
             const decorations = pipeline.process(view, settings);
             expect(decorations).toBeDefined();
-            expect(hasDecorations(decorations)).toBe(true);
+            expect(decorations.size).toBeGreaterThan(0);
         });
         
         it('should handle empty lines between lists', () => {
@@ -234,7 +206,7 @@ A. Fancy list item`;
             
             const decorations = pipeline.process(view, settings);
             expect(decorations).toBeDefined();
-            expect(hasDecorations(decorations)).toBe(true);
+            expect(decorations.size).toBeGreaterThan(0);
         });
     });
     
@@ -242,7 +214,7 @@ A. Fancy list item`;
         it('should handle empty document', () => {
             const decorations = pipeline.process(view, settings);
             expect(decorations).toBeDefined();
-            expect(hasDecorations(decorations)).toBe(false);
+            expect(decorations.size).toBe(0);
         });
         
         it('should handle document with no lists', () => {

@@ -1,9 +1,10 @@
 import { EditorView } from '@codemirror/view';
-import { EditorState, Text, EditorSelection } from '@codemirror/state';
+import { EditorState, EditorSelection } from '@codemirror/state';
 import { FancyListProcessor } from '../../../../src/live-preview/pipeline/structural/FancyListProcessor';
 import { ProcessingContext } from '../../../../src/live-preview/pipeline/types';
 import { PandocExtendedMarkdownSettings } from '../../../../src/core/settings';
 import { PlaceholderContext } from '../../../../src/shared/utils/placeholderProcessor';
+import { createRenderedView } from '../../../helpers/codemirror';
 
 describe('FancyListProcessor', () => {
     let processor: FancyListProcessor;
@@ -15,10 +16,7 @@ describe('FancyListProcessor', () => {
         if (view && view.dom?.parentNode) {
             view.dom.parentNode.removeChild(view.dom);
         }
-        view = new EditorView({
-            state: EditorState.create({ doc }),
-            parent: container
-        });
+        view = createRenderedView(doc, { parent: container });
     };
     
     const createContext = (): ProcessingContext => ({

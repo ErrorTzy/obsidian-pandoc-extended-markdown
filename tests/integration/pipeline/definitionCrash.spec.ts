@@ -1,9 +1,9 @@
 import { EditorView } from '@codemirror/view';
-import { EditorState } from '@codemirror/state';
 import { ProcessingPipeline } from '../../../src/live-preview/pipeline/ProcessingPipeline';
 import { DefinitionProcessor } from '../../../src/live-preview/pipeline/structural/DefinitionProcessor';
 import { PandocExtendedMarkdownSettings } from '../../../src/core/settings';
 import { PluginStateManager } from '../../../src/core/state/pluginStateManager';
+import { createRenderedView } from '../../helpers/codemirror';
 
 describe('Definition List Crash Bug', () => {
     let pipeline: ProcessingPipeline;
@@ -33,10 +33,7 @@ describe('Definition List Crash Bug', () => {
             view.dom.parentNode.removeChild(view.dom);
         }
         
-        view = new EditorView({
-            state: EditorState.create({ doc }),
-            parent: container
-        });
+        view = createRenderedView(doc, { parent: container });
         
         return view;
     };

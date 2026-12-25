@@ -1,6 +1,3 @@
-import { EditorState, EditorSelection } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
-
 import { createListAutocompletionKeymap } from '../../../src/editor-extensions/listAutocompletion';
 import { ProcessingPipeline } from '../../../src/live-preview/pipeline/ProcessingPipeline';
 import { FancyListProcessor } from '../../../src/live-preview/pipeline/structural/FancyListProcessor';
@@ -10,6 +7,7 @@ import { SuperscriptProcessor } from '../../../src/live-preview/pipeline/inline/
 import { SmartDashProcessor } from '../../../src/live-preview/pipeline/inline/SmartDashProcessor';
 import { PluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { normalizeSettings } from '../../../src/shared/types/settingsTypes';
+import { createCommandView, createRenderedView } from '../../helpers/codemirror';
 
 describe('Syntax feature toggles', () => {
     let container: HTMLElement;
@@ -24,12 +22,10 @@ describe('Syntax feature toggles', () => {
     });
 
     it('skips live preview decorations for disabled syntax features', () => {
-        const view = new EditorView({
-            state: EditorState.create({
-                doc: 'A. Fancy item\n(@a) Example item\n{::P} Custom label\n^sup^\nsmart -- dash'
-            }),
-            parent: container
-        });
+        const view = createRenderedView(
+            'A. Fancy item\n(@a) Example item\n{::P} Custom label\n^sup^\nsmart -- dash',
+            { parent: container }
+        );
         const pipeline = new ProcessingPipeline(new PluginStateManager());
         pipeline.registerStructuralProcessor(new FancyListProcessor());
         pipeline.registerStructuralProcessor(new ExampleListProcessor());
@@ -57,13 +53,7 @@ describe('Syntax feature toggles', () => {
         });
         const keybindings = createListAutocompletionKeymap(settings);
         const enterHandler = keybindings.find(binding => binding.key === 'Enter');
-        const view = {
-            state: EditorState.create({
-                doc: 'A. Fancy item',
-                selection: EditorSelection.cursor('A. Fancy item'.length)
-            }),
-            dispatch: jest.fn()
-        } as any as EditorView;
+        const view = createCommandView('A. Fancy item', 'A. Fancy item'.length);
 
         const handled = enterHandler?.run(view);
 

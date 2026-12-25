@@ -4,6 +4,7 @@ import { DefinitionProcessor } from '../../../../src/live-preview/pipeline/struc
 import { ProcessingContext } from '../../../../src/live-preview/pipeline/types';
 import { PandocExtendedMarkdownSettings } from '../../../../src/core/settings';
 import { PlaceholderContext } from '../../../../src/shared/utils/placeholderProcessor';
+import { createRenderedView } from '../../../helpers/codemirror';
 
 describe('DefinitionProcessor', () => {
     let processor: DefinitionProcessor;
@@ -16,9 +17,9 @@ describe('DefinitionProcessor', () => {
             view.dom.parentNode.removeChild(view.dom);
         }
         
-        view = new EditorView({
-            state: EditorState.create({ doc }),
-            parent: container
+        view = createRenderedView(doc, {
+            parent: container,
+            extensions: EditorState.allowMultipleSelections.of(true)
         });
         
         return {
@@ -188,13 +189,10 @@ describe('DefinitionProcessor', () => {
             it('should not replace marker when any selection range includes it', () => {
                 context = createContext(': Definition');
                 view.dispatch({
-                    selection: {
-                        main: { head: 8, from: 8, to: 8 },
-                        ranges: [
-                            { from: 0, to: 2 },
-                            { from: 8, to: 8 }
-                        ]
-                    }
+                    selection: EditorSelection.create([
+                        EditorSelection.range(0, 2),
+                        EditorSelection.cursor(8)
+                    ], 1)
                 });
                 context.view = view;
 

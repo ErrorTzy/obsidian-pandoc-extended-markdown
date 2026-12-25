@@ -16,6 +16,8 @@ tests/
 ├── integration/          # Integration tests
 │   ├── pipeline/        # Pipeline integration tests
 │   └── features/        # Feature integration tests
+├── fixtures/             # Documents and recordings which several specs read
+├── helpers/              # Helpers which several Jest specs share
 └── e2e/                 # End-to-end tests (WDIO)
     ├── specs/          # E2E test specifications
     └── vaults/         # Test vaults for E2E testing
@@ -73,3 +75,25 @@ npm test -- tests/unit/parsers/definitionListParser.spec.ts
 3. **E2E Tests**: Place in `/e2e/specs/`
 
 Follow existing patterns and use the appropriate mocks from `__mocks__/` directory.
+
+## Mocks
+
+- `__mocks__/obsidian.ts` replaces `obsidian`, which has no code outside of the app.
+- `__mocks__/luaFilter.ts` replaces the Lua filters, which esbuild includes as text.
+- CodeMirror is not mocked: `@codemirror/state`, `@codemirror/view`, and `@codemirror/language`
+  are the real packages.
+
+### CodeMirror in Jest
+
+Create states and editors with `EditorState.create` and `new EditorView`. Some things differ from
+the editor in Obsidian, and `helpers/codemirror.ts` helps with them:
+
+- The cursor is at the start of the document by default, and syntax at the cursor shows its source.
+  `createRenderedView` puts the cursor on an empty line below the text.
+- A `DecorationSet` is no array. `listDecorations`, `listWidgets`, and `listWidgetNames` list what
+  is in it.
+- jsdom has no layout, so an editor cannot measure what is visible. `setVisibleRanges` tells it.
+- The syntax tree is empty without the parser of Obsidian. The extension `syntaxNodes` adds nodes
+  with the names which Obsidian uses, such as `HyperMD-codeblock-begin`.
+- `createCommandView` creates an editor for commands, which keeps the last transaction.
+  `listChanges` lists the changes of a transaction.

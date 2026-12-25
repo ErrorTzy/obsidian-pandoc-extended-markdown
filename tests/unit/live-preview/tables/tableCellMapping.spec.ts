@@ -1,4 +1,4 @@
-import type { EditorState } from '@codemirror/state';
+import { EditorSelection, EditorState } from '@codemirror/state';
 
 import type { RenderedTable } from '../../../../src/live-preview/tables/tableModel';
 
@@ -21,25 +21,12 @@ const DOCUMENT = [
 
 function select(anchor: number, head = anchor) {
     const { located, editor, map } = openTable(DOCUMENT);
-    const lines = DOCUMENT.split('\n');
     const table = {
         located,
         startLine: located.table.startLine + 1,
         context: { options: ALL_TABLE_OPTIONS }
     } as unknown as RenderedTable;
-    const doc = {
-        length: DOCUMENT.length,
-        lines: lines.length,
-        line: (number: number) => {
-            const from = lines.slice(0, number - 1).join('\n').length + (number > 1 ? 1 : 0);
-            const text = lines[number - 1];
-            return { from, to: from + text.length, text, number };
-        },
-        lineAt: (offset: number) =>
-            doc.line(DOCUMENT.slice(0, offset).split('\n').length)
-    };
-    const main = { anchor, head, empty: anchor === head };
-    const state = { doc, selection: { main } } as unknown as EditorState;
+    const state = EditorState.create({ doc: DOCUMENT, selection: { anchor, head } });
     return { state, table, editor, map };
 }
 
@@ -70,9 +57,8 @@ describe('Table cell mapping', () => {
     it('places the main selection where the text of the cell is', () => {
         const { editor, map } = select(0);
         const edit = map.createEdit([...editor.lines]);
-        const selection = { ranges: [{ anchor: 1, head: 3 }], mainIndex: 0 };
 
-        expect(getMainSelection(selection as never, edit, editor.read(3)))
+        expect(getMainSelection(EditorSelection.single(1, 3), edit, editor.read(3)))
             .toMatchObject({ main: { from: start + 1, to: start + 3 } });
     });
 });

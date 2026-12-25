@@ -4,6 +4,7 @@ import { SuperscriptProcessor } from '../../../../src/live-preview/pipeline/inli
 import { ProcessingContext, ContentRegion } from '../../../../src/live-preview/pipeline/types';
 import { PandocExtendedMarkdownSettings } from '../../../../src/core/settings';
 import { PlaceholderContext } from '../../../../src/shared/utils/placeholderProcessor';
+import { createRenderedView } from '../../../helpers/codemirror';
 
 describe('SuperscriptProcessor', () => {
     let processor: SuperscriptProcessor;
@@ -87,6 +88,8 @@ describe('SuperscriptProcessor', () => {
         
         it('should find multiple superscripts', () => {
             const text = '^first^ and ^second^ superscripts';
+            view = createRenderedView(text, { parent: container });
+            context = createContext();
             const region: ContentRegion = {
                 from: 0,
                 to: text.length,

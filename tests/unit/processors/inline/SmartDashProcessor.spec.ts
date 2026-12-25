@@ -1,5 +1,5 @@
 import { EditorSelection, EditorState } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { EditorView, WidgetType } from '@codemirror/view';
 import { ProcessingPipeline } from '../../../../src/live-preview/pipeline/ProcessingPipeline';
 import {
     SmartDashProcessor,
@@ -8,7 +8,9 @@ import {
 import { ContentRegion, ProcessingContext } from '../../../../src/live-preview/pipeline/types';
 import { DEFAULT_SETTINGS, PandocExtendedMarkdownSettings } from '../../../../src/core/settings';
 import { PluginStateManager } from '../../../../src/core/state/pluginStateManager';
+import { SmartDashWidget } from '../../../../src/live-preview/widgets';
 import { PlaceholderContext } from '../../../../src/shared/utils/placeholderProcessor';
+import { listWidgets } from '../../../helpers/codemirror';
 
 describe('SmartDashProcessor', () => {
     let processor: SmartDashProcessor;
@@ -179,15 +181,8 @@ describe('SmartDashProcessor pipeline integration', () => {
         });
     };
 
-    const getSmartDashWidgets = (): Array<{ toDOM: () => HTMLElement }> => {
-        const decorations = pipeline.process(view, settings) as unknown as {
-            decorations: Array<{ decoration: { spec: { widget?: unknown } } }>;
-        };
-
-        return decorations.decorations
-            .map(entry => entry.decoration.spec.widget)
-            .filter(widget => (widget as { constructor?: { name?: string } } | undefined)?.constructor?.name === 'SmartDashWidget') as Array<{ toDOM: () => HTMLElement }>;
-    };
+    const getSmartDashWidgets = (): WidgetType[] =>
+        listWidgets(pipeline.process(view, settings)).filter(widget => widget instanceof SmartDashWidget);
 
     beforeEach(() => {
         container = document.createElement('div');
@@ -221,7 +216,7 @@ describe('SmartDashProcessor pipeline integration', () => {
             'after ---'
         ].join('\n'));
 
-        const renderedTexts = getSmartDashWidgets().map(widget => widget.toDOM().textContent);
+        const renderedTexts = getSmartDashWidgets().map(widget => widget.toDOM(view).textContent);
 
         expect(renderedTexts).toEqual(['\u2013', '\u2014']);
     });

@@ -1,11 +1,11 @@
 import { EditorView } from '@codemirror/view';
-import { EditorState } from '@codemirror/state';
 import { ProcessingPipeline } from '../../../src/live-preview/pipeline/ProcessingPipeline';
 import { FencedDivProcessor } from '../../../src/live-preview/pipeline/structural/FencedDivProcessor';
 import { DefinitionProcessor } from '../../../src/live-preview/pipeline/structural/DefinitionProcessor';
 import { FencedDivReferenceProcessor } from '../../../src/live-preview/pipeline/inline/FencedDivReferenceProcessor';
 import { PandocExtendedMarkdownSettings } from '../../../src/core/settings';
 import { PluginStateManager } from '../../../src/core/state/pluginStateManager';
+import { createRenderedView, listDecorations, listWidgetNames, listWidgets } from '../../helpers/codemirror';
 
 const pandocRejectedShortcutOpenings: Array<[string, string]> = [
     ['example_2', ':::example_2 {.attr}'],
@@ -42,10 +42,7 @@ describe('fenced div live-preview pipeline', () => {
     beforeEach(() => {
         container = document.createElement('div');
         document.body.appendChild(container);
-        view = new EditorView({
-            state: EditorState.create({ doc: '' }),
-            parent: container
-        });
+        view = createRenderedView('', { parent: container });
         pipeline = new ProcessingPipeline(new PluginStateManager());
         pipeline.registerStructuralProcessor(new FencedDivProcessor());
         pipeline.registerStructuralProcessor(new DefinitionProcessor());
@@ -71,32 +68,13 @@ describe('fenced div live-preview pipeline', () => {
         if (view.dom?.parentNode) {
             view.dom.parentNode.removeChild(view.dom);
         }
-        view = new EditorView({
-            state: EditorState.create({ doc }),
-            parent: container
-        });
+        view = createRenderedView(doc, { parent: container });
     };
 
-    const getWidgetNames = (): string[] => {
-        const decorations = pipeline.process(view, settings) as unknown as {
-            decorations: Array<{ decoration: { spec: Record<string, unknown> } }>;
-        };
+    const getWidgetNames = (): string[] => listWidgetNames(pipeline.process(view, settings));
 
-        return decorations.decorations
-            .map(entry => entry.decoration.spec.widget)
-            .filter(Boolean)
-            .map(widget => (widget as { constructor: { name: string } }).constructor.name);
-    };
-
-    const getLineClasses = (): string[] => {
-        const decorations = pipeline.process(view, settings) as unknown as {
-            decorations: Array<{ decoration: { spec: { class?: string } } }>;
-        };
-
-        return decorations.decorations
-            .map(entry => entry.decoration.spec.class)
-            .filter((className): className is string => Boolean(className));
-    };
+    const getLineClasses = (): string[] =>
+        listDecorations(pipeline.process(view, settings)).flatMap(({ spec }) => spec.class || []);
 
     it('renders Pandoc fenced div blocks and known @id citations', () => {
         updateView('::: {.theorem #thm:label}\ncontent\n:::\n\nsee @thm:label.');
@@ -116,10 +94,8 @@ describe('fenced div live-preview pipeline', () => {
             'see @a and @b.'
         ].join('\n'));
 
-        const { decorations } = pipeline.process(view, settings) as unknown as {
-            decorations: Array<{ decoration: { spec: { widget?: { toDOM: (view: EditorView) => HTMLElement } } } }>;
-        };
-        expect(decorations.map(({ decoration }) => decoration.spec.widget?.toDOM(view).textContent)
+        expect(listWidgets(pipeline.process(view, settings))
+            .map(widget => widget.toDOM(view).textContent)
             .filter(text => text?.startsWith('Theorem'))).toEqual([
             'Theorem 2', 'Theorem 3', 'Theorem 1', 'Theorem 2'
         ]);

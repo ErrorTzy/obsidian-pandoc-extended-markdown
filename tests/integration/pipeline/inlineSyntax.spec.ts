@@ -1,6 +1,3 @@
-import { EditorState } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
-
 import { PluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { CustomLabelReferenceProcessor } from '../../../src/live-preview/pipeline/inline/CustomLabelReferenceProcessor';
 import { ExampleReferenceProcessor } from '../../../src/live-preview/pipeline/inline/ExampleReferenceProcessor';
@@ -12,14 +9,9 @@ import { DefinitionProcessor } from '../../../src/live-preview/pipeline/structur
 import { ProcessingPipeline } from '../../../src/live-preview/pipeline/ProcessingPipeline';
 import { DefinitionBulletWidget } from '../../../src/live-preview/widgets';
 import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
+import { createRenderedView, listDecorations } from '../../helpers/codemirror';
 
 const DEFINITIONS = '\n\n::: {.theorem #thm title="T"}\nx\n:::\n\n(@a) x\n\n(@b-c) y\n\n{::P(#p)} z\n';
-
-interface Shown {
-    from: number;
-    to: number;
-    decoration: { spec: { widget?: { toDOM(): HTMLElement }; inclusive?: boolean } };
-}
 
 /** Show the first paragraph of a note in Live Preview, with rendered syntax in guillemets. */
 function show(text: string): string {
@@ -29,18 +21,14 @@ function show(text: string): string {
         new SmartDashProcessor(), new SubscriptProcessor(), new SuperscriptProcessor()
     ].forEach(processor => pipeline.registerInlineProcessor(processor));
     pipeline.registerStructuralProcessor(new DefinitionProcessor());
-    const doc = text + DEFINITIONS;
-    const view = new EditorView({
-        state: EditorState.create({ doc, selection: { anchor: doc.length } }),
-        parent: document.createElement('div')
-    });
-    const { decorations } = pipeline.process(view, DEFAULT_SETTINGS) as unknown as { decorations: Shown[] };
+    const view = createRenderedView(text + DEFINITIONS);
     let shown = '';
     let end = 0;
-    decorations.filter(({ to, decoration }) => decoration.spec.inclusive === false && to <= text.length &&
-        !(decoration.spec.widget instanceof DefinitionBulletWidget))
-        .forEach(({ from, to, decoration }) => {
-            shown += `${text.slice(end, from)}«${decoration.spec.widget?.toDOM().textContent ?? ''}»`;
+    listDecorations(pipeline.process(view, DEFAULT_SETTINGS))
+        .filter(({ to, spec }) => spec.inclusive === false && to <= text.length &&
+            !(spec.widget instanceof DefinitionBulletWidget))
+        .forEach(({ from, to, spec }) => {
+            shown += `${text.slice(end, from)}«${spec.widget?.toDOM(view).textContent ?? ''}»`;
             end = to;
         });
     return shown + text.slice(end);

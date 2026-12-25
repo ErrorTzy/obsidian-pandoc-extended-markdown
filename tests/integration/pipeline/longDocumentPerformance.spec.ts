@@ -1,5 +1,5 @@
 import { EditorState, Line } from '@codemirror/state';
-import { Decoration, EditorView } from '@codemirror/view';
+import { EditorView } from '@codemirror/view';
 import { DEFAULT_SETTINGS, PandocExtendedMarkdownSettings } from '../../../src/core/settings';
 import { PluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { ExampleReferenceProcessor } from '../../../src/live-preview/pipeline/inline/ExampleReferenceProcessor';
@@ -7,6 +7,7 @@ import { SuperscriptProcessor } from '../../../src/live-preview/pipeline/inline/
 import { ExampleListProcessor } from '../../../src/live-preview/pipeline/structural/ExampleListProcessor';
 import { ProcessingPipeline } from '../../../src/live-preview/pipeline/ProcessingPipeline';
 import { ProcessingContext, StructuralProcessor, StructuralResult } from '../../../src/live-preview/pipeline/types';
+import { listDecorations, setVisibleRanges } from '../../helpers/codemirror';
 
 class CountingStructuralProcessor implements StructuralProcessor {
     name = 'counting-structural';
@@ -62,14 +63,7 @@ describe('ProcessingPipeline long document performance', () => {
         const firstHeading = view.state.doc.line(100);
         const secondHeading = view.state.doc.line(1400);
 
-        view.viewport = { from: firstHeading.from, to: secondHeading.to };
-        Object.defineProperty(view, 'visibleRanges', {
-            configurable: true,
-            value: [
-                { from: firstHeading.from, to: firstHeading.to },
-                { from: secondHeading.from, to: secondHeading.to }
-            ]
-        });
+        setVisibleRanges(view, firstHeading, secondHeading);
 
         pipeline.process(view, settings);
 
@@ -86,26 +80,17 @@ describe('ProcessingPipeline long document performance', () => {
         lines[9] = '(@first) First visible item';
         lines[149] = '(@hidden) Hidden folded item';
         lines[289] = '(@last) Last visible item';
-        const view = createViewAtLine(lines.join('\n'), 10, 10);
+        // The cursor is not at an item, as it would show its source.
+        const view = createViewAtLine(lines.join('\n'), 10, 1);
         const firstVisible = view.state.doc.line(10);
         const lastVisible = view.state.doc.line(290);
 
-        view.viewport = { from: firstVisible.from, to: lastVisible.to };
-        Object.defineProperty(view, 'visibleRanges', {
-            configurable: true,
-            value: [
-                { from: firstVisible.from, to: firstVisible.to },
-                { from: lastVisible.from, to: lastVisible.to }
-            ]
-        });
+        setVisibleRanges(view, firstVisible, lastVisible);
 
-        const decorations = pipeline.process(view, settings) as unknown as {
-            decorations: Array<{ from: number; decoration: Decoration & { spec?: Record<string, unknown> } }>;
-        };
-        const numberedWidgets = decorations.decorations
-            .map(entry => ({
-                line: view.state.doc.lineAt(entry.from).number,
-                widget: entry.decoration.spec?.widget as { number?: number } | undefined
+        const numberedWidgets = listDecorations(pipeline.process(view, settings))
+            .map(({ from, spec }) => ({
+                line: view.state.doc.lineAt(from).number,
+                widget: spec.widget as { number?: number } | undefined
             }))
             .filter(entry => entry.widget?.number !== undefined);
 
@@ -127,11 +112,8 @@ describe('ProcessingPipeline long document performance', () => {
         lines[920] = 'Line 921 with ^outside-after^ syntax';
         const view = createViewAtLine(lines.join('\n'), 900, 1);
 
-        const decorations = pipeline.process(view, settings) as unknown as {
-            decorations: Array<{ from: number; to: number; decoration: Decoration }>;
-        };
-        const decoratedLines = decorations.decorations
-            .map(entry => view.state.doc.lineAt(entry.from).number);
+        const decoratedLines = listDecorations(pipeline.process(view, settings))
+            .map(({ from }) => view.state.doc.lineAt(from).number);
 
         expect(decoratedLines).toContain(880);
         expect(decoratedLines).toContain(900);
@@ -153,16 +135,12 @@ describe('ProcessingPipeline long document performance', () => {
         const renderStart = view.state.doc.line(880).from;
         const renderEnd = view.state.doc.line(920).to;
 
-        const decorations = pipeline.process(view, settings) as unknown as {
-            decorations: Array<{ from: number; to: number; decoration: Decoration & { spec?: Record<string, unknown> } }>;
-        };
-        const widgets = decorations.decorations
-            .map(entry => entry.decoration.spec?.widget)
-            .filter(Boolean) as Array<{ number?: number }>;
+        const decorations = listDecorations(pipeline.process(view, settings));
 
-        expect(widgets.some(widget => widget.number === 1)).toBe(true);
-        expect(decorations.decorations.every(entry =>
-            entry.from >= renderStart && entry.to <= renderEnd
+        expect(decorations.some(({ spec }) =>
+            (spec.widget as { number?: number } | undefined)?.number === 1)).toBe(true);
+        expect(decorations.every(({ from, to }) =>
+            from >= renderStart && to <= renderEnd
         )).toBe(true);
     });
 });
@@ -191,9 +169,6 @@ function createViewAtLine(doc: string, visibleLine: number, selectionLine = visi
     const line = view.state.doc.line(visibleLine);
     const selection = view.state.doc.line(selectionLine);
     view.dispatch({ selection: { anchor: selection.from } });
-    view.viewport = {
-        from: line.from,
-        to: line.to
-    };
+    setVisibleRanges(view, line);
     return view;
 }

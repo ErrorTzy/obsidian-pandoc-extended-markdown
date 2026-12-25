@@ -1,57 +1,12 @@
-import { JSDOM } from 'jsdom';
+import { EditorState } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
 import { ProcessingPipeline } from '../../../src/live-preview/pipeline/ProcessingPipeline';
 import { PluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { PandocExtendedMarkdownSettings } from '../../../src/core/settings';
 import { HashListProcessor, FancyListProcessor, ExampleListProcessor, CustomLabelProcessor, DefinitionProcessor, StandardListProcessor } from '../../../src/live-preview/pipeline/structural';
 import { ExampleReferenceProcessor, SuperscriptProcessor, SubscriptProcessor, CustomLabelReferenceProcessor } from '../../../src/live-preview/pipeline/inline';
 
-// Mock CodeMirror
-const createMockView = (text: string) => {
-    const lines = text.split('\n');
-    const doc = {
-        toString: () => text,
-        lines: lines.length,
-        line: (n: number) => {
-            const lineIndex = n - 1;
-            const from = lines.slice(0, lineIndex).join('\n').length + (lineIndex > 0 ? 1 : 0);
-            const to = from + lines[lineIndex].length;
-            return {
-                from,
-                to,
-                text: lines[lineIndex],
-                number: n
-            };
-        },
-        lineAt: (pos: number) => {
-            let currentPos = 0;
-            for (let i = 0; i < lines.length; i++) {
-                const lineLength = lines[i].length;
-                if (currentPos <= pos && pos <= currentPos + lineLength) {
-                    const from = currentPos;
-                    const to = currentPos + lineLength;
-                    return {
-                        from,
-                        to,
-                        text: lines[i],
-                        number: i + 1
-                    };
-                }
-                currentPos += lineLength + 1; // +1 for newline
-            }
-            return doc.line(lines.length);
-        },
-        sliceString: (from: number, to: number) => text.slice(from, to),
-        length: text.length
-    };
-    
-    return {
-        state: {
-            doc,
-            selection: { main: { head: 0 } }
-        },
-        visibleRanges: []
-    };
-};
+const createView = (doc: string): EditorView => new EditorView({ state: EditorState.create({ doc }) });
 
 describe('Nested Standard Lists', () => {
     let pipeline: ProcessingPipeline;
@@ -87,7 +42,7 @@ describe('Nested Standard Lists', () => {
    * Another nested item
 B.  Second fancy list item`;
 
-        const view = createMockView(text) as any;
+        const view = createView(text);
         const decorationSet = pipeline.process(view, settings);
         
         // Check that line 2 and 3 (nested items) are processed
@@ -124,7 +79,7 @@ B.  Second fancy list item`;
    + Another plus item
 B.  Second fancy list item`;
 
-        const view = createMockView(text) as any;
+        const view = createView(text);
         const decorationSet = pipeline.process(view, settings);
         
         // Check that + markers are handled
@@ -141,7 +96,7 @@ B.  Second fancy list item`;
        - Fourth level standard
 B.  Back to first level`;
 
-        const view = createMockView(text) as any;
+        const view = createView(text);
         const decorationSet = pipeline.process(view, settings);
         
         const context = (pipeline as any).createContext(view, settings);
@@ -156,7 +111,7 @@ B.  Back to first level`;
     * Child with 4 spaces
         * Grandchild with 8 spaces`;
 
-        const view = createMockView(text) as any;
+        const view = createView(text);
         const decorationSet = pipeline.process(view, settings);
         
         const context = (pipeline as any).createContext(view, settings);

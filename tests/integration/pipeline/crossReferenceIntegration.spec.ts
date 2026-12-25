@@ -1,5 +1,4 @@
 import { EditorView } from '@codemirror/view';
-import { EditorState } from '@codemirror/state';
 import { ProcessingPipeline } from '../../../src/live-preview/pipeline/ProcessingPipeline';
 import { HashListProcessor } from '../../../src/live-preview/pipeline/structural/HashListProcessor';
 import { FancyListProcessor } from '../../../src/live-preview/pipeline/structural/FancyListProcessor';
@@ -8,6 +7,7 @@ import { ExampleReferenceProcessor } from '../../../src/live-preview/pipeline/in
 import { CustomLabelReferenceProcessor } from '../../../src/live-preview/pipeline/inline/CustomLabelReferenceProcessor';
 import { PandocExtendedMarkdownSettings } from '../../../src/core/settings';
 import { PluginStateManager } from '../../../src/core/state/pluginStateManager';
+import { createRenderedView, listWidgetNames } from '../../helpers/codemirror';
 
 describe('Cross-references in lists (Pipeline)', () => {
     let view: EditorView;
@@ -20,38 +20,7 @@ describe('Cross-references in lists (Pipeline)', () => {
         if (view && view.dom?.parentNode) {
             view.dom.parentNode.removeChild(view.dom);
         }
-        view = new EditorView({
-            state: EditorState.create({ doc }),
-            parent: container
-        });
-    };
-    
-    const findDecorationByWidget = (decorations: any, widgetName: string, position?: number): boolean => {
-        if (!decorations?.iter) return false;
-        
-        const iter = decorations.iter();
-        while (iter.value !== null) {
-            // In our mock, iter.value has {from, to, decoration} structure
-            const decoration = iter.value?.decoration;
-            const specs = decoration?.spec;
-            if (specs) {
-                if (Array.isArray(specs)) {
-                    for (const spec of specs) {
-                        if (spec.widget?.constructor.name === widgetName) {
-                            if (position === undefined || iter.value.from === position) {
-                                return true;
-                            }
-                        }
-                    }
-                } else if (specs.widget?.constructor.name === widgetName) {
-                    if (position === undefined || iter.value.from === position) {
-                        return true;
-                    }
-                }
-            }
-            iter.next();
-        }
-        return false;
+        view = createRenderedView(doc, { parent: container });
     };
     
     beforeEach(() => {
@@ -93,17 +62,7 @@ describe('Cross-references in lists (Pipeline)', () => {
             
             expect(decorations).toBeDefined();
             
-            // Debug: Log what widgets are actually created
-            const widgets: string[] = [];
-            const iter = decorations.iter();
-            while (iter.value !== null) {
-                const decoration = iter.value?.decoration;
-                const widgetName = decoration?.spec?.widget?.constructor?.name;
-                if (widgetName) {
-                    widgets.push(widgetName);
-                }
-                iter.next();
-            }
+            const widgets = listWidgetNames(decorations);
             
             // Check if we have the expected widgets
             expect(widgets).toContain('ExampleListMarkerWidget'); // For (@a)
@@ -118,7 +77,7 @@ describe('Cross-references in lists (Pipeline)', () => {
             const decorations = pipeline.process(view, settings);
             
             expect(decorations).toBeDefined();
-            expect(findDecorationByWidget(decorations, 'ExampleReferenceWidget')).toBe(true);
+            expect(listWidgetNames(decorations)).toContain('ExampleReferenceWidget');
         });
         
         it('should process example references in example lists', () => {
@@ -128,7 +87,7 @@ describe('Cross-references in lists (Pipeline)', () => {
             const decorations = pipeline.process(view, settings);
             
             expect(decorations).toBeDefined();
-            expect(findDecorationByWidget(decorations, 'ExampleReferenceWidget')).toBe(true);
+            expect(listWidgetNames(decorations)).toContain('ExampleReferenceWidget');
         });
         
         it('should handle multiple references in same line', () => {
@@ -139,24 +98,8 @@ describe('Cross-references in lists (Pipeline)', () => {
             
             expect(decorations).toBeDefined();
             // Should have multiple reference widgets
-            let refCount = 0;
-            const iter = decorations.iter();
-            while (iter.value !== null) {
-                const decoration = iter.value?.decoration;
-                const specs = decoration?.spec;
-                if (specs) {
-                    if (Array.isArray(specs)) {
-                        for (const spec of specs) {
-                            if (spec.widget?.constructor.name === 'ExampleReferenceWidget') {
-                                refCount++;
-                            }
-                        }
-                    } else if (specs.widget?.constructor.name === 'ExampleReferenceWidget') {
-                        refCount++;
-                    }
-                }
-                iter.next();
-            }
+            const refCount = listWidgetNames(decorations)
+                .filter(name => name === 'ExampleReferenceWidget').length;
             expect(refCount).toBe(2);
         });
     });
@@ -169,7 +112,7 @@ describe('Cross-references in lists (Pipeline)', () => {
             const decorations = pipeline.process(view, settings);
             
             expect(decorations).toBeDefined();
-            expect(findDecorationByWidget(decorations, 'CustomLabelReferenceWidget')).toBe(true);
+            expect(listWidgetNames(decorations)).toContain('CustomLabelReferenceWidget');
         });
         
         it('should process custom label references in hash lists', () => {
@@ -179,7 +122,7 @@ describe('Cross-references in lists (Pipeline)', () => {
             const decorations = pipeline.process(view, settings);
             
             expect(decorations).toBeDefined();
-            expect(findDecorationByWidget(decorations, 'CustomLabelReferenceWidget')).toBe(true);
+            expect(listWidgetNames(decorations)).toContain('CustomLabelReferenceWidget');
         });
         
         it('should process custom label references in example lists', () => {
@@ -189,7 +132,7 @@ describe('Cross-references in lists (Pipeline)', () => {
             const decorations = pipeline.process(view, settings);
             
             expect(decorations).toBeDefined();
-            expect(findDecorationByWidget(decorations, 'CustomLabelReferenceWidget')).toBe(true);
+            expect(listWidgetNames(decorations)).toContain('CustomLabelReferenceWidget');
         });
     });
     
@@ -201,8 +144,8 @@ describe('Cross-references in lists (Pipeline)', () => {
             const decorations = pipeline.process(view, settings);
             
             expect(decorations).toBeDefined();
-            expect(findDecorationByWidget(decorations, 'ExampleReferenceWidget')).toBe(true);
-            expect(findDecorationByWidget(decorations, 'CustomLabelReferenceWidget')).toBe(true);
+            expect(listWidgetNames(decorations)).toContain('ExampleReferenceWidget');
+            expect(listWidgetNames(decorations)).toContain('CustomLabelReferenceWidget');
         });
         
         it('should process mixed references in fancy lists', () => {
@@ -212,8 +155,8 @@ describe('Cross-references in lists (Pipeline)', () => {
             const decorations = pipeline.process(view, settings);
             
             expect(decorations).toBeDefined();
-            expect(findDecorationByWidget(decorations, 'ExampleReferenceWidget')).toBe(true);
-            expect(findDecorationByWidget(decorations, 'CustomLabelReferenceWidget')).toBe(true);
+            expect(listWidgetNames(decorations)).toContain('ExampleReferenceWidget');
+            expect(listWidgetNames(decorations)).toContain('CustomLabelReferenceWidget');
         });
         
         it('should handle complex nested content', () => {
@@ -228,29 +171,9 @@ i. Roman with both (@a) and {::P(#a)}`;
             
             expect(decorations).toBeDefined();
             
-            // Count all reference widgets
-            let exampleRefCount = 0;
-            let customRefCount = 0;
-            
-            const iter = decorations.iter();
-            while (iter.value !== null) {
-                const decoration = iter.value?.decoration;
-                const specs = decoration?.spec;
-                if (specs) {
-                    const specsArray = Array.isArray(specs) ? specs : [specs];
-                    for (const spec of specsArray) {
-                        if (spec.widget?.constructor.name === 'ExampleReferenceWidget') {
-                            exampleRefCount++;
-                        } else if (spec.widget?.constructor.name === 'CustomLabelReferenceWidget') {
-                            customRefCount++;
-                        }
-                    }
-                }
-                iter.next();
-            }
-            
-            expect(exampleRefCount).toBeGreaterThan(0);
-            expect(customRefCount).toBeGreaterThan(0);
+            const widgets = listWidgetNames(decorations);
+            expect(widgets).toContain('ExampleReferenceWidget');
+            expect(widgets).toContain('CustomLabelReferenceWidget');
         });
     });
     
@@ -262,7 +185,7 @@ i. Roman with both (@a) and {::P(#a)}`;
             const decorations = pipeline.process(view, settings);
             expect(decorations).toBeDefined();
             // Should not crash, but won't create reference widget
-            expect(findDecorationByWidget(decorations, 'ExampleReferenceWidget')).toBe(false);
+            expect(listWidgetNames(decorations)).not.toContain('ExampleReferenceWidget');
         });
         
         it('should handle malformed references', () => {
@@ -280,7 +203,7 @@ i. Roman with both (@a) and {::P(#a)}`;
             
             const decorations = pipeline.process(view, settings);
             expect(decorations).toBeDefined();
-            expect(findDecorationByWidget(decorations, 'ExampleReferenceWidget')).toBe(true);
+            expect(listWidgetNames(decorations)).toContain('ExampleReferenceWidget');
         });
     });
 });

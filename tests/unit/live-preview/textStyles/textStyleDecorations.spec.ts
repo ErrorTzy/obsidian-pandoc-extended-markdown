@@ -6,6 +6,7 @@ import { createTextStyleDecorations } from '../../../../src/live-preview/textSty
 import { InlineMathWidget } from '../../../../src/live-preview/widgets';
 import * as documentSpans from '../../../../src/shared/textStyles/documentSpans';
 import { normalizeSettings } from '../../../../src/shared/types/settingsTypes';
+import { listDecorations } from '../../../helpers/codemirror';
 
 interface FoundDecoration {
     text: string;
@@ -20,16 +21,12 @@ function decorate(source: string): FoundDecoration[] {
         state: EditorState.create({ doc, selection: EditorSelection.single(doc.length) }),
         parent: document.createElement('div')
     });
-    const found: FoundDecoration[] = [];
-    (createTextStyleDecorations(view, normalizeSettings({})) as any)
-        .iter((from: number, to: number, { spec }: any) => {
-            found.push({
-                text: doc.slice(from, to),
-                isMath: spec.widget instanceof InlineMathWidget,
-                class: spec.class
-            });
-        });
-    return found;
+    return listDecorations(createTextStyleDecorations(view, normalizeSettings({})))
+        .map(({ from, to, spec }) => ({
+            text: doc.slice(from, to),
+            isMath: spec.widget instanceof InlineMathWidget,
+            class: spec.class
+        }));
 }
 
 describe('createTextStyleDecorations', () => {
