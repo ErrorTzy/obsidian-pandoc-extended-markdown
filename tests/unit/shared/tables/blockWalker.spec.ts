@@ -74,6 +74,15 @@ describe('walkPandocBlocks', () => {
     });
 
     it.each([
+        ['\\newcommand{\\a}{b}\ntext', 'text'],
+        ['\\hypertarget{a}{b}\ntext', 'text'],
+        ['\\newtoggle{a}\n\\toggletrue{a}\ntext', 'text'],
+        ['\\textbf{a}\ntext', '\\textbf{a} text']
+    ])('finds the paragraph in %j', (text, expected) => {
+        expect(describeBlocks(text)).toBe(expected);
+    });
+
+    it.each([
         ['after one blank line', 'A\n\n: x', ['A']],
         ['not after two of them', 'A\n\n\n: x', []],
         ['after any number of them in the rest of a list', 'A\n: x\n\nB\n\n\n\n: y', ['A', 'B']],

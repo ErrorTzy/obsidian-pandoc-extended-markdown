@@ -1,9 +1,7 @@
 /**
- * Inline command names recognized by Pandoc 3.10.2's LaTeX reader, including
- * its citation, language, SIunitx, and character command tables. Unknown names
- * are deliberately absent: Pandoc considers a line of unknown commands raw
- * block TeX, rather than requiring an ever-growing block-command whitelist.
- * Source: https://github.com/jgm/pandoc/tree/3.10.2/src/Text/Pandoc/Readers/LaTeX
+ * Commands which start a paragraph in Pandoc 3.11. With any other command, a line is a block of
+ * raw TeX, so that unknown ones need no list.
+ * Source: https://github.com/jgm/pandoc/tree/3.11/src/Text/Pandoc/Readers/LaTeX
  */
 const INLINE_TEX_COMMANDS = new Set(`
 AA AE Ac Acf Acfp Acl Aclp Acp Acrfull Acrlong Acrshort Acs Acsp Autocite Autocites
@@ -21,10 +19,10 @@ footcites footcitetext footcitetexts footnote footnotemark footnotetext
 foreignlanguage foreignquote frq frqq fshyp glossaryname glq glqq gls glsdesc
 glsdescplural glspl grq grqq guillemetleft guillemetright guillemotleft
 guillemotright guilsinglleft guilsinglright h hbox headtoname hl href hyp hyperlink
-hyperref hypertarget hyphen hyphenquote i ifdim iftoggle includegraphics includesvg
+hyperref hyphen hyphenquote i ifdim includegraphics includesvg
 index indexname it itshape j k l label ldots lettrine listfigurename listtablename
 lowercase lq lstinline lstlistingname mbox mdots mintinline mkbibbold mkbibbrackets
-mkbibemph mkbibitalic mkbibparens mkbibquote newline newtie newtoggle nhttfamily
+mkbibemph mkbibitalic mkbibparens mkbibquote newline newtie nhttfamily
 nocite nohyphens noindent nolinkurl num numlist numrange o oe pagename pandocbounded
 parencite parencites partname passthrough pounds prefacename proofname ps qed qty
 qtylist qtyrange quotedblbase quotesinglbase r ref refname rm rq scshape seealsoname
@@ -50,8 +48,8 @@ textscottish textsection textserbian textserbianc textsf textsl textslovak
 textslovenian textspanish textsterling textsubscript textsuperscript textswedish
 textsyriac texttamil texttelugu textthai textthreequarters textthreesuperior
 texttibetan texttt textturkish textturkmen texttwosuperior textukrainian textup
-texturdu textusorbian textvietnamese textwelsh textyen thanks today togglefalse
-toggletrue tt u ul uline underline unit uppercase url v vbox vdots verb vref
+texturdu textusorbian textvietnamese textwelsh textyen thanks today
+tt u ul uline underline unit uppercase url v vbox vdots verb vref
 `.trim().split(/\s+/));
 
 export function isPandocInlineTexCommand(name: string): boolean {
