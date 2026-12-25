@@ -14,7 +14,7 @@ describe('lists in an element without a source', () => {
         element: HTMLElement,
         settings: Partial<PandocExtendedMarkdownSettings> = {}
     ): Promise<void> => {
-        const config: ProcessorConfig = createProcessorConfig({}, settings);
+        const config: ProcessorConfig = createProcessorConfig(settings);
         const context = { sourcePath: PATH, getSectionInfo: () => null } as unknown as MarkdownPostProcessorContext;
         await processReadingMode(element, context, config, createApp());
     };

@@ -1,3 +1,5 @@
+import type { ReadingModeContext } from '../../pipeline/context';
+
 import { CSS_CLASSES } from '../../../core/constants';
 import { ListPatterns } from '../../../shared/patterns';
 import { DocumentLabels } from '../../../shared/utils/documentLabels';
@@ -23,8 +25,11 @@ const LIST_INDICATORS = '.list-bullet, .list-collapse-indicator';
 const SKIPPED = 'dt, h1, h2, h3, h4, h5, h6, pre, code';
 
 /** Show the items of custom label lists in an element. The rest of their content stays as it is. */
-export function showLabelItems(root: HTMLElement, labels: DocumentLabels): void {
-    getTextContainers(root).forEach(container => {
+export function showLabelItems({ config, element, labels }: ReadingModeContext): void {
+    if (!config.enableCustomLabelLists) {
+        return;
+    }
+    getTextContainers(element).forEach(container => {
         const markers = findMarkers(container).filter(({ rawLabel }) => labels.isDefined(rawLabel));
         if (markers.length === 0) {
             return;

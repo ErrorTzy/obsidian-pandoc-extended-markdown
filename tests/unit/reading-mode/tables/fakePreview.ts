@@ -29,7 +29,7 @@ export type SectionInput = [html: string, lineStart: number, lineEnd?: number];
 /** Renders sections like Obsidian, which keeps the elements of those with the same HTML. */
 export class FakePreview extends Component {
     readonly container = document.createElement('div');
-    readonly file = { path: 'note.md' } as TFile;
+    readonly file = new TFile('note.md');
     sourcePath = this.file.path;
     readonly app: App;
     /** How often Obsidian had to go through its sections to find one. */
@@ -68,6 +68,9 @@ export class FakePreview extends Component {
         this.app = isInCanvas
             ? createApp([], [{ view: { containerEl, canvas: { nodes: new Map([['card', card]]) } } }])
             : createApp([{ view }]);
+        Object.assign(this.app.vault, {
+            getAbstractFileByPath: (path: string) => path === this.file.path ? this.file : null
+        });
         this.load();
     }
 
@@ -184,7 +187,7 @@ export class FakePreview extends Component {
         void processReadingMode(
             element,
             context,
-            createProcessorConfig({}, normalizeSettings(this.settings)),
+            createProcessorConfig(normalizeSettings(this.settings)),
             this.app
         );
     }
@@ -194,7 +197,7 @@ export function createApp(leaves: object[] = [], canvasLeaves: object[] = []): A
     const leavesByType: Record<string, object[]> = { markdown: leaves, canvas: canvasLeaves };
     return {
         metadataCache: { getFirstLinkpathDest: () => null },
-        workspace: { getActiveFile: () => null, getLeavesOfType: (type: string) => leavesByType[type] ?? [] },
+        workspace: { getLeavesOfType: (type: string) => leavesByType[type] ?? [] },
         vault: { getAbstractFileByPath: () => null }
     } as unknown as App;
 }

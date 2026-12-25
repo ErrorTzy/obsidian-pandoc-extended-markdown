@@ -1,13 +1,12 @@
 import { MarkdownRenderChild } from 'obsidian';
 
-import type { SectionInfo } from '../../../shared/types/obsidian-extended';
-import type { ReadingModeContext } from '../../pipeline/types';
 import type { PreviewSection, RenderedRegion } from './previewSection';
 import type { ReadingTableRenderer } from './readingTableRenderer';
 import type { TableRegion } from './tableRegions';
 import type { TableSource } from './tableSource';
 
 import { getUsedLinkDefinitions } from '../../../shared/tables/documentTables';
+import { processElement } from '../../pipeline/elementPipeline';
 import { replaceSectionContent } from '../../utils/sectionContent';
 import { readSourceDivs } from '../fenced-divs/sourceDivs';
 import { createDocumentRenderer } from './documentRenderer';
@@ -15,9 +14,6 @@ import { SourceListItem, completeListItems, getSourceListItems, readSourceItems 
 import { RenderedNotes } from './renderedNotes';
 import { getPlacedBlocks, isPlaced } from './sourceBlocks';
 import { isStandaloneBlock } from './tableRegions';
-
-/** Processes an element, whose source is given unless it is the one of its context. */
-export type SectionProcessor = (context: ReadingModeContext, sectionInfo?: SectionInfo) => void;
 
 /** A promise if some content is loaded later, which changes the height of a section. */
 export type Loading = Promise<void> | void;
@@ -30,7 +26,6 @@ export class RegionRenderer {
     private displaced: RenderedRegion[] = [];
 
     constructor(
-        private readonly runPipeline: SectionProcessor,
         private readonly findNoteReference: (label: string) => HTMLElement | null
     ) {}
 
@@ -109,7 +104,7 @@ export class RegionRenderer {
             }
             completeListItems(content, getRegionListItems(region, source), host.lineStart);
             host.element.replaceChildren(...Array.from(content.childNodes));
-            this.runPipeline(host.context, { text: source.documentText, lineStart, lineEnd });
+            processElement(host.context, { text: source.documentText, lineStart, lineEnd });
             renderer.insertBlocks(host.element, blocks);
             return renderer.whenLateContentRendered(host.element, blocks);
         };

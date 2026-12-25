@@ -1,4 +1,4 @@
-import { App, MarkdownPostProcessorContext, MarkdownRenderer } from 'obsidian';
+import { App, MarkdownPostProcessorContext, MarkdownRenderer, TFile } from 'obsidian';
 
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { refreshLabelPreviews } from '../../../src/reading-mode/features/custom-labels/labelPreviews';
@@ -6,13 +6,13 @@ import { processReadingMode } from '../../../src/reading-mode/processor';
 import { createProcessorConfig } from '../../../src/shared/types/processorConfig';
 import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
 import { createSections, renderMarkdown } from './fakeMarkdown';
-import { FakePreview } from './tables/fakePreview';
+import { FakePreview, createApp } from './tables/fakePreview';
 
 const MARKER = 'span.pem-list-marker';
 const REFERENCE = 'span.pem-custom-label-reference-processed';
 const ITEM = 'pem-custom-label-item';
 
-const config = createProcessorConfig({ strictLineBreaks: false }, DEFAULT_SETTINGS);
+const config = createProcessorConfig(DEFAULT_SETTINGS);
 const join = (...blocks: string[]): string => blocks.join('\n\n');
 const wait = (): Promise<void> => new Promise(resolve => window.setTimeout(resolve, 30));
 const renderMock = MarkdownRenderer.render as jest.Mock;
@@ -40,7 +40,7 @@ describe('custom label items', () => {
                 text: source, lineStart: 0, lineEnd: source.split('\n').length - 1
             }
         };
-        void processReadingMode(element, context, config);
+        void processReadingMode(element, context, config, createApp());
         return element;
     };
 
@@ -91,7 +91,7 @@ describe('custom label items', () => {
         const element = show(
             '<ul><li data-line="0"><span class="list-bullet"></span>{::P(#a)} <em>x</em> <code>y</code><br>{::P(#b)} z</li><li data-line="2">w</li></ul>' +
             '<table><thead><tr><th>a</th></tr></thead><tbody><tr><td>{::P(#c)} v</td></tr></tbody></table>', source);
-        expect(getTexts(element, 'li')).toEqual(['(P1) x y(P2) z', 'w']);
+        expect(getTexts(element, 'li')).toEqual(['(P1) x y (P2) z', 'w']);
         expect(getTexts(element, `li.${ITEM}`)).toHaveLength(1);
         expect(getTexts(element, 'td')).toEqual(['(P3) v']);
         expect(getTexts(element, MARKER)).toHaveLength(3);
@@ -133,7 +133,6 @@ describe.each([
 
     beforeEach(() => {
         preview = new FakePreview(true, isEmbedded, isInCanvas);
-        Object.assign(preview.app.workspace, { getActiveFile: () => ({ path: preview.sourcePath }) });
         document.body.append(preview.container.parentElement as HTMLElement);
     });
 
@@ -188,7 +187,7 @@ describe('custom labels in printed notes', () => {
         const text = join('see {::P(#b)}', '```\n{::P(#z)} code\n```', '{::P(#a)} `x`', '{::P(#b)} y');
         const app = {
             vault: {
-                getAbstractFileByPath: (path: string) => ({ path }),
+                getAbstractFileByPath: (path: string) => new TFile(path),
                 cachedRead: () => Promise.resolve(text)
             }
         } as unknown as App;

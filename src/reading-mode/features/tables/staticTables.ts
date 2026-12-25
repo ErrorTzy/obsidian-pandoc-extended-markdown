@@ -1,8 +1,8 @@
 import { MarkdownRenderChild } from 'obsidian';
 
-import type { ReadingModeContext } from '../../pipeline/types';
-import type { SectionProcessor } from './regionRenderer';
+import type { ReadingModeContext } from '../../pipeline/context';
 
+import { processElement } from '../../pipeline/elementPipeline';
 import { getPrintedTitle, isPrintedDocument, readShownSource, wrapPrintedBlock } from '../../pipeline/shownSource';
 import { getElementNodes } from '../../utils/domUtils';
 import { createDocumentRenderer } from './documentRenderer';
@@ -15,16 +15,13 @@ import { getTableSource } from './tableSource';
  * Render the tables and other blocks of a note which Obsidian rendered without telling the source
  * of its blocks. The whole note is rendered again from its file.
  */
-export async function processStaticDocument(
-    unreadContext: ReadingModeContext,
-    runPipeline: SectionProcessor
-): Promise<void> {
+export async function processStaticDocument(unreadContext: ReadingModeContext): Promise<void> {
     const text = unreadContext.shownSource ?? await readShownSource(unreadContext);
     const context = { ...unreadContext, shownSource: text };
     const { element, postProcessorContext } = context;
     const source = text === undefined ? null : getTableSource(text, context.config);
     if (!source || (source.blocks.length === 0 && source.notes.length === 0)) {
-        runPipeline(context);
+        processElement(context);
         return;
     }
 
@@ -55,7 +52,7 @@ export async function processStaticDocument(
         ...blocks.map(block => isPrinted ? wrapPrintedBlock(block) : block),
         ...footnotes ? [footnotes] : []
     );
-    runPipeline(context);
+    processElement(context);
     renderer.insertBlocks(element, placedBlocks);
     await Promise.all([
         renderer.whenRendered(),

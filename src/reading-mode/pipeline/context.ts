@@ -1,0 +1,91 @@
+import type { App, MarkdownPostProcessorContext } from 'obsidian';
+
+import type { DocumentCounters } from '../../core/state/pluginStateManager';
+import type { FencedDivReference } from '../../shared/types/fencedDivTypes';
+import type { SectionInfo } from '../../shared/types/obsidian-extended';
+import type { ProcessorConfig } from '../../shared/types/processorConfig';
+import type { DocumentLabels } from '../../shared/utils/documentLabels';
+import type { ExampleNumbering } from '../features/example-lists/exampleNumbering';
+
+import { pluginStateManager } from '../../core/state/pluginStateManager';
+
+import { findFragmentExamples } from '../../shared/rendering/fragmentExamples';
+import { updateFencedDivLabels } from '../../shared/utils/documentDivs';
+import { readDocumentLabels } from '../features/custom-labels/documentLabels';
+import { readShownLabels } from '../features/custom-labels/labelItems';
+import { RenderedNumbering, SourceNumbering, readDocumentExamples } from '../features/example-lists/exampleNumbering';
+import { readSourceDivs } from '../features/fenced-divs/sourceDivs';
+
+/** An element which Obsidian or this plugin has rendered, with what is known about its source. */
+export interface ReadingModeContext {
+    app: App;
+    config: ProcessorConfig;
+    element: HTMLElement;
+    postProcessorContext: MarkdownPostProcessorContext;
+    sourcePath: string;
+    /**
+     * The lines of the element in its note, as long as it is a section of a preview. The text is the
+     * one which Obsidian rendered. The file can still be older.
+     */
+    sectionInfo: SectionInfo | null;
+    /** The source of an element which shows a note, or a part of it, at once and has no sections. */
+    shownSource?: string;
+    /** The numbers of the note, or else those which can be told from the element. */
+    examples: ExampleNumbering;
+    labels: DocumentLabels;
+    /** What the ids of fenced divs refer to. */
+    divLabels: ReadonlyMap<string, FencedDivReference>;
+    /** What all elements of the note have in common. */
+    counters: DocumentCounters;
+}
+
+export function createReadingModeContext(
+    app: App,
+    element: HTMLElement,
+    postProcessorContext: MarkdownPostProcessorContext,
+    config: ProcessorConfig,
+    sectionInfo = findSectionInfo(element, postProcessorContext)
+): ReadingModeContext {
+    const sourcePath = postProcessorContext.sourcePath || 'unknown';
+    const counters = pluginStateManager.getDocumentCounters(sourcePath);
+    if (sectionInfo?.text) {
+        rememberDocument(counters, sectionInfo.text, config);
+    }
+    return {
+        app,
+        config,
+        element,
+        postProcessorContext,
+        sourcePath,
+        sectionInfo,
+        examples: createNumbering(element, sourcePath, counters),
+        labels: counters.labels ?? readShownLabels(element),
+        divLabels: counters.fencedDivLabels,
+        counters
+    };
+}
+
+function findSectionInfo(element: HTMLElement, context: MarkdownPostProcessorContext): SectionInfo | null {
+    const section = element.closest<HTMLElement>('.markdown-preview-section');
+    return context.getSectionInfo(element) ?? (section && context.getSectionInfo(section));
+}
+
+/** Keep the numbers of a note for its elements without a source, such as the cells of tables. */
+function rememberDocument(counters: DocumentCounters, text: string, config: ProcessorConfig): void {
+    updateFencedDivLabels(counters.fencedDivLabels, readSourceDivs(text, config));
+    counters.examples = readDocumentExamples(text, config);
+    counters.labels = readDocumentLabels(text, config);
+}
+
+function createNumbering(
+    element: HTMLElement,
+    sourcePath: string,
+    { examples }: DocumentCounters
+): ExampleNumbering {
+    // The cells of a table in the editor are not in the source as they are rendered.
+    const fragment = findFragmentExamples(element);
+    if (fragment) {
+        return new SourceNumbering(fragment);
+    }
+    return examples ? SourceNumbering.ofDocument(examples) : new RenderedNumbering(sourcePath);
+}

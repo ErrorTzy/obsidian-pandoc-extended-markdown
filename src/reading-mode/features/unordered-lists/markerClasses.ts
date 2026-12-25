@@ -1,5 +1,3 @@
-import { MarkdownPostProcessorContext } from 'obsidian';
-
 import type { PandocContainerLine } from '../../../shared/tables/blockWalker';
 import type { SectionInfo } from '../../../shared/types/obsidian-extended';
 
@@ -7,7 +5,7 @@ import { CSS_CLASSES } from '../../../core/constants';
 
 import { walkPandocBlocks } from '../../../shared/tables/blockWalker';
 import { createFragmentLines } from '../../../shared/tables/documentTables';
-import { DEFAULT_SETTINGS, SettingSwitches } from '../../../shared/types/settingsTypes';
+import type { SettingSwitches } from '../../../shared/types/settingsTypes';
 import { createTableOptions } from '../../../shared/utils/tableOptions';
 import {
     getAllUnorderedMarkerClasses,
@@ -54,18 +52,12 @@ export function clearUnorderedListMarkerClasses(element: HTMLElement): void {
 }
 
 /** Style the unordered items of an element, whose source is that of its section. */
-export function applyUnorderedListMarkerClasses(
+export function applyMarkersOfSection(
     element: HTMLElement,
-    context: MarkdownPostProcessorContext,
-    settings: Partial<SettingSwitches> = DEFAULT_SETTINGS
+    sectionInfo: SectionInfo,
+    settings: Partial<SettingSwitches>
 ): void {
     if (!element.querySelector('ul')) {
-        return;
-    }
-    const section = element.closest<HTMLElement>('.markdown-preview-section');
-    const sectionInfo = context.getSectionInfo(element) ??
-        (section ? context.getSectionInfo(section) : null);
-    if (!sectionInfo?.text) {
         return;
     }
     if (element.querySelector(`li[${LINE_ATTRIBUTE}]`)) {

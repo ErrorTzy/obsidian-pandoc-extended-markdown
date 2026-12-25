@@ -14,7 +14,6 @@ describe.each([['open', false], ['embedded', true]])('unclosed fenced divs in an
     const openNote = (): FakePreview => {
         previews.splice(0).forEach(closePreview);
         const preview = new FakePreview(true, isEmbedded);
-        Object.assign(preview.app.workspace, { getActiveFile: () => ({ path: 'note.md' }) });
         Object.assign(preview.app.vault, { cachedRead: () => Promise.resolve(text) });
         document.body.append(preview.container.parentElement as HTMLElement);
         previews.push(preview);

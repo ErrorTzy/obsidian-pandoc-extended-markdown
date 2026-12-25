@@ -2,15 +2,15 @@ import type { App, TFile } from 'obsidian';
 
 import type { ExtendedPostProcessorContext } from '../../../shared/types/obsidian-extended';
 import type { ProcessorConfig } from '../../../shared/types/processorConfig';
-import type { ReadingModeContext } from '../../pipeline/types';
+import type { ReadingModeContext } from '../../pipeline/context';
 
 import { createDocumentLines, createFragmentLines } from '../../../shared/tables/documentTables';
 import { refreshPreviews } from '../../utils/previewRefresh';
 import { PreviewSections } from '../../utils/previewSections';
 import {
     applyMarkersOfLines,
+    applyMarkersOfSection,
     applyMarkersOfSource,
-    applyUnorderedListMarkerClasses,
     clearUnorderedListMarkerClasses
 } from './markerClasses';
 
@@ -27,12 +27,14 @@ export function processListMarkers(context: ReadingModeContext): void {
         }
         return;
     }
-    if (!sectionInfo && shownSource !== undefined) {
-        applyMarkersOfSource(element, createDocumentLines(shownSource.split('\n')), config);
+    if (!sectionInfo) {
+        if (shownSource !== undefined) {
+            applyMarkersOfSource(element, createDocumentLines(shownSource.split('\n')), config);
+        }
         return;
     }
-    applyUnorderedListMarkerClasses(element, postProcessorContext, config);
-    if (containerEl && sectionInfo && !previews.has(containerEl)) {
+    applyMarkersOfSection(element, sectionInfo, config);
+    if (containerEl && !previews.has(containerEl)) {
         previews.set(containerEl, new MarkerPreview(containerEl, context, sectionInfo.text));
     }
 }

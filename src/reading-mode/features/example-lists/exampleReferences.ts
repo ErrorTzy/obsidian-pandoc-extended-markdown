@@ -1,20 +1,44 @@
 import { setTooltip } from 'obsidian';
 
+import type { ExampleReference } from '../../../shared/utils/citationReader';
+import type { InlineSyntax, InlineTextRun } from '../../pipeline/inline/inlineReplacement';
 import type { ExampleNumbering } from './exampleNumbering';
 
 import { CSS_CLASSES, DECORATION_STYLES } from '../../../core/constants';
-import { formatExampleNumber } from '../../../shared/utils/citations';
+import { findExampleReferences, formatExampleNumber } from '../../../shared/utils/citations';
+import { getRangesInPiece } from '../../pipeline/inline/textRanges';
 
-/** Create a reference like `(@label)` or `@label`, or return null if no example has the label. */
-export function createExampleReference(
+/** The references in the text around a node, which decides what they are. */
+const referencesOfRuns = new WeakMap<InlineTextRun, ExampleReference[]>();
+
+/** References to examples, as in `(@label)`. */
+export const exampleReferences: InlineSyntax = {
+    isEnabled: ({ config }) => config.enableExampleLists,
+    findMatches: ({ text, run, start }, { divLabels, examples }) => {
+        if (!text.includes('@')) {
+            return [];
+        }
+        const references = referencesOfRuns.get(run) ??
+            findExampleReferences(run.text, key => divLabels.has(key), run);
+        referencesOfRuns.set(run, references);
+        return getRangesInPiece(references, start, text.length).flatMap(range => {
+            const number = examples.getNumber(range.label);
+            return number === undefined ? [] : [{
+                start: range.start,
+                end: range.end,
+                createNode: () => createExampleReference(
+                    range.label, text.slice(range.start, range.end), number, examples)
+            }];
+        });
+    }
+};
+
+function createExampleReference(
     label: string,
     source: string,
+    number: number,
     examples: ExampleNumbering
-): HTMLElement | null {
-    const number = examples.getNumber(label);
-    if (number === undefined) {
-        return null;
-    }
+): HTMLElement {
     const span = document.createElement('span');
     span.className = CSS_CLASSES.EXAMPLE_REF;
     span.dataset.exampleRef = label;

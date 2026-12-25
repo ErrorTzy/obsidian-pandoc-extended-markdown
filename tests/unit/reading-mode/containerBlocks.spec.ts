@@ -39,7 +39,6 @@ describe('blocks in containers', () => {
     beforeEach(() => {
         renderMock.mockImplementation(renderMarkdown);
         preview = new FakePreview();
-        Object.assign(preview.app.workspace, { getActiveFile: () => ({ path: 'note.md' }) });
         Object.assign(preview.app.vault, { cachedRead: () => Promise.resolve(text) });
         document.body.append(preview.container.parentElement as HTMLElement);
     });

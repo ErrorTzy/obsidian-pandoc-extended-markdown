@@ -1,7 +1,7 @@
 import type { App, TFile } from 'obsidian';
 
 import type { ProcessorConfig } from '../../shared/types/processorConfig';
-import type { ReadingModeContext } from '../pipeline/types';
+import type { ReadingModeContext } from '../pipeline/context';
 
 import { refreshPreviews } from './previewRefresh';
 import { PreviewSections, findPreviewRenderer } from './previewSections';
@@ -79,7 +79,7 @@ class NumberedPreview<Numbers> {
 
     refresh(): void {
         const { context, container, feature, shown } = this;
-        const text = findPreviewRenderer(context?.app as App | undefined, container)?.lastText;
+        const text = findPreviewRenderer(context?.app, container)?.lastText;
         if (!context || typeof text !== 'string') {
             return;
         }

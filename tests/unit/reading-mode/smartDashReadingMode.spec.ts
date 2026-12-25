@@ -3,6 +3,7 @@ import { MarkdownPostProcessorContext } from 'obsidian';
 import { CSS_CLASSES } from '../../../src/core/constants';
 import { processReadingMode } from '../../../src/reading-mode/processor';
 import { ProcessorConfig, createProcessorConfig } from '../../../src/shared/types/processorConfig';
+import { createApp } from './tables/fakePreview';
 
 describe('smart dash processing in reading mode', () => {
     const createPostProcessorContext = (text: string): MarkdownPostProcessorContext => ({
@@ -17,7 +18,7 @@ describe('smart dash processing in reading mode', () => {
         }))
     } as unknown as MarkdownPostProcessorContext);
 
-    const createConfig = (overrides: Partial<ProcessorConfig> = {}): ProcessorConfig => createProcessorConfig({}, {
+    const createConfig = (overrides: Partial<ProcessorConfig> = {}): ProcessorConfig => createProcessorConfig({
         enableListsWithoutPrecedingBlankline: true,
         enableReadableFencedDivSyntax: true,
         enableHashAutoNumber: false,
@@ -44,7 +45,8 @@ describe('smart dash processing in reading mode', () => {
         processReadingMode(
             element,
             createPostProcessorContext('double -- triple --- longer ---- ----- ------'),
-            createConfig()
+            createConfig(),
+            createApp()
         );
 
         const rendered = Array.from(element.querySelectorAll(`.${CSS_CLASSES.SMART_DASH}`))
@@ -61,7 +63,8 @@ describe('smart dash processing in reading mode', () => {
         processReadingMode(
             element,
             createPostProcessorContext('escaped \\-- raw and double slash \\\\-- renders'),
-            createConfig()
+            createConfig(),
+            createApp()
         );
 
         const rendered = Array.from(element.querySelectorAll(`.${CSS_CLASSES.SMART_DASH}`))
@@ -85,7 +88,8 @@ describe('smart dash processing in reading mode', () => {
         processReadingMode(
             element,
             createPostProcessorContext('normal --\ncode --\npre --\nheading --\nmath --\n--'),
-            createConfig()
+            createConfig(),
+            createApp()
         );
 
         expect(element.querySelectorAll(`.${CSS_CLASSES.SMART_DASH}`)).toHaveLength(3);
@@ -102,7 +106,8 @@ describe('smart dash processing in reading mode', () => {
         processReadingMode(
             element,
             createPostProcessorContext('double -- triple ---'),
-            createConfig({ enableSmartDashes: false })
+            createConfig({ enableSmartDashes: false }),
+            createApp()
         );
 
         expect(element.querySelector(`.${CSS_CLASSES.SMART_DASH}`)).toBeNull();

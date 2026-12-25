@@ -1,6 +1,6 @@
 import { App, Component } from 'obsidian';
 
-import type { ReadingModeContext } from '../../../../src/reading-mode/pipeline/types';
+import type { ReadingModeContext } from '../../../../src/reading-mode/pipeline/context';
 
 import { ReadingTableRenderer } from '../../../../src/reading-mode/features/tables/readingTableRenderer';
 import { RenderedNotes } from '../../../../src/reading-mode/features/tables/renderedNotes';
@@ -11,7 +11,7 @@ import { LookupCounter, createNoteTables } from '../../shared/tables/lookupCount
 import { createApp } from './fakePreview';
 
 describe('ReadingTableRenderer', () => {
-    const config = createProcessorConfig({}, normalizeSettings({}));
+    const config = createProcessorConfig(normalizeSettings({}));
 
     /** Render each table on its own, as the sections of a preview do. */
     function renderNoteNumbers(count: number, noteLabels: Set<string>): number[] {
@@ -29,7 +29,7 @@ describe('ReadingTableRenderer', () => {
         const source = createFragmentSource(
             { text, firstLine: 0 }, { ...parent, document: { ...parent.document, noteLabels } }, config);
         const context = {
-            app: createApp() as App, config, sourcePath: 'note.md'
+            app: createApp(), config, sourcePath: 'note.md', divLabels: new Map()
         } as unknown as ReadingModeContext;
         source.blocks.forEach(block =>
             new ReadingTableRenderer(

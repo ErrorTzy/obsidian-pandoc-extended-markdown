@@ -1,10 +1,9 @@
-import { App, MarkdownPostProcessorContext, TFile } from 'obsidian';
+import type { App, MarkdownPostProcessorContext, TFile } from 'obsidian';
+
+import type { ProcessorConfig } from '../shared/types/processorConfig';
 
 import { findFragmentExamples } from '../shared/rendering/fragmentExamples';
-import { ExtendedPostProcessorContext, SectionInfo } from '../shared/types/obsidian-extended';
-import { ProcessorConfig } from '../shared/types/processorConfig';
 import { getEnabledTextStyles, mayContainStyledAttributes } from '../shared/textStyles/textStyles';
-
 import { readDocumentLabels } from './features/custom-labels/documentLabels';
 import { processLabelSection, refreshLabelPreviews } from './features/custom-labels/labelPreviews';
 import { SourceNumbering, readDocumentExamples } from './features/example-lists/exampleNumbering';
@@ -13,27 +12,23 @@ import { refreshFencedDivPreviews } from './features/fenced-divs/divPreviews';
 import { readSourceDivs } from './features/fenced-divs/sourceDivs';
 import { processWithTables, refreshTablePreviews } from './features/tables/processor';
 import { refreshListMarkerPreviews } from './features/unordered-lists/markerPreviews';
-import {
-    createDefaultReadingModePipeline,
-    createReadingModeContext
-} from './pipeline/registry';
+import { ReadingModeContext, createReadingModeContext } from './pipeline/context';
 import { isShownFromFile, readShownSource } from './pipeline/shownSource';
-import { readFullSourceText } from './pipeline/sourceText';
-import { ObsidianAppLike, ReadingModeContext } from './pipeline/types';
+import { readNote } from './pipeline/sourceText';
 
+/** Process an element which Obsidian has rendered. It waits for the returned promise, if any. */
 export function processReadingMode(
-    element: HTMLElement, 
-    context: MarkdownPostProcessorContext, 
+    element: HTMLElement,
+    postProcessorContext: MarkdownPostProcessorContext,
     config: ProcessorConfig,
-    app?: ObsidianAppLike
+    app: App
 ): Promise<void> | void {
-    const readingContext = createReadingModeContext(element, context, config, app);
-    processExampleSection(readingContext);
-    processLabelSection(readingContext);
-    if (!needsSource(readingContext)) {
-        return processWithTables(readingContext, runPipeline);
-    }
-    return withSource(readingContext).then(context => processWithTables(context, runPipeline));
+    const context = createReadingModeContext(app, element, postProcessorContext, config);
+    processExampleSection(context);
+    processLabelSection(context);
+    return needsSource(context)
+        ? addSource(context).then(processWithTables)
+        : processWithTables(context);
 }
 
 /**
@@ -72,10 +67,10 @@ function needsSource(context: ReadingModeContext): boolean {
 }
 
 /** Add what the file of a note tells about an element without a source. */
-async function withSource(context: ReadingModeContext): Promise<ReadingModeContext> {
+async function addSource(context: ReadingModeContext): Promise<ReadingModeContext> {
     const { app, config, sourcePath } = context;
     const shownSource = await readShownSource(context);
-    const text = shownSource ?? await readFullSourceText(sourcePath, app);
+    const text = shownSource ?? await readNote(app, sourcePath);
     return text === undefined ? context : {
         ...context,
         shownSource,
@@ -83,28 +78,4 @@ async function withSource(context: ReadingModeContext): Promise<ReadingModeConte
         labels: readDocumentLabels(text, config),
         divLabels: readSourceDivs(text, config).labels
     };
-}
-
-/** Process an element, whose source may have changed since its context was created. */
-function runPipeline(context: ReadingModeContext, sectionInfo?: SectionInfo): void {
-    const current = context.sectionInfo;
-    const isUnchanged = !sectionInfo || (current?.text === sectionInfo.text &&
-        current.lineStart === sectionInfo.lineStart && current.lineEnd === sectionInfo.lineEnd);
-    createDefaultReadingModePipeline().process(
-        isUnchanged ? context : withSectionInfo(context, sectionInfo)
-    );
-}
-
-function withSectionInfo(context: ReadingModeContext, sectionInfo: SectionInfo): ReadingModeContext {
-    const { element, postProcessorContext, config, app } = context;
-    const { containerEl } = postProcessorContext as ExtendedPostProcessorContext;
-    const sectionContext: MarkdownPostProcessorContext & ExtendedPostProcessorContext = {
-        docId: postProcessorContext.docId,
-        sourcePath: postProcessorContext.sourcePath,
-        frontmatter: postProcessorContext.frontmatter as unknown,
-        addChild: child => postProcessorContext.addChild(child),
-        getSectionInfo: () => sectionInfo,
-        containerEl
-    };
-    return createReadingModeContext(element, sectionContext, config, app);
 }

@@ -1,9 +1,9 @@
 import { processReadingMode } from '../../../src/reading-mode/processor';
 import { createProcessorConfig } from '../../../src/shared/types/processorConfig';
 import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
-import { FakePreview } from './tables/fakePreview';
+import { FakePreview, createApp } from './tables/fakePreview';
 
-const config = createProcessorConfig({}, DEFAULT_SETTINGS);
+const config = createProcessorConfig(DEFAULT_SETTINGS);
 
 describe('Pandoc syntax in headings', () => {
     afterEach(() => document.body.replaceChildren());
@@ -35,16 +35,16 @@ describe('Pandoc syntax in headings', () => {
         element.innerHTML = '<h2>a) x</h2><h2>(@) y</h2>';
         void processReadingMode(element, {
             sourcePath: 'a.md', getSectionInfo: () => ({ text: '## a) x\n## (@) y', lineStart: 0, lineEnd: 1 })
-        } as never, config);
+        } as never, config, createApp());
         expect(element.innerHTML).toBe('<h2>a) x</h2><h2>(@) y</h2>');
     });
 
-    it('keeps the name of a printed note, which is no Markdown', () => {
+    it('keeps the name of a printed note, which is no Markdown', async () => {
         document.body.innerHTML = '<div class="print"><div class="markdown-preview-view">' +
             '<h1>A -- B 2^3^</h1><div><h1>C -- D</h1></div></div></div>';
         const element = document.querySelector('.markdown-preview-view') as HTMLElement;
-        void processReadingMode(
-            element, { sourcePath: 'a.md', getSectionInfo: () => null } as never, config);
+        await processReadingMode(
+            element, { sourcePath: 'a.md', getSectionInfo: () => null } as never, config, createApp());
         expect(Array.from(element.querySelectorAll('h1'), title => title.textContent))
             .toEqual(['A -- B 2^3^', 'C \u2013 D']);
     });

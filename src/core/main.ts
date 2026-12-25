@@ -93,13 +93,9 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
                 return;
             }
 
-            const vault = this.app.vault as typeof this.app.vault & {
-                getConfig(key: 'strictLineBreaks'): boolean;
-            };
-            const config = createProcessorConfig({ strictLineBreaks: vault.getConfig('strictLineBreaks') }, this.settings);
             // Live Preview renders callouts and the cells of Obsidian's own tables in the same way.
             styleEditorContent(element, this.settings);
-            return processReadingMode(element, context, config, this.app);
+            return processReadingMode(element, context, createProcessorConfig(this.settings), this.app);
         });
 
         this.registerEvent(this.app.workspace.on('layout-change', () => refreshReadingPreviews(this.app)));

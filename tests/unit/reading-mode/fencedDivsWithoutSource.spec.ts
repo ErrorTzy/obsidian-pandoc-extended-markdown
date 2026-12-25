@@ -1,3 +1,5 @@
+import { TFile } from 'obsidian';
+
 import type { MarkdownPostProcessorContext } from 'obsidian';
 
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
@@ -35,7 +37,7 @@ describe('fenced divs in elements without a source', () => {
     ): Promise<HTMLElement> => {
         const app = createApp();
         Object.assign(app.vault, {
-            getAbstractFileByPath: (path: string) => path === 'note.md' ? { path } : null,
+            getAbstractFileByPath: (path: string) => path === 'note.md' ? new TFile(path) : null,
             cachedRead: () => Promise.resolve(NOTE)
         });
         const element = document.createElement('div');
@@ -43,7 +45,7 @@ describe('fenced divs in elements without a source', () => {
         await processReadingMode(
             element,
             { sourcePath, getSectionInfo: () => null } as unknown as MarkdownPostProcessorContext,
-            createProcessorConfig({}, normalizeSettings(settings)),
+            createProcessorConfig(normalizeSettings(settings)),
             app
         );
         return element;

@@ -1,8 +1,8 @@
-import { App, Component, MarkdownRenderer, getLinkpath } from 'obsidian';
+import { Component, MarkdownRenderer, getLinkpath } from 'obsidian';
 
 import type { DocumentTable } from '../../../shared/tables/documentTables';
 import type { NumberedExample } from '../../../shared/utils/exampleNumbers';
-import type { ReadingModeContext } from '../../pipeline/types';
+import type { ReadingModeContext } from '../../pipeline/context';
 import type { RenderedNotes } from './renderedNotes';
 import type {
     ContainedDefinitions,
@@ -25,6 +25,7 @@ import { getUsedLinkDefinitions } from '../../../shared/tables/documentTables';
 import { replaceNoteReferences } from '../../../shared/tables/noteReferences';
 import { markEscapedBlocks } from '../../../shared/textStyles/escapedText';
 import { parseTaskCheckboxPrefix } from '../../../shared/utils/listContext';
+import { createCellProcessor, createTextProcessor } from '../../pipeline/elementPipeline';
 import { createInternalFragmentTarget } from '../../utils/internalFragment';
 import { LineBreaks } from '../definition-lists/lineBreaks';
 import { rememberExample, showExampleNumber } from '../example-lists/exampleItems';
@@ -34,7 +35,6 @@ import { RenderedTaskItem, appendExtendedListItemContent } from '../extended-lis
 import { readSourceDivs } from '../fenced-divs/sourceDivs';
 import { styleContentOfSource } from '../text-styles/textStyles';
 import { processFragmentMarkers } from '../unordered-lists/markerPreviews';
-import { createTableCellProcessor, createTextProcessor } from './cellProcessor';
 import { completeListItems, readSourceItems } from './listItems';
 import { createPlaceholderSource, findPlaceholder } from './placeholderSource';
 import { getPlacedBlocks } from './sourceBlocks';
@@ -178,7 +178,7 @@ export class ReadingTableRenderer {
         ].join('\n\n');
         const content = createInternalFragmentTarget();
         const loaded = MarkdownRenderer.render(
-            this.context.app as App,
+            this.context.app,
             // Only a note has properties.
             this.source.isWholeNote && range.lineStart === 0 ? markdown : keepLeadingRule(markdown),
             content,
@@ -215,10 +215,10 @@ export class ReadingTableRenderer {
         const { lines, options, document: { linkDefinitions, noteLabels } } = this.source;
         const tableSource = lines.slice(startLine, endLine + 1).join('\n');
         const hasNotes = tableSource.includes('[^') || tableSource.includes('^[');
-        const processCell = createTableCellProcessor(this.context, this.findExamples(startLine));
+        const processCell = createCellProcessor(this.context, this.findExamples(startLine));
         const renderer = new TableContentRenderer(
             {
-                app: this.context.app as App | undefined,
+                app: this.context.app,
                 sourcePath: this.context.sourcePath,
                 options,
                 linkDefinitions: getUsedLinkDefinitions(linkDefinitions, tableSource),
@@ -263,12 +263,12 @@ export class ReadingTableRenderer {
 
     /** Obsidian only does this for the content of a section it has just rendered. */
     private markUnresolvedLinks(root: HTMLElement): void {
-        const metadataCache = (this.context.app as App | undefined)?.metadataCache;
+        const { app: { metadataCache }, sourcePath } = this.context;
         root.querySelectorAll('a.internal-link').forEach(link => {
             const path = getLinkpath(link.getAttribute('data-href') ?? '');
-            if (path && metadataCache) {
+            if (path) {
                 link.classList.toggle('is-unresolved',
-                    metadataCache.getFirstLinkpathDest(path, this.context.sourcePath) === null);
+                    metadataCache.getFirstLinkpathDest(path, sourcePath) === null);
             }
         });
     }

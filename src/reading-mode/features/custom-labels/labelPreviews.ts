@@ -2,15 +2,13 @@ import type { App, TFile } from 'obsidian';
 
 import type { ExtendedPostProcessorContext } from '../../../shared/types/obsidian-extended';
 import type { DocumentLabels } from '../../../shared/utils/documentLabels';
-import type { ReadingModeContext } from '../../pipeline/types';
+import type { ReadingModeContext } from '../../pipeline/context';
 
-import {
-    CustomLabelReferenceInlineProcessor
-} from '../../pipeline/inline/customLabelReferenceInlineProcessor';
-import { processInlineTextNodes } from '../../pipeline/inline/textReplacementEngine';
+import { replaceInlineSyntax } from '../../pipeline/inline/inlineReplacement';
 import { NumberedPreviews, queryOwn } from '../../utils/numberedPreview';
 import { readDocumentLabels } from './documentLabels';
 import { LABEL_SELECTOR, updateLabelElement } from './labelElements';
+import { labelReferences } from './labelReferences';
 
 const previews = new NumberedPreviews<DocumentLabels>({
     canBeIn: text => text.includes('{::'),
@@ -21,11 +19,7 @@ const previews = new NumberedPreviews<DocumentLabels>({
         queryOwn(section, LABEL_SELECTOR).forEach(element => updateLabelElement(element, labels));
         // References to new labels are still text.
         if (section.textContent?.includes('{::')) {
-            processInlineTextNodes(
-                section,
-                { ...context, labels, element: section },
-                [new CustomLabelReferenceInlineProcessor()]
-            );
+            replaceInlineSyntax({ ...context, labels, element: section }, [labelReferences]);
         }
     }
 });

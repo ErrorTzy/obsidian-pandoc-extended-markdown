@@ -5,7 +5,7 @@ import { normalizeSettings } from '../../../../src/shared/types/settingsTypes';
 
 function createSource(lines: string[], lineStart = 0, settings = {}): string[] {
     const { blocks } = getTableSource(
-        lines.join('\n'), createProcessorConfig({}, normalizeSettings(settings)));
+        lines.join('\n'), createProcessorConfig(normalizeSettings(settings)));
     return createPlaceholderSource(lines, { lineStart, lineEnd: lines.length - 1 }, blocks)
         .split('\n');
 }

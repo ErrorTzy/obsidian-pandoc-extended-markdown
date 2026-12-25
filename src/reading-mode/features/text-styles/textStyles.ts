@@ -1,4 +1,4 @@
-import type { ReadingModeContext } from '../../pipeline/types';
+import type { ReadingModeContext } from '../../pipeline/context';
 import type { SourceSpan } from './sourceSpans';
 
 import { createFragmentLines } from '../../../shared/tables/documentTables';
@@ -14,6 +14,9 @@ const FOOTNOTES = ':scope > section.footnotes';
 /** Style the text of a section, or of a whole note which is shown at once. */
 export function processTextStyles(context: ReadingModeContext): void {
     const { element, sectionInfo, shownSource, config } = context;
+    if (getEnabledTextStyles(config).length === 0) {
+        return;
+    }
     if (sectionInfo) {
         const { text, lineStart, lineEnd } = sectionInfo;
         const isFootnotes = element.querySelector(FOOTNOTES) !== null;

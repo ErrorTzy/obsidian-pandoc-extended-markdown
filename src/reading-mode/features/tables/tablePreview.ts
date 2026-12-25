@@ -1,10 +1,9 @@
-import type { App } from 'obsidian';
-
 import type { ExtendedPreviewRenderer } from '../../../shared/types/obsidian-extended';
-import type { ReadingModeContext } from '../../pipeline/types';
-import type { Loading, SectionProcessor } from './regionRenderer';
+import type { ReadingModeContext } from '../../pipeline/context';
+import type { Loading } from './regionRenderer';
 
 import { withErrorBoundary } from '../../../shared/utils/errorHandler';
+import { processElement } from '../../pipeline/elementPipeline';
 import { getElementNodes } from '../../utils/domUtils';
 import { PreviewSections, findPreviewRenderer, readSectionPositions } from '../../utils/previewSections';
 import { renderNoteTables } from './noteTables';
@@ -38,10 +37,9 @@ export class TablePreview {
 
     constructor(
         /** Element which holds all sections. */
-        private readonly container: HTMLElement,
-        private readonly runPipeline: SectionProcessor
+        private readonly container: HTMLElement
     ) {
-        this.regionRenderer = new RegionRenderer(runPipeline, this.findNoteReference);
+        this.regionRenderer = new RegionRenderer(this.findNoteReference);
     }
 
     get sourcePath(): string | null {
@@ -157,7 +155,7 @@ export class TablePreview {
     }
 
     private getRenderer(): ExtendedPreviewRenderer | null {
-        return findPreviewRenderer(this.latest?.app as App | undefined, this.container);
+        return findPreviewRenderer(this.latest?.app, this.container);
     }
 
     /** The text which Obsidian shows, even if it had nothing to render after an edit. */
@@ -193,7 +191,7 @@ export class TablePreview {
     private processSection(section: PreviewSection): void {
         const { context, lineStart, lineEnd } = section;
         section.isProcessed = true;
-        this.runPipeline(context, { text: this.text ?? '', lineStart, lineEnd });
+        processElement(context, { text: this.text ?? '', lineStart, lineEnd });
     }
 
     /** Show a section as Obsidian rendered it, now that it is no longer part of a table. */

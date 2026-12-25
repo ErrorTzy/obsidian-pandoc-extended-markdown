@@ -2,7 +2,7 @@ import { createDocumentCache } from '../../../src/reading-mode/utils/documentCac
 import { createProcessorConfig } from '../../../src/shared/types/processorConfig';
 
 describe('createDocumentCache', () => {
-    const config = createProcessorConfig({}, {});
+    const config = createProcessorConfig({});
 
     it('creates one result per text and configuration', () => {
         const create = jest.fn((text: string) => ({ text }));

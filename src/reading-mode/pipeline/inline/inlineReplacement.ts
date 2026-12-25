@@ -1,19 +1,39 @@
+import type { RenderedText } from '../../../shared/utils/citationReader';
+import type { ReadingModeContext } from '../context';
+
 import { CSS_CLASSES } from '../../../core/constants';
 import { changeManyNodes } from '../../../shared/utils/documentChanges';
 import { ContentPiece, getInlineContent, isElement, isText } from '../../../shared/utils/inlineContent';
 import { findFirstIndex } from '../../../shared/utils/textSearch';
-
 import { getPrintedTitle } from '../shownSource';
-import {
-    InlineTextMatch,
-    InlineTextPiece,
-    InlineTextProcessor,
-    InlineTextRun,
-    ReadingModeContext
-} from '../types';
 
-interface ProcessorMatch extends InlineTextMatch {
-    processor: InlineTextProcessor;
+/** Inline syntax of the plugin, which Obsidian has rendered as text. */
+export interface InlineSyntax {
+    isEnabled(context: ReadingModeContext): boolean;
+    findMatches(piece: InlineTextPiece, context: ReadingModeContext): InlineMatch[];
+}
+
+/** A part of a text node, which something else is shown for. */
+export interface InlineMatch {
+    start: number;
+    end: number;
+    /** Only called if no other match has taken the text. */
+    createNode(): Node;
+}
+
+/** The text of a paragraph or another run of inline content. */
+export interface InlineTextRun extends RenderedText {
+    text: string;
+}
+
+/** A text node in a paragraph or another run of inline content. */
+export interface InlineTextPiece<T extends Node = Text> {
+    node: T;
+    text: string;
+    /** The same object for all pieces of the run. */
+    run: InlineTextRun;
+    /** The position in the text of the run. */
+    start: number;
 }
 
 const SKIP_SELECTOR = [
@@ -36,22 +56,16 @@ const SKIP_SELECTOR = [
     `.${CSS_CLASSES.ESCAPED_TEXT}`
 ].join(', ');
 
-export function processInlineTextNodes(
-    element: HTMLElement,
-    context: ReadingModeContext,
-    processors: InlineTextProcessor[]
-): void {
-    const activeProcessors = processors
-        .filter(processor => processor.isEnabled?.(context) ?? true)
-        .sort((a, b) => a.priority - b.priority);
-
-    if (activeProcessors.length === 0) {
+/** Replace syntax in the text of the element. Of two which begin at the same place, the first wins. */
+export function replaceInlineSyntax(context: ReadingModeContext, syntaxes: readonly InlineSyntax[]): void {
+    const enabled = syntaxes.filter(syntax => syntax.isEnabled(context));
+    if (enabled.length === 0) {
         return;
     }
-
+    const { element } = context;
     const replacements = collectText(element).flatMap(piece => {
-        const content = createReplacement(piece, context, activeProcessors);
-        return content ? [{ node: piece.node, content }] : [];
+        const matches = selectMatches(enabled.flatMap(syntax => syntax.findMatches(piece, context)));
+        return matches.length > 0 ? [{ node: piece.node, content: createReplacement(piece.text, matches) }] : [];
     });
     changeManyNodes(element, replacements.length, () => {
         replacements.forEach(({ node, content }) => node.replaceWith(content));
@@ -116,75 +130,23 @@ function isWikilink(element: Element): boolean {
         element.textContent === target.split('#').filter(part => part !== '').join(' > ');
 }
 
-/** Create the content which replaces a text node, or null if it has no matches. */
-function createReplacement(
-    piece: InlineTextPiece,
-    context: ReadingModeContext,
-    processors: InlineTextProcessor[]
-): DocumentFragment | null {
-    const { text } = piece;
-    const matches = collectMatches(piece, context, processors);
-    if (matches.length === 0) {
-        return null;
-    }
+/** Leave out matches which overlap an earlier one. Those at the same place keep their order. */
+function selectMatches(matches: InlineMatch[]): InlineMatch[] {
+    let end = 0;
+    return matches.sort((left, right) => left.start - right.start).filter(match => {
+        const isFree = match.start >= end;
+        end = isFree ? match.end : end;
+        return isFree;
+    });
+}
 
+function createReplacement(text: string, matches: readonly InlineMatch[]): DocumentFragment {
     const content = document.createDocumentFragment();
-    let lastIndex = 0;
-
+    let end = 0;
     for (const match of matches) {
-        if (match.start > lastIndex) {
-            content.append(text.substring(lastIndex, match.start));
-        }
-
-        const replacement = match.processor.createReplacement(match, context);
-        content.append(...(Array.isArray(replacement) ? replacement : [replacement]));
-        lastIndex = match.end;
+        content.append(text.slice(end, match.start), match.createNode());
+        end = match.end;
     }
-
-    if (lastIndex < text.length) {
-        content.append(text.substring(lastIndex));
-    }
-
+    content.append(text.slice(end));
     return content;
-}
-
-function collectMatches(
-    piece: InlineTextPiece,
-    context: ReadingModeContext,
-    processors: InlineTextProcessor[]
-): ProcessorMatch[] {
-    const { text } = piece;
-    const candidates = processors.flatMap(processor =>
-        processor.findMatches(text, piece, context)
-            .filter(match => isValidMatch(match, text))
-            .map(match => ({ ...match, processor }))
-    );
-
-    candidates.sort((a, b) =>
-        a.start - b.start ||
-        a.processor.priority - b.processor.priority ||
-        (a.end - a.start) - (b.end - b.start) ||
-        a.processor.name.localeCompare(b.processor.name)
-    );
-
-    const accepted: ProcessorMatch[] = [];
-    let occupiedUntil = 0;
-    for (const match of candidates) {
-        if (match.start < occupiedUntil) {
-            continue;
-        }
-
-        accepted.push(match);
-        occupiedUntil = match.end;
-    }
-
-    return accepted;
-}
-
-function isValidMatch(match: InlineTextMatch, text: string): boolean {
-    return Number.isInteger(match.start) &&
-        Number.isInteger(match.end) &&
-        match.start >= 0 &&
-        match.end > match.start &&
-        match.end <= text.length;
 }

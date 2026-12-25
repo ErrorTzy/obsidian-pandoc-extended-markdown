@@ -1,6 +1,6 @@
 import { MarkdownRenderChild } from 'obsidian';
 
-import type { ReadingModeContext } from '../../pipeline/types';
+import type { ReadingModeContext } from '../../pipeline/context';
 import type { SourceRange } from './sourceBlocks';
 
 import { getSectionContent, isMoved, replaceSectionContent } from '../../utils/sectionContent';

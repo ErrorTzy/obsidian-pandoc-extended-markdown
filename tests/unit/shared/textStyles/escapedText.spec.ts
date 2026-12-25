@@ -2,7 +2,7 @@ import { markEscapedBlocks } from '../../../../src/shared/textStyles/escapedText
 import { createProcessorConfig } from '../../../../src/shared/types/processorConfig';
 import { createTableOptions } from '../../../../src/shared/utils/tableOptions';
 
-const OPTIONS = createTableOptions(createProcessorConfig({}, {}));
+const OPTIONS = createTableOptions(createProcessorConfig({}));
 
 function render(html: string): HTMLElement {
     const element = document.createElement('div');

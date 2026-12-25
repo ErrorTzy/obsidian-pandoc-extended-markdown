@@ -5,7 +5,7 @@ import { getTableSource } from '../../../../src/reading-mode/features/tables/tab
 import { createProcessorConfig } from '../../../../src/shared/types/processorConfig';
 import { normalizeSettings } from '../../../../src/shared/types/settingsTypes';
 
-const CONFIG = createProcessorConfig({}, normalizeSettings({}));
+const CONFIG = createProcessorConfig(normalizeSettings({}));
 
 function getBlocks(lines: string[]): SourceBlock[] {
     return getTableSource(lines.join('\n'), CONFIG).blocks;

@@ -1,4 +1,4 @@
-import { App, MarkdownPostProcessorContext, MarkdownRenderer } from 'obsidian';
+import { App, MarkdownPostProcessorContext, MarkdownRenderer, TFile } from 'obsidian';
 
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { readDocumentExamples } from '../../../src/reading-mode/features/example-lists/exampleNumbering';
@@ -107,7 +107,7 @@ describe.each([
 });
 
 describe('example numbers without sections', () => {
-    const config = createProcessorConfig({ strictLineBreaks: false }, DEFAULT_SETTINGS);
+    const config = createProcessorConfig(DEFAULT_SETTINGS);
     const context = (sourcePath: string): MarkdownPostProcessorContext => ({
         sourcePath, docId: '', getSectionInfo: () => null, addChild: () => undefined, frontmatter: null
     });
@@ -141,7 +141,7 @@ describe('example numbers without sections', () => {
         };
         const app = {
             vault: {
-                getAbstractFileByPath: (path: string) => ({ path }),
+                getAbstractFileByPath: (path: string) => new TFile(path),
                 cachedRead: ({ path }: { path: string }) => Promise.resolve(texts[path])
             }
         };

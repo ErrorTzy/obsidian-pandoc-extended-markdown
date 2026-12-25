@@ -5,7 +5,7 @@
  */
 import type { PandocBlockContainer } from '../../../shared/tables/blockWalker';
 import type { DefinitionItem } from '../../../shared/utils/documentDefinitions';
-import type { ReadingModeContext } from '../../pipeline/types';
+import type { ReadingModeContext } from '../../pipeline/context';
 import type { RenderedLine } from '../../utils/renderedLines';
 import type { ExampleItem } from '../example-lists/exampleNumbering';
 import type { SourceList, SourceListItem } from './sourceLists';
@@ -48,6 +48,10 @@ const BLOCKS = `${BLOCK_ELEMENTS}, pre`;
 const BLANK_LINE: RenderedLine = { text: '', nodes: [], lineBreak: [] };
 
 export function showRenderedLists(context: ReadingModeContext): void {
+    if (context.sectionInfo || context.shownSource !== undefined) {
+        // These lists were rendered from the source.
+        return;
+    }
     getTextRuns(context.element).forEach(run => {
         const content = new RenderedListReader(run, context).createContent();
         if (content) {

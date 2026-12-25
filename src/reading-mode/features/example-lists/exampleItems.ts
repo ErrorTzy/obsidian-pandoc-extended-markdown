@@ -1,4 +1,4 @@
-import type { ReadingModeContext } from '../../pipeline/types';
+import type { ReadingModeContext } from '../../pipeline/context';
 import type { ExampleItem } from './exampleNumbering';
 
 import { CSS_CLASSES } from '../../../core/constants';

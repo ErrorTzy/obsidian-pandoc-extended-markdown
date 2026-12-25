@@ -5,6 +5,7 @@ import { processReadingMode } from '../../../src/reading-mode/processor';
 import * as inlineSpans from '../../../src/shared/textStyles/inlineSpans';
 import { createProcessorConfig } from '../../../src/shared/types/processorConfig';
 import { PandocExtendedMarkdownSettings } from '../../../src/shared/types/settingsTypes';
+import { createApp } from './tables/fakePreview';
 
 const S = '<span class="smallcaps pem-smallcaps">';
 const U = '<u class="pem-underline">';
@@ -32,7 +33,7 @@ function render(source: string, html: string, { lines, settings = {} }: RenderOp
         frontmatter: null,
         addChild: jest.fn(),
         getSectionInfo: () => ({ text: source, lineStart, lineEnd })
-    } as unknown as MarkdownPostProcessorContext, createProcessorConfig({}, settings));
+    } as unknown as MarkdownPostProcessorContext, createProcessorConfig(settings), createApp());
     return getHtml(element);
 }
 
@@ -207,7 +208,7 @@ describe('text styles in reading mode', () => {
         element.innerHTML = '<p>[a]{.smallcaps}</p><p>[a]{.smallcaps}</p>';
         const app = {
             vault: {
-                getAbstractFileByPath: (path: string) => ({ path }) as TFile,
+                getAbstractFileByPath: (path: string) => new TFile(path),
                 cachedRead: () => Promise.resolve(source)
             }
         };
@@ -218,7 +219,7 @@ describe('text styles in reading mode', () => {
             getSectionInfo: () => null
         } as unknown as MarkdownPostProcessorContext;
 
-        await processReadingMode(element, context, createProcessorConfig({}, { enableDefinitionLists: false }), app);
+        await processReadingMode(element, context, createProcessorConfig({ enableDefinitionLists: false }), app);
         expect(getHtml(element)).toBe(`<p>[a]{.smallcaps}</p><p>${S}a</span></p>`);
     });
 
@@ -229,7 +230,7 @@ describe('text styles in reading mode', () => {
             sourcePath: DOCUMENT_PATH,
             addChild: jest.fn(),
             getSectionInfo: () => null
-        } as unknown as MarkdownPostProcessorContext, createProcessorConfig({}, {}));
+        } as unknown as MarkdownPostProcessorContext, createProcessorConfig({}));
 
         expect(element.innerHTML).toBe(`<p>${S}a</span></p>`);
     });

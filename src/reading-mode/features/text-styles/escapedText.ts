@@ -1,4 +1,4 @@
-import type { ReadingModeContext } from '../../pipeline/types';
+import type { ReadingModeContext } from '../../pipeline/context';
 
 import { createDocumentLines } from '../../../shared/tables/documentTables';
 import { markEscapedBlocks, markEscapedText, mayContainEscapedSyntax } from '../../../shared/textStyles/escapedText';

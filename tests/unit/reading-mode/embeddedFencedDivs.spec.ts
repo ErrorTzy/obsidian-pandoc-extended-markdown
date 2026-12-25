@@ -1,3 +1,5 @@
+import { TFile } from 'obsidian';
+
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { processReadingMode } from '../../../src/reading-mode/processor';
 import { createProcessorConfig } from '../../../src/shared/types/processorConfig';
@@ -36,7 +38,7 @@ describe.each([
         innerPreview.sourcePath = 'inner.md';
         const files: Record<string, string> = { 'note.md': outerText, 'inner.md': innerText };
         [outerPreview, innerPreview].forEach(({ app }) => Object.assign(app.vault, {
-            getAbstractFileByPath: (path: string) => ({ path }),
+            getAbstractFileByPath: (path: string) => new TFile(path),
             cachedRead: ({ path }: { path: string }) => Promise.resolve(files[path])
         }));
         const view = document.createElement('div');
@@ -85,7 +87,7 @@ describe('an embedded note in a printed one', () => {
     const files: Record<string, string> = {};
     const app = createApp();
     Object.assign(app.vault, {
-        getAbstractFileByPath: (path: string) => ({ path }),
+        getAbstractFileByPath: (path: string) => new TFile(path),
         cachedRead: ({ path }: { path: string }) => Promise.resolve(files[path])
     });
 
@@ -103,7 +105,7 @@ describe('an embedded note in a printed one', () => {
         const process = (view: HTMLElement, sourcePath: string): void => void processReadingMode(
             view,
             { sourcePath, getSectionInfo: () => null, addChild: () => undefined } as never,
-            createProcessorConfig({}, normalizeSettings({})),
+            createProcessorConfig(normalizeSettings({})),
             app
         );
         const outer = createView(outerHtml);

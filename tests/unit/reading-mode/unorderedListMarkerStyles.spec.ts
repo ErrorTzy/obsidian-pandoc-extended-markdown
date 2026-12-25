@@ -1,4 +1,4 @@
-import { MarkdownPostProcessorContext } from 'obsidian';
+import { App, MarkdownPostProcessorContext, TFile } from 'obsidian';
 
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 import {
@@ -6,10 +6,11 @@ import {
     refreshListMarkerPreviews
 } from '../../../src/reading-mode/features/unordered-lists/markerPreviews';
 import { processReadingMode } from '../../../src/reading-mode/processor';
-import { applyUnorderedListMarkerClasses } from '../../../src/reading-mode/features/unordered-lists/markerClasses';
+import { applyMarkersOfSection } from '../../../src/reading-mode/features/unordered-lists/markerClasses';
 import { ProcessorConfig, createProcessorConfig } from '../../../src/shared/types/processorConfig';
+import { SectionInfo } from '../../../src/shared/types/obsidian-extended';
 import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
-import { FakePreview, SectionInput } from './tables/fakePreview';
+import { FakePreview, SectionInput, createApp } from './tables/fakePreview';
 
 /** Show the items of unordered lists with the markers of their styles, or `?` without one. */
 function getMarkers(root: Element): string {
@@ -25,16 +26,14 @@ const item = (line: number, content: string): string => `<li data-line="${line}"
 const list = (...items: string[]): string => `<ul>${items.join('')}</ul>`;
 
 describe('unordered list marker reading mode styles', () => {
+    const createSection = (text: string, lineStart = 0): SectionInfo =>
+        ({ text, lineStart, lineEnd: text.split('\n').length - 1 });
     const createContext = (text: string): MarkdownPostProcessorContext => ({
         sourcePath: 'test.md',
         docId: 'test',
         frontmatter: null,
         addChild: jest.fn(),
-        getSectionInfo: jest.fn(() => ({
-            text,
-            lineStart: 0,
-            lineEnd: text.split('\n').length - 1
-        }))
+        getSectionInfo: () => createSection(text)
     } as unknown as MarkdownPostProcessorContext);
 
     it('maps source unordered markers to rendered list item classes', () => {
@@ -47,10 +46,7 @@ describe('unordered list marker reading mode styles', () => {
             </ul>
         `;
 
-        applyUnorderedListMarkerClasses(
-            element,
-            createContext('- dash\n+ plus\n* star')
-        );
+        applyMarkersOfSection(element, createSection('- dash\n+ plus\n* star'), DEFAULT_SETTINGS);
 
         const items = Array.from(element.querySelectorAll('li'));
 
@@ -70,10 +66,7 @@ describe('unordered list marker reading mode styles', () => {
             </ul>
         `;
 
-        applyUnorderedListMarkerClasses(
-            element,
-            createContext('1. ordered\n- dash')
-        );
+        applyMarkersOfSection(element, createSection('1. ordered\n- dash'), DEFAULT_SETTINGS);
 
         const orderedItem = element.querySelector('ol > li') as HTMLElement;
         const unorderedItem = element.querySelector('ul > li') as HTMLElement;
@@ -91,7 +84,7 @@ describe('unordered list marker reading mode styles', () => {
                 <li class="pem-unordered-list-marker pem-unordered-list-marker-star">star</li>
             </ul>
         `;
-        const config = createProcessorConfig({}, {
+        const config = createProcessorConfig({
             enableListsWithoutPrecedingBlankline: true,
             enableUnorderedListMarkerStyles: false
         });
@@ -99,7 +92,8 @@ describe('unordered list marker reading mode styles', () => {
         processReadingMode(
             element,
             createContext('- dash\n+ plus\n* star'),
-            config
+            config,
+            createApp()
         );
 
         const items = Array.from(element.querySelectorAll('li'));
@@ -110,11 +104,7 @@ describe('unordered list marker reading mode styles', () => {
     const markSection = (text: string, html: string, lineStart: number): string => {
         const element = document.createElement('div');
         element.innerHTML = html;
-        const context = createContext(text);
-        (context.getSectionInfo as jest.Mock).mockReturnValue({
-            text, lineStart, lineEnd: text.split('\n').length - 1
-        });
-        applyUnorderedListMarkerClasses(element, context);
+        applyMarkersOfSection(element, createSection(text, lineStart), DEFAULT_SETTINGS);
         return getMarkers(element);
     };
 
@@ -204,7 +194,7 @@ describe('unordered list markers of a preview', () => {
 });
 
 describe('unordered list markers without lines', () => {
-    const config = createProcessorConfig({ strictLineBreaks: false }, DEFAULT_SETTINGS);
+    const config = createProcessorConfig(DEFAULT_SETTINGS);
 
     it('shows the markers of Markdown which this plugin has rendered', () => {
         const element = document.createElement('div');
@@ -220,10 +210,10 @@ describe('unordered list markers without lines', () => {
         const text = '- a\n\n![[inner]]\n\n```\n- x\n```\n\n1. b\n   * c\n   + d';
         const app = {
             vault: {
-                getAbstractFileByPath: (path: string) => ({ path }),
+                getAbstractFileByPath: (path: string) => new TFile(path),
                 cachedRead: () => Promise.resolve(text)
             }
-        };
+        } as unknown as App;
         document.body.innerHTML = `<div class="print"><div class="markdown-preview-view">
             <div><ul><li>a</li></ul></div>
             <div><div class="internal-embed" src="inner"><ul><li>i</li></ul></div></div>

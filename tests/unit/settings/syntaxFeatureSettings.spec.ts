@@ -42,7 +42,7 @@ describe('Syntax feature settings', () => {
         const getSwitches = (source: SettingSwitches): unknown[] =>
             Object.entries(createTableOptions(source)).filter(([, value]) => typeof value === 'boolean');
 
-        expect(getSwitches(createProcessorConfig({}, settings))).toEqual(getSwitches(settings));
+        expect(getSwitches(createProcessorConfig(settings))).toEqual(getSwitches(settings));
     });
 
     it('ignores the legacy strict Pandoc mode setting', () => {
@@ -119,28 +119,19 @@ describe('Syntax feature settings', () => {
     });
 
     it('keeps custom labels enabled when lists_without_preceding_blankline is disabled', () => {
-        const config = createProcessorConfig(
-            { strictLineBreaks: false },
-            {
-                enableListsWithoutPrecedingBlankline: false,
-                enableCustomLabelLists: true
-            }
-        );
+        const config = createProcessorConfig({
+            enableListsWithoutPrecedingBlankline: false,
+            enableCustomLabelLists: true
+        });
 
         expect(config.enableCustomLabelLists).toBe(true);
         expect(config.enableListsWithoutPrecedingBlankline).toBe(false);
     });
 
     it('defaults fenced div extras on and disables them when either fenced div toggle is off', () => {
-        const enabled = createProcessorConfig({ strictLineBreaks: false }, {});
-        const extrasDisabled = createProcessorConfig(
-            { strictLineBreaks: false },
-            { enableFencedDivExtras: false }
-        );
-        const fencedDivsDisabled = createProcessorConfig(
-            { strictLineBreaks: false },
-            { enableFencedDivs: false, enableFencedDivExtras: true }
-        );
+        const enabled = createProcessorConfig({});
+        const extrasDisabled = createProcessorConfig({ enableFencedDivExtras: false });
+        const fencedDivsDisabled = createProcessorConfig({ enableFencedDivs: false, enableFencedDivExtras: true });
 
         expect(enabled.enableFencedDivExtras).toBe(true);
         expect(extrasDisabled.enableFencedDivExtras).toBe(false);
@@ -148,13 +139,10 @@ describe('Syntax feature settings', () => {
     });
 
     it('preserves split superscript and subscript flags in processor config', () => {
-        const config = createProcessorConfig(
-            { strictLineBreaks: false },
-            {
-                enableSuperscript: false,
-                enableSubscript: true
-            }
-        );
+        const config = createProcessorConfig({
+            enableSuperscript: false,
+            enableSubscript: true
+        });
 
         expect(config.enableSuperscript).toBe(false);
         expect(config.enableSubscript).toBe(true);
@@ -164,7 +152,7 @@ describe('Syntax feature settings', () => {
         const settings = normalizeSettings({
             enableSmartDashes: false
         });
-        const config = createProcessorConfig({ strictLineBreaks: false }, settings);
+        const config = createProcessorConfig(settings);
 
         expect(settings.enableSmartDashes).toBe(false);
         expect(config.enableSmartDashes).toBe(false);
@@ -172,7 +160,7 @@ describe('Syntax feature settings', () => {
 
     it('enables unordered list enhancements by default', () => {
         const settings = normalizeSettings({});
-        const config = createProcessorConfig({ strictLineBreaks: false }, settings);
+        const config = createProcessorConfig(settings);
 
         expect(settings.enableUnorderedListMarkerCycling).toBe(true);
         expect(settings.enableUnorderedListMarkerStyles).toBe(true);
@@ -185,7 +173,7 @@ describe('Syntax feature settings', () => {
             enableUnorderedListMarkerCycling: false,
             enableUnorderedListMarkerStyles: false
         });
-        const config = createProcessorConfig({ strictLineBreaks: false }, settings);
+        const config = createProcessorConfig(settings);
 
         expect(settings.enableUnorderedListMarkerCycling).toBe(false);
         expect(settings.enableUnorderedListMarkerStyles).toBe(false);

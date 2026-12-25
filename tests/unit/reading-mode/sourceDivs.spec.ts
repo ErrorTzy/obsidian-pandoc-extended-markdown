@@ -2,7 +2,7 @@ import { readSourceDivs } from '../../../src/reading-mode/features/fenced-divs/s
 import { createProcessorConfig } from '../../../src/shared/types/processorConfig';
 import { normalizeSettings } from '../../../src/shared/types/settingsTypes';
 
-const config = createProcessorConfig({}, normalizeSettings({}));
+const config = createProcessorConfig(normalizeSettings({}));
 
 /** Get the lines and depths of the divs in a text. Pandoc finds the same ones. */
 const readDivs = (text: string): [start: number, end: number, depth: number][] =>

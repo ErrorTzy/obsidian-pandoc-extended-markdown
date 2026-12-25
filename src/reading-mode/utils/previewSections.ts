@@ -123,11 +123,11 @@ export class PreviewSections {
      * found if another plugin shows the note. The context then tells about the sections in the document.
      */
     static read(
-        app: unknown,
+        app: App | undefined,
         container: HTMLElement,
         postProcessorContext?: MarkdownPostProcessorContext
     ): PreviewSections | null {
-        const renderer = findPreviewRenderer(app as App | undefined, container);
+        const renderer = findPreviewRenderer(app, container);
         const positions = readSectionPositions(renderer);
         if (positions) {
             return new PreviewSections(container, renderer, positions, renderer?.lastText ?? '');

@@ -1,34 +1,27 @@
 import { MarkdownPostProcessorContext } from 'obsidian';
 
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
-import { RenderedNumbering } from '../../../src/reading-mode/features/example-lists/exampleNumbering';
-import { ReadingModePipeline } from '../../../src/reading-mode/pipeline/ReadingModePipeline';
-import { processInlineTextNodes } from '../../../src/reading-mode/pipeline/inline/textReplacementEngine';
-import {
-    InlineTextMatch,
-    InlineTextProcessor,
-    ReadingModeContext,
-    ReadingModeProcessor
-} from '../../../src/reading-mode/pipeline/types';
+import { createReadingModeContext } from '../../../src/reading-mode/pipeline/context';
+import { InlineSyntax, replaceInlineSyntax } from '../../../src/reading-mode/pipeline/inline/inlineReplacement';
 import { processReadingMode } from '../../../src/reading-mode/processor';
 import { ProcessorConfig, createProcessorConfig } from '../../../src/shared/types/processorConfig';
+import { createApp } from './tables/fakePreview';
 
 describe('reading mode pipeline', () => {
     const docPath = 'reading-mode-pipeline.md';
 
-    const createPostProcessorContext = (text: string): MarkdownPostProcessorContext => ({
+    const createPostProcessorContext = (
+        text: string,
+        lineEnd = text.split('\n').length - 1
+    ): MarkdownPostProcessorContext => ({
         sourcePath: docPath,
         docId: 'test',
         frontmatter: null,
         addChild: jest.fn(),
-        getSectionInfo: jest.fn(() => ({
-            text,
-            lineStart: 0,
-            lineEnd: text.split('\n').length - 1
-        }))
+        getSectionInfo: () => ({ text, lineStart: 0, lineEnd })
     } as unknown as MarkdownPostProcessorContext);
 
-    const createConfig = (overrides: Partial<ProcessorConfig> = {}): ProcessorConfig => createProcessorConfig({}, {
+    const createConfig = (overrides: Partial<ProcessorConfig> = {}): ProcessorConfig => createProcessorConfig({
         enableListsWithoutPrecedingBlankline: true,
         enableHashAutoNumber: true,
         enableFancyLists: true,
@@ -42,88 +35,49 @@ describe('reading mode pipeline', () => {
         ...overrides
     });
 
-    const createReadingContext = (element: HTMLElement): ReadingModeContext => ({
-        element,
-        postProcessorContext: createPostProcessorContext(element.textContent || ''),
-        section: null,
-        sectionInfo: null,
-        sourcePath: docPath,
-        config: createConfig(),
-        examples: new RenderedNumbering(docPath),
-        counters: pluginStateManager.getDocumentCounters(docPath),
-        validationLines: []
-    });
-
     afterEach(() => {
         pluginStateManager.clearAllStates();
         document.body.innerHTML = '';
     });
 
-    it('runs processors in priority order', () => {
-        const order: string[] = [];
-        const pipeline = new ReadingModePipeline();
-
-        pipeline.registerProcessor(createProcessor('late', 20, order));
-        pipeline.registerProcessor(createProcessor('early', 10, order));
-
-        pipeline.process(createReadingContext(document.createElement('div')));
-
-        expect(order).toEqual(['early', 'late']);
+    /** Syntax at the given position, which is shown as its name. */
+    const createSyntax = (name: string, find: (text: string) => [start: number, end: number]): InlineSyntax => ({
+        isEnabled: () => true,
+        findMatches: ({ text }) => {
+            const [start, end] = find(text);
+            return start < 0 ? [] : [{ start, end, createNode: () => document.createTextNode(`[${name}]`) }];
+        }
     });
-
-    it('skips disabled processors', () => {
-        const order: string[] = [];
-        const pipeline = new ReadingModePipeline();
-
-        pipeline.registerProcessor({
-            ...createProcessor('disabled', 10, order),
-            isEnabled: () => false
-        });
-        pipeline.registerProcessor(createProcessor('enabled', 20, order));
-
-        pipeline.process(createReadingContext(document.createElement('div')));
-
-        expect(order).toEqual(['enabled']);
-    });
-
-    it('does not run inline processors inside code, pre, or processed spans', () => {
+    const replace = (html: string, ...syntaxes: InlineSyntax[]): string => {
         const element = document.createElement('div');
-        element.innerHTML = [
-            '<p>target</p>',
-            '<p><code>target</code></p>',
-            '<pre>target</pre>',
-            '<h2>target</h2>',
-            '<p><span class="pem-example-reference">target</span></p>'
-        ].join('');
+        element.innerHTML = html;
+        replaceInlineSyntax(
+            createReadingModeContext(createApp(), element, createPostProcessorContext(''), createConfig()), syntaxes);
+        return element.innerHTML;
+    };
 
-        processInlineTextNodes(
-            element,
-            createReadingContext(element),
-            [new LiteralInlineProcessor('target', 'hit', 1)]
-        );
-
-        expect(element.querySelectorAll('p > .hit, h2 > .hit')).toHaveLength(2);
-        expect(element.querySelectorAll('.hit')).toHaveLength(2);
-        expect(element.querySelector('code')?.textContent).toBe('target');
-        expect(element.querySelector('pre')?.textContent).toBe('target');
-        expect(element.querySelector('.pem-example-reference')?.textContent).toBe('target');
+    it('does not replace syntax in code or in what this plugin shows', () => {
+        const skipped = '<p><code>x</code></p><pre>x</pre><p><span class="pem-example-reference">x</span></p>';
+        const syntax = createSyntax('hit', text => [text.indexOf('x'), text.indexOf('x') + 1]);
+        expect(replace(`<p>x</p><h2>a x</h2>${skipped}`, syntax)).toBe(`<p>[hit]</p><h2>a [hit]</h2>${skipped}`);
     });
 
-    it('resolves overlapping inline matches by position and priority', () => {
-        const element = document.createElement('div');
-        element.textContent = 'abcd';
+    it('leaves out matches which overlap an earlier one', () => {
+        expect(replace(
+            'abcd',
+            createSyntax('narrow', () => [1, 2]),
+            createSyntax('tail', () => [3, 4]),
+            createSyntax('wide', () => [0, 3])
+        )).toBe('[wide][tail]');
+    });
 
-        processInlineTextNodes(
-            element,
-            createReadingContext(element),
-            [
-                new RangeInlineProcessor('wide', 0, 3, 10),
-                new RangeInlineProcessor('narrow', 1, 2, 20),
-                new RangeInlineProcessor('tail', 3, 4, 30)
-            ]
-        );
+    it('takes the first syntax of those at the same place', () => {
+        expect(replace('abcd', createSyntax('first', () => [1, 2]), createSyntax('second', () => [1, 4])))
+            .toBe('a[first]cd');
+    });
 
-        expect(element.textContent).toBe('[wide][tail]');
+    it('skips syntax which is disabled', () => {
+        expect(replace('abcd', { ...createSyntax('x', () => [0, 1]), isEnabled: () => false })).toBe('abcd');
     });
 
     it('does not duplicate inline replacements when processReadingMode runs twice', () => {
@@ -139,8 +93,8 @@ describe('reading mode pipeline', () => {
         });
         const context = createPostProcessorContext('H~2~O and x^2^');
 
-        processReadingMode(element, context, config);
-        processReadingMode(element, context, config);
+        processReadingMode(element, context, config, createApp());
+        processReadingMode(element, context, config, createApp());
 
         expect(element.querySelectorAll('sub.pem-subscript')).toHaveLength(1);
         expect(element.querySelectorAll('sup.pem-superscript')).toHaveLength(1);
@@ -155,7 +109,7 @@ describe('reading mode pipeline', () => {
         processReadingMode(element, context, createConfig({
             enableListsWithoutPrecedingBlankline: false,
             enableCustomLabelLists: true
-        }));
+        }), createApp());
 
         expect(element.querySelector('.pem-list-marker')?.textContent).toBe('(P)');
         expect(element.querySelector('.pem-custom-label-reference-processed')?.textContent).toBe('(P)');
@@ -170,7 +124,7 @@ describe('reading mode pipeline', () => {
         processReadingMode(element, context, createConfig({
             enableListsWithoutPrecedingBlankline: false,
             enableCustomLabelLists: false
-        }));
+        }), createApp());
 
         expect(element.querySelector('.pem-list-marker')).toBeNull();
         expect(element.querySelector('.pem-custom-label-reference-processed')).toBeNull();
@@ -180,90 +134,16 @@ describe('reading mode pipeline', () => {
     it.each([
         ['See (@a) and\nmore', 'See (1) and\nmore'],
         ['Text {::A} here\nmore', 'Text {::A} here\nmore'],
-        ['*text*\nA. one\nB. two', '<em>text</em>A. one\nB. two']
+        ['*text*\nA. one\nB. two', '<em>text</em>\nA. one\nB. two']
     ])('adds no line breaks to a paragraph if Obsidian does not show them: %j', (source, html) => {
         const element = document.createElement('div');
         element.innerHTML = `<p>${html.replace('(1)', '(@a)')}</p>`;
 
-        processReadingMode(element, createPostProcessorContext(`${source}\n\n(@a) example`), createConfig({
-            strictLineBreaks: true,
+        processReadingMode(element, createPostProcessorContext(`${source}\n\n(@a) example`, source.split('\n').length - 1), createConfig({
             enableListsWithoutPrecedingBlankline: false,
             enableCustomLabelLists: true
-        }));
+        }), createApp());
 
         expect(element.innerHTML.replace(/<\/?span[^>]*>/g, '')).toBe(`<p>${html}</p>`);
     });
 });
-
-function createProcessor(
-    name: string,
-    priority: number,
-    order: string[]
-): ReadingModeProcessor {
-    return {
-        name,
-        priority,
-        phase: 'block',
-        process: () => order.push(name)
-    };
-}
-
-class LiteralInlineProcessor implements InlineTextProcessor {
-    name = 'literal';
-    phase = 'inline' as const;
-    priority: number;
-
-    constructor(
-        private readonly literal: string,
-        private readonly className: string,
-        priority: number
-    ) {
-        this.priority = priority;
-    }
-
-    findMatches(text: string): InlineTextMatch[] {
-        const start = text.indexOf(this.literal);
-        return start >= 0
-            ? [{ start, end: start + this.literal.length, type: this.name }]
-            : [];
-    }
-
-    createReplacement(): Node {
-        const span = document.createElement('span');
-        span.className = this.className;
-        span.textContent = this.literal;
-        return span;
-    }
-
-    process(): void {
-        return;
-    }
-}
-
-class RangeInlineProcessor implements InlineTextProcessor {
-    name: string;
-    phase = 'inline' as const;
-    priority: number;
-
-    constructor(
-        name: string,
-        private readonly start: number,
-        private readonly end: number,
-        priority: number
-    ) {
-        this.name = name;
-        this.priority = priority;
-    }
-
-    findMatches(): InlineTextMatch[] {
-        return [{ start: this.start, end: this.end, type: this.name }];
-    }
-
-    createReplacement(): Node {
-        return document.createTextNode(`[${this.name}]`);
-    }
-
-    process(): void {
-        return;
-    }
-}

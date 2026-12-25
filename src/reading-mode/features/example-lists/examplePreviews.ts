@@ -2,18 +2,17 @@ import type { App, TFile } from 'obsidian';
 
 import type { ExtendedPostProcessorContext } from '../../../shared/types/obsidian-extended';
 import type { DocumentExamples } from '../../../shared/utils/exampleNumbers';
-import type { ReadingModeContext } from '../../pipeline/types';
+import type { ReadingModeContext } from '../../pipeline/context';
 import type { PreviewSections } from '../../utils/previewSections';
 import type { ExampleItem } from './exampleNumbering';
 
 import { CSS_CLASSES } from '../../../core/constants';
 
-import { ExampleReferenceInlineProcessor } from '../../pipeline/inline/exampleReferenceInlineProcessor';
-import { processInlineTextNodes } from '../../pipeline/inline/textReplacementEngine';
+import { replaceInlineSyntax } from '../../pipeline/inline/inlineReplacement';
 import { NumberedPreviews, queryOwn } from '../../utils/numberedPreview';
 import { getShownExample, showExampleNumber } from './exampleItems';
 import { SourceNumbering, readDocumentExamples } from './exampleNumbering';
-import { updateExampleReferences } from './exampleReferences';
+import { exampleReferences, updateExampleReferences } from './exampleReferences';
 
 const previews = new NumberedPreviews<DocumentExamples>({
     canBeIn: text => text.includes('(@'),
@@ -46,11 +45,7 @@ function updateSection(
     updateExampleReferences(queryOwn(section, `.${CSS_CLASSES.EXAMPLE_REF}`), numbering);
     // References to new labels are still text.
     if (section.textContent?.includes('@')) {
-        processInlineTextNodes(
-            section,
-            { ...context, examples: numbering, element: section },
-            [new ExampleReferenceInlineProcessor()]
-        );
+        replaceInlineSyntax({ ...context, examples: numbering, element: section }, [exampleReferences]);
     }
 }
 

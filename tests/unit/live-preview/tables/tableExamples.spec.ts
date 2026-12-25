@@ -15,7 +15,7 @@ const render = MarkdownRenderer.render as jest.Mock;
 
 describe('examples in tables of the editor', () => {
     const renderText = render.getMockImplementation() as typeof MarkdownRenderer.render;
-    const config = createProcessorConfig({ strictLineBreaks: false }, DEFAULT_SETTINGS);
+    const config = createProcessorConfig(DEFAULT_SETTINGS);
     let view: PandocTableView | null = null;
 
     /** Show the first table of a text in the editor, whose cells go through this plugin again. */
@@ -55,7 +55,7 @@ describe('examples in tables of the editor', () => {
             element.innerHTML = element.innerHTML.replace(/&lt;span&gt;&lt;\/span&gt;/g, '<span></span>');
             void processReadingMode(element, {
                 sourcePath, docId: '', getSectionInfo: () => null, addChild: jest.fn(), frontmatter: null
-            } as MarkdownPostProcessorContext, config);
+            } as MarkdownPostProcessorContext, config, app);
             return rendered;
         });
     });

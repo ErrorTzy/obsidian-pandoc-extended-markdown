@@ -1,6 +1,6 @@
 import { MarkdownRenderChild } from 'obsidian';
 
-import type { ReadingModeContext } from '../../pipeline/types';
+import type { ReadingModeContext } from '../../pipeline/context';
 import type { TableSource } from './tableSource';
 
 import { createDocumentRenderer } from './documentRenderer';

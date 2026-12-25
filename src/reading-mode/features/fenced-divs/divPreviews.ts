@@ -2,16 +2,17 @@ import type { App, TFile } from 'obsidian';
 
 import type { ExtendedPostProcessorContext } from '../../../shared/types/obsidian-extended';
 import type { DocumentDiv, DocumentDivs } from '../../../shared/utils/documentDivs';
-import type { ReadingModeContext } from '../../pipeline/types';
+import type { ReadingModeContext } from '../../pipeline/context';
 import type { DivSection } from './shownDiv';
 
 import { updateFencedDivLabels } from '../../../shared/utils/documentDivs';
 import { withErrorBoundary } from '../../../shared/utils/errorHandler';
+import { replaceInlineSyntax } from '../../pipeline/inline/inlineReplacement';
 import { followMovedContent } from '../../utils/movedContentScroll';
 import { refreshPreviews } from '../../utils/previewRefresh';
 import { PreviewSections, findPreviewRenderer } from '../../utils/previewSections';
 import { TimeBudget } from '../../utils/timeBudget';
-import { showDivReferences, updateDivReferences } from './divReferences';
+import { divReferences, updateDivReferences } from './divReferences';
 import { ShownDiv } from './shownDiv';
 import { readSourceDivs } from './sourceDivs';
 
@@ -76,7 +77,7 @@ class DivPreview {
     /** Follow an edit after which Obsidian may have rendered nothing. */
     refresh(): void {
         const { app, config } = this.context;
-        const text = findPreviewRenderer(app as App | undefined, this.container)?.lastText;
+        const text = findPreviewRenderer(app, this.container)?.lastText;
         if (typeof text === 'string' && readSourceDivs(text, config) !== this.source) {
             this.update();
         }
@@ -99,7 +100,7 @@ class DivPreview {
             this.source = readSourceDivs(preview.text, this.context.config);
             if (this.source.divs.length > 0 || this.shownDivs.length > 0) {
                 this.showDivs(this.source, preview);
-                followMovedContent(findPreviewRenderer(app as App | undefined, this.container));
+                followMovedContent(findPreviewRenderer(app, this.container));
                 if (previousSource && previousSource !== this.source) {
                     this.updateReferences(this.source, preview);
                 }
@@ -150,7 +151,7 @@ class DivPreview {
         updateFencedDivLabels(fencedDivLabels, source);
         for (const element of preview.sections) {
             updateDivReferences(element, divLabels);
-            showDivReferences({ ...this.context, element });
+            replaceInlineSyntax({ ...this.context, element }, [divReferences]);
         }
     }
 }

@@ -1,18 +1,11 @@
 import { SettingSwitches, isFencedDivExtrasEnabled, readSwitches } from './settingsTypes';
 
-/** The settings which Reading mode needs, from the plugin and from Obsidian. */
-export interface ProcessorConfig extends SettingSwitches {
-    /** Whether a single line break does not start a new line. */
-    strictLineBreaks: boolean;
-}
+/** All switches as Reading mode uses them, where the extras of fenced divs are off without the divs. */
+export type ProcessorConfig = SettingSwitches;
 
-export function createProcessorConfig(
-    vaultConfig: { strictLineBreaks?: boolean },
-    settings: Partial<SettingSwitches>
-): ProcessorConfig {
+export function createProcessorConfig(settings: Partial<SettingSwitches>): ProcessorConfig {
     return {
         ...readSwitches(settings),
-        enableFencedDivExtras: isFencedDivExtrasEnabled(settings),
-        strictLineBreaks: vaultConfig.strictLineBreaks ?? false
+        enableFencedDivExtras: isFencedDivExtrasEnabled(settings)
     };
 }

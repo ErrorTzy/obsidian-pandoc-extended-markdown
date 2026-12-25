@@ -1,9 +1,9 @@
 import { App, TFile } from 'obsidian';
 
 import type { ExtendedPostProcessorContext } from '../../../shared/types/obsidian-extended';
-import type { ReadingModeContext } from '../../pipeline/types';
-import type { SectionProcessor } from './regionRenderer';
+import type { ReadingModeContext } from '../../pipeline/context';
 
+import { processElement } from '../../pipeline/elementPipeline';
 import { isStaticDocument } from '../../pipeline/shownSource';
 import { refreshPreviews } from '../../utils/previewRefresh';
 import { processDivSection } from '../fenced-divs/divPreviews';
@@ -16,19 +16,16 @@ const previews = new WeakMap<HTMLElement, TablePreview>();
  * Process what Obsidian rendered, after replacing the tables in it. Tables come
  * first, as the lines of a table are not the Markdown which Obsidian took them for.
  */
-export function processWithTables(
-    context: ReadingModeContext,
-    runPipeline: SectionProcessor
-): Promise<void> | void {
-    if (context.app && context.sectionInfo) {
+export function processWithTables(context: ReadingModeContext): Promise<void> | void {
+    if (context.sectionInfo) {
         // Tables replace the pipeline for their sections, which can be in a fenced div too.
         processDivSection(context);
-        return getPreview(context, runPipeline).process(context);
+        return getPreview(context).process(context);
     }
-    if (context.app && isStaticDocument(context)) {
-        return processStaticDocument(context, runPipeline);
+    if (isStaticDocument(context)) {
+        return processStaticDocument(context);
     }
-    runPipeline(context);
+    processElement(context);
 }
 
 /**
@@ -41,14 +38,11 @@ export function refreshTablePreviews(app: App, changedFile?: TFile): void {
 }
 
 /** Sections share a preview through their container, which they join after this call. */
-function getPreview(
-    { element, postProcessorContext }: ReadingModeContext,
-    runPipeline: SectionProcessor
-): TablePreview {
+function getPreview({ element, postProcessorContext }: ReadingModeContext): TablePreview {
     const container = (postProcessorContext as ExtendedPostProcessorContext).containerEl ?? element;
     let preview = previews.get(container);
     if (!preview) {
-        preview = new TablePreview(container, runPipeline);
+        preview = new TablePreview(container);
         previews.set(container, preview);
     }
     return preview;

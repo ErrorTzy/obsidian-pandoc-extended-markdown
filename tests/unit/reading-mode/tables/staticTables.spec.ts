@@ -1,4 +1,4 @@
-import { App, MarkdownPostProcessorContext, MarkdownRenderer, resolveSubpath } from 'obsidian';
+import { App, MarkdownPostProcessorContext, MarkdownRenderer, resolveSubpath, TFile } from 'obsidian';
 
 import { processReadingMode } from '../../../../src/reading-mode/processor';
 import { createProcessorConfig } from '../../../../src/shared/types/processorConfig';
@@ -41,7 +41,7 @@ describe('tables in embeds and printed notes', () => {
             ...createApp(),
             metadataCache: { getFirstLinkpathDest: () => null, getCache: () => ({}) },
             vault: {
-                getAbstractFileByPath: (path: string) => ({ path }),
+                getAbstractFileByPath: (path: string) => new TFile(path),
                 cachedRead: () => Promise.resolve(source)
             }
         } as unknown as App;
@@ -54,7 +54,7 @@ describe('tables in embeds and printed notes', () => {
                 addChild: () => undefined,
                 getSectionInfo: () => null
             } as unknown as MarkdownPostProcessorContext,
-            createProcessorConfig({}, normalizeSettings({})),
+            createProcessorConfig(normalizeSettings({})),
             app
         );
         return element;

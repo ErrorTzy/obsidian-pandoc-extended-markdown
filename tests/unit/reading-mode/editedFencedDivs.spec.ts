@@ -77,7 +77,6 @@ describe.each([
     const wait = (): Promise<void> => new Promise(resolve => window.setTimeout(resolve, 30));
     const openNote = (): FakePreview => {
         const preview = new FakePreview(true, isEmbedded, isInCanvas);
-        Object.assign(preview.app.workspace, { getActiveFile: () => ({ path: 'note.md' }) });
         Object.assign(preview.app.vault, { cachedRead: () => Promise.resolve(text) });
         document.body.append(preview.container.parentElement as HTMLElement);
         previews.push(preview);
@@ -261,7 +260,7 @@ describe.each([
                 getSectionInfo: () => null,
                 addChild: () => undefined
             } as unknown as MarkdownPostProcessorContext,
-            createProcessorConfig({}, normalizeSettings({})), preview.app);
+            createProcessorConfig(normalizeSettings({})), preview.app);
             await new Promise(resolve => window.setTimeout(resolve, 100));
             const content = describeContent(preview.container);
             closeNotes();

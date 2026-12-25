@@ -1,17 +1,18 @@
 import type { FencedDivReference } from '../../../shared/types/fencedDivTypes';
 import type { ProcessorConfig } from '../../../shared/types/processorConfig';
 import type { DocumentDivs } from '../../../shared/utils/documentDivs';
-import type { ReadingModeContext } from '../../pipeline/types';
+import type { ReadingModeContext } from '../../pipeline/context';
 import type { DivContent } from './sectionSplitter';
 
 import { createFencedDivElement } from '../../../shared/rendering/fencedDivElement';
 import { walkPandocBlocks } from '../../../shared/tables/blockWalker';
 import { createDocumentLines } from '../../../shared/tables/documentTables';
 import { createTableOptions } from '../../../shared/utils/tableOptions';
+import { replaceInlineSyntax } from '../../pipeline/inline/inlineReplacement';
 import { isPrintWrapper, isPrintedDocument, wrapPrintedBlock } from '../../pipeline/shownSource';
 import { getLineSource, readRenderedLines } from '../../utils/renderedLines';
 import { isInEmbed } from '../../utils/sectionContent';
-import { showDivReferences } from './divReferences';
+import { divReferences } from './divReferences';
 import { SectionLines } from './sectionLines';
 import { SectionSplitter, getOwnNodes, getTextContainers } from './sectionSplitter';
 import { readSourceDivs } from './sourceDivs';
@@ -69,7 +70,7 @@ export function showDivsInText(context: ReadingModeContext): void {
         }
     });
     if (ownLabels.size > 0) {
-        showDivReferences({ ...context, divLabels: new Map([...ownLabels, ...divLabels]) });
+        replaceInlineSyntax({ ...context, divLabels: new Map([...ownLabels, ...divLabels]) }, [divReferences]);
     }
 }
 

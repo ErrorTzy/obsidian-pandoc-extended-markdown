@@ -1,6 +1,6 @@
 import type { Component } from 'obsidian';
 
-import type { ReadingModeContext } from '../../pipeline/types';
+import type { ReadingModeContext } from '../../pipeline/context';
 import type { RenderedNotes } from './renderedNotes';
 import type { TableSource } from './tableSource';
 
@@ -22,7 +22,6 @@ export function createDocumentRenderer(
     // The context can be that of an earlier version of the note.
     const currentContext = {
         ...context,
-        fullSource: documentText,
         examples: SourceNumbering.ofDocument(readDocumentExamples(documentText, config)),
         labels: readDocumentLabels(documentText, config)
     };
