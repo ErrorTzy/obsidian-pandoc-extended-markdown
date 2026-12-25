@@ -188,15 +188,13 @@ function odtHeaderFooterExtent(layout: Element, styleName: string): number {
     return Math.max(minHeight, height) + spacing;
 }
 
+/** Swaps the sides of a page which is declared as landscape but is higher than wide, or the reverse. */
 function orientPageSize(pageSize: PreviewPageSize, orientation?: string): PreviewPageSize {
-    if (orientation === 'landscape' && pageSize.widthPx < pageSize.heightPx) {
-        return { widthPx: pageSize.heightPx, heightPx: pageSize.widthPx };
-    }
-    if (orientation === 'portrait' && pageSize.widthPx > pageSize.heightPx) {
-        return { widthPx: pageSize.heightPx, heightPx: pageSize.widthPx };
-    }
+    const { widthPx, heightPx } = pageSize;
+    const isSwapped = orientation === 'landscape' ? widthPx < heightPx :
+        orientation === 'portrait' && widthPx > heightPx;
 
-    return pageSize;
+    return isSwapped ? { ...pageSize, widthPx: heightPx, heightPx: widthPx } : pageSize;
 }
 
 function parseCssLengthPx(

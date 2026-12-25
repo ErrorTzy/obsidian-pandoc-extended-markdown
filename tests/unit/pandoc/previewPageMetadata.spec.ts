@@ -85,6 +85,25 @@ describe('preview page metadata', () => {
         expect(sizes[0].footerHeightPx).toBeCloseTo(48);
     });
 
+    it('keeps the margins of a page whose sides are swapped by its orientation', () => {
+        const [docx] = extractDocxPageSizes(zip({
+            'word/document.xml': [
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">',
+                '<w:body><w:sectPr>',
+                '<w:pgSz w:w="12240" w:h="15840" w:orient="landscape"/>',
+                '<w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720"/>',
+                '</w:sectPr></w:body>',
+                '</w:document>'
+            ].join('')
+        }));
+
+        expect(docx).toEqual({
+            widthPx: 1056,
+            heightPx: 816,
+            marginsPx: { top: 48, right: 48, bottom: 48, left: 48 }
+        });
+    });
+
     it('extracts PPTX slide size from presentation metadata', () => {
         const size = extractPptxPageSize(zip({
             'ppt/presentation.xml': [
