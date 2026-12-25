@@ -6,6 +6,11 @@ import { getPandocTableCells } from '../tables/types';
 export interface PandocTableContent {
     source: string;
     blocks: boolean;
+    /**
+     * Content which is one paragraph is just text in a cell, but not in a fenced div. The first
+     * paragraph of others can be text too, as in a definition.
+     */
+    paragraphs?: 'keep' | 'plain';
 }
 
 /** Fills a table cell or caption element with its rendered Markdown. */

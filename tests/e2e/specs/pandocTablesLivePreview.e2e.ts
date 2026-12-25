@@ -221,6 +221,37 @@ describe('Pandoc tables in Live Preview', () => {
             expect(spans).toEqual([['Property', 2, 1], ['Temperature', 1, 2]]);
         });
 
+        it('renders fenced divs and definition lists in grid cells', async () => {
+            await openDocument(['Text', '',
+                '+----------------+----------+',
+                '| ::: note       | Term     |',
+                '| a              |          |',
+                '|                | :   *b*  |',
+                '| :::            |          |',
+                '+----------------+----------+',
+                '', 'End'], 0);
+
+            const blocks = await browser.execute(() => {
+                const [div, list] = ['.pem-fenced-div', '.pem-definition-list'].map(selector =>
+                    document.querySelector<HTMLElement>(`.pem-table-widget td > ${selector}`));
+                const definition = list?.querySelector('dd');
+                return {
+                    title: div?.querySelector('.pem-fenced-div-title')?.textContent,
+                    content: div?.querySelector('.pem-fenced-div-content')?.innerHTML,
+                    term: list?.querySelector('dt')?.textContent,
+                    definition: definition?.innerHTML,
+                    hasMarker: definition && getComputedStyle(definition).display === 'list-item'
+                };
+            });
+            expect(blocks).toEqual({
+                title: 'Note',
+                content: '<p>a</p>',
+                term: 'Term',
+                definition: '<p><em>b</em></p>',
+                hasMarker: true
+            });
+        });
+
         it('resolves references from the rest of the document', async () => {
             await openDocument(['Text[^note]', '', ...PIPE, '', 'End'], 0);
 

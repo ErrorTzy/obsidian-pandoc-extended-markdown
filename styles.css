@@ -1492,7 +1492,7 @@
     --pem-definition-desc-text-decoration: none;
 }
 
-.markdown-preview-view .pem-definition-list {
+:is(.markdown-preview-view, .pem-table-widget) .pem-definition-list {
     background: var(--pem-definition-list-bg);
     border: var(--pem-definition-list-border-width) var(--pem-definition-list-border-style) var(--pem-definition-list-border-color);
     border-radius: var(--pem-definition-list-border-radius);
@@ -1501,11 +1501,11 @@
 }
 
 /* Obsidian does the same for the last element of a note, such as an embedded one. */
-.markdown-preview-view .pem-definition-list-last {
+:is(.markdown-preview-view, .pem-table-widget) .pem-definition-list-last {
     margin-bottom: 0;
 }
 
-.markdown-preview-view .pem-definition-term {
+:is(.markdown-preview-view, .pem-table-widget) .pem-definition-term {
     color: var(--pem-definition-term-color);
     font-size: var(--pem-definition-term-font-size);
     font-style: var(--pem-definition-term-font-style);
@@ -1516,7 +1516,7 @@
     text-decoration: var(--pem-definition-term-text-decoration);
 }
 
-.markdown-preview-view .pem-list-definition-desc {
+:is(.markdown-preview-view, .pem-table-widget) .pem-list-definition-desc {
     color: var(--pem-definition-desc-color);
     display: list-item;
     font-size: var(--pem-definition-desc-font-size);
@@ -1530,18 +1530,18 @@
     text-decoration: var(--pem-definition-desc-text-decoration);
 }
 
-.markdown-preview-view .pem-definition-desc-list {
+:is(.markdown-preview-view, .pem-table-widget) .pem-definition-desc-list {
     list-style-position: outside;
     list-style-type: disc;
     margin: 0;
     padding-inline-start: 0;
 }
 
-.markdown-preview-view .pem-definition-desc-item {
+:is(.markdown-preview-view, .pem-table-widget) .pem-definition-desc-item {
     margin-block: var(--list-spacing, 0.075em);
 }
 
-.markdown-preview-view .pem-definition-desc-item::marker {
+:is(.markdown-preview-view, .pem-table-widget) .pem-definition-desc-item::marker {
     color: var(--pem-definition-desc-marker-color);
     content: var(--pem-definition-desc-marker-content) " ";
 }

@@ -1,16 +1,16 @@
-import { ListPatterns } from '../../../shared/patterns';
-import { MAX_CONTAINER_DEPTH } from '../../../shared/tables/blockWalker';
+import { ListPatterns } from '../patterns';
+import { MAX_CONTAINER_DEPTH } from '../tables/blockWalker';
 import {
     getBlockQuoteDepth,
     stripBlockQuoteDepth
-} from '../../../shared/utils/pandocBlockBoundaries';
-import { ListBlockValidator } from '../../../shared/utils/listBlockValidator';
-import { parsePandocListMarker } from '../../../shared/utils/pandocListMarkers';
-import type { ParsedPandocListMarker } from '../../../shared/utils/pandocListMarkers';
+} from './pandocBlockBoundaries';
+import { ListBlockValidator } from './listBlockValidator';
+import { parsePandocListMarker } from './pandocListMarkers';
+import type { ParsedPandocListMarker } from './pandocListMarkers';
 import {
     isFencedDivClosing,
     parseFencedDivOpening
-} from '../../../live-preview/pipeline/structural/fencedDiv/parser';
+} from '../../live-preview/pipeline/structural/fencedDiv/parser';
 
 export interface PandocDefinitionListBlock {
     startLine: number;

@@ -1,7 +1,7 @@
 import { CSS_CLASSES } from '../../../core/constants';
 
 import { removeStyleDelimiters } from '../../../shared/textStyles/inlineSpans';
-import type { PandocDefinitionListBlock } from './sourceParser';
+import type { PandocDefinitionListBlock } from '../../../shared/utils/definitionListParser';
 
 export interface DefinitionDomSignature {
     termTexts: string[];

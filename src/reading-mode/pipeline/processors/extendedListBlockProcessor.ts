@@ -3,7 +3,7 @@ import { pluginStateManager } from '../../../core/state/pluginStateManager';
 import { ListPatterns } from '../../../shared/patterns';
 import { isInlineParagraph } from '../../../shared/rendering/inlineParagraphs';
 import { ProcessorConfig } from '../../../shared/types/processorConfig';
-import { findPandocDefinitionListBlocks } from '../../features/definition-lists/sourceParser';
+import { findPandocDefinitionListBlocks } from '../../../shared/utils/definitionListParser';
 import { renderPandocDefinitionSource } from '../../features/definition-lists/sourceRenderer';
 import { rememberExample } from '../../features/example-lists/exampleItems';
 import { getExampleItem } from '../../features/extended-lists/exampleListMarker';

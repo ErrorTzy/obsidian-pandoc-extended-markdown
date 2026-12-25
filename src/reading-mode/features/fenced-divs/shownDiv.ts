@@ -1,6 +1,7 @@
-import type { DivContent } from './sectionSplitter';
 import type { DocumentDiv } from '../../../shared/utils/documentDivs';
+import type { DivContent } from './sectionSplitter';
 
+import { createFencedDivElement } from '../../../shared/rendering/fencedDivElement';
 import {
     getLineElements,
     isInEmbed,
@@ -9,7 +10,7 @@ import {
     returnSectionContent,
     shiftLines
 } from '../../utils/sectionContent';
-import { createFencedDivElement, updateFencedDivTitle } from './rendering';
+import { updateFencedDivTitle } from './rendering';
 import { SectionLines } from './sectionLines';
 import { SectionSplitter } from './sectionSplitter';
 

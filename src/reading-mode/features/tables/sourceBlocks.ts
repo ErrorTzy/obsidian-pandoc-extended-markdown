@@ -8,14 +8,14 @@ import type {
     PandocNote
 } from '../../../shared/tables/blockWalker';
 import type { DocumentTable } from '../../../shared/tables/documentTables';
-import type { PandocDefinitionListBlock } from '../definition-lists/sourceParser';
+import type { PandocDefinitionListBlock } from '../../../shared/utils/definitionListParser';
 import type { SourceKind, SourceList, SourceListItem } from '../extended-lists/sourceLists';
 import type { ExtendedListStyle } from '../extended-lists/listElement';
 
 import { walkPandocBlocks } from '../../../shared/tables/blockWalker';
 import { createDocumentLines } from '../../../shared/tables/documentTables';
 import { isBlankLine, skipBlankLines } from '../../../shared/tables/sourceLines';
-import { findPandocDefinitionListBlocks } from '../definition-lists/sourceParser';
+import { findPandocDefinitionListBlocks } from '../../../shared/utils/definitionListParser';
 import { ListFinder, mayContainExtendedLists } from '../extended-lists/sourceLists';
 
 /** Lines of a document without the markup of the container which they are in. */

@@ -21,7 +21,7 @@ import {
 } from './definitionTextMatcher';
 import { emptySection } from './emptiedSections';
 import { findSourceSections } from './shownDefinitionBlocks';
-import type { PandocDefinitionListBlock } from './sourceParser';
+import type { PandocDefinitionListBlock } from '../../../shared/utils/definitionListParser';
 
 const LIST_SELECTOR = `dl.${CSS_CLASSES.DEFINITION_LIST}`;
 const DEFINITION_MARKER = /^[:~•]/;

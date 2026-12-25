@@ -7,7 +7,7 @@ import {
     getDefinitionDomSignature
 } from './definitionSignature';
 import { renderDefinitionBlockWithHost } from './hostRenderer';
-import type { PandocDefinitionListBlock } from './sourceParser';
+import type { PandocDefinitionListBlock } from '../../../shared/utils/definitionListParser';
 import { renderPandocDefinitionListBlock } from './sourceRenderer';
 
 /** The definition lists which blocks of a note are rendered as. */

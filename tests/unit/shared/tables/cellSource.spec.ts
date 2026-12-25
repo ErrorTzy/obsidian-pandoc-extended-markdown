@@ -44,7 +44,52 @@ describe('prepareBlockContent', () => {
 
         expect(content.markdown).toContain('<placeholder-0>');
         expect(content.markdown).not.toContain('+---+');
-        expect(content.nestedTables.map(table => table.kind)).toEqual(['grid']);
+        expect(content.nestedBlocks).toMatchObject([{ kind: 'table', table: { kind: 'grid' } }]);
+    });
+
+    it.each([
+        ['a div', 'a\n\n::: tip\nx\n\n- y\n:::\n\nb', 'x\n\n- y'],
+        ['a div without an end', 'a\n\n::: tip\nx', 'x'],
+        ['the outermost div', '::: a\n::: b\nx\n:::\n:::', '::: b\nx\n:::']
+    ])('replaces %s with a placeholder', (_name, source, body) => {
+        const content = prepare(source);
+
+        expect(content.inline).toBe(false);
+        expect(content.markdown).toContain('<placeholder-0>');
+        expect(content.markdown).not.toContain(':::');
+        expect(content.nestedBlocks).toEqual([{ kind: 'div', body }]);
+    });
+
+    it('replaces definition lists with placeholders, also where they are loose', () => {
+        const content = prepareBlockContent(
+            'a\n\nTerm\n\n:   Def\n\nb',
+            { ...ALL_TABLE_OPTIONS, definitionLists: true },
+            index => `<placeholder-${index}>`
+        );
+
+        expect(content.markdown).toBe('a\n\n<placeholder-0>\n\nb');
+        expect(content.nestedBlocks).toMatchObject([{
+            kind: 'definitions',
+            items: [{ term: 'Term', definitions: [{ lines: ['Def'], wrapParagraph: true }] }]
+        }]);
+    });
+
+    it.each([
+        ['after a number', '1. a\n#. b\n#. c', '1. a\n2. b\n3. c'],
+        ['on their own', 'x\n\n#. a\n#. b', 'x\n\n1. a\n2. b'],
+        ['with one digit, as wide as the #', '9. a\n#. b\n\n   c', '9. a\n0. b\n\n   c'],
+        ['in other lists', '- a\n\n  1) b\n  #) c', '- a\n\n  1) b\n  2) c'],
+        ['but not where they are other text', 'a #. b\n\n`#. c`\n\n    #. d', 'a #. b\n\n`#. c`\n\n    #. d'],
+        ['but not after letters', 'B.  a\n#.  b', 'B.  a\n#.  b']
+    ])('numbers items with a # %s', (_name, source, markdown) => {
+        const options = { ...ALL_TABLE_OPTIONS, hashLists: true };
+
+        expect(prepareBlockContent(source, options, String).markdown).toBe(markdown);
+        expect(prepare(source).markdown).toBe(source);
+    });
+
+    it('leaves definition lists alone which are not enabled', () => {
+        expect(prepare('Term\n\n:   Def').nestedBlocks).toEqual([]);
     });
 });
 

@@ -14,7 +14,7 @@ import {
     matchesRawDefinitionParagraphText
 } from './definitionTextMatcher';
 import type { ElementTexts } from './elementTexts';
-import type { PandocDefinitionListBlock } from './sourceParser';
+import type { PandocDefinitionListBlock } from '../../../shared/utils/definitionListParser';
 
 export function getDefinitionLists(element: HTMLElement): HTMLElement[] {
     const lists = Array.from(

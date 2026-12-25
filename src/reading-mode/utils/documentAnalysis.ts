@@ -9,11 +9,11 @@ import { projectPandocFootnoteBodies } from '../../shared/utils/pandocFootnoteBo
 import {
     findPandocDefinitionListBlocks,
     isStandalonePandocDefinitionList
-} from '../features/definition-lists/sourceParser';
+} from '../../shared/utils/definitionListParser';
 import type {
     DefinitionListSpacingSettings,
     PandocDefinitionListBlock
-} from '../features/definition-lists/sourceParser';
+} from '../../shared/utils/definitionListParser';
 import { createDocumentCache, createLinesCache } from './documentCache';
 
 interface DocumentDefinitionLists {

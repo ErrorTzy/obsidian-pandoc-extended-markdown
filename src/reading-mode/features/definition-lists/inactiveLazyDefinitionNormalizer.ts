@@ -34,7 +34,7 @@ import type { DefinitionBlockLists } from './definitionBlockLists';
 import type { ElementTexts } from './elementTexts';
 import {
     type PandocDefinitionListBlock
-} from './sourceParser';
+} from '../../../shared/utils/definitionListParser';
 
 const LAZY_CONTAINER_DEFINITION_CLASS = 'pem-lazy-container-definition';
 const INACTIVE_LAZY_TERM_CLASS = 'pem-inactive-lazy-definition-term';

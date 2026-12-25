@@ -11,7 +11,7 @@ import {
     type PandocDefinitionDescription,
     parseMarkdownListItem,
     trimOuterBlankLines
-} from './sourceParser';
+} from '../../../shared/utils/definitionListParser';
 
 interface ParagraphSplitBoundary {
     nodeIndex: number;

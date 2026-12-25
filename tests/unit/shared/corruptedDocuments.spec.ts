@@ -1,4 +1,4 @@
-import { findPandocDefinitionListBlocks } from '../../../src/reading-mode/features/definition-lists/sourceParser';
+import { findPandocDefinitionListBlocks } from '../../../src/shared/utils/definitionListParser';
 import { extractFootnotes } from '../../../src/shared/extractors/footnoteExtractor';
 import { processContent } from '../../../src/shared/rendering/ContentProcessorRegistry';
 import { joinInlineLines } from '../../../src/shared/tables/cellSource';

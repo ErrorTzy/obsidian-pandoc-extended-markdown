@@ -1,6 +1,6 @@
 import {
     findPandocDefinitionListBlocks
-} from './sourceParser';
+} from '../../../shared/utils/definitionListParser';
 import {
     renderPandocDefinitionListBlock
 } from './sourceRenderer';

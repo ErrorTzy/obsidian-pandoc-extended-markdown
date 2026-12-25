@@ -10,6 +10,8 @@ export type TableSettings = Pick<PandocExtendedMarkdownSettings,
     | 'enableListsWithoutPrecedingBlankline'
     | 'enableReadableFencedDivSyntax'
     | 'enableFencedDivs'
+    | 'enableDefinitionLists'
+    | 'enableHashAutoNumber'
     | 'enablePipeTables'
     | 'enableSimpleTables'
     | 'enableMultilineTables'
@@ -26,6 +28,8 @@ export function createTableOptions(settings: TableSettings): PandocBlockOptions 
         gridTables: isSyntaxFeatureEnabled(settings, 'enableGridTables'),
         tableCaptions: isSyntaxFeatureEnabled(settings, 'enableTableCaptions'),
         tableAttributes: isSyntaxFeatureEnabled(settings, 'enableTableAttributes'),
+        definitionLists: isSyntaxFeatureEnabled(settings, 'enableDefinitionLists'),
+        hashLists: isSyntaxFeatureEnabled(settings, 'enableHashAutoNumber'),
         listsInterruptParagraphs: settings.enableListsWithoutPrecedingBlankline,
         isFencedDivOpening: line => parseFencedDivOpening(line, settings) !== null
     };

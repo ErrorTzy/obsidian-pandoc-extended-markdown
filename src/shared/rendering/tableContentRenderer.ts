@@ -1,9 +1,10 @@
 import { App, Component, MarkdownRenderer } from 'obsidian';
 
 import type { PandocBlockOptions } from '../tables/blockWalker';
-import type { PreparedTableContent } from '../tables/cellSource';
+import type { NestedBlock, PreparedTableContent } from '../tables/cellSource';
 import type { PandocTable } from '../tables/types';
 import type { TextStyle } from '../textStyles/textStyles';
+import type { DocumentDiv } from '../utils/documentDivs';
 import type { FragmentExamples } from './fragmentExamples';
 import type { PandocTableContentRenderer } from './tableRenderer';
 
@@ -12,7 +13,10 @@ import { CSS_CLASSES } from '../../core/constants';
 import { joinInlineLines, prepareBlockContent } from '../tables/cellSource';
 import { replaceNoteReferences } from '../tables/noteReferences';
 import { renderBlockTextStyles, renderInlineTextStyles } from '../textStyles/textStyleMarkup';
+import { trimOuterBlankLines } from '../utils/definitionListParser';
 import { handleError } from '../utils/errorHandler';
+import { createDefinitionListElement } from './definitionListElement';
+import { createFencedDivElement } from './fencedDivElement';
 import { INLINE_START, isInlineParagraph } from './inlineParagraphs';
 import { renderPandocTable } from './tableRenderer';
 
@@ -38,6 +42,8 @@ export interface TableRenderContext {
     transformText: (text: string) => string;
     /** The examples in the table, which are numbered along with those around it. */
     examples?: FragmentExamples;
+    /** The fenced divs in the table in reading order, whose titles have numbers. */
+    divs?: readonly DocumentDiv[];
     /** The styles to show for spans like `[text]{.underline}`, unless a hook does it. */
     textStyles?: readonly TextStyle[];
 }
@@ -61,6 +67,7 @@ interface BatchedCell {
 /** Renders cell and caption Markdown through Obsidian's Markdown renderer. */
 export class TableContentRenderer {
     private noteNumber: number;
+    private divIndex = 0;
     private readonly pending: Promise<void>[] = [];
     /** Cells of the table which is being rendered, or null for a single cell. */
     private batch: BatchedCell[] | null = null;
@@ -86,7 +93,7 @@ export class TableContentRenderer {
     }
 
     /** Called in reading order, which numbers footnotes as Pandoc does. */
-    readonly render: PandocTableContentRenderer = (element, { source, blocks }) => {
+    readonly render: PandocTableContentRenderer = (target, { source, blocks, paragraphs }) => {
         const renderNote = this.hooks.renderNote ?? renderNoteNumber;
         const numbered = replaceNoteReferences(source, this.context.noteLabels, label =>
             renderNote(label, ++this.noteNumber));
@@ -101,8 +108,11 @@ export class TableContentRenderer {
             : {
                 inline: true,
                 markdown: joinInlineLines(markdown, this.context.transformText),
-                nestedTables: []
+                nestedBlocks: []
             };
+        const element = content.inline && paragraphs === 'keep'
+            ? target.appendChild(document.createElement('p'))
+            : target;
 
         if (content.inline && PLAIN_TEXT.test(content.markdown)) {
             element.textContent = content.markdown;
@@ -117,7 +127,7 @@ export class TableContentRenderer {
         }
         // The content of cells is also completed in reading order.
         this.renderBatch();
-        this.pending.push(this.renderMarkdown(element, content, source));
+        this.pending.push(this.renderMarkdown(element, content, source, paragraphs === 'plain'));
     };
 
     private renderBatch(): void {
@@ -161,10 +171,10 @@ export class TableContentRenderer {
     private async renderMarkdown(
         element: HTMLElement,
         content: PreparedTableContent,
-        source: string
+        source: string,
+        startsPlain = false
     ): Promise<void> {
-        const nestedElements = content.nestedTables.map(table =>
-            renderPandocTable(table, this.render));
+        const nestedElements = content.nestedBlocks.map(block => this.renderNestedBlock(block));
         this.renderBatch();
 
         const markdown = content.inline ? `${INLINE_START}${content.markdown}` : content.markdown;
@@ -173,8 +183,39 @@ export class TableContentRenderer {
             nestedElements.forEach((nested, index) =>
                 target.querySelector(`.${CSS_CLASSES.TABLE_NESTED}-${index}`)?.replaceWith(nested));
             element.replaceChildren(...getContentNodes(target, content.inline));
+            // A paragraph can become a list here.
             this.hooks.finishContent?.(element, source);
+            if (startsPlain && element.firstElementChild?.nodeName === 'P') {
+                unwrapElement(element.firstElementChild);
+            }
         });
+    }
+
+    private renderNestedBlock(block: NestedBlock): HTMLElement {
+        if (block.kind === 'table') {
+            return renderPandocTable(block.table, this.render);
+        }
+        if (block.kind === 'definitions') {
+            return createDefinitionListElement(
+                block.items,
+                (element, source) => this.render(element, { source, blocks: false }),
+                (element, { lines, wrapParagraph }) => this.render(element, {
+                    source: trimOuterBlankLines(lines).join('\n'),
+                    blocks: true,
+                    paragraphs: wrapParagraph ? 'keep' : 'plain'
+                })
+            );
+        }
+        const div = this.context.divs?.[this.divIndex++];
+        const { block: element, content } = createFencedDivElement(
+            div?.attributes.id,
+            div?.attributes.classes ?? [],
+            (div?.depth ?? 0) + 1,
+            div?.title,
+            div?.reference.blockTitleText
+        );
+        this.render(content, { source: block.body, blocks: true, paragraphs: 'keep' });
+        return element;
     }
 
     /** Render the blocks of some cells, whose source is shown if that fails. */
@@ -216,6 +257,10 @@ export function renderNoteNumber(label: string | null, number: number | string):
     const removeMarkup = (text: string): string => text.replace(/["<>&]/g, '');
     const id = label === null ? '' : ` data-footnote-id="${removeMarkup(label)}"`;
     return `<sup class="footnote-ref ${CSS_CLASSES.TABLE_NOTE_REFERENCE}"${id}>${removeMarkup(String(number))}</sup>`;
+}
+
+function unwrapElement(element: Element): void {
+    element.replaceWith(...Array.from(element.childNodes));
 }
 
 function getContentNodes(target: HTMLElement, inline: boolean): Node[] {

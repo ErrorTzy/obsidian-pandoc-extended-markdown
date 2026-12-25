@@ -1,6 +1,6 @@
 import type { ReadingModeContext } from '../../pipeline/types';
 import type { PreviewSections } from '../../utils/previewSections';
-import type { PandocDefinitionListBlock } from './sourceParser';
+import type { PandocDefinitionListBlock } from '../../../shared/utils/definitionListParser';
 
 import { replaceNoteReferences } from '../../../shared/tables/noteReferences';
 import { getSectionContent } from '../../utils/sectionContent';

@@ -2,7 +2,7 @@ import type { FoundSections, PreviewSections } from '../../utils/previewSections
 
 import { getSectionContent, isInEmbed, querySectionContent } from '../../utils/sectionContent';
 import { emptySection, getListOfSection, restoreSection } from './emptiedSections';
-import type { PandocDefinitionListBlock } from './sourceParser';
+import type { PandocDefinitionListBlock } from '../../../shared/utils/definitionListParser';
 
 type DefinitionBlocks = readonly Readonly<PandocDefinitionListBlock>[];
 

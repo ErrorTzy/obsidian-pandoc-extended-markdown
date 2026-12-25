@@ -43,7 +43,7 @@ import {
     findPandocDefinitionListBlocks,
     isStandalonePandocDefinitionList,
     PandocDefinitionListBlock
-} from './sourceParser';
+} from '../../../shared/utils/definitionListParser';
 
 /** Text which is shown as it is, unlike formatting, math, and dashes. */
 const PLAIN_TEXT = /^[\p{L}\p{N} ]+$/u;

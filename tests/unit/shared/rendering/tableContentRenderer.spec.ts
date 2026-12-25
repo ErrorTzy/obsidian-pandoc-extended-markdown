@@ -3,7 +3,10 @@ import { App, Component, MarkdownRenderer } from 'obsidian';
 import type { TableRenderContext } from '../../../../src/shared/rendering/tableContentRenderer';
 
 import { TableContentRenderer } from '../../../../src/shared/rendering/tableContentRenderer';
+import { normalizeSettings } from '../../../../src/shared/types/settingsTypes';
 import { parseTableDocument } from '../../../../src/shared/tables/documentTables';
+import { DocumentDivs } from '../../../../src/shared/utils/documentDivs';
+import { createTableOptions } from '../../../../src/shared/utils/tableOptions';
 import { ALL_TABLE_OPTIONS } from '../../../fixtures/pandocTables';
 
 const render = MarkdownRenderer.render as jest.Mock;
@@ -96,6 +99,44 @@ describe('TableContentRenderer', () => {
         const { cell } = await renderCell('+---+\n| x |\n+---+', { blocks: true });
 
         expect(cell.querySelector('table td')?.textContent).toBe('x');
+    });
+
+    describe('blocks which only Pandoc knows', () => {
+        const options = createTableOptions(normalizeSettings({}));
+
+        beforeEach(() => {
+            render.mockImplementation(async (_app, markdown: string, element: HTMLElement) => {
+                element.innerHTML = markdown.split('\n\n').map(block =>
+                    /^\s*<div/.test(block) ? block : `<p>${block.trim()}</p>`).join('');
+            });
+        });
+
+        it('renders fenced divs, whose titles have the numbers of the document', async () => {
+            const cellLines = ['a', '', '::: {.theorem title="T &"}', '*b*', '', ':::'];
+            const lines = ['::: {.theorem title="T &"}', 'x', ':::', '',
+                '+----------------------------+',
+                ...cellLines.map(line => `| ${line.padEnd(26)} |`),
+                '+----------------------------+'];
+            const divs = DocumentDivs.read(lines, normalizeSettings({})).getInTable(4);
+            const { cell } = await renderCell(cellLines.join('\n'), { blocks: true, options, divs });
+
+            expect(cell.querySelector(':scope > p')?.textContent).toBe('a');
+            expect(cell.querySelector('.theorem > .pem-fenced-div-title')?.textContent).toBe('T 2');
+            // The only paragraph of a cell is just text, but not that of a div.
+            expect(cell.querySelector('.theorem > .pem-fenced-div-content > p')?.textContent)
+                .toContain('*b*');
+        });
+
+        it('renders definition lists like Pandoc, whether they are loose or not', async () => {
+            const { cell } = await renderCell(
+                'T\n:   one\n:   *two*\n\nU\n\n:   three', { blocks: true, options });
+
+            expect(Array.from(cell.querySelectorAll('dl > *'), ({ tagName, firstElementChild }) =>
+                [tagName, firstElementChild?.tagName])).toEqual([
+                ['DT', undefined], ['DD', undefined], ['DD', undefined],
+                ['DT', undefined], ['DD', 'P']
+            ]);
+        });
     });
 
     it('shows the source when rendering fails', async () => {

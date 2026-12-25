@@ -1,6 +1,6 @@
 import { execFileSync } from 'child_process';
 
-import { findPandocDefinitionListBlocks } from '../../../src/reading-mode/features/definition-lists/sourceParser';
+import { findPandocDefinitionListBlocks } from '../../../src/shared/utils/definitionListParser';
 import { ListBlockValidator } from '../../../src/shared/utils/listBlockValidator';
 
 function hasPandoc(): boolean {

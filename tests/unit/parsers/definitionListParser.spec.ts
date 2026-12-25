@@ -1,5 +1,5 @@
 import { parseDefinitionListMarker } from '../../../src/reading-mode/features/extended-lists/definitionListMarker';
-import { findPandocDefinitionListBlocks } from '../../../src/reading-mode/features/definition-lists/sourceParser';
+import { findPandocDefinitionListBlocks } from '../../../src/shared/utils/definitionListParser';
 
 describe('DefinitionListParser', () => {
   describe('parseDefinitionListMarker', () => {

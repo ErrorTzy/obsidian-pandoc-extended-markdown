@@ -2,6 +2,7 @@ import { App, Component, MarkdownRenderer, getLinkpath } from 'obsidian';
 
 import type { DocumentTable } from '../../../shared/tables/documentTables';
 import type { PandocTable } from '../../../shared/tables/types';
+import type { PandocDefinitionListBlock } from '../../../shared/utils/definitionListParser';
 import type { NumberedExample } from '../../../shared/utils/exampleNumbers';
 import type { ReadingModeContext } from '../../pipeline/types';
 import type { RenderedNotes } from './renderedNotes';
@@ -11,12 +12,12 @@ import type { TableSource } from './tableSource';
 
 import { CSS_CLASSES } from '../../../core/constants';
 
+import { createFencedDivElement } from '../../../shared/rendering/fencedDivElement';
 import { TableContentRenderer } from '../../../shared/rendering/tableContentRenderer';
 import { getUsedLinkDefinitions } from '../../../shared/tables/documentTables';
 import { replaceNoteReferences } from '../../../shared/tables/noteReferences';
 import { parseTaskCheckboxPrefix } from '../../../shared/utils/listContext';
 import { createInternalFragmentTarget } from '../../utils/internalFragment';
-import { PandocDefinitionListBlock } from '../definition-lists/sourceParser';
 import { rememberExample, showExampleNumber } from '../example-lists/exampleItems';
 import {
     SourceNumbering,
@@ -25,7 +26,6 @@ import {
 } from '../example-lists/exampleNumbering';
 import { createExtendedList } from '../extended-lists/listElement';
 import { RenderedTaskItem, appendExtendedListItemContent } from '../extended-lists/taskListItem';
-import { createFencedDivElement } from '../fenced-divs/rendering';
 import { readSourceDivs } from '../fenced-divs/sourceDivs';
 import { styleContentOfSource } from '../text-styles/textStyles';
 import { processFragmentMarkers } from '../unordered-lists/markerPreviews';
@@ -205,7 +205,9 @@ export class ReadingTableRenderer {
                 precedingNotes: hasNotes
                     ? this.source.countPrecedingNotes(table.startLine)
                     : 0,
-                transformText: text => text
+                transformText: text => text,
+                divs: readSourceDivs(this.source.documentText, this.context.config)
+                    .getInTable(this.source.firstLine + table.startLine)
             },
             this.component,
             () => undefined,

@@ -5,7 +5,7 @@ import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { ProcessorConfig } from '../../../src/shared/types/processorConfig';
 import { normalizeExistingDefinitionLists } from '../../../src/reading-mode/features/definition-lists/normalizer';
 import { renderDefinitionBlockWithHost } from '../../../src/reading-mode/features/definition-lists/hostRenderer';
-import { findPandocDefinitionListBlocks } from '../../../src/reading-mode/features/definition-lists/sourceParser';
+import { findPandocDefinitionListBlocks } from '../../../src/shared/utils/definitionListParser';
 import { renderPandocDefinitionListBlock } from '../../../src/reading-mode/features/definition-lists/sourceRenderer';
 import { createReadingModeContext } from '../../../src/reading-mode/pipeline/registry';
 import { renderMarkdown } from './fakeMarkdown';

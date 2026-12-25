@@ -122,10 +122,19 @@ function describeTables(root: Element): string[] {
     const describePath = (element: Element | null): string[] => element && element !== root
         ? [...describePath(element.parentElement), ...describeContainer(element)]
         : [];
-    const describeAttribute = ({ name, value }: Attr): string[] => {
+    // The plugin adds a title to fenced divs, and an element around their content.
+    const isAddedToDiv = (element: Element): boolean =>
+        element.matches('.pem-fenced-div-title, .pem-fenced-div-content');
+    const describeAttribute = ({ name, value, ownerElement }: Attr): string[] => {
+        if (name.startsWith('data-') ||
+            (name === 'title' && ownerElement?.matches('.pem-fenced-div'))) {
+            return [];
+        }
         switch (name) {
             case 'dir':
                 return [];
+            case 'type':
+                return value === '1' ? [] : [`type=${value}`];
             case 'class': {
                 const classes = value.split(/\s+/).filter(entry => entry && !entry.startsWith('pem-'));
                 return classes.length > 0 ? [`class=${classes.join(' ')}`] : [];
@@ -142,6 +151,11 @@ function describeTables(root: Element): string[] {
             return text ? [`${indentation}${text}`] : [];
         }
         const element = node as Element;
+        if (isAddedToDiv(element)) {
+            return element.matches('.pem-fenced-div-title')
+                ? []
+                : Array.from(element.childNodes).flatMap(child => describeNode(child, indentation));
+        }
         const attributes = Array.from(element.attributes).flatMap(describeAttribute).sort();
         return [
             `${indentation}<${[element.tagName.toLowerCase(), ...attributes].join(' ')}>`,

@@ -10,7 +10,7 @@ import type { SourcePart } from '../tables/sourceBlocks';
 import { processFragmentMarkers } from '../unordered-lists/markerPreviews';
 
 import type { DefinitionNotes } from './definitionNotes';
-import { PandocDefinitionListBlock } from './sourceParser';
+import { PandocDefinitionListBlock } from '../../../shared/utils/definitionListParser';
 import { renderPandocDefinitionListBlock } from './sourceRenderer';
 
 interface PendingInlineFragment {

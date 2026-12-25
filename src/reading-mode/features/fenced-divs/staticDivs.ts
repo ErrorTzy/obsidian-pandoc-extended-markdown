@@ -2,11 +2,11 @@ import type { ProcessorConfig } from '../../../shared/types/processorConfig';
 import type { DocumentDivs } from '../../../shared/utils/documentDivs';
 import type { DivContent } from './sectionSplitter';
 
+import { createFencedDivElement } from '../../../shared/rendering/fencedDivElement';
 import { walkPandocBlocks } from '../../../shared/tables/blockWalker';
 import { createDocumentLines } from '../../../shared/tables/documentTables';
 import { createTableOptions } from '../../../shared/utils/tableOptions';
 import { isPrintWrapper, isPrintedDocument, wrapPrintedBlock } from '../../pipeline/shownSource';
-import { createFencedDivElement } from './rendering';
 import { SectionLines } from './sectionLines';
 import { SectionSplitter } from './sectionSplitter';
 import { readSourceDivs } from './sourceDivs';

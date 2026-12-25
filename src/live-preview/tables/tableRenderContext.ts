@@ -45,6 +45,9 @@ export class TableRenderContextFactory {
             precedingNotes: hasNotes ? this.countPrecedingNotes(table.startLine) : 0,
             transformText,
             examples: source.includes('(@') ? this.findExamples(table.startLine) : undefined,
+            divs: source.includes(':::')
+                ? DocumentScan.of(this.doc, this.settings).fencedDivs.getInTable(table.startLine)
+                : undefined,
             textStyles: getEnabledTextStyles(this.settings)
         };
     }

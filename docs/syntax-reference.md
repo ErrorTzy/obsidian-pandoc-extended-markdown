@@ -259,7 +259,6 @@ Some differences from Pandoc remain:
 - A `---` block at the start of a note is Obsidian's front matter, not a table.
 - Attributes which would run scripts, such as `onclick`, are ignored.
 - Tables inside a raw HTML block are displayed by Obsidian as HTML.
-- Fenced divs, and definition lists with blank lines between items, stay as text inside grid cells.
 - Quotes are not converted to typographic quotes.
 - Links, footnote references, and callouts in Reading mode keep the elements which Obsidian creates for them.
 - Reading mode leaves pipe tables alone which only Obsidian recognizes, such as one directly below a line of text or the title of a callout. Pandoc needs a blank line before a table.

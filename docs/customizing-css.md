@@ -274,6 +274,9 @@ Settings -> Appearance -> CSS snippets.
 }
 ```
 
+Definition lists in the cells of a grid table are `dl` elements in Live Preview too. Add
+`.pem-table-widget .pem-definition-list` to the selectors to style them.
+
 With that snippet, Reading mode gets a bordered `dl` block. Live Preview applies
 the same visual variables to each rendered definition-list line because
 CodeMirror does not expose one wrapper element around the source lines.

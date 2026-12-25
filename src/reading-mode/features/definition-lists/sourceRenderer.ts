@@ -1,5 +1,4 @@
-import { CSS_CLASSES } from '../../../core/constants';
-
+import { createDefinitionListElement } from '../../../shared/rendering/definitionListElement';
 import {
     DefinitionListSpacingSettings,
     findPandocDefinitionListBlocks,
@@ -9,7 +8,7 @@ import {
     parseIndentedDefinitionMarker,
     parseMarkdownListItem,
     trimOuterBlankLines
-} from './sourceParser';
+} from '../../../shared/utils/definitionListParser';
 import type { RenderContext } from '../extended-lists/lineRenderer';
 import type { SourcePart } from '../tables/sourceBlocks';
 
@@ -27,30 +26,12 @@ export function renderPandocDefinitionListBlock(
     appendContent: ContentAppender,
     appendBlockContent?: BlockContentAppender
 ): HTMLElement {
-    const dl = document.createElement('dl');
-    dl.className = CSS_CLASSES.DEFINITION_LIST;
-
-    block.items.forEach(item => {
-        const dt = document.createElement('dt');
-        dt.className = CSS_CLASSES.DEFINITION_TERM;
-        appendInlineContent(dt, item.term, context, appendContent);
-        dl.appendChild(dt);
-
-        item.definitions.forEach(definition => {
-            const dd = document.createElement('dd');
-            dd.className = `${CSS_CLASSES.DEFINITION_DESC} ${CSS_CLASSES.DEFINITION_DESC_ITEM}`;
-            appendDefinitionDescription(
-                dd,
-                definition,
-                context,
-                appendContent,
-                appendBlockContent
-            );
-            dl.appendChild(dd);
-        });
-    });
-
-    return dl;
+    return createDefinitionListElement(
+        block.items,
+        (dt, term) => appendInlineContent(dt, term, context, appendContent),
+        (dd, definition) =>
+            appendDefinitionDescription(dd, definition, context, appendContent, appendBlockContent)
+    );
 }
 
 export function renderPandocDefinitionSource(

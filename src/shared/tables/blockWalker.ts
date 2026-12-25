@@ -40,6 +40,10 @@ import { parsePandocTable } from './tableParser';
 export interface PandocBlockOptions extends PandocTableOptions {
     /** Mirrors `lists_without_preceding_blankline`; always in effect within lists. */
     listsInterruptParagraphs?: boolean;
+    /** Whether definition lists are shown, which are always read. */
+    definitionLists?: boolean;
+    /** Whether list items with a `#` are shown, which are always read. */
+    hashLists?: boolean;
     /** Recognizes fenced div openings, including any enabled shorthand. */
     isFencedDivOpening?: (line: string) => boolean;
 }

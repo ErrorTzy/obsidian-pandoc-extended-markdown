@@ -1,6 +1,7 @@
 import { pluginStateManager } from '../../../core/state/pluginStateManager';
 import { FencedDivAttributes, FencedDivReference } from '../../../shared/types/fencedDivTypes';
 import { ProcessorConfig } from '../../../shared/types/processorConfig';
+import { createFencedDivElement } from '../../../shared/rendering/fencedDivElement';
 import { BlockContent } from '../../../shared/utils/blockContent';
 import { allowsFencedDivOpeningAfterLine, isFencedDivClosing } from '../../../live-preview/pipeline/structural/fencedDiv/parser';
 import {
@@ -29,7 +30,6 @@ import {
 import { processListWithCapturedClosing } from './capturedListClosing';
 import { addFencedDivContent, closeFencedDiv, referToContent } from './divContent';
 import {
-    createFencedDivElement,
     hydrateRenderedFencedDivLabels,
     processHydratedFencedDivReferences
 } from './rendering';

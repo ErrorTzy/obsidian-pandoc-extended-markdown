@@ -4,7 +4,7 @@ import { ProcessorConfig } from '../../../shared/types/processorConfig';
 import { ReadingModeContext } from '../../pipeline/types';
 import { getDocumentDefinitionLists, getDocumentLines } from '../../utils/documentAnalysis';
 import { createDocumentCache } from '../../utils/documentCache';
-import type { PandocDefinitionListBlock } from '../definition-lists/sourceParser';
+import type { PandocDefinitionListBlock } from '../../../shared/utils/definitionListParser';
 import { ReadingModeParser } from './lineParser';
 import { resolveSourceDataLines } from './sourceDataLineResolver';
 

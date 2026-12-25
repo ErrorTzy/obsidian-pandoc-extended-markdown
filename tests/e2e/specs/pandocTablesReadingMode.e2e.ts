@@ -22,6 +22,11 @@ const indent = (text: string, columns: number): string =>
 const quote = (text: string): string =>
     text.replace(/^.*$/gm, line => `> ${line}`.trimEnd());
 
+const cell = (text: string): string => {
+    const border = `+${'-'.repeat(32)}+`;
+    return [border, ...text.split('\n').map(line => `| ${line.padEnd(30)} |`), border].join('\n');
+};
+
 const CONTAINERS: Record<string, string> = {
     'several tables': [SIMPLE, MULTILINE, 'text', PIPE, GRID].join('\n\n'),
     'a loose list': `- item\n\n${indent(MULTILINE, 2)}\n\n- next\n  - nested`,
@@ -37,6 +42,10 @@ const CONTAINERS: Record<string, string> = {
     'a list in a fenced div': `::: note\n\n- item\n\n${indent(SIMPLE, 2)}\n\n:::\n\nEnd`,
     'a definition': `text\n\nterm\n\n:   body\n\n${indent(`${MULTILINE}\n\n: Caption`, 4)}\n\nEnd`,
     'the start of a definition': `text\n\nterm\n:   ${indent(GRID, 4).trimStart()}\n\nterm\n:   x\n\nEnd`,
+    'a fenced div in a grid cell': cell('a\n\n::: note\nb\n\n- c\n\n  ::: tip\n  d\n  :::\n\n:::'),
+    'an open fenced div in a grid cell': `${cell('::: note\na')}\n\nEnd`,
+    'definitions in a grid cell': cell('a\n\nT *b*\n\n:   c\n\n    - d\n\nU\n:   e\n:   (@) f'),
+    'numbered items with a # in a grid cell': cell('1. a\n#. b\n#. c\n\nd\n\n#. e\n2. f'),
     'a footnote': `text[^a].\n\n[^a]: First\n\n${indent(SIMPLE, 4)}\n\nEnd`
 };
 

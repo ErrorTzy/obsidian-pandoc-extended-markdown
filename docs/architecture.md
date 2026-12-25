@@ -602,7 +602,7 @@ definitions are reconciled in place so every blockquote and layout wrapper keeps
 its identity and unrelated wrapper children are never discarded. Definition
 description bodies are projected relative to their marker's content column.
 Definition markers in that owned indentation range become recursive block models,
-so `sourceRenderer.ts` constructs the same nested `dl` topology as Pandoc for both
+so `definitionListElement.ts` constructs the same nested `dl` topology as Pandoc for both
 root definitions and definitions owned by native list items. Non-definition body
 regions are sent to the host renderer as complete Markdown fragments, so mixed
 block sequences such as a plain paragraph followed by a nested list stay as sibling
@@ -698,8 +698,7 @@ Definition-list file names describe their data flow:
 
 | File | Purpose |
 |------|---------|
-| **sourceParser.ts** | Parses validator-approved, container-normalized source into Pandoc definition-list blocks and records lazy-container joins |
-| **sourceRenderer.ts** | Renders parsed source blocks and surrounding paragraph content |
+| **sourceRenderer.ts** | Renders the source blocks which `definitionListParser` in `/shared/utils/` finds, and surrounding paragraph content |
 | **hostRenderer.ts** | Builds definition-list structure while rendering arbitrary inline fragments through Obsidian |
 | **definitionNotes.ts** | Carries footnote references over to a list, as its parts are rendered without the footnotes |
 | **definitionSignature.ts** | Builds normalized source/DOM signatures for deterministic candidate matching without coupling matching rules to DOM mutation |
@@ -747,7 +746,7 @@ Fenced-div file names describe their ownership:
 | **divContent.ts** | Adds lines to all open divs, and only joins the content of those with a reference |
 | **listClosings.ts** | Finds the closing fences after lists in the source, by the words of each list |
 | **capturedListSignatures.ts**, **capturedListClosing.ts** | Match closing fences which Obsidian took for list content, and split them off |
-| **rendering.ts** | Creates fenced-div DOM, hydrates labels, and hydrates references |
+| **rendering.ts** | Updates titles, and hydrates labels and references. `fencedDivElement` in `/shared/rendering/` creates the DOM |
 | **types.ts** | Shares fenced-div reading-mode implementation types |
 
 An open or embedded note has sections, and Obsidian keeps the element of each one whose HTML
@@ -899,7 +898,8 @@ creates `<ol>` elements, which count on their own.
 gives them their titles, numbers, and labels. All views use it: Live Preview, Reading mode, the
 panel, and the suggestions. Live Preview still finds the fences line by line, but shows the title
 which the document has for the line. The divs in the cells of a grid table count along with the
-others. They are only known by their table and cell (`getInTable()`), and not by a line.
+others. They are only known by their table and cell (`getInTable()`), and not by a line. The renderer
+of a table takes them in reading order for the titles.
 `FencedDivExtendedSyntax.lua` counts them in the same order.
 
 #### Example Numbers
@@ -960,7 +960,7 @@ follow the behavior of Pandoc 3.11 and its `gridtables` 0.1.1.0 library.
 | **pipeTable**, **dashTable**, **gridTable**, **gridTrace** | Parsers for pipe, simple and multiline, and grid tables |
 | **tableSections** | Clips row and column spans to their section |
 | **tableCaption**, **tableAttributes**, **htmlAttributes** | Captions, attributes, and their HTML names |
-| **cellSource**, **noteReferences** | Prepare cell Markdown so that a CommonMark renderer produces Pandoc's blocks and line breaks |
+| **cellSource**, **noteReferences** | Prepare cell Markdown so that a CommonMark renderer produces Pandoc's blocks and line breaks. Tables, fenced divs, and definition lists in a cell become placeholders, which `TableContentRenderer` replaces |
 | **inlineChunks**, **sourceLines**, **textWidth** | Inline spans, line classification, and display width |
 | **bracketReader** | Finds the end of brackets, link destinations, and attributes, for captions and [text styles](#text-styles-sharedtextstyles) |
 
