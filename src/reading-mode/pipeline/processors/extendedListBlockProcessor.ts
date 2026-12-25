@@ -59,16 +59,16 @@ export class ExtendedListBlockProcessor implements BlockDomProcessor {
                 return;
             }
 
-            const containsProcessableSyntax = getTextWithLineBreaks(element)
+            const mayHaveLists = getTextWithLineBreaks(element)
                 .split('\n')
-                .some(line => containsPandocSyntax(line, context.config));
+                .some(line => mayStartList(line, context.config));
             this.processElementTextNodes(
                 element,
                 context,
                 sourceDataLines.get(element),
                 textMarkerLines
             );
-            if (containsProcessableSyntax) {
+            if (mayHaveLists) {
                 pluginStateManager.markElementProcessed(element, 'pem-processed', true);
             }
         });
@@ -119,7 +119,7 @@ export class ExtendedListBlockProcessor implements BlockDomProcessor {
         }
 
         const text = node.textContent || '';
-        if (!containsPandocSyntax(text, context.config)) {
+        if (!mayStartList(text, context.config)) {
             return;
         }
 
@@ -148,6 +148,10 @@ export class ExtendedListBlockProcessor implements BlockDomProcessor {
                 parsedLine.type = 'plain';
             }
         });
+
+        if (parsedLines.every(({ type }) => type === 'plain')) {
+            return;
+        }
 
         const numberProvider = (type: string, index: number): number => {
             const parsedLine = parsedLines[index];
@@ -267,18 +271,12 @@ function shouldSkipElement(element: Element, sourcePath: string): boolean {
     );
 }
 
-function containsPandocSyntax(text: string, config: ProcessorConfig): boolean {
-    const hasBasicSyntax = (config.enableHashAutoNumber && !!ListPatterns.isHashList(text)) ||
-        (config.enableFancyLists && !!ListPatterns.isFancyList(text)) ||
-        (config.enableExampleLists && !!ListPatterns.isExampleList(text)) ||
-        (config.enableDefinitionLists && !!ListPatterns.isDefinitionMarker(text)) ||
-        (config.enableExampleLists && text.includes('(@'));
-
-    const hasCustomLabelSyntax = config.enableCustomLabelLists &&
-        (ListPatterns.isCustomLabelList(text) ||
-            ListPatterns.findCustomLabelReferences(text).length > 0);
-
-    return hasBasicSyntax || Boolean(hasCustomLabelSyntax);
+/** Whether a text starts with the marker of a list which Obsidian does not know. */
+function mayStartList(text: string, config: ProcessorConfig): boolean {
+    return (config.enableHashAutoNumber && ListPatterns.isHashList(text) !== null) ||
+        (config.enableFancyLists && ListPatterns.isFancyList(text) !== null) ||
+        (config.enableExampleLists && ListPatterns.isExampleList(text) !== null) ||
+        (config.enableDefinitionLists && ListPatterns.isDefinitionMarker(text) !== null);
 }
 
 function isOrderedListSyntax(type: string): boolean {

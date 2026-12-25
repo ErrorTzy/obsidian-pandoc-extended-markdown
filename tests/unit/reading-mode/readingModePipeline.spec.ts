@@ -207,6 +207,23 @@ describe('reading mode pipeline', () => {
         expect(element.textContent).toContain('{::P}');
     });
 
+    it.each([
+        ['See (@a) and\nmore', 'See (1) and\nmore'],
+        ['Text {::A} here\nmore', 'Text {::A} here\nmore'],
+        ['*text*\nA. one\nB. two', '<em>text</em>A. one\nB. two']
+    ])('adds no line breaks to a paragraph if Obsidian does not show them: %j', (source, html) => {
+        const element = document.createElement('div');
+        element.innerHTML = `<p>${html.replace('(1)', '(@a)')}</p>`;
+
+        processReadingMode(element, createPostProcessorContext(`${source}\n\n(@a) example`), createConfig({
+            strictLineBreaks: true,
+            enableListsWithoutPrecedingBlankline: false,
+            enableCustomLabelLists: true
+        }));
+
+        expect(element.innerHTML.replace(/<\/?span[^>]*>/g, '')).toBe(`<p>${html}</p>`);
+    });
+
     it('leaves standalone decimal ordered lists native in reading mode', () => {
         const element = document.createElement('div');
         element.innerHTML = '<p>1. Native item</p>';
