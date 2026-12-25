@@ -180,7 +180,7 @@ describe('Pandoc list-spacing container parity in Reading mode', () => {
         }
     });
 
-    it('matches Pandoc lazy block-quote definition placement in both extension modes', async () => {
+    it('shows a definition without quote marks only if it belongs to the quote', async () => {
         const disabled = await renderDefinitionFixture(false);
         expect(disabled.blockQuoteCount).toBe(1);
         expect(disabled.quotedDefinitionListCount).toBe(1);
@@ -194,8 +194,9 @@ describe('Pandoc list-spacing container parity in Reading mode', () => {
         expect(enabled.quotedDefinitionListCount).toBe(0);
         expect(enabled.quotedTermTexts).toEqual([]);
         expect(enabled.quotedDefinitionTexts).toEqual([]);
-        expect(enabled.quotedParagraphTexts).toEqual(['Term']);
-        expect(enabled.rootParagraphTexts).toEqual([': def']);
+        // Pandoc has the last line after the quote, where Obsidian does not end one.
+        expect(enabled.quotedParagraphTexts).toEqual(['Term : def']);
+        expect(enabled.rootParagraphTexts).toEqual([]);
     });
 });
 
@@ -247,9 +248,7 @@ async function renderDefinitionFixture(extensionEnabled: boolean): Promise<Defin
     return waitForState(
         getDefinitionListState,
         state => extensionEnabled
-            ? state.quotedParagraphTexts.join('|') === 'Term' &&
-                state.rootParagraphTexts.join('|') === ': def' &&
-                state.quotedDefinitionListCount === 0
+            ? state.quotedParagraphTexts.join('|') === 'Term : def' && state.quotedDefinitionListCount === 0
             : state.quotedTermTexts.join('|') === 'Term' &&
                 state.quotedDefinitionTexts.join('|') === 'def' &&
                 state.rootParagraphTexts.length === 0,

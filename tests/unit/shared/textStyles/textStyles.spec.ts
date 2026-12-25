@@ -24,7 +24,7 @@ describe('inline spans', () => {
         const [span] = findInlineSpans(text, TEXT_STYLES);
 
         expect(text.slice(span.from, span.to)).toBe('[ a b ]{.underline #id}');
-        expect(text.slice(span.contentFrom, span.contentTo)).toBe('a b');
+        expect(text.slice(span.contentFrom, span.contentTo)).toBe(' a b ');
     });
 
     it('reports links, wikilinks, and math within styled text', () => {

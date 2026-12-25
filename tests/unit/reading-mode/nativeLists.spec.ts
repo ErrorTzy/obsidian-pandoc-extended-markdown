@@ -98,6 +98,11 @@ describe('native lists', () => {
             expect(getHtml()).toBe(html);
         });
 
+        it('reads the header of a table as it is, also if it starts like a quote', async () => {
+            await show('> A    B\n------ ----\n1     2');
+            expect(getHtml()).toContain('<th>&gt; A</th>');
+        });
+
         it('shows them by default', async () => {
             useStrictLists(false);
             await show('Intro\n- a\n- b');

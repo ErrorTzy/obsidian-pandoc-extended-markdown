@@ -387,7 +387,7 @@ Another Term
         await openFileInActiveLeaf(path);
         await ensureReadingMode();
         await waitForDefinitionLists([items, items, items]);
-        expect((await getDefinitionListStructure()).lists[0].html).toContain('<p>first</p>');
+        expect((await getDefinitionListStructure()).lists[0].html).toMatch(/<p[^>]*>first<\/p>/);
 
         await ensureLivePreviewMode();
         await browser.execute(() => {
@@ -449,7 +449,7 @@ Another Term
         await ensureReadingMode();
         await waitForDefinitionLists([[
             { tag: 'DT', text: 'Term[1]' },
-            { tag: 'DD', text: 'see (1)[2]\nitem' }
+            { tag: 'DD', text: 'see (1)[2]\n\nitem' }
         ]]);
 
         const state = await browser.execute(() => {

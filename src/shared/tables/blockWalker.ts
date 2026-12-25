@@ -77,7 +77,7 @@ export interface PandocBlockContainer {
 }
 
 /** What a block is. A `definition` is a term with all of its definitions. */
-export type PandocBlockKind = 'paragraph' | 'definition' | 'code' | 'other';
+export type PandocBlockKind = 'paragraph' | 'definition' | 'code' | 'quote' | 'note' | 'other';
 
 type BlockReader = (container: PandocBlockContainer, index: number) => number | null;
 
@@ -166,11 +166,11 @@ class PandocBlockWalker {
         { kind: 'code', read: (container, index) => this.readIndentedCode(container, index) },
         { read: (container, index) => this.readRawTex(container, index) },
         { read: (container, index) => this.readLineBlock(container, index) },
-        { read: (container, index) => this.readQuote(container, index) },
+        { kind: 'quote', read: (container, index) => this.readQuote(container, index) },
         { read: (container, index) => isPandocThematicBreak(container.texts[index]) ? index + 1 : null },
         { read: (container, index) => this.readListItem(container, index, 'ordered') },
         { kind: 'definition', read: (container, index) => this.readDefinition(container, index) },
-        { read: (container, index) => this.readNote(container, index) },
+        { kind: 'note', read: (container, index) => this.readNote(container, index) },
         { read: (container, index) => this.readReference(container, index) }
     ];
 

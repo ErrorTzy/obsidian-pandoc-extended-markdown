@@ -231,7 +231,8 @@ class InlineSpanScanner {
             styles,
             attributes,
             from,
-            ...trimContent(this.text, contentFrom, contentTo),
+            // Links have no spaces at the ends of their text.
+            ...(kind === 'styled' ? { contentFrom, contentTo } : trimContent(this.text, contentFrom, contentTo)),
             to,
             inLink,
             target

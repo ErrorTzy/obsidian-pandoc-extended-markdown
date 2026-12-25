@@ -85,8 +85,9 @@ export function applyMarkersOfLines(
         const match = ITEM_START.exec(source);
         contentStart = match ? ITEM_START.lastIndex : source.length;
         previousLine = line;
-        if (isUnordered(item)) {
-            showMarker(item, match?.[1]);
+        // The plugin has marked the items on a line which starts with something else, as in `: * a`.
+        if (match && isUnordered(item)) {
+            showMarker(item, match[1]);
         }
     });
 }

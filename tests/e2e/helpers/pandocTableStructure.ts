@@ -125,6 +125,9 @@ function describeTables(root: Element): string[] {
     // The plugin adds a title to fenced divs, and an element around their content.
     const isAddedToDiv = (element: Element): boolean =>
         element.matches('.pem-fenced-div-title, .pem-fenced-div-content');
+    // Whether the text of a cell is a paragraph depends on the version of Pandoc.
+    const isOnlyParagraph = (element: Element): boolean =>
+        element.matches('td > p, th > p') && element.parentElement?.children.length === 1;
     const describeAttribute = ({ name, value, ownerElement }: Attr): string[] => {
         if (name.startsWith('data-') ||
             (name === 'title' && ownerElement?.matches('.pem-fenced-div'))) {
@@ -151,7 +154,7 @@ function describeTables(root: Element): string[] {
             return text ? [`${indentation}${text}`] : [];
         }
         const element = node as Element;
-        if (isAddedToDiv(element)) {
+        if (isAddedToDiv(element) || isOnlyParagraph(element)) {
             return element.matches('.pem-fenced-div-title')
                 ? []
                 : Array.from(element.childNodes).flatMap(child => describeNode(child, indentation));

@@ -1,4 +1,4 @@
-import { App, MarkdownPostProcessorContext, TFile } from 'obsidian';
+import { App, MarkdownPostProcessorContext, MarkdownRenderer, TFile } from 'obsidian';
 
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 import {
@@ -10,6 +10,7 @@ import { applyMarkersOfSection } from '../../../src/reading-mode/features/unorde
 import { ProcessorConfig, createProcessorConfig } from '../../../src/shared/types/processorConfig';
 import { SectionInfo } from '../../../src/shared/types/obsidian-extended';
 import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
+import { createSections, renderMarkdown } from './fakeMarkdown';
 import { FakePreview, SectionInput, createApp } from './tables/fakePreview';
 
 /** Show the items of unordered lists with the markers of their styles, or `?` without one. */
@@ -182,6 +183,18 @@ describe('unordered list markers of a preview', () => {
         expect(render('* a\n* b\n\ntext', [[html, 0, 1], text])).toBe('*a *b');
         expect(render('new\n\n+ a\n+ b', [['<p>new</p>', 0], [html, 2, 3]])).toBe('+a +b');
         expect(preview.container.querySelector('ul')).toBe(element);
+    });
+
+    it('keeps the markers of items which start on the line of a definition', async () => {
+        const mock = MarkdownRenderer.render as jest.Mock;
+        const original = mock.getMockImplementation();
+        mock.mockImplementation(renderMarkdown);
+        const show = (text: string): string => render(text, createSections(text));
+        const source = 'T\n:   * a\n    * b';
+        show(`${source}\n\ntext`);
+        await new Promise(resolve => window.setTimeout(resolve, 30));
+        expect(show(`${source}\n\nnew`)).toBe('*a *b');
+        mock.mockImplementation(original);
     });
 
     it('does not show the styles again after they were disabled', () => {

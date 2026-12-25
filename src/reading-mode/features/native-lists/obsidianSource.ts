@@ -5,6 +5,7 @@
  */
 import type {
     PandocBlockContainer,
+    PandocBlockKind,
     PandocBlockOptions,
     PandocContainerContext,
     PandocContainerLine
@@ -34,7 +35,7 @@ export interface ObsidianSource {
 }
 
 interface OuterBlock extends LineRange {
-    isNote: boolean;
+    kind: PandocBlockKind;
     isListItem: boolean;
 }
 
@@ -58,7 +59,6 @@ const LIST_AFTER_TEXT = /^[\s>]*(?:[-+*]|1[.)])\s+\S/;
 /** What Obsidian takes for the start of a block, up to the characters which make it one. */
 const BLOCK_START = /^(?:[-+*](?=\s)|\d+[.)](?=\s)|>|#{1,6}(?=\s|$)|~{3,}|`{3,}(?=[^`]*$)|(?:[*_-]\s*){3,}$|[-=]+\s*$)/;
 const QUOTE = /^ {0,3}>/;
-const NOTE_LABEL = /^ {0,3}\[\^[^\]]+\]:/;
 const NOTE_INDENTATION = '    ';
 const CALLOUT_TITLE = /^\[![^\]]+\]/;
 
@@ -93,7 +93,7 @@ export function rewriteForObsidian(
     return {
         text: changedLines.size > 0 ? lines.join('\n') : part.text,
         changedBlocks: changedLines.size > 0
-            ? outerBlocks.filter(block => !block.isNote && hasLine(changedLines, block))
+            ? outerBlocks.filter(block => block.kind !== 'note' && hasLine(changedLines, block))
             : [],
         strayNoteLines,
         changedNotes
@@ -121,14 +121,14 @@ function findRewrites(
     walkPandocBlocks(lines, options, {
         onBlock: (container, start, end, kind) => {
             if (container.depth === 0) {
-                addOuterBlock(outerBlocks, container, start, end);
+                addOuterBlock(outerBlocks, container, start, end, kind);
             }
             const texts = container.texts.slice(start, end + 1);
-            const isNote = kind === 'other' && NOTE_LABEL.test(texts[0]);
+            const isNote = kind === 'note';
             const rewritten = kind === 'paragraph'
                 ? rewriteParagraph(texts, container, index =>
                     changedLines.has(container.lines[start + index].line))
-                : isNote ? rewriteNote(texts) : QUOTE.test(texts[0]) ? rewriteQuote(texts) : null;
+                : isNote ? rewriteNote(texts) : kind === 'quote' ? rewriteQuote(texts) : null;
             if (!rewritten) {
                 return;
             }
@@ -153,7 +153,13 @@ function findRewrites(
 }
 
 /** Add a block, along with the other items of its list, which Obsidian may have split. */
-function addOuterBlock(blocks: OuterBlock[], { lines, texts }: PandocBlockContainer, start: number, end: number): void {
+function addOuterBlock(
+    blocks: OuterBlock[],
+    { lines, texts }: PandocBlockContainer,
+    start: number,
+    end: number,
+    kind: PandocBlockKind
+): void {
     let lastLine = end;
     while (texts[lastLine].trim() === '') {
         lastLine--;
@@ -166,7 +172,7 @@ function addOuterBlock(blocks: OuterBlock[], { lines, texts }: PandocBlockContai
         blocks.push({
             lineStart: lines[start].line,
             lineEnd: lines[lastLine].line,
-            isNote: NOTE_LABEL.test(texts[start]),
+            kind,
             isListItem
         });
     }
