@@ -3,7 +3,7 @@ import { MarkdownRenderChild } from 'obsidian';
 import type { ReadingModeContext } from '../../pipeline/types';
 import type { SectionProcessor } from './regionRenderer';
 
-import { isPrintedDocument, readShownSource, wrapPrintedBlock } from '../../pipeline/shownSource';
+import { getPrintedTitle, isPrintedDocument, readShownSource, wrapPrintedBlock } from '../../pipeline/shownSource';
 import { getElementNodes } from '../../utils/domUtils';
 import { createDocumentRenderer } from './documentRenderer';
 import { renderNoteTables } from './noteTables';
@@ -45,9 +45,7 @@ export async function processStaticDocument(
 
     const isPrinted = isPrintedDocument(element);
     const originals = getElementNodes(Array.from(element.childNodes));
-    // A printed note may begin with its name. Its blocks are wrapped, unlike the name
-    // and the blocks of notes which are embedded in it.
-    const title = isPrinted && originals[0]?.tagName === 'H1' ? originals[0] : null;
+    const title = getPrintedTitle(element);
     const footnotes = originals.find(node =>
         node.matches('section.footnotes') || node.querySelector(':scope > section.footnotes'));
     const references = getNoteReferences(element);

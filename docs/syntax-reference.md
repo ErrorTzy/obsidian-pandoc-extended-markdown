@@ -2,7 +2,7 @@
 
 Pandoc Extended Markdown renders supported Pandoc-style syntax in Live Preview and Reading mode. Source mode stays unchanged.
 
-Supported syntax families are enabled by default. Custom label lists are a core plugin extension and need the bundled Lua filter for matching Pandoc export.
+Inline syntax and references work in headings, table cells, and captions like in other text. Supported syntax families are enabled by default. Custom label lists are a core plugin extension and need the bundled Lua filter for matching Pandoc export.
 
 ## Smart Dashes
 

@@ -73,7 +73,7 @@ describe('smart dash processing in reading mode', () => {
         expect(element.textContent).toBe('escaped \\-- raw and double slash \\\\\u2013 renders');
     });
 
-    it('skips code, preformatted, headings, math, and existing smart dash spans', () => {
+    it('skips code, preformatted, math, and existing smart dash spans', () => {
         const element = document.createElement('div');
         element.innerHTML = [
             '<p>normal --</p>',
@@ -90,10 +90,10 @@ describe('smart dash processing in reading mode', () => {
             createConfig()
         );
 
-        expect(element.querySelectorAll(`.${CSS_CLASSES.SMART_DASH}`)).toHaveLength(2);
+        expect(element.querySelectorAll(`.${CSS_CLASSES.SMART_DASH}`)).toHaveLength(3);
         expect(element.querySelector('code')?.textContent).toBe('code --');
         expect(element.querySelector('pre')?.textContent).toBe('pre --');
-        expect(element.querySelector('h2')?.textContent).toBe('heading --');
+        expect(element.querySelector('h2')?.textContent).toBe('heading \u2013');
         expect(element.querySelector('.math')?.textContent).toBe('math --');
     });
 

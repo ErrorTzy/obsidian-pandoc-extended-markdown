@@ -42,6 +42,17 @@ export function isPrintedDocument(element: Element): boolean {
     return element.closest(EMBED_SELECTOR) === null && element.closest(PRINT_SELECTOR) !== null;
 }
 
+/**
+ * Get the name of a printed note, which it can begin with. Its blocks are wrapped, unlike the
+ * name and the blocks of notes which are embedded in it.
+ */
+export function getPrintedTitle(element: Element): Element | null {
+    const first = element.firstElementChild;
+    return first?.tagName === 'H1' && element.matches(DOCUMENT_SELECTOR) && isPrintedDocument(element)
+        ? first
+        : null;
+}
+
 /** Whether an element is what Obsidian puts around each block of a printed note. */
 export function isPrintWrapper(element: Element): boolean {
     return element.tagName === 'DIV' && element.attributes.length === 0;

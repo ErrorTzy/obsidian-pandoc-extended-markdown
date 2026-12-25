@@ -118,7 +118,7 @@ describe('reading mode pipeline', () => {
         expect(order).toEqual(['enabled']);
     });
 
-    it('does not run inline processors inside code, pre, headings, or processed spans', () => {
+    it('does not run inline processors inside code, pre, or processed spans', () => {
         const element = document.createElement('div');
         element.innerHTML = [
             '<p>target</p>',
@@ -134,10 +134,10 @@ describe('reading mode pipeline', () => {
             [new LiteralInlineProcessor('target', 'hit', 1)]
         );
 
-        expect(element.querySelectorAll('.hit')).toHaveLength(1);
+        expect(element.querySelectorAll('p > .hit, h2 > .hit')).toHaveLength(2);
+        expect(element.querySelectorAll('.hit')).toHaveLength(2);
         expect(element.querySelector('code')?.textContent).toBe('target');
         expect(element.querySelector('pre')?.textContent).toBe('target');
-        expect(element.querySelector('h2')?.textContent).toBe('target');
         expect(element.querySelector('.pem-example-reference')?.textContent).toBe('target');
     });
 

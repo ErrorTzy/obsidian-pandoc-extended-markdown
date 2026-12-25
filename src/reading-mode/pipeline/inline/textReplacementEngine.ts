@@ -2,6 +2,7 @@ import { CSS_CLASSES } from '../../../core/constants';
 import { changeManyNodes } from '../../../shared/utils/documentChanges';
 
 import { isInEmbed } from '../../utils/sectionContent';
+import { getPrintedTitle } from '../shownSource';
 import { InlineTextMatch, InlineTextProcessor, ReadingModeContext } from '../types';
 
 interface ProcessorMatch extends InlineTextMatch {
@@ -11,12 +12,6 @@ interface ProcessorMatch extends InlineTextMatch {
 const SKIP_SELECTOR = [
     'code',
     'pre',
-    'h1',
-    'h2',
-    'h3',
-    'h4',
-    'h5',
-    'h6',
     '.math',
     '.cm-math',
     'mjx-container',
@@ -59,6 +54,7 @@ function collectTextNodes(element: HTMLElement): Text[] {
     const skipped = new Map<Element, boolean>();
     // An embedded note is processed on its own, with its own labels.
     const hasEmbeds = element.querySelector('.internal-embed') !== null;
+    const title = getPrintedTitle(element);
     const walker = document.createTreeWalker(
         element,
         NodeFilter.SHOW_TEXT,
@@ -66,7 +62,7 @@ function collectTextNodes(element: HTMLElement): Text[] {
             acceptNode(node) {
                 const parent = node.parentElement;
                 if (!parent || isInSkippedElement(parent, skipped) ||
-                    (hasEmbeds && isInEmbed(parent, element))) {
+                    title?.contains(parent) || (hasEmbeds && isInEmbed(parent, element))) {
                     return NodeFilter.FILTER_REJECT;
                 }
 

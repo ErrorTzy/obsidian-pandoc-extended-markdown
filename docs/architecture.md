@@ -675,7 +675,7 @@ Inline processors report text-node matches and create replacement nodes. They do
 | **SmartDashInlineProcessor** | Pandoc smart dash runs: `--` → en dash and `---` → em dash; longer runs use the same greedy conversion as Live Preview |
 | **CustomLabelReferenceInlineProcessor** | `{::ref}` → processed custom label reference |
 
-The shared inline walker skips code, preformatted blocks, headings, math containers, already rendered spans, fenced div headers, and plugin-rendered references/markers.
+The shared inline walker skips code, preformatted blocks, math containers, already rendered spans, fenced div headers, and plugin-rendered references/markers. Headings have the same inline syntax as other text, but no list items. The name of a note at the start of its PDF is no Markdown (`getPrintedTitle()`).
 
 #### Feature Implementations (`/reading-mode/features/`)
 
