@@ -10,6 +10,8 @@ export type TextStyle = 'underline' | 'smallcaps';
 
 interface TextStyleDefinition {
     setting: SettingSwitch;
+    /** The classes which make a span in the source have this style. */
+    sourceClasses: readonly string[];
     /** The element which Pandoc's HTML writer uses. */
     tag: 'u' | 'span';
     cssClass: string;
@@ -22,12 +24,14 @@ interface TextStyleDefinition {
 export const TEXT_STYLE_DEFINITIONS: Readonly<Record<TextStyle, TextStyleDefinition>> = {
     underline: {
         setting: 'enableUnderline',
+        sourceClasses: ['underline', 'ul'],
         tag: 'u',
         cssClass: CSS_CLASSES.UNDERLINE,
         enabledClass: CSS_CLASSES.UNDERLINE_ENABLED
     },
     smallcaps: {
         setting: 'enableSmallCaps',
+        sourceClasses: ['smallcaps'],
         tag: 'span',
         cssClass: CSS_CLASSES.SMALL_CAPS,
         pandocClass: 'smallcaps',
@@ -45,12 +49,10 @@ export interface SpanStyle {
 
 export const TEXT_STYLES = Object.keys(TEXT_STYLE_DEFINITIONS) as readonly TextStyle[];
 
-const STYLES_BY_CLASS: ReadonlyMap<string, TextStyle> = new Map([
-    ['underline', 'underline'],
-    ['ul', 'underline'],
-    ['smallcaps', 'smallcaps']
-]);
-const STYLED_ATTRIBUTE = /\b(?:underline|ul|smallcaps|style)\b/;
+const STYLES_BY_CLASS: ReadonlyMap<string, TextStyle> = new Map(TEXT_STYLES.flatMap(style =>
+    TEXT_STYLE_DEFINITIONS[style].sourceClasses.map((name): [string, TextStyle] => [name, style])));
+/** Pandoc also makes small caps of one kind of `style` attribute. */
+const STYLED_ATTRIBUTE = new RegExp(`\\b(?:${[...STYLES_BY_CLASS.keys(), 'style'].join('|')})\\b`);
 
 /** Cheaply rule out text without any styled span. */
 export function mayContainStyledText(text: string): boolean {

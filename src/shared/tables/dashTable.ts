@@ -140,7 +140,7 @@ function collectRowLines(
 }
 
 /** Split a line where the dashed line starts each column. */
-function splitLine(line: string, dashLine: DashLine): LineSegment[] {
+export function splitDashColumns(line: string, dashLine: DashLine): LineSegment[] {
     let offset = getOffsetAtWidth(line, 0, dashLine.indent);
     return dashLine.runs.map((run, index) => {
         const start = offset;
@@ -156,7 +156,7 @@ function createRow(
     dashLine: DashLine,
     trimLeadingLines: boolean
 ): PandocTableCell[] {
-    const segments = rowLines.map(line => splitLine(lines[line], dashLine));
+    const segments = rowLines.map(line => splitDashColumns(lines[line], dashLine));
     let right = dashLine.indent;
     return dashLine.runs.map((run, column) => {
         const texts = segments.map(row => row[column].text.trim());
@@ -198,17 +198,10 @@ function getFirstParagraph(
     };
 }
 
-/** Alignment follows the shortest header text's position over its dashes. */
 function getAlignments(lines: string[], dashLine: DashLine): PandocTableAlignment[] {
-    const segments = lines.map(line => splitLine(line, dashLine));
+    const segments = lines.map(line => splitDashColumns(line, dashLine));
     return dashLine.runs.map((run, column) => {
-        const shortest = segments
-            .map(row => row[column].text.trimEnd())
-            .filter(text => text !== '')
-            .reduce<string | null>((current, text) =>
-                current === null || Array.from(text).length < Array.from(current).length
-                    ? text
-                    : current, null);
+        const shortest = findAligningText(segments.map(row => row[column].text.trimEnd()));
         if (shortest === null) {
             return 'default';
         }
@@ -222,6 +215,14 @@ function getAlignments(lines: string[], dashLine: DashLine): PandocTableAlignmen
         }
         return extendsRight ? 'left' : 'default';
     });
+}
+
+/** Find the shortest text of a header cell, whose position over the dashes sets the alignment. */
+export function findAligningText(texts: string[]): string | null {
+    return texts.reduce<string | null>((shortest, text) => text !== '' &&
+        (shortest === null || Array.from(text).length < Array.from(shortest).length)
+        ? text
+        : shortest, null);
 }
 
 /** Port of `widthsFromIndices` for the column starts of a multiline table. */

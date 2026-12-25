@@ -5,11 +5,14 @@ import type { TextStyle } from '../../../shared/textStyles/textStyles';
 import { CSS_CLASSES } from '../../../core/constants';
 
 import { createStyleElements } from '../../../shared/textStyles/styleElements';
-import { getSpanStyle } from '../../../shared/textStyles/textStyles';
+import { getSpanStyle, TEXT_STYLE_DEFINITIONS, TEXT_STYLES } from '../../../shared/textStyles/textStyles';
 
 /** Spans which may have a style, except those which this plugin has created. */
-const STYLED_SPANS =
-    `span.underline, span.ul, span.smallcaps:not(.${CSS_CLASSES.SMALL_CAPS}), span[style]`;
+const STYLED_SPANS = TEXT_STYLES
+    .flatMap(style => TEXT_STYLE_DEFINITIONS[style].sourceClasses)
+    .map(name => `span.${name}:not(.${CSS_CLASSES.SMALL_CAPS})`)
+    .concat('span[style]')
+    .join(', ');
 /** Pandoc keeps preformatted HTML as it is, and the others are not from the note. */
 const VERBATIM_ELEMENTS = 'pre, .math, mjx-container, svg';
 /** Excludes `<u>` elements of the note, which are raw HTML to Pandoc. */

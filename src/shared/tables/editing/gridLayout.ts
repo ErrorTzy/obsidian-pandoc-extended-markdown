@@ -2,11 +2,9 @@
 import type { PandocTable, PandocTableCell } from '../types';
 
 import { createCharacterGrid, getCellLines } from '../gridTrace';
-import type { TracedCell } from '../gridTrace';
+import type { CharacterGrid, TracedCell } from '../gridTrace';
 import { getTextWidth } from '../textWidth';
 import { getPandocTableCells } from '../types';
-
-type CharacterGrid = ReturnType<typeof createCharacterGrid>;
 
 /** A cell with the position of its borders and its unpadded lines. */
 interface GridCell extends TracedCell {

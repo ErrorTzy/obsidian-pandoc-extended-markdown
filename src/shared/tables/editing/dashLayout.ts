@@ -1,6 +1,7 @@
 /** Rewrites simple and multiline tables, whose columns are set by a dashed line. */
 import type { PandocTable, PandocTableAlignment, PandocTableCell } from '../types';
 
+import { findAligningText, splitDashColumns } from '../dashTable';
 import { isBlankLine, isDashLine, parseDashLine } from '../sourceLines';
 import type { DashLine, DashRun } from '../sourceLines';
 import { getOffsetAtWidth, getTextWidth } from '../textWidth';
@@ -160,17 +161,17 @@ function resizeColumn(
     return { column, run: { dashes, extent }, before: isShifted ? before : 0 };
 }
 
-/** Pandoc compares the shortest line of a header with the dashes below it. */
+/** Get the number of dashes which gives a column its alignment, at least as many as it has. */
 function getAligningDashes(
     dashes: number,
     alignment: PandocTableAlignment,
     lines: string[]
 ): number {
-    const texts = lines.filter(line => line !== '');
-    if (texts.length === 0) {
+    const text = findAligningText(lines);
+    if (text === null) {
         return dashes;
     }
-    const width = Math.max(...texts.map(getTextWidth));
+    const width = Math.max(...lines.map(getTextWidth));
     switch (alignment) {
         case 'left':
         case 'right':
@@ -178,8 +179,7 @@ function getAligningDashes(
         case 'center':
             return Math.max(dashes, width + 2);
         default:
-            return Math.max(MINIMUM_DASHES, getTextWidth(texts.reduce((shortest, text) =>
-                Array.from(text).length < Array.from(shortest).length ? text : shortest)));
+            return Math.max(MINIMUM_DASHES, getTextWidth(text));
     }
 }
 
@@ -200,7 +200,7 @@ function writeRow(
     alignment: PandocTableAlignment
 ): string[] {
     const { top, bottom } = cell.area as NonNullable<PandocTableCell['area']>;
-    const rows = lines.slice(top, bottom + 1).map(line => splitColumns(line, dashLine));
+    const rows = lines.slice(top, bottom + 1).map(line => splitTexts(line, dashLine));
     // A cell which starts below the first line may move up to stay within the row.
     const start = Math.max(0, Math.min(
         cell.positions[0].line - top,
@@ -270,7 +270,7 @@ function resizeLine(
             ? writeDashLine(changeColumn(parsed, change))
             : line.trimEnd() + '-'.repeat(run.extent - old.extent);
     }
-    const texts = splitColumns(line, dashLine);
+    const texts = splitTexts(line, dashLine);
     texts[column] = `${' '.repeat(before)}${texts[column]}`;
     return placeText(changeColumn(dashLine, change), texts, line);
 }
@@ -280,14 +280,8 @@ function writeDashLine({ indent, runs }: DashLine): string {
     return `${' '.repeat(indent)}${line.join('')}`;
 }
 
-function splitColumns(line: string, dashLine: DashLine): string[] {
-    let offset = getOffsetAtWidth(line, 0, dashLine.indent);
-    return dashLine.runs.map((run, index) => {
-        const start = offset;
-        const isLast = index === dashLine.runs.length - 1;
-        offset = isLast ? line.length : getOffsetAtWidth(line, offset, run.extent);
-        return line.slice(start, offset);
-    });
+function splitTexts(line: string, dashLine: DashLine): string[] {
+    return splitDashColumns(line, dashLine).map(({ text }) => text);
 }
 
 function padEnd(text: string, width: number): string {

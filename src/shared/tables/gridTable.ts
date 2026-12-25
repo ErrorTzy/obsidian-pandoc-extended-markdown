@@ -1,6 +1,7 @@
 import {
     PANDOC_TEXT_COLUMNS,
-    createPandocTableCell
+    createPandocTableCell,
+    getColonAlignment
 } from './types';
 import type {
     PandocTableAlignment,
@@ -9,7 +10,7 @@ import type {
 } from './types';
 
 import { TracedCell, createCharacterGrid, getCellLines, traceGrid } from './gridTrace';
-import type { GridTrace } from './gridTrace';
+import type { CharacterGrid, GridTrace } from './gridTrace';
 import { normalizeTableSection } from './tableSections';
 
 const GRID_TOP_LINE = /^\+(?::?-+:?\+)+ *$/;
@@ -18,8 +19,6 @@ interface GridPartSeparator {
     row: number;
     alignments: PandocTableAlignment[];
 }
-
-type CharacterGrid = ReturnType<typeof createCharacterGrid>;
 
 export function parseGridTable(lines: string[], startLine: number): PandocTableGrid | null {
     const indent = lines[startLine]?.match(/^ {0,3}(?=\+)/)?.[0].length;
@@ -97,20 +96,10 @@ function parseSeparatorAlignments(
         if (characters[end] !== '+') {
             return null;
         }
-        alignments.push(getAlignment(characters[start] === ':', alignsRight));
+        alignments.push(getColonAlignment(characters[start] === ':', alignsRight));
         start = end + 1;
     }
     return alignments;
-}
-
-function getAlignment(left: boolean, right: boolean): PandocTableAlignment {
-    if (left && right) {
-        return 'center';
-    }
-    if (left) {
-        return 'left';
-    }
-    return right ? 'right' : 'default';
 }
 
 /**

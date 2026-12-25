@@ -7,7 +7,7 @@ import { getCharacterWidth, getTextWidth } from './textWidth';
 
 /** Single display column: text, `''` after a wide character, or null past the line end. */
 type GridCharacter = string | null;
-type CharacterGrid = GridCharacter[][];
+export type CharacterGrid = GridCharacter[][];
 
 export interface TracedCell {
     top: number;

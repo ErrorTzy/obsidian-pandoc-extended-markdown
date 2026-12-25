@@ -2,6 +2,7 @@ import {
     PANDOC_TEXT_COLUMNS,
     createPandocTableCell,
     createPandocTableColumns,
+    getColonAlignment,
     normalizeHeaderRows
 } from './types';
 import type {
@@ -169,21 +170,9 @@ function parseDelimiter(line: string | undefined): PipeDelimiter | null {
         return null;
     }
     return {
-        alignments: parts.map(getDelimiterAlignment),
+        alignments: parts.map(part => getColonAlignment(part.startsWith(':'), part.endsWith(':'))),
         lengths: parts.map(part => part.length)
     };
-}
-
-function getDelimiterAlignment(part: string): PandocTableAlignment {
-    const left = part.startsWith(':');
-    const right = part.endsWith(':');
-    if (left && right) {
-        return 'center';
-    }
-    if (left) {
-        return 'left';
-    }
-    return right ? 'right' : 'default';
 }
 
 /** Rows wider than the text column make Pandoc use the delimiter's proportions. */

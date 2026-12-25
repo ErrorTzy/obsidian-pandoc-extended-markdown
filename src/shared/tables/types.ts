@@ -131,3 +131,14 @@ export function createPandocTableColumns(
 export function normalizeHeaderRows(rows: PandocTableCell[][]): PandocTableCell[][] {
     return rows.filter(row => row.some(cell => cell.source.trim() !== ''));
 }
+
+/** Get the alignment of a column from the colons at the ends of its line. */
+export function getColonAlignment(left: boolean, right: boolean): PandocTableAlignment {
+    if (left && right) {
+        return 'center';
+    }
+    if (left) {
+        return 'left';
+    }
+    return right ? 'right' : 'default';
+}
