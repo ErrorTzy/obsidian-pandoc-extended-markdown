@@ -14,23 +14,20 @@ Regular text without labels`;
             expect(labels).toHaveLength(3);
             expect(labels[0]).toMatchObject({
                 label: 'P1',
-                rawLabel: '{::P(#a)}',
+                syntax: '{::P(#a)}',
                 content: 'First proposition',
-                renderedContent: 'First proposition',
                 lineNumber: 0
             });
             expect(labels[1]).toMatchObject({
                 label: 'P2',
-                rawLabel: '{::P(#b)}',
+                syntax: '{::P(#b)}',
                 content: 'Second proposition',
-                renderedContent: 'Second proposition',
                 lineNumber: 1
             });
             expect(labels[2]).toMatchObject({
                 label: 'Q',
-                rawLabel: '{::Q}',
+                syntax: '{::Q}',
                 content: 'Third statement',
-                renderedContent: 'Third statement',
                 lineNumber: 2
             });
         });
@@ -47,16 +44,6 @@ Regular text without labels`;
             expect(labels[1].label).toBe('P2');
             expect(labels[2].label).toBe('P3');
             expect(labels[3].label).toBe('Q1');
-        });
-
-        it('should handle references in content', () => {
-            const content = `{::P(#a)} As shown in {::P(#b)}
-{::P(#b)} This follows from {::P(#a)}`;
-
-            const labels = extractCustomLabels(content, DEFAULT_SETTINGS);
-            
-            expect(labels[0].renderedContent).toBe('As shown in P2');
-            expect(labels[1].renderedContent).toBe('This follows from P1');
         });
 
         it('should return empty array when enableCustomLabelLists is false', () => {
@@ -87,7 +74,6 @@ Regular text without labels`;
 
             const labels = extractCustomLabels(content, DEFAULT_SETTINGS);
             expect(labels.map(({ label, lineNumber }) => [label, lineNumber])).toEqual([['P1', 4], ['P3', 6], ['P2', 8]]);
-            expect(labels[1].renderedContent).toBe('y P2');
         });
 
         it('should ignore non-label lines', () => {

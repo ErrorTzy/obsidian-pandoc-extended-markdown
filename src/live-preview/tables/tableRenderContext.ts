@@ -64,11 +64,11 @@ export class TableRenderContextFactory {
     }
 
     private scanReferences(): ReferenceContext {
-        const { customLabels, examples, fencedDivs } = DocumentScan.of(this.doc, this.settings);
+        const { documentExamples, documentLabels, fencedDivs } = DocumentScan.of(this.doc, this.settings);
         return {
-            exampleLabels: examples.exampleLabels,
-            rawToProcessed: customLabels.rawToProcessed,
-            fencedDivLabels: fencedDivs.labels
+            getExampleNumber: label => documentExamples.getLabeled(label)?.number,
+            getCustomLabel: rawLabel => documentLabels.getLabel(rawLabel),
+            getDivReference: id => fencedDivs.labels.get(id)?.referenceText
         };
     }
 }

@@ -1,34 +1,26 @@
-import type { FencedDivReference } from '../../../src/shared/types/fencedDivTypes';
-
-import { replaceReferences } from '../../../src/shared/rendering/references';
+import { ReferenceContext, replaceReferences } from '../../../src/shared/rendering/references';
+import { DocumentLabels } from '../../../src/shared/utils/documentLabels';
 
 describe('replaceReferences', () => {
-    const fencedDivLabels = new Map([
-        ['prop:a', { referenceText: 'Proposition 1' } as FencedDivReference]
-    ]);
+    const labels = DocumentLabels.ofItems(['P(#a)', 'P(#b)', 'L']);
+    const references: ReferenceContext = {
+        getExampleNumber: label => label === 'a' ? 1 : undefined,
+        getCustomLabel: rawLabel => labels.getLabel(rawLabel),
+        getDivReference: id => id === 'prop:a' ? 'Proposition 1' : undefined
+    };
 
-    it('replaces references to examples with their numbers', () => {
-        expect(replaceReferences('(@a) is *1*', { exampleLabels: new Map([['a', 1]]) })).toBe('(1) is *1*');
+    it.each([
+        ['examples', '(@a) is *1*, but (@b)', '(1) is *1*, but (@b)'],
+        ['custom labels', '{::P(#a)} and {::P(#b)}, not {::Q}', '(P1) and (P2), not {::Q}'],
+        ['variants of custom labels', "{::P(#a)'} and {::(#a)+(#b)}", "(P1') and (1+2)"],
+        ['fenced divs', 'See @prop:a and @missing.', 'See Proposition 1 and @missing.'],
+        ['all kinds', 'See (@a), {::L}, and @prop:a', 'See (1), (L), and Proposition 1']
+    ])('replaces references to %s', (_name, source, expected) => {
+        expect(replaceReferences(source, references)).toBe(expected);
     });
 
-    it('replaces references to custom labels', () => {
-        const rawToProcessed = new Map([['P(#a)', 'P1'], ['P(#b)', 'P2']]);
-        expect(replaceReferences('{::P(#a)} refers to item {::P(#b)}', { rawToProcessed }))
-            .toBe('P1 refers to item P2');
-    });
-
-    it('replaces citations of fenced divs, and leaves unknown keys alone', () => {
-        expect(replaceReferences('See @prop:a and @missing.', { fencedDivLabels }))
-            .toBe('See Proposition 1 and @missing.');
-    });
-
-    it('replaces all kinds of references in one text', () => {
-        const references = {
-            exampleLabels: new Map([['example', 42]]),
-            rawToProcessed: new Map([['LABEL', 'L1']]),
-            fencedDivLabels
-        };
-        expect(replaceReferences('See (@example), {::LABEL}, and @prop:a', references))
-            .toBe('See (42), L1, and Proposition 1');
+    it('leaves references in code, formulas, and after a backslash alone', () => {
+        const source = '`{::L}` $x {::L}$ \\{::L} `(@a)` `@prop:a`';
+        expect(replaceReferences(source, references)).toBe(source);
     });
 });

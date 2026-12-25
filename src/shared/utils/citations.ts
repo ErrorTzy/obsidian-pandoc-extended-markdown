@@ -55,7 +55,8 @@ export function formatExampleNumber(number: number, hasParentheses: boolean): st
     return hasParentheses ? `(${number})` : String(number);
 }
 
-function replaceRanges<T extends { start: number; end: number }>(
+/** Replace ranges of a text which are in order, except those without a new text. */
+export function replaceRanges<T extends { start: number; end: number }>(
     source: string,
     ranges: readonly T[],
     getText: (range: T) => string | undefined

@@ -22,18 +22,6 @@ export class CustomLabelPanelModule extends BasePanelModule {
         this.labels = extractCustomLabels(content, this.plugin.settings);
     }
 
-    protected buildRenderingContext(content: string): void {
-        super.buildRenderingContext(content);
-        const rawToProcessed = new Map<string, string>();
-        this.labels.forEach(label => {
-            const match = label.rawLabel.match(/\{::([^}]+)\}/);
-            if (match) {
-                rawToProcessed.set(match[1], label.label);
-            }
-        });
-        this.currentContext = { ...this.currentContext, rawToProcessed };
-    }
-
     protected renderContent(activeView: MarkdownView): void {
         this.renderCollection({
             title: this.displayName,
@@ -60,20 +48,20 @@ export class CustomLabelPanelModule extends BasePanelModule {
     private createItems(activeView: MarkdownView): PanelItemSpec[] {
         const occurrences = new Map<string, number>();
         return this.labels.map(label => {
-            const occurrence = occurrences.get(label.rawLabel) ?? 0;
-            occurrences.set(label.rawLabel, occurrence + 1);
+            const occurrence = occurrences.get(label.syntax) ?? 0;
+            occurrences.set(label.syntax, occurrence + 1);
             return {
-                key: `custom-label:${label.rawLabel}:${occurrence}`,
+                key: `custom-label:${label.syntax}:${occurrence}`,
                 rowClassName: CSS_CLASSES.CUSTOM_LABEL_VIEW_ROW,
                 contentClassName: CSS_CLASSES.CUSTOM_LABEL_VIEW_CONTENT,
                 identityParts: [{
                     text: label.label,
                     kind: 'token',
                     className: CSS_CLASSES.CUSTOM_LABEL_VIEW_LABEL,
-                    actionLabel: `Copy custom label ${label.rawLabel}`,
-                    onActivate: () => this.copyText(label.rawLabel)
+                    actionLabel: `Copy custom label ${label.syntax}`,
+                    onActivate: () => this.copyText(label.syntax)
                 }],
-                ...this.renderMarkdown(label.renderedContent || label.content),
+                ...this.renderMarkdown(label.content),
                 navigationLabel: `Go to custom label ${label.label} in source`,
                 onContentActivate: () => this.navigateToSource(activeView, label.position)
             };

@@ -1,52 +1,12 @@
-import { App, Component, MarkdownRenderer, MarkdownView, Plugin } from 'obsidian';
-
 import { StructuredPanelCollection } from '../../../src/views/panels/StructuredPanelCollection';
 import { DefinitionListPanelModule } from '../../../src/views/panels/modules/DefinitionListPanelModule';
 import { ExampleListPanelModule } from '../../../src/views/panels/modules/ExampleListPanelModule';
 import type { PanelItemSpec } from '../../../src/views/panels/modules/PanelTypes';
+import { openPanel } from './panelHarness';
 
 jest.mock('obsidian');
 
 const flush = (): Promise<void> => new Promise(resolve => window.setTimeout(resolve, 0));
-
-/** Show a note in a panel, and return the Markdown which each update renders. */
-function openPanel(Module: typeof ExampleListPanelModule | typeof DefinitionListPanelModule, note: string) {
-    const components: Component[] = [];
-    let rendered: string[] = [];
-    jest.spyOn(MarkdownRenderer, 'render').mockImplementation((_app, markdown, element, _path, component) => {
-        rendered.push(markdown);
-        components.push(component);
-        element.textContent = markdown;
-        return Promise.resolve();
-    });
-
-    const plugin = new Plugin(new App(), {} as never) as Plugin & { settings: object };
-    plugin.settings = {};
-    const view = new MarkdownView(null as never);
-    const setCursor = jest.fn();
-    let content = note;
-    view.file = { path: 'note.md' } as never;
-    view.editor = { getValue: () => content, setCursor, scrollIntoView: jest.fn() } as never;
-    const container = document.createElement('div');
-    container.empty = () => container.replaceChildren();
-
-    const panel = new Module(plugin as never);
-    panel.onActivate(container, view);
-    const takeRendered = (): string[] => {
-        const result = rendered;
-        rendered = [];
-        return result;
-    };
-    return {
-        panel, container, view, setCursor, components, takeRendered,
-        update: (text: string) => {
-            content = text;
-            panel.onUpdate(view);
-            return takeRendered();
-        },
-        getItems: () => Array.from(container.querySelectorAll('li'))
-    };
-}
 
 describe('panels of long notes', () => {
     beforeEach(() => {

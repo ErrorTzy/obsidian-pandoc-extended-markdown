@@ -17,8 +17,9 @@ describe('hover previews of references', () => {
     const app = {} as App;
     const component = {} as Component;
     const context = {
-        exampleLabels: new Map([['a', 1]]),
-        rawToProcessed: new Map([['P(#a)', 'P1']])
+        getExampleNumber: () => 1,
+        getCustomLabel: () => 'P1',
+        getDivReference: () => undefined
     };
 
     const getRenderedText = (element: HTMLElement): string => {
@@ -36,7 +37,7 @@ describe('hover previews of references', () => {
     it('renders the Markdown of a custom label item, with the references in it', () => {
         const widget = new CustomLabelReferenceWidget(
             'P2', '*From* {::P(#a)}', undefined as never, 0, app, component, context);
-        expect(getRenderedText(widget.toDOM())).toBe('*From* P1');
+        expect(getRenderedText(widget.toDOM())).toBe('*From* (P1)');
     });
 
     it('shows the source in a tooltip if nothing can be rendered', () => {

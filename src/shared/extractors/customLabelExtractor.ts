@@ -3,19 +3,15 @@ import { EditorPosition } from 'obsidian';
 import type { PandocExtendedMarkdownSettings } from '../types/settingsTypes';
 import type { TableSettings } from '../utils/tableOptions';
 
-import { ListPatterns } from '../patterns';
-
 import { isCustomLabelListsEnabled } from '../types/settingsTypes';
 import { DocumentLabels } from '../utils/documentLabels';
 import { withErrorBoundary } from '../utils/errorHandler';
 import { createTableOptions } from '../utils/tableOptions';
 
 export interface CustomLabel {
-    label: string;          // Rendered label (e.g., "(P1)")
-    rawLabel: string;       // Raw label text (e.g., "{::P(#a)}")
-    processedLabel: string; // Label after placeholder processing
+    label: string;          // What its references show, without parentheses (e.g., "P1")
+    syntax: string;         // Its marker in the source (e.g., "{::P(#a)}")
     content: string;        // List content (raw markdown)
-    renderedContent?: string; // Rendered content (with processed references)
     lineNumber: number;     // 0-indexed line number
     position: EditorPosition; // Position in editor
 }
@@ -27,17 +23,11 @@ export function extractCustomLabels(content: string, settings: CustomLabelSettin
         if (!isCustomLabelListsEnabled(settings)) {
             return [];
         }
-        const labels = DocumentLabels.read(content, createTableOptions(settings));
-        return labels.all
+        return DocumentLabels.read(content, createTableOptions(settings)).all
             .map(({ label, rawLabel, content: itemContent, line }) => ({
                 label,
-                rawLabel: `{::${rawLabel}}`,
-                processedLabel: label,
+                syntax: `{::${rawLabel}}`,
                 content: itemContent,
-                renderedContent: ListPatterns.replaceCustomLabelReferences(
-                    itemContent,
-                    (_match, reference) => labels.getLabel(reference) ?? reference
-                ),
                 lineNumber: line,
                 position: { line, ch: 0 }
             }))

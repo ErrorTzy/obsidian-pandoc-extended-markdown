@@ -1,7 +1,7 @@
 import type { ReferenceContext } from '../../../shared/rendering/references';
 import type { ProcessingContext } from '../types';
 
-type ReferenceSource = Pick<ProcessingContext, 'exampleLabels' | 'rawToProcessed' | 'fencedDivLabels'> &
+type ReferenceSource = Pick<ProcessingContext, 'exampleLabels' | 'placeholderContext' | 'fencedDivLabels'> &
     Partial<Pick<ProcessingContext, 'view'>>;
 
 const contextsByView = new WeakMap<object, ReferenceContext>();
@@ -12,8 +12,12 @@ const contextsByView = new WeakMap<object, ReferenceContext>();
  * current labels.
  */
 export function getReferenceContext(source: ReferenceSource): ReferenceContext {
-    const { view, exampleLabels, rawToProcessed, fencedDivLabels } = source;
-    const latest = { exampleLabels, rawToProcessed, fencedDivLabels };
+    const { view, exampleLabels, placeholderContext, fencedDivLabels } = source;
+    const latest: ReferenceContext = {
+        getExampleNumber: label => exampleLabels.get(label),
+        getCustomLabel: rawLabel => placeholderContext.getProcessedLabel(rawLabel),
+        getDivReference: id => fencedDivLabels?.get(id)?.referenceText
+    };
     if (!view) {
         return latest;
     }

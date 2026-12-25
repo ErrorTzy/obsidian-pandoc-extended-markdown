@@ -4,9 +4,6 @@ import { ExampleListItem, extractExampleLists } from '../../../shared/extractors
 
 import { CSS_CLASSES, ICONS, MESSAGES } from '../../../core/constants';
 
-import { extractCustomLabels } from '../../../shared/extractors/customLabelExtractor';
-import { isCustomLabelListsEnabled } from '../../../shared/types/settingsTypes';
-
 import { BasePanelModule } from './BasePanelModule';
 import { PanelItemSpec } from './PanelTypes';
 
@@ -23,24 +20,6 @@ export class ExampleListPanelModule extends BasePanelModule {
 
     protected extractData(content: string): void {
         this.exampleItems = extractExampleLists(content, this.plugin.settings);
-    }
-
-    protected buildRenderingContext(content: string): void {
-        super.buildRenderingContext(content);
-        const exampleLabels = new Map<string, number>();
-        this.exampleItems.forEach(item => {
-            const label = item.rawLabel.substring(1);
-            if (label) exampleLabels.set(label, item.renderedNumber);
-        });
-
-        const rawToProcessed = new Map<string, string>();
-        if (isCustomLabelListsEnabled(this.plugin.settings)) {
-            extractCustomLabels(content, this.plugin.settings).forEach(label => {
-                const match = label.rawLabel.match(/\{::([^}]+)\}/);
-                if (match) rawToProcessed.set(match[1], label.label);
-            });
-        }
-        this.currentContext = { ...this.currentContext, exampleLabels, rawToProcessed };
     }
 
     protected renderContent(activeView: MarkdownView): void {

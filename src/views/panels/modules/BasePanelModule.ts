@@ -1,17 +1,20 @@
-import { Component, EditorPosition, MarkdownView, Notice } from 'obsidian';
+import { Component, EditorPosition, MarkdownRenderer, MarkdownView, Notice } from 'obsidian';
 
 import { PanelCollectionOptions, PanelItemSpec, PanelModule } from './PanelTypes';
 import { PandocExtendedMarkdownPlugin } from '../../../core/main';
 import { MESSAGES } from '../../../core/constants';
+import { INLINE_START } from '../../../shared/rendering/inlineParagraphs';
 import { ReferenceContext, replaceReferences } from '../../../shared/rendering/references';
-import { extractExampleLists } from '../../../shared/extractors/exampleListExtractor';
-import { extractCustomLabels } from '../../../shared/extractors/customLabelExtractor';
 import { isCustomLabelListsEnabled, isSyntaxFeatureEnabled } from '../../../shared/types/settingsTypes';
 import { DocumentDivs } from '../../../shared/utils/documentDivs';
+import { DocumentLabels } from '../../../shared/utils/documentLabels';
 import { handleError } from '../../../shared/utils/errorHandler';
+import { DocumentExamples } from '../../../shared/utils/exampleNumbers';
+import { createTableOptions } from '../../../shared/utils/tableOptions';
 import { highlightCursorLine } from '../../editor/highlightUtils';
 import { StructuredPanelCollection } from '../StructuredPanelCollection';
-import { renderContentWithMath } from '../utils/viewInteractions';
+
+const REFERENCE_START = /^\s*(?:\(@|\{::)/;
 
 /** What the shown items were made of. */
 interface PanelSource {
@@ -36,7 +39,7 @@ export abstract class BasePanelModule implements PanelModule {
     protected containerEl: HTMLElement | null = null;
     protected lastActiveMarkdownView: MarkdownView | null = null;
     protected abortController: AbortController | null = null;
-    protected currentContext: ReferenceContext = {};
+    private references: ReferenceContext | null = null;
     protected readonly expandedItemKeys = new Set<string>();
     private activeNotePath: string | null = null;
     private shownSource: PanelSource | null = null;
@@ -120,7 +123,7 @@ export abstract class BasePanelModule implements PanelModule {
         this.extractData(content);
 
         // Build context for reference processing
-        this.buildRenderingContext(content);
+        this.references = this.createReferenceContext(content);
 
         // Render the content
         this.renderContent(activeView);
@@ -137,39 +140,18 @@ export abstract class BasePanelModule implements PanelModule {
         });
     }
 
-    /**
-     * Builds the rendering context for processing references.
-     * Common implementation that can be overridden if needed.
-     */
-    protected buildRenderingContext(content: string): void {
-        const exampleLabels = new Map<string, number>();
-
-        if (isSyntaxFeatureEnabled(this.plugin.settings, 'enableExampleLists')) {
-            const exampleItems = extractExampleLists(content, this.plugin.settings);
-            exampleItems.forEach(item => {
-                const label = item.rawLabel.substring(1);
-                // References show the first of several examples with the same label.
-                if (label && !exampleLabels.has(label)) {
-                    exampleLabels.set(label, item.renderedNumber);
-                }
-            });
-        }
-
-        const rawToProcessed = new Map<string, string>();
-
-        if (isCustomLabelListsEnabled(this.plugin.settings)) {
-            const customLabels = extractCustomLabels(content, this.plugin.settings);
-            customLabels.forEach(label => {
-                if (label.processedLabel !== label.rawLabel) {
-                    rawToProcessed.set(label.rawLabel, label.processedLabel);
-                }
-            });
-        }
-
-        this.currentContext = {
-            exampleLabels,
-            rawToProcessed,
-            fencedDivLabels: DocumentDivs.read(content.split('\n'), this.plugin.settings).labels
+    /** Find what the references in the items show, wherever they refer to. */
+    private createReferenceContext(content: string): ReferenceContext {
+        const { settings } = this.plugin;
+        const options = createTableOptions(settings);
+        const examples = DocumentExamples.read(
+            isSyntaxFeatureEnabled(settings, 'enableExampleLists') ? content : '', options);
+        const labels = DocumentLabels.read(isCustomLabelListsEnabled(settings) ? content : '', options);
+        const divs = DocumentDivs.read(content.split('\n'), settings);
+        return {
+            getExampleNumber: label => examples.getLabeled(label)?.number,
+            getCustomLabel: rawLabel => labels.getLabel(rawLabel),
+            getDivReference: id => divs.labels.get(id)?.referenceText
         };
     }
 
@@ -210,21 +192,27 @@ export abstract class BasePanelModule implements PanelModule {
 
     /** Render Markdown whose references are replaced, again only if the result changes. */
     protected renderMarkdown(...contents: string[]): Required<Pick<PanelItemSpec, 'renderedText' | 'renderContent'>> {
-        const context = this.currentContext;
-        const render = (element: HTMLElement, content: string, component: Component) =>
-            renderContentWithMath(element, content, this.plugin.app, component, context);
+        const texts = contents.map(content => this.resolveReferences(content));
+        const render = (element: HTMLElement, text: string, component: Component): Promise<void> =>
+            MarkdownRenderer.render(this.plugin.app, text, element, '', component);
         return {
-            renderedText: contents.map(content => replaceReferences(content, context)).join('\0'),
+            renderedText: texts.join('\0'),
             renderContent: async (element, component) => {
-                if (contents.length === 1) {
-                    await render(element, contents[0], component);
+                if (texts.length === 1) {
+                    await render(element, texts[0], component);
                     return;
                 }
                 const list = element.appendChild(document.createElement('ul'));
-                await Promise.all(contents.map(content =>
-                    render(list.appendChild(document.createElement('li')), content, component)));
+                await Promise.all(texts.map(text =>
+                    render(list.appendChild(document.createElement('li')), text, component)));
             }
         };
+    }
+
+    private resolveReferences(content: string): string {
+        const text = this.references ? replaceReferences(content, this.references) : content;
+        // A number or label at the start would look like the marker of a list.
+        return REFERENCE_START.test(content) && text !== content ? `${INLINE_START}${text}` : text;
     }
 
     protected navigateToSource(activeView: MarkdownView, position: EditorPosition): void {

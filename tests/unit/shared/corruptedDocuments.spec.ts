@@ -23,7 +23,9 @@ const parseInterruptedParagraphs = (text: string): unknown => parseTableDocument
 const parseDefinitions = (text: string): unknown =>
     findPandocDefinitionListBlocks(text, DEFAULT_SETTINGS);
 const processReferences = (text: string): unknown => replaceReferences(text, {
-    fencedDivLabels: new Map(), rawToProcessed: new Map([['a', '1']])
+    getExampleNumber: () => undefined,
+    getCustomLabel: () => 'P',
+    getDivReference: () => undefined
 });
 
 /** Lines which are each nested one level deeper than the one before. */
