@@ -87,6 +87,21 @@ describe('PandocPreviewWorkflowService', () => {
         expect(removed).toEqual(['/tmp/preview-1.html']);
     });
 
+    it.each([
+        ['beamer', '.pdf', 'pdf'],
+        ['typst', '.pdf', 'pdf'],
+        ['html', '.pdf', 'pdf'],
+        ['html', '.docx', 'html']
+    ])('previews %s written to a %s file as %s', async (to, extension, kind) => {
+        const service = createWorkflow();
+        const task = await service.startPreview({ request: request(), to, extension });
+        if (!isPandocPreviewRenderTask(task)) throw new Error('Expected render task.');
+
+        const plan = await service.renderPreviewTask(task, { render: async () => undefined }, readerPort());
+
+        expect(plan?.artifact?.kind).toBe(kind);
+    });
+
     it('runs an ODT fallback stage that converts to embedded-resource HTML', async () => {
         const conversions: PandocPreviewConversion[] = [];
         const service = createWorkflow({

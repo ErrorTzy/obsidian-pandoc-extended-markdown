@@ -31,11 +31,12 @@ import {
 
 export function createDefaultPandocPreviewFormatRegistry(): PandocPreviewFormatRegistry {
     const registry = new PandocPreviewFormatRegistry();
+    // Pandoc makes a PDF of any format if the output file ends in .pdf, so this one goes first.
+    registry.register(createPdfPreviewFormatModule());
     registry.register(createOdtPreviewFormatModule());
     registry.register(createChunkedHtmlPreviewFormatModule());
     registry.register(createHtmlPreviewFormatModule());
     registry.register(createTextPreviewFormatModule());
-    registry.register(createPdfPreviewFormatModule());
     registry.register(createDocxPreviewFormatModule());
     registry.register(createEpubPreviewFormatModule());
     registry.register(createPptxPreviewFormatModule());
