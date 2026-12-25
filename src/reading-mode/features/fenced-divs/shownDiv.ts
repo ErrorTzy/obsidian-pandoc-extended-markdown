@@ -5,6 +5,7 @@ import type { DivTarget } from './sectionSplitter';
 import { CSS_CLASSES } from '../../../core/constants';
 import { createFencedDivElement } from '../../../shared/rendering/fencedDivElement';
 import {
+    getCurrentNode,
     getLineElements,
     isInEmbed,
     markSection,
@@ -97,7 +98,7 @@ export class ShownDiv {
             }
         }
         // What is still in a div of the sections before them was only made for it.
-        removed.flatMap(({ addedNodes }) => addedNodes)
+        removed.flatMap(({ addedNodes }) => addedNodes.map(getCurrentNode))
             .filter(node => node.parentElement?.matches(CONTENT_SELECTOR))
             .forEach(node => node.parentNode?.removeChild(node));
         return removed.map(({ section }) => section.element);
@@ -248,7 +249,7 @@ function keepContent(section: HTMLElement): () => void {
         start: element.getAttribute('start')
     }));
     return () => kept.forEach(({ element, nodes, start }) => {
-        element.replaceChildren(...nodes);
+        element.replaceChildren(...nodes.map(getCurrentNode));
         if (start !== null) {
             element.setAttribute('start', start);
         } else if (element.hasAttribute('start')) {

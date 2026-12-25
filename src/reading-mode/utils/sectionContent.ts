@@ -12,6 +12,8 @@ const markedSections = new WeakMap<Node, HTMLElement>();
 const markers = new WeakMap<HTMLElement, Comment>();
 /** The first of these comments for each section, of which each part can have one. */
 const firstMarkers = new WeakMap<HTMLElement, Comment>();
+/** What took the place of nodes in the content of a section. */
+const replacements = new WeakMap<Node, Node>();
 /** Elements which have had such a comment. */
 const targets = new WeakSet<Element>();
 
@@ -30,6 +32,20 @@ export function replaceSectionContent(section: HTMLElement, content: readonly No
     } else {
         section.replaceChildren(...content);
     }
+}
+
+/** Replace a node wherever it is shown. Who remembers it gets the new one with `getCurrentNode()`. */
+export function replaceContentNode(node: ChildNode, replacement: Node): void {
+    node.replaceWith(replacement);
+    replacements.set(node, replacement);
+}
+
+export function getCurrentNode(node: Node): Node {
+    let current = node;
+    for (let next = replacements.get(node); next; next = replacements.get(next)) {
+        current = next;
+    }
+    return current;
 }
 
 /** Whether something else than the section shows its content. */

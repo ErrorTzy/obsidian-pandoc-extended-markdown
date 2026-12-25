@@ -7,7 +7,7 @@ import type { ParsedSource } from './parsedSource';
 
 import { getUsedLinkDefinitions } from '../../shared/document/documentTables';
 import { processElement } from '../pipeline/elementPipeline';
-import { replaceSectionContent } from '../utils/sectionContent';
+import { replaceContentNode, replaceSectionContent } from '../utils/sectionContent';
 import { readSourceDivs } from '../features/fenced-divs/sourceDivs';
 import { createDocumentRenderer } from './documentRenderer';
 import { RenderedListItem, completeListItems, getRenderedItems, readSourceItems } from './renderedListItems';
@@ -64,7 +64,7 @@ export class RegionRenderer {
         const previous = host.rendered;
         if (previous?.block && isPresent(host, previous.block)) {
             // A fence which a comment hides can have put it into a div without the rest of the section.
-            previous.block.replaceWith(element);
+            replaceContentNode(previous.block, element);
             lifetime.removeChild(previous.component);
         } else {
             host.clear();
@@ -126,7 +126,9 @@ function getRegionKey(
 
 function isUpToDate({ sections }: PreviewRegion, host: PreviewSection, key: string): boolean {
     return host.rendered?.key === key &&
-        !sections.some(({ isFresh }) => isFresh) &&
+        // The others are empty, unless they were not part of the region when it was rendered.
+        sections.every(({ isClaimed, isFresh, rendered }) => isClaimed && !isFresh &&
+            (!rendered || rendered === host.rendered)) &&
         (!host.rendered.block || isPresent(host, host.rendered.block));
 }
 

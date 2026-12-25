@@ -8,6 +8,7 @@ const HTML_TABLE = '<table class="pem-table"><thead><tr><th style="text-align: l
     '<th style="text-align: left;">B</th></tr></thead><tbody><tr>' +
     '<td style="text-align: left;">1</td><td style="text-align: left;">2</td></tr></tbody></table>';
 const TABLE = 'A    B\n---  ---\n1    2';
+const waitForDivs = () => new Promise(resolve => window.setTimeout(resolve, 100));
 
 function tableSections(line: number, row = '1    2'): SectionInput[] {
     return [['<p>A    B</p>', line], ['<hr>', line + 1], [`<p>${row}</p>`, line + 2]];
@@ -138,18 +139,17 @@ describe.each([
 
     it('moves a table into the open fenced div, and keeps it there after an edit', async () => {
         const text = `::: note\n\n${TABLE}\n\n:::`;
-        const wait = () => new Promise(resolve => window.setTimeout(resolve, 100));
         const sections = (row?: string): SectionInput[] =>
             [['<p>::: note</p>', 0], ...tableSections(2, row), ['<p>:::</p>', 6]];
         preview.render(text, sections());
         document.body.append(preview.container);
-        await wait();
+        await waitForDivs();
         const content = preview.container.querySelector('.pem-fenced-div-content');
         const getTables = (): string[] => Array.from(content?.children ?? [], ({ outerHTML }) => outerHTML);
         expect(getTables()).toEqual([HTML_TABLE]);
 
         preview.render(text.replace('2', '9'), sections('1    9'));
-        await wait();
+        await waitForDivs();
 
         expect(getTables()).toEqual([HTML_TABLE.replace('2<', '9<')]);
         expect(preview.container.querySelectorAll('table')).toHaveLength(1);
@@ -160,22 +160,39 @@ describe.each([
         const getText = (url: string): string =>
             `%%\n\n::: note\n\n%%\n\n| [l] |\n|---|\n| 1 |\n\n:::\n\n[l]: ${url}`;
         const sections: SectionInput[] = [['<table></table>', 6, 8], ['<p>:::</p>', 10]];
-        const wait = () => new Promise(resolve => window.setTimeout(resolve, 100));
         document.body.append(preview.container.parentElement as HTMLElement);
         const getTables = (): HTMLElement[] => Array.from(preview.container.querySelectorAll('table'));
         const isInDiv = (table: HTMLElement): boolean => table.closest('.pem-fenced-div-content') !== null;
         preview.render(getText('u'), sections);
-        await wait();
+        await waitForDivs();
         const before = getTables();
         expect(before.map(isInDiv)).toEqual([true]);
 
         // Obsidian renders nothing, as the HTML of all sections is the same.
         preview.render(getText('v'), sections);
         refreshReadingPreviews(preview.app);
-        await wait();
+        await waitForDivs();
 
         expect(getTables().map(isInDiv)).toEqual([true]);
         expect(getTables()).not.toEqual(before);
+        preview.container.parentElement?.remove();
+    });
+
+    it('empties a section which joins a block that stays the same', async () => {
+        const [first, second]: string[] = ['<p>Term<br>:   def</p>', '<p>Term<br>:   other</p>'];
+        const show = async (text: string, sections: SectionInput[]): Promise<number[]> => {
+            preview.render(text, sections);
+            refreshReadingPreviews(preview.app);
+            await waitForDivs();
+            return Array.from(preview.container.children, section => section.querySelectorAll('dt').length);
+        };
+        document.body.append(preview.container.parentElement as HTMLElement);
+
+        const definitions = 'Term\n:   def\n\nTerm\n:   other';
+        expect(await show(`Term\n:   def\n\ntext\n\n${definitions}`,
+            [[first, 0, 1], ['<p>text</p>', 3], [first, 5, 6], [second, 8, 9]])).toEqual([1, 0, 0, 2]);
+        // Obsidian keeps the first section for the lines of the third one, which it removes.
+        expect(await show(definitions, [[first, 0, 1], [second, 3, 4]])).toEqual([0, 2]);
         preview.container.parentElement?.remove();
     });
 
@@ -232,6 +249,30 @@ describe.each([
             refresh();
             expect(preview.searches).toBeLessThanOrEqual(2);
         });
+    });
+});
+
+describe('blocks which were replaced in a div', () => {
+    beforeEach(() => mockHtmlRendering());
+
+    it('are taken along when a div ends elsewhere', async () => {
+        const preview = new FakePreview();
+        const list = '(a) one\n(b) two';
+        const html = '<p>(a) one<br>(b) two</p>';
+        const show = async (between: string, line: number): Promise<string[]> => {
+            preview.render(`::: tip\n\n::: note\n\n${list}\n\n${between}${list}`,
+                [['<p>::: tip</p>', 0], ['<p>::: note</p>', 2], [html, 4, 5], [html, line, line + 1]]);
+            refreshReadingPreviews(preview.app);
+            await waitForDivs();
+            return Array.from(preview.container.querySelectorAll('ol'), element => `${element.start} in ${
+                element.closest('[data-pandoc-div-classes]')?.getAttribute('data-pandoc-div-classes')}`);
+        };
+        document.body.append(preview.container.parentElement as HTMLElement);
+
+        expect(await show('%%\n:::\n%%\n\n', 11)).toEqual(['1 in note', '1 in tip']);
+        // The second list gets another number and div, but Obsidian renders nothing.
+        expect(await show('', 7)).toEqual(['1 in note', '3 in note']);
+        preview.container.parentElement?.remove();
     });
 });
 
