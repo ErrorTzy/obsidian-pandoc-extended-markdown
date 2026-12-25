@@ -1,7 +1,7 @@
 /** What the decorators of the different kinds of list items have in common. */
 import type { Line, Range } from '@codemirror/state';
 import type { EditorView, WidgetType } from '@codemirror/view';
-import type { PandocExtendedMarkdownSettings } from '../../../core/settings';
+import type { PandocExtendedMarkdownSettings } from '../../../shared/types/settingsTypes';
 import type { ListItem } from '../context/documentLines';
 
 import { Decoration } from '@codemirror/view';

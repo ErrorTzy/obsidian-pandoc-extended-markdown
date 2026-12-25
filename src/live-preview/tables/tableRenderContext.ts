@@ -1,7 +1,7 @@
 import { Text } from '@codemirror/state';
 import { App } from 'obsidian';
 
-import type { PandocExtendedMarkdownSettings } from '../../core/settings';
+import type { PandocExtendedMarkdownSettings } from '../../shared/types/settingsTypes';
 import type { FragmentExamples } from '../../shared/rendering/fragmentExamples';
 import type { ReferenceContext } from '../../shared/rendering/references';
 import type { TableRenderContext } from '../../shared/rendering/tableContentRenderer';

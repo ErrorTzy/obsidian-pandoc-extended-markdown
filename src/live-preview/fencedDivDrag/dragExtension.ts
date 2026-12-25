@@ -1,8 +1,7 @@
 import { Extension } from '@codemirror/state';
 import { EditorView, ViewPlugin } from '@codemirror/view';
 import { editorLivePreviewField } from 'obsidian';
-import { PandocExtendedMarkdownSettings } from '../../core/settings';
-import { isSyntaxFeatureEnabled } from '../../shared/types/settingsTypes';
+import { isSyntaxFeatureEnabled, PandocExtendedMarkdownSettings } from '../../shared/types/settingsTypes';
 import { createDragGhost, createDropIndicator, getRailDepth, positionAtTarget } from './dragElements';
 import { DropTarget, getDropTarget } from './dropTarget';
 import { findDivAtRail, LineRange, moveBlock } from './moveBlock';

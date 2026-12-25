@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS } from '../../../src/core/settings';
+import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
 import { replaceCitations } from '../../../src/shared/utils/citations';
 import { DocumentDivs } from '../../../src/shared/utils/documentDivs';
 import { readDocsTable } from '../../helpers/docsTables';

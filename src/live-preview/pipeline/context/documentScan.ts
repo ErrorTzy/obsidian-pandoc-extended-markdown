@@ -1,5 +1,5 @@
 import type { Text } from '@codemirror/state';
-import type { PandocExtendedMarkdownSettings } from '../../../core/settings';
+import type { PandocExtendedMarkdownSettings } from '../../../shared/types/settingsTypes';
 
 import { isCustomLabelListsEnabled, isSyntaxFeatureEnabled } from '../../../shared/types/settingsTypes';
 import { DocumentDivs } from '../../../shared/utils/documentDivs';

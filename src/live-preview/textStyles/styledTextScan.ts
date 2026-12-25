@@ -1,6 +1,6 @@
 import { Text } from '@codemirror/state';
 
-import type { PandocExtendedMarkdownSettings } from '../../core/settings';
+import type { PandocExtendedMarkdownSettings } from '../../shared/types/settingsTypes';
 import type { DocumentSpan } from '../../shared/textStyles/documentSpans';
 
 import { findDocumentSpans } from '../../shared/textStyles/documentSpans';

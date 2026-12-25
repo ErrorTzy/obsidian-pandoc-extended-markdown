@@ -1,4 +1,4 @@
-import type { PandocExtendedMarkdownSettings } from '../../core/settings';
+import type { PandocExtendedMarkdownSettings } from '../../shared/types/settingsTypes';
 
 import { styleRenderedContent } from '../../shared/textStyles/renderedTextStyles';
 import { getEnabledTextStyles } from '../../shared/textStyles/textStyles';

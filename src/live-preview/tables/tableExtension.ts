@@ -9,7 +9,7 @@ import {
 import { Decoration, DecorationSet, EditorView, keymap } from '@codemirror/view';
 import { App, editorInfoField, editorLivePreviewField } from 'obsidian';
 
-import type { PandocExtendedMarkdownSettings } from '../../core/settings';
+import type { PandocExtendedMarkdownSettings } from '../../shared/types/settingsTypes';
 import type { RenderedTable } from './tableModel';
 
 import { parseTableDocument } from '../../shared/tables/documentTables';

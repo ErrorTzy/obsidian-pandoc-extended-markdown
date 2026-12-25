@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { App, Platform } from 'obsidian';
 
-import { DEFAULT_SETTINGS } from '../../../src/core/settings';
+import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
 import { registerPandocExportCommands } from '../../../src/pandoc/gui/obsidian/commands/registerPandocCommands';
 
 describe('registerPandocExportCommands', () => {

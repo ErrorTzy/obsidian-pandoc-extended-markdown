@@ -1,6 +1,6 @@
 import { Transaction } from '@codemirror/state';
 import { createListAutocompletionKeymap } from '../../../src/editor-extensions/listAutocompletion';
-import { PandocExtendedMarkdownSettings } from '../../../src/core/settings';
+import { PandocExtendedMarkdownSettings } from '../../../src/shared/types/settingsTypes';
 import { createCommandView, listChanges } from '../../helpers/codemirror';
 
 describe('Custom Label List Autocompletion', () => {

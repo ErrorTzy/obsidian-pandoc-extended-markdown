@@ -1,5 +1,5 @@
 import type { EditorView } from '@codemirror/view';
-import type { PandocExtendedMarkdownSettings } from '../../core/settings';
+import type { PandocExtendedMarkdownSettings } from '../../shared/types/settingsTypes';
 import type { LineRange } from './moveBlock';
 
 import { DocumentScan } from '../pipeline/context/documentScan';

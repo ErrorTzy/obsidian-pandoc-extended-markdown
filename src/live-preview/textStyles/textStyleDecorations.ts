@@ -6,7 +6,7 @@ import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import { Range } from '@codemirror/state';
 import { Decoration, DecorationSet, EditorView } from '@codemirror/view';
 
-import type { PandocExtendedMarkdownSettings } from '../../core/settings';
+import type { PandocExtendedMarkdownSettings } from '../../shared/types/settingsTypes';
 import type { DocumentRange, DocumentSpan } from '../../shared/textStyles/documentSpans';
 
 import { CSS_CLASSES } from '../../core/constants';

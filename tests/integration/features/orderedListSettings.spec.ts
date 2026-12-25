@@ -1,10 +1,7 @@
 import { App } from 'obsidian';
 
-import {
-    DEFAULT_SETTINGS,
-    PandocExtendedMarkdownSettingTab,
-    normalizeSettings
-} from '../../../src/core/settings';
+import { PandocExtendedMarkdownSettingTab } from '../../../src/core/settings';
+import { DEFAULT_SETTINGS, normalizeSettings } from '../../../src/shared/types/settingsTypes';
 
 describe('Ordered list marker settings', () => {
     function createSettingTab() {

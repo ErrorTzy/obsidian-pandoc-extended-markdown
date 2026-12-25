@@ -1,6 +1,6 @@
 import type { Line, Range } from '@codemirror/state';
 import type { Decoration, DecorationSet, EditorView } from '@codemirror/view';
-import type { PandocExtendedMarkdownSettings } from '../../core/settings';
+import type { PandocExtendedMarkdownSettings } from '../../shared/types/settingsTypes';
 import type { PreviewContext } from '../widgets/ReferenceWidget';
 import type { DocumentLine } from './context/documentLines';
 import type { DecorationContext, InlineMatch } from './types';

@@ -1,5 +1,5 @@
 import { createListAutocompletionKeymap } from '../../../src/editor-extensions/listAutocompletion';
-import { PandocExtendedMarkdownSettings } from '../../../src/core/settings';
+import { PandocExtendedMarkdownSettings } from '../../../src/shared/types/settingsTypes';
 import { CommandView, createCommandView } from '../../helpers/codemirror';
 
 describe('Definition list autocompletion', () => {

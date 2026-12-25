@@ -1,5 +1,5 @@
 import { ListBlockValidator } from '../../../src/shared/utils/listBlockValidator';
-import { PandocExtendedMarkdownSettings } from '../../../src/core/settings';
+import { PandocExtendedMarkdownSettings } from '../../../src/shared/types/settingsTypes';
 
 describe('Pandoc list spacing validation', () => {
     const settings: PandocExtendedMarkdownSettings = {

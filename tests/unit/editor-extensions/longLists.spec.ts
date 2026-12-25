@@ -1,7 +1,7 @@
 import { EditorSelection, EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 
-import { DEFAULT_SETTINGS } from '../../../src/core/settings';
+import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
 import { createListAutocompletionKeymap } from '../../../src/editor-extensions/listAutocompletion';
 
 describe('list commands in long lists', () => {

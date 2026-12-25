@@ -1,5 +1,5 @@
 import type { Text, TransactionSpec } from '@codemirror/state';
-import type { PandocExtendedMarkdownSettings } from '../../core/settings';
+import type { PandocExtendedMarkdownSettings } from '../../shared/types/settingsTypes';
 
 import { DocumentScan } from '../pipeline/context/documentScan';
 

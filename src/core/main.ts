@@ -7,9 +7,8 @@ import { keymap } from '@codemirror/view';
 import {
     PandocExtendedMarkdownSettings,
     StoredPandocExtendedMarkdownSettings,
-    PandocExtendedMarkdownSettingTab,
     normalizeSettings
-} from './settings';
+} from '../shared/types/settingsTypes';
 import { createProcessorConfig } from '../shared/types/processorConfig';
 
 // Constants
@@ -40,6 +39,7 @@ import {
     UNDERLINED_TERM
 } from '../shared/textStyles/definitionTermStyles';
 import { createTableOptions } from '../shared/utils/tableOptions';
+import { PandocExtendedMarkdownSettingTab } from './settings';
 import { pluginStateManager } from './state/pluginStateManager';
 import { ListPanelView, VIEW_TYPE_LIST_PANEL } from '../views/panels/ListPanelView';
 import { registerPandocExportCommands } from '../pandoc/gui/obsidian/commands/registerPandocCommands';

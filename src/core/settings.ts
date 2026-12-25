@@ -2,41 +2,22 @@
 import { App, PluginSettingTab, Setting } from 'obsidian';
 
 // Types
-import {
-    PandocExtendedMarkdownSettings,
-    DEFAULT_SETTINGS,
-    normalizeSettings,
-    getEnabledPanels,
-    isCustomLabelListsEnabled,
-    isFencedDivExtrasEnabled,
-    isSyntaxFeatureEnabled,
-    StoredPandocExtendedMarkdownSettings,
-    SettingSwitch
-} from '../shared/types/settingsTypes';
 import type { PanelId } from '../shared/types/panelTypes';
+import type { SettingSwitch } from '../shared/types/settingsTypes';
 import type { PandocExtendedMarkdownPlugin } from './main';
 
 // Constants
 import { SETTINGS_UI } from './constants';
+
+// Utils
 import { ORDERED_LIST_MARKER_STYLES } from '../shared/types/orderedListTypes';
+import { DEFAULT_SETTINGS, getEnabledPanels } from '../shared/types/settingsTypes';
 import { UNORDERED_LIST_MARKERS } from '../shared/types/unorderedListTypes';
 
 // Internal modules
 import { OrderList, OrderListOptions } from './settingsOrderList';
 import { renderPandocExportSettingsSection } from '../pandoc/gui/obsidian/settings/pandocExportSettingsSection';
 import { createObsidianPandocOsDependencies } from '../pandoc/obsidianDependencies';
-
-export type {
-    PandocExtendedMarkdownSettings,
-    StoredPandocExtendedMarkdownSettings
-};
-export {
-    DEFAULT_SETTINGS,
-    normalizeSettings,
-    isCustomLabelListsEnabled,
-    isFencedDivExtrasEnabled,
-    isSyntaxFeatureEnabled
-};
 
 interface SettingText {
     readonly NAME: string;

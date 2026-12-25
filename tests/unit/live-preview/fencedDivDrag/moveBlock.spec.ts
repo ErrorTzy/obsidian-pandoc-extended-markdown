@@ -1,5 +1,5 @@
 import { EditorState, Text } from '@codemirror/state';
-import { PandocExtendedMarkdownSettings } from '../../../../src/core/settings';
+import { PandocExtendedMarkdownSettings } from '../../../../src/shared/types/settingsTypes';
 import { findDivAtRail, LineRange, moveBlock } from '../../../../src/live-preview/fencedDivDrag/moveBlock';
 
 describe('findDivAtRail', () => {

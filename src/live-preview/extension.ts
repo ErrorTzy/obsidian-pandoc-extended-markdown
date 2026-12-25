@@ -1,6 +1,6 @@
 import type { Extension } from '@codemirror/state';
 import type { DecorationSet, PluginValue, ViewUpdate } from '@codemirror/view';
-import type { PandocExtendedMarkdownSettings } from '../core/settings';
+import type { PandocExtendedMarkdownSettings } from '../shared/types/settingsTypes';
 import type { PreviewContext } from './widgets/ReferenceWidget';
 
 import { syntaxTree } from '@codemirror/language';
