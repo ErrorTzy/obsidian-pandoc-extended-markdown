@@ -1,9 +1,9 @@
 import { renderDocxPreview } from './docxRenderer';
 import { renderEpubPreview } from './epubRenderer';
 import { renderHtmlPreview } from './htmlRenderer';
+import { renderOdtPreview } from './odtRenderer';
 import { renderPdfPreview } from './pdfRenderer';
 import { renderPptxPreview } from './pptxRenderer';
-import { renderOdtPreview } from './previewOdtRenderer';
 import { renderTextPreview, renderUnsupportedPreview } from './textRenderer';
 import type {
     PandocPreviewArtifact,

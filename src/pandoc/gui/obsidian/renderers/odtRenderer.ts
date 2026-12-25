@@ -1,10 +1,10 @@
+import { renderOdtInWebOdfFrame } from './odtFrame';
 import { PreviewPager } from './previewControls';
 import {
     DEFAULT_ODT_PAGE_SIZE,
     extractOdtPageSizes,
     pageSizeAt
 } from './previewPageMetadata';
-import { renderOdtInWebOdfFrame } from './previewOdtFrameSource';
 import { applyPageSizeStyle } from './shared/pageStyle';
 import type { PreviewRenderRequest } from './types';
 
