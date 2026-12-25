@@ -12,6 +12,12 @@ const recommendedConfigs = obsidianmd.configs.recommended.filter((config) => {
     return config.files || !hasObsidianRules;
 });
 
+// Layers of src/pandoc: only os/ uses these modules, and only obsidianDependencies.ts imports both os/ and gui/.
+const hostModuleMessage = 'Only src/pandoc/os may use Node and Electron.';
+const hostModules = ['electron', 'fs', 'path', 'os', 'child_process', 'crypto', 'http', 'https']
+    .map(name => ({ name, message: hostModuleMessage }));
+const hostModulePaths = { group: ['node:*', 'fs/*'], message: hostModuleMessage };
+
 export default defineConfig([
     {
         ignores: [
@@ -61,53 +67,15 @@ export default defineConfig([
             }],
             'no-restricted-imports': ['error', {
                 paths: [
-                    'obsidian',
-                    'electron',
-                    'fs',
-                    'path',
-                    'os',
-                    'child_process',
-                    'crypto',
-                    'http',
-                    'https',
+                    { name: 'obsidian', message: 'Pandoc core must not depend on Obsidian.' },
+                    ...hostModules,
                 ],
                 patterns: [
-                    'node:*',
-                    '../gui/*',
-                    '../../gui/*',
-                    '../os/*',
-                    '../../os/*',
-                    '../desktopAdapter',
-                    '../fileSystem',
-                    '../shellRunner',
-                    '../nodeModule',
-                    '../argParser',
-                    '../defaultProfiles',
-                    '../environment',
-                    '../outputExtension',
-                    '../pandocArgs',
-                    '../pandocPath',
-                    '../pathUtils',
-                    '../previewOutput',
-                    '../profileArgs',
-                    '../settings',
-                    '../template',
-                    '../templateVariables',
-                    '../variables',
-                    '../../argParser',
-                    '../../defaultProfiles',
-                    '../../environment',
-                    '../../outputExtension',
-                    '../../pandocArgs',
-                    '../../pandocPath',
-                    '../../pathUtils',
-                    '../../previewOutput',
-                    '../../profileArgs',
-                    '../../settings',
-                    '../../template',
-                    '../../templateVariables',
-                    '../../types',
-                    '../../variables',
+                    hostModulePaths,
+                    {
+                        group: ['**/gui/**', '**/os/**', '**/obsidianDependencies'],
+                        message: 'Pandoc core must not import the outer layers. Add a port in core/ports.ts instead.'
+                    },
                 ],
             }],
             'no-restricted-syntax': ['error', {
@@ -123,22 +91,13 @@ export default defineConfig([
         files: ['src/pandoc/gui/**/*.ts'],
         rules: {
             'no-restricted-imports': ['error', {
-                paths: [
-                    'electron',
-                    'fs',
-                    'path',
-                    'os',
-                    'child_process',
-                    'crypto',
-                    'http',
-                    'https',
-                ],
+                paths: hostModules,
                 patterns: [
-                    'node:*',
-                    '../os/*',
-                    '../../os/*',
-                    '../../../os/*',
-                    '**/os/*',
+                    hostModulePaths,
+                    {
+                        group: ['**/os/**', '**/obsidianDependencies'],
+                        message: 'The Pandoc UI gets these through ObsidianPandocGuiDependencies.'
+                    },
                 ],
             }],
         },
@@ -147,14 +106,11 @@ export default defineConfig([
         files: ['src/pandoc/os/**/*.ts'],
         rules: {
             'no-restricted-imports': ['error', {
-                paths: [
-                    'obsidian',
-                ],
-                patterns: [
-                    '../../gui/*',
-                    '../gui/*',
-                    '**/gui/*',
-                ],
+                paths: [{ name: 'obsidian', message: 'The system layer must not depend on Obsidian.' }],
+                patterns: [{
+                    group: ['**/gui/**', '**/obsidianDependencies'],
+                    message: 'The system layer must not import the UI.'
+                }],
             }],
         },
     },
