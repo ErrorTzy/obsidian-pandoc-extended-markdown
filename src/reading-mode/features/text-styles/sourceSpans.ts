@@ -38,7 +38,7 @@ export function findSourceSpans(text: string, config: ProcessorConfig): SourceSp
         () => findInlineSources(text, createTableOptions(config), mayContainStyledAttributes)
             .flatMap(source => findInlineSpans(source, styles)),
         [],
-        'Styled text'
+        'Find styled text'
     );
 }
 

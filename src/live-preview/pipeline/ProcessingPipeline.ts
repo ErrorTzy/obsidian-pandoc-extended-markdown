@@ -356,7 +356,7 @@ export class ProcessingPipeline {
 
             // Validate positions are within document bounds
             if (from < 0 || to > docLength || from > to) {
-                handleError(new Error(`Invalid decoration position: from=${from}, to=${to}, docLength=${docLength}`), 'ProcessingPipeline.buildDecorationSet');
+                handleError(new Error(`Invalid decoration position: from=${from}, to=${to}, docLength=${docLength}`), 'Update Live Preview');
                 continue;
             }
             
@@ -367,7 +367,7 @@ export class ProcessingPipeline {
             try {
                 builder.add(safeFrom, safeTo, decoration);
             } catch (e) {
-                handleError(e, 'ProcessingPipeline.buildDecorationSet');
+                handleError(e, 'Update Live Preview');
             }
         }
         

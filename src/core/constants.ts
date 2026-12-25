@@ -337,42 +337,6 @@ export const ICONS = {
     LIST_PANEL_ID: 'list-panel-view'
 } as const;
 
-// Error codes
-export const ERROR_CODES = {
-    PARSE_ERROR: 'PARSE_ERROR',
-    RENDER_ERROR: 'RENDER_ERROR',
-    VALIDATION_ERROR: 'VALIDATION_ERROR',
-    API_ERROR: 'API_ERROR',
-    SETTINGS_ERROR: 'SETTINGS_ERROR',
-    UNKNOWN_ERROR: 'UNKNOWN_ERROR',
-} as const;
-
-// Error messages
-export const ERROR_MESSAGES = {
-    PLUGIN_PREFIX: 'Pandoc Extended Markdown',
-    UNEXPECTED_ERROR: 'An unexpected error occurred',
-    PARSE_FAILED: 'failed',
-    COPY_FAILED: 'Failed to copy label',
-    HIGHLIGHT_ERROR: 'Error highlighting line',
-    SCROLL_ERROR: 'Error scrolling to label',
-    WIDGET_CREATION_ERROR: 'Failed to create definition widget',
-    DECORATION_ERROR: 'Failed to add decoration',
-    INVALID_POSITION: 'Invalid decoration position',
-    INVALID_MARKER_POSITION: 'Invalid marker positions for definition',
-} as const;
-
-// Console log messages
-export const LOG_MESSAGES = {
-    COPY_FAILED: 'Failed to copy label:',
-    LABEL_CLICK_ERROR: 'Error in label click handler:',
-    SCROLL_ERROR: 'Error scrolling to label:',
-    HIGHLIGHT_ERROR: 'Error highlighting line:',
-    WIDGET_CREATION_ERROR: 'Failed to create definition widget:',
-    DECORATION_ERROR: 'Failed to add decoration at',
-    INVALID_DECORATION_WARN: 'Invalid decoration position:',
-    INVALID_MARKER_WARN: 'Invalid marker positions for definition:',
-} as const;
-
 // Numeric constants and thresholds
 export const NUMERIC_CONSTANTS = {
     // Document validation

@@ -40,7 +40,7 @@ export function scanStyledText(
     // CodeMirror removes a plugin after an error, with all that it shows in the editor.
     const spans = mayContainStyledText(text)
         ? withErrorBoundary(
-            () => findDocumentSpans(text.split('\n'), options, styles), [], 'Styled text')
+            () => findDocumentSpans(text.split('\n'), options, styles), [], 'Find styled text')
         : [];
     scannedDocuments.set(doc, { settingsKey, spans });
     return spans;
