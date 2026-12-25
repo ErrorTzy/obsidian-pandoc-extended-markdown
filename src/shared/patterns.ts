@@ -25,13 +25,8 @@ export class ListPatterns {
     static readonly EXAMPLE_LIST = new RegExp(
         String.raw`^(\s*)(\(@((?:${EXAMPLE_LABEL})?)\))(\s+)`, 'u');
     static readonly DEFINITION_MARKER = /^(\s*)([~:])(\s+)/;
-    static readonly DEFINITION_INDENTED = /^( {4}|\t)/;
     static readonly DEFINITION_TERM_PATTERN = /^([^\n:~]+)$/;
-    static readonly FOOTNOTE_DEFINITION = /^\[\^([^\]]+)\]:\s*(.*)$/;
-    static readonly FOOTNOTE_CONTINUATION = /^( {4,}|\t+)(.*)$/;
-    static readonly FOOTNOTE_REFERENCE = /\[\^([^\]]+)\]/g;
     static readonly NUMBERED_LIST = /^(\s*)([0-9]+[.)])/;
-    static readonly UNORDERED_LIST = /^(\s*)[-*+]\s+/;
 
     // Character type patterns for fancy list parsing
     static readonly ROMAN_UPPER = /^[IVXLCDM]+$/;
@@ -41,18 +36,7 @@ export class ListPatterns {
     static readonly DECIMAL = /^[0-9]+$/;
 
     static readonly CODE_BLOCK_FENCE = /^(```|~~~).*$/gm;
-    static readonly NUMBERED_LIST_WITH_SPACE = /^\s*\d+[.)]\s/;
     static readonly DEFINITION_MARKER_ONLY = /^[~:]$/;
-
-    // Complex list patterns for autocompletion
-    static readonly UNORDERED_LIST_MARKER_WITH_SPACE = /^(\s*)([-+*])(\s+)/;
-
-    // Indentation patterns
-    static readonly INDENT_ONLY = /^(\s*)/;
-
-    // Text formatting patterns
-    static readonly BOLD_TEXT = /^\*\*(.+)\*\*$/;
-    static readonly UNDERLINE_SPAN = /^<span class="underline">(.+)<\/span>$/;
 
     // Escaped space pattern
     static readonly ESCAPED_SPACE = /\\[ ]/g;
@@ -86,14 +70,9 @@ export class ListPatterns {
     static readonly PLACEHOLDER_PATTERN = /\(#([^)]+)\)/g;
     // Pure expression pattern for validation
     static readonly PURE_EXPRESSION_PATTERN = /^[A-Za-z]?[\s+\-*/,()'\d]*$/;
-    // Trailing digits pattern for custom label processing
-    static readonly TRAILING_DIGITS = /\d+$/;
 
     // Additional inline patterns
     static readonly TRAILING_QUOTES = /'+$/;
-    static readonly BACKSLASH_ESCAPE = /\\/g;
-    static readonly WHITESPACE_CLEANUP = /\s+/g;
-    static readonly PLACEHOLDER_LETTER_PATTERN = /\(#([a-z])\)/g;
 
     /**
      * Test if a line matches a hash list pattern.
@@ -126,13 +105,6 @@ export class ListPatterns {
      */
     static isDefinitionMarker(line: string): RegExpMatchArray | null {
         return line.match(this.DEFINITION_MARKER);
-    }
-
-    /**
-     * Test if a line is indented (for definition list content).
-     */
-    static isIndentedContent(line: string): boolean {
-        return this.DEFINITION_INDENTED.test(line);
     }
 
     /**
@@ -176,24 +148,6 @@ export class ListPatterns {
     }
 
     /**
-     * Replace all custom label references in a text.
-     */
-    static replaceCustomLabelReferences(
-        text: string,
-        replace: (match: string, label: string) => string
-    ): string {
-        const closed = getClosedText(text, '}');
-        return closed.replace(this.CUSTOM_LABEL_REFERENCE, replace) + text.slice(closed.length);
-    }
-
-    /**
-     * Find all footnote references in a text.
-     */
-    static findFootnoteReferences(text: string): RegExpMatchArray[] {
-        return [...getClosedText(text, ']').matchAll(this.FOOTNOTE_REFERENCE)];
-    }
-
-    /**
      * Test if a line is a heading.
      */
     static isHeading(line: string): boolean {
@@ -205,28 +159,6 @@ export class ListPatterns {
      */
     static removeTrailingQuotes(text: string): string {
         return text.replace(this.TRAILING_QUOTES, '');
-    }
-
-    /**
-     * Clean up whitespace and formatting in mathematical expressions.
-     */
-    static cleanMathExpression(text: string): string {
-        return text.replace(this.BACKSLASH_ESCAPE, '').replace(this.WHITESPACE_CLEANUP, ' ').trim();
-    }
-
-    /**
-     * Replace placeholder letters with values.
-     */
-    static replacePlaceholderLetters(label: string, replaceFn: (match: string, letter: string) => string): string {
-        return label.replace(this.PLACEHOLDER_LETTER_PATTERN, replaceFn);
-    }
-
-    /**
-     * Get indent from a line.
-     */
-    static getIndent(line: string): string {
-        const match = line.match(this.INDENT_ONLY);
-        return match ? match[1] : '';
     }
 
     /**
