@@ -1029,7 +1029,7 @@ contains. `tests/unit/shared/textStyles/longDocuments.spec.ts` checks that this 
 | **contentTruncator** | Smart content truncation | Panel displays |
 | **fencedDivReferenceMetadata** | Fenced-div title, numbering, and reference metadata | Live Preview, Reading mode, panels, export parity tests |
 | **inlineText** | Text of inline Markdown without its markup, for the titles of shorthand openings | Fenced-div parser |
-| **listHelpers** | List manipulation | Autocompletion |
+| **numerals** | Letters and Roman numerals of list markers | List markers |
 | **pandocListMarkers** | Pandoc list-start grammar, ambiguity rules, and safe marker escaping | Shared list block validation and Reading mode source rendering |
 | **pandocBlockBoundaries** | Pandoc paragraph-interrupting block, container, table, raw block, reference-definition, and block/inline fence recognition | Shared list block validation and Reading mode source rendering |
 | **listBlockValidator** | Tracks Pandoc paragraph/list block state for `lists_without_preceding_blankline` | Live Preview and Reading mode |

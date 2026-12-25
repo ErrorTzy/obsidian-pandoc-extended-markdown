@@ -1,5 +1,5 @@
 import { EXAMPLE_LABEL, ORDERED_NUMERAL, PAGE_NUMBER } from '../patterns';
-import { letterToNumber, romanToInt } from './listHelpers';
+import { letterToNumber, romanToNumber } from './numerals';
 import { getIndentColumns } from './orderedListMarkers';
 
 export type PandocListMarkerKind = 'bullet' | 'ordered' | 'definition';
@@ -244,6 +244,6 @@ function parseNumeral(numeral: string): Omit<ParsedOrderedMarker, 'delimiter'> {
 
     const letterCase = numeral === numeral.toUpperCase() ? 'upper' : 'lower';
     return numeral.length > 1 || numeral.toLowerCase() === 'i'
-        ? { style: `${letterCase}-roman`, number: romanToInt(numeral) }
+        ? { style: `${letterCase}-roman`, number: romanToNumber(numeral) }
         : { style: `${letterCase}-alpha`, number: letterToNumber(numeral) };
 }

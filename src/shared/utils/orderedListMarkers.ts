@@ -8,7 +8,7 @@ import {
 } from '../types/settingsTypes';
 import { ORDERED_MARKER } from '../patterns';
 import { getListIndentColumns, parseStandardListItem } from './listContext';
-import { intToRoman, letterToNumber, romanToInt } from './listHelpers';
+import { letterToNumber, numberToRoman, romanToNumber } from './numerals';
 
 export type OrderedListMarkerDelimiter = '.' | ')' | '()';
 export type OrderedListOwnership = 'native' | 'extended' | 'bridge';
@@ -108,7 +108,7 @@ export function formatOrderedListMarker(style: OrderedListMarkerStyle, ordinal: 
         return joinOrderedMarker(String(ordinal), delimiter);
     }
 
-    const toNumeral = style.includes('roman') ? intToRoman : numberToAlpha;
+    const toNumeral = style.includes('roman') ? numberToRoman : numberToAlpha;
     return joinOrderedMarker(toNumeral(ordinal, style.startsWith('upper')), delimiter);
 }
 
@@ -298,7 +298,7 @@ function getOrdinalForToken(token: string, style: OrderedListMarkerStyle): numbe
         return Number.parseInt(token, 10);
     }
 
-    return style.includes('roman') ? romanToInt(token) : letterToNumber(token);
+    return style.includes('roman') ? romanToNumber(token) : letterToNumber(token);
 }
 
 /**

@@ -353,28 +353,6 @@ export const FILE_CONSTANTS = {
     TAB_CHARACTER: '\t',
 } as const;
 
-// Roman numeral conversion mappings
-export const ROMAN_NUMERALS = {
-    VALUES: {
-        'i': 1, 'iv': 4, 'v': 5, 'ix': 9, 'x': 10,
-        'xl': 40, 'l': 50, 'xc': 90, 'c': 100,
-        'cd': 400, 'd': 500, 'cm': 900, 'm': 1000,
-        'I': 1, 'IV': 4, 'V': 5, 'IX': 9, 'X': 10,
-        'XL': 40, 'L': 50, 'XC': 90, 'C': 100,
-        'CD': 400, 'D': 500, 'CM': 900, 'M': 1000
-    },
-    TO_ROMAN_UPPER: [
-        [1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'],
-        [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'],
-        [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']
-    ] as [number, string][],
-    TO_ROMAN_LOWER: [
-        [1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'],
-        [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'],
-        [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']
-    ] as [number, string][]
-} as const;
-
 // Helper function to create fancy list type class names
 export function getFancyListClass(type: string): string {
     return `pem-list-${type}`;
