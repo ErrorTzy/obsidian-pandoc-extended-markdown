@@ -12,7 +12,6 @@ import type {
     FormatExtensionSpec,
     OptionSpec,
     PandocOptionCatalog,
-    ProfileDraft,
     ProfileOptionRow
 } from '../../../core';
 
@@ -22,11 +21,10 @@ type LockedModifier = {
 };
 
 export interface PandocFormatEditorModalConfig {
-    draft: ProfileDraft;
     row: ProfileOptionRow;
     spec: OptionSpec;
     catalog: PandocOptionCatalog;
-    getVariables(draft: ProfileDraft): ExportVariables;
+    variables: ExportVariables;
     onApply(value: string): void;
 }
 
@@ -250,7 +248,7 @@ export class PandocFormatEditorModal extends Modal {
     }
 
     private renderValue(value: string): string {
-        return renderExportTemplate(value, this.config.getVariables(this.config.draft));
+        return renderExportTemplate(value, this.config.variables);
     }
 }
 

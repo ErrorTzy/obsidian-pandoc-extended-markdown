@@ -1,34 +1,36 @@
-import {
-    getVariableSuggestions,
-    renderTemplateValueDisplay
-} from './PandocTemplateDisplay';
-import type { PandocCommandRowActions } from './PandocCommandRows';
-import type { ValueDisplay } from './PandocTemplateDisplay';
-import type {
-    ExportVariables,
-    ProfileDraft,
-    ProfileOptionRow
-} from '../../../core';
+import { getVariableSuggestions, templateDisplayParts } from './PandocTemplateDisplay';
+import type { TemplateVariableContext } from '../../../core';
 
+export interface TemplateValueInputOptions {
+    placeholder: string;
+    getValue: () => string;
+    onInput: (value: string) => void;
+    getTemplateContext: () => TemplateVariableContext;
+    fadeVaultDir?: boolean;
+}
+
+const REFRESH_DISPLAY_EVENT = 'pem-pandoc-refresh-display';
+const INPUT_CLASS = 'pem-pandoc-string-input';
+
+/**
+ * A text field for a value with `${variables}`. It shows the template while it has the focus and
+ * the filled-in value otherwise, and suggests variables after a `$`.
+ */
 export function createTemplateValueInput(
     container: HTMLElement,
-    row: ProfileOptionRow,
-    draft: ProfileDraft,
-    actions: PandocCommandRowActions,
-    placeholder: string
+    options: TemplateValueInputOptions
 ): HTMLInputElement {
     const frame = container.createDiv({ cls: 'pem-pandoc-string-input-frame' });
-    const input = createTextInput(frame, '', value => {
-        row.value = value;
-    }, placeholder);
+    const input = frame.createEl('input', {
+        type: 'text',
+        cls: INPUT_CLASS,
+        attr: { placeholder: options.placeholder }
+    });
     const display = frame.createDiv({ cls: 'pem-pandoc-string-display' });
-    input.addClass('pem-pandoc-string-input');
     connectStringOverflowIndicator(frame, input);
     const suggestions = container.createDiv({ cls: 'pem-pandoc-key-suggestions pem-pandoc-variable-suggestions' });
     const showResolvedDisplay = () => {
-        const rendered = renderValueForDisplay(row.value, draft, actions);
-        frame.classList.toggle('has-muted-display-prefix', rendered.parts[0]?.muted === true);
-        renderDisplayElement(display, rendered, row.value);
+        renderDisplay(frame, display, options);
         input.value = display.textContent ?? '';
         frame.classList.add('is-display-mode');
         refreshStringOverflowIndicator(frame, input);
@@ -36,28 +38,38 @@ export function createTemplateValueInput(
 
     input.addEventListener('focus', () => {
         frame.classList.remove('is-display-mode');
-        input.value = row.value;
+        input.value = options.getValue();
         refreshStringOverflowIndicator(frame, input);
     });
     input.oninput = () => {
-        row.value = input.value;
+        options.onInput(input.value);
         refreshStringOverflowIndicator(frame, input);
-        renderVariableSuggestions(suggestions, input, row, draft, actions);
-        actions.updatePreview(draft);
+        renderVariableSuggestions(suggestions, input, options);
     };
     input.addEventListener('blur', () => {
+        // The click on a suggestion comes after the blur.
         window.setTimeout(() => suggestions.empty(), 120);
         showResolvedDisplay();
     });
-    input.addEventListener('pem-pandoc-refresh-display', () => {
-        if (document.activeElement === input) return;
-        showResolvedDisplay();
+    input.addEventListener(REFRESH_DISPLAY_EVENT, () => {
+        if (document.activeElement !== input) showResolvedDisplay();
     });
     display.onmousedown = event => event.preventDefault();
     display.onclick = () => input.focus();
     showResolvedDisplay();
 
     return input;
+}
+
+/** Shows the current values of all template fields inside `container`. */
+export function refreshTemplateDisplays(container: HTMLElement): void {
+    container
+        .querySelectorAll<HTMLInputElement>(`.${INPUT_CLASS}`)
+        .forEach(refreshTemplateDisplay);
+}
+
+export function refreshTemplateDisplay(input: HTMLInputElement): void {
+    input.dispatchEvent(new Event(REFRESH_DISPLAY_EVENT));
 }
 
 function connectStringOverflowIndicator(frame: HTMLElement, input: HTMLInputElement): void {
@@ -83,32 +95,19 @@ function refreshStringOverflowIndicator(frame: HTMLElement, input: HTMLInputElem
     });
 }
 
-function renderValueForDisplay(
-    value: string,
-    draft: ProfileDraft,
-    actions: PandocCommandRowActions
-): ValueDisplay {
-    const variables = actions.getTemplateVariableContext?.(draft).variables ?? actions.getVariables(draft);
-    const displayVariables = actions.getDisplayTemplateVariableContext?.(draft).variables ??
-        actions.getDisplayVariables?.(draft) ??
-        variables;
-
-    return renderTemplateValueDisplay(
-        value,
-        variables,
-        displayVariables
-    );
-}
-
-function renderDisplayElement(
-    container: HTMLElement,
-    display: ValueDisplay,
-    template: string
+function renderDisplay(
+    frame: HTMLElement,
+    display: HTMLElement,
+    options: TemplateValueInputOptions
 ): void {
-    container.empty();
-    container.setAttribute('title', template);
-    const content = container.createDiv({ cls: 'pem-pandoc-string-display-content' });
-    for (const part of display.parts) {
+    const template = options.getValue();
+    const parts = templateDisplayParts(template, options.getTemplateContext().variables, options.fadeVaultDir);
+
+    frame.classList.toggle('has-muted-display-prefix', parts[0]?.muted === true);
+    display.empty();
+    display.setAttribute('title', template);
+    const content = display.createDiv({ cls: 'pem-pandoc-string-display-content' });
+    for (const part of parts) {
         const span = content.createEl('span', { text: part.text });
         if (part.muted) span.addClass('pem-pandoc-string-display-muted');
     }
@@ -117,15 +116,13 @@ function renderDisplayElement(
 function renderVariableSuggestions(
     container: HTMLElement,
     input: HTMLInputElement,
-    row: ProfileOptionRow,
-    draft: ProfileDraft,
-    actions: PandocCommandRowActions
+    options: TemplateValueInputOptions
 ): void {
     const trigger = getVariableTrigger(input.value, input.selectionStart ?? input.value.length);
     container.empty();
     if (!trigger) return;
 
-    for (const suggestion of getVariableSuggestions(trigger.query, getSuggestionContext(draft, actions))) {
+    for (const suggestion of getVariableSuggestions(trigger.query, options.getTemplateContext())) {
         const button = container.createEl('button', { cls: 'pem-pandoc-variable-suggestion' });
         button.createEl('span', {
             cls: 'pem-pandoc-variable-suggestion-name',
@@ -138,23 +135,15 @@ function renderVariableSuggestions(
         });
         button.onmousedown = event => event.preventDefault();
         button.onclick = () => {
-            insertVariable(input, row, trigger, suggestion.name);
-            actions.updatePreview(draft);
+            insertVariable(input, trigger.start, suggestion.name);
+            options.onInput(input.value);
             container.empty();
         };
     }
 }
 
-function getSuggestionContext(
-    draft: ProfileDraft,
-    actions: PandocCommandRowActions
-): ReturnType<NonNullable<PandocCommandRowActions['getTemplateVariableContext']>> | ExportVariables {
-    return actions.getTemplateVariableContext?.(draft) ?? actions.getVariables(draft);
-}
-
 function getVariableTrigger(value: string, cursor: number): { start: number; query: string } | undefined {
-    const beforeCursor = value.slice(0, cursor);
-    const match = beforeCursor.match(/\$[{]?([A-Za-z_][A-Za-z0-9_]*)?$/);
+    const match = value.slice(0, cursor).match(/\$[{]?([A-Za-z_][A-Za-z0-9_]*)?$/);
     if (!match) return undefined;
 
     return {
@@ -163,29 +152,10 @@ function getVariableTrigger(value: string, cursor: number): { start: number; que
     };
 }
 
-function insertVariable(
-    input: HTMLInputElement,
-    row: ProfileOptionRow,
-    trigger: { start: number },
-    name: string
-): void {
+function insertVariable(input: HTMLInputElement, start: number, name: string): void {
     const cursor = input.selectionStart ?? input.value.length;
-    const nextValue = `${input.value.slice(0, trigger.start)}\${${name}}${input.value.slice(cursor)}`;
-    input.value = nextValue;
-    row.value = nextValue;
-    const nextCursor = trigger.start + name.length + 3;
+    input.value = `${input.value.slice(0, start)}\${${name}}${input.value.slice(cursor)}`;
+    const nextCursor = start + name.length + 3;
     input.setSelectionRange(nextCursor, nextCursor);
     input.focus();
-}
-
-function createTextInput(
-    container: HTMLElement,
-    value: string,
-    onInput: (value: string) => void,
-    placeholder: string
-): HTMLInputElement {
-    const input = container.createEl('input', { type: 'text', attr: { placeholder } });
-    input.value = value;
-    input.oninput = () => onInput(input.value);
-    return input;
 }

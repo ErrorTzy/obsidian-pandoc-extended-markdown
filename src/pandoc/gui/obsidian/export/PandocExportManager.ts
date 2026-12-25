@@ -18,15 +18,15 @@ import type {
 import {
     ObsidianPandocUserInteractionPort
 } from '../notices/userInteractionPort';
-import {
-    ObsidianPandocWorkspacePort
-} from '../workspace/workspacePort';
+import { buildFileVariables, getDefaultOutputFolder } from '../workspace/exportVariables';
 import {
     createObsidianPandocOsDependencies
 } from '../../../obsidianDependencies';
 import type {
     ObsidianPandocOsDependencyConfig
 } from '../../../obsidianDependencies';
+import type { ObsidianPandocGuiDependencies } from '../dependencies';
+import type { PandocExportPlugin } from '../exportPlugin';
 
 export interface PandocExportManagerConfig extends Omit<ObsidianPandocOsDependencyConfig, 'system'> {
     app: App;
@@ -46,17 +46,11 @@ type ResolvedPandocExportManagerConfig = Omit<PandocExportManagerConfig, 'system
 export class PandocExportManager {
     private readonly config: ResolvedPandocExportManagerConfig;
     private readonly user: ObsidianPandocUserInteractionPort;
-    private readonly workspace: ObsidianPandocWorkspacePort;
     private readonly workflow: PandocExportWorkflowService;
 
     constructor(config: PandocExportManagerConfig) {
         this.config = resolvePandocExportManagerConfig(config);
         this.user = new ObsidianPandocUserInteractionPort();
-        this.workspace = new ObsidianPandocWorkspacePort({
-            app: config.app,
-            manifest: config.manifest,
-            settings: config.settings
-        });
         this.workflow = this.createWorkflowService();
     }
 
@@ -100,11 +94,11 @@ export class PandocExportManager {
         request: PandocExportRequest,
         outputPath: string,
     ): PandocExportVariableContext {
-        const variables = this.workspace.exportVariables(
-            request,
-            outputPath,
-            this.config.system.pathDelimiter()
-        );
+        const variables = buildFileVariables(this.config, {
+            path: request.currentFilePath,
+            name: request.currentFileName,
+            basename: request.currentFileBaseName
+        }, outputPath, this.config.system.pathDelimiter());
 
         return {
             variables: buildTemplateVariableContext(variables, {
@@ -145,8 +139,24 @@ export class PandocExportManager {
     }
 
     private getDefaultOutputFolder(currentFilePath: string): string {
-        return this.workspace.defaultOutputFolder(currentFilePath);
+        return getDefaultOutputFolder(this.config.app, this.config.settings, currentFilePath);
     }
+}
+
+export function createPandocExportManager(
+    plugin: PandocExportPlugin,
+    dependencies: ObsidianPandocGuiDependencies
+): PandocExportManager {
+    return new PandocExportManager({
+        app: plugin.app,
+        manifest: plugin.manifest,
+        settings: plugin.settings.pandocExport!,
+        saveSettings: () => plugin.saveSettings(),
+        system: dependencies.exportSystem,
+        platformEnvDefaults: dependencies.platformEnvDefaults,
+        runtimeEnv: dependencies.runtimeEnv,
+        user: dependencies.exportUser
+    });
 }
 
 export function createPandocExportRequestFromFile(

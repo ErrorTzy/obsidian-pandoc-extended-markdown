@@ -31,19 +31,6 @@ const variables: ExportVariables = {
     metadata: {}
 };
 
-const relativeVariables: ExportVariables = {
-    ...variables,
-    pluginDir: '.obsidian/plugins/pandoc-extended-markdown',
-    luaFilterDir: '.obsidian/plugins/pandoc-extended-markdown/lua_filter',
-    currentPath: 'folder/note.md',
-    currentDir: 'folder',
-    outputPath: 'exports/note.html',
-    outputDir: 'exports',
-    attachmentFolderPath: 'folder/assets',
-    embedDirs: 'folder/assets',
-    outputExtension: '.html'
-};
-
 const absoluteFolderVariables: ExportVariables = {
     ...variables,
     pluginDir: '/vault/.obsidian/plugins/pandoc-extended-markdown',
@@ -68,7 +55,7 @@ describe('Pandoc command rows', () => {
 
         renderPandocRows(container, draft, FALLBACK_PANDOC_CATALOG, {
             nextOptionIndex: () => 1,
-            getVariables: () => variables,
+            getTemplateContext: () => buildTemplateVariableContext(variables),
             openFormatEditor: () => undefined,
             openOptionSearch: () => undefined,
             render: () => undefined,
@@ -232,7 +219,7 @@ describe('Pandoc command rows', () => {
 
         renderPandocRows(container, draft, FALLBACK_PANDOC_CATALOG, {
             nextOptionIndex: () => 1,
-            getVariables: () => availableVariables,
+            getTemplateContext: () => buildTemplateVariableContext(availableVariables),
             openFormatEditor: () => undefined,
             openOptionSearch: () => undefined,
             render: () => undefined,
@@ -280,8 +267,7 @@ describe('Pandoc command rows', () => {
 
         renderPandocRows(container, draft, FALLBACK_PANDOC_CATALOG, {
             nextOptionIndex: () => 1,
-            getVariables: () => variables,
-            getTemplateVariableContext: () => buildTemplateVariableContext(variables, {
+            getTemplateContext: () => buildTemplateVariableContext(variables, {
                 includeRuntimeEnv: true,
                 runtimeEnv: {
                     PEM_ENV_DIR: '/env/dir',
@@ -315,8 +301,8 @@ describe('Pandoc command rows', () => {
 
         renderPandocRows(container, draft, FALLBACK_PANDOC_CATALOG, {
             nextOptionIndex: () => 1,
-            getVariables: () => absoluteFolderVariables,
-            getDisplayVariables: () => relativeVariables,
+            getTemplateContext: () => buildTemplateVariableContext(absoluteFolderVariables),
+            fadeVaultDir: true,
             openFormatEditor: () => undefined,
             openOptionSearch: () => undefined,
             render: () => undefined,
@@ -412,17 +398,8 @@ describe('Pandoc command rows', () => {
 
         renderPandocRows(container, draft, FALLBACK_PANDOC_CATALOG, {
             nextOptionIndex: () => 1,
-            getVariables: () => variables,
-            getDisplayVariables: () => ({
-                ...variables,
-                currentPath: 'note.md',
-                currentDir: '',
-                outputPath: 'note.html',
-                outputDir: '',
-                attachmentFolderPath: 'assets',
-                embedDirs: '',
-                outputExtension: '.html'
-            }),
+            getTemplateContext: () => buildTemplateVariableContext(variables),
+            fadeVaultDir: true,
             openFormatEditor: () => undefined,
             openOptionSearch: () => undefined,
             render: () => undefined,
@@ -447,7 +424,7 @@ describe('Pandoc command rows', () => {
 
         renderPandocRows(container, draft, FORMAT_EXTENSION_FIXTURE_CATALOG, {
             nextOptionIndex: () => 1,
-            getVariables: () => variables,
+            getTemplateContext: () => buildTemplateVariableContext(variables),
             openFormatEditor,
             openOptionSearch: () => undefined,
             render: () => undefined,
@@ -477,7 +454,7 @@ describe('Pandoc command rows', () => {
 
         renderPandocRows(container, draft, FALLBACK_PANDOC_CATALOG, {
             nextOptionIndex: () => 1,
-            getVariables: () => variables,
+            getTemplateContext: () => buildTemplateVariableContext(variables),
             openFormatEditor: () => undefined,
             openOptionSearch: () => undefined,
             render: () => undefined,
@@ -545,11 +522,10 @@ describe('Pandoc command rows', () => {
         const draft = createDraft();
         const row = draft.optionRows.find(item => item.key === '-f')!;
         const modal = new PandocFormatEditorModal(new App(), {
-            draft,
             row,
             spec: { key: '-f', aliases: [], name: 'from', description: '', valueKind: 'format', mapsTo: 'from' },
             catalog: FORMAT_EXTENSION_FIXTURE_CATALOG,
-            getVariables: () => variables,
+            variables,
             onApply: () => undefined
         });
 
@@ -599,7 +575,7 @@ function createDraft(): ProfileDraft {
 function commandActions() {
     return {
         nextOptionIndex: () => 1,
-        getVariables: () => variables,
+        getTemplateContext: () => buildTemplateVariableContext(variables),
         openFormatEditor: () => undefined,
         openOptionSearch: () => undefined,
         render: () => undefined,

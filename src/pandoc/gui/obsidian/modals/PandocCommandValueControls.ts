@@ -3,7 +3,7 @@ import {
     addFolderBrowseButton
 } from './PandocPathBrowse';
 import { createPandocSelect } from './PandocSelect';
-import { createTemplateValueInput } from './PandocTemplateValueInput';
+import { createTemplateValueInput, refreshTemplateDisplay } from './PandocTemplateValueInput';
 import {
     basename,
     dirname,
@@ -134,7 +134,7 @@ function createWidgetControl(
     }
     if (route.widgetType === 'formatWidget') {
         const spec = formatSpec ?? (source as OptionSpec | undefined);
-        const input = createTemplateValueInput(container, row, draft, actions, route.placeholder);
+        const input = createRowTemplateInput(container, row, draft, actions, route.placeholder);
         createButton(container, '...', () => {
             if (spec) actions.openFormatEditor(row, spec, draft);
         }, 'Edit pandoc format');
@@ -146,7 +146,26 @@ function createWidgetControl(
             actions.updatePreview(draft);
         }, route.inputType, route.placeholder);
     }
-    return createTemplateValueInput(container, row, draft, actions, route.placeholder);
+    return createRowTemplateInput(container, row, draft, actions, route.placeholder);
+}
+
+function createRowTemplateInput(
+    container: HTMLElement,
+    row: ProfileOptionRow,
+    draft: ProfileDraft,
+    actions: PandocCommandRowActions,
+    placeholder: string
+): HTMLInputElement {
+    return createTemplateValueInput(container, {
+        placeholder,
+        getValue: () => row.value,
+        onInput: value => {
+            row.value = value;
+            actions.updatePreview(draft);
+        },
+        getTemplateContext: () => actions.getTemplateContext(),
+        fadeVaultDir: actions.fadeVaultDir
+    });
 }
 
 function createSelectControl(
@@ -181,7 +200,7 @@ function updateControlDisplay(
     actions: PandocCommandRowActions
 ): void {
     if (isTemplateTextInput(control)) {
-        control.dispatchEvent(new Event('pem-pandoc-refresh-display'));
+        refreshTemplateDisplay(control);
     } else {
         row.value = control.value;
     }
@@ -218,7 +237,7 @@ function renderOutputFileControl(
     const fileNameRow = outputFilePartRow(row, 'file-name', value.fileName);
     const outputActions = outputFilePartActions(actions, row, folderRow, fileNameRow);
     const folderSlot = control.createDiv({ cls: 'pem-pandoc-output-file-part pem-pandoc-output-folder-part' });
-    const folderInput = createTemplateValueInput(folderSlot, folderRow, draft, outputActions, 'Folder');
+    const folderInput = createRowTemplateInput(folderSlot, folderRow, draft, outputActions, 'Folder');
     folderInput.addClass('pem-pandoc-output-folder-input');
     addFolderBrowseButton(control, folderInput, value => {
         folderRow.value = value;
@@ -229,7 +248,7 @@ function renderOutputFileControl(
         browser: actions.pathBrowser
     });
     const fileNameSlot = control.createDiv({ cls: 'pem-pandoc-output-file-part pem-pandoc-output-file-name-part' });
-    const fileInput = createTemplateValueInput(fileNameSlot, fileNameRow, draft, outputActions, 'File name');
+    const fileInput = createRowTemplateInput(fileNameSlot, fileNameRow, draft, outputActions, 'File name');
     fileInput.addClass('pem-pandoc-output-file-name-input');
 }
 

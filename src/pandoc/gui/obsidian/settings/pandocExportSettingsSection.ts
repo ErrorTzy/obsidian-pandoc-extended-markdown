@@ -1,30 +1,23 @@
 import { Notice, Platform, Setting } from 'obsidian';
-import type { App, PluginManifest } from 'obsidian';
 
-import { PandocExtendedMarkdownSettings } from '../../../../shared/types/settingsTypes';
 import { PandocExportAdvancedSettingsModal } from './PandocExportAdvancedSettingsModal';
 import { PandocProfileEditorModal } from '../modals/PandocProfileEditorModal';
 import { addFolderBrowseButton } from '../modals/PandocPathBrowse';
 import type {
     ObsidianPandocGuiDependencies
 } from '../dependencies';
+import type { PandocExportPlugin } from '../exportPlugin';
+import { getVaultDir } from '../workspace/exportVariables';
 import {
     WEBODF_ADDON_VERSION
 } from '../workspace/odtPreviewAddon';
 import { joinPath } from '../../../core';
-import type { PandocExportSettings } from '../../../core';
-
-export interface PandocExportSettingsPlugin {
-    app: App;
-    manifest: PluginManifest;
-    settings: PandocExtendedMarkdownSettings;
-    saveSettings: () => Promise<void>;
-}
+import type { OdtPreviewAddonSettings, PandocExportSettings } from '../../../core';
 
 type QueuedSettingsSave = () => Promise<void>;
 
 export function renderPandocExportSettingsSection(
-    plugin: PandocExportSettingsPlugin,
+    plugin: PandocExportPlugin,
     containerEl: HTMLElement,
     dependencies: ObsidianPandocGuiDependencies
 ): void {
@@ -51,7 +44,7 @@ export function renderPandocExportSettingsSection(
 }
 
 function renderEnablePandocExportSetting(
-    plugin: PandocExportSettingsPlugin,
+    plugin: PandocExportPlugin,
     containerEl: HTMLElement,
     saveSettings: QueuedSettingsSave
 ): void {
@@ -68,7 +61,7 @@ function renderEnablePandocExportSetting(
 }
 
 function renderPandocPathSetting(
-    plugin: PandocExportSettingsPlugin,
+    plugin: PandocExportPlugin,
     containerEl: HTMLElement,
     dependencies: ObsidianPandocGuiDependencies,
     saveSettings: QueuedSettingsSave
@@ -99,7 +92,7 @@ function renderPandocPathSetting(
 }
 
 function renderOutputFolderSettings(
-    plugin: PandocExportSettingsPlugin,
+    plugin: PandocExportPlugin,
     containerEl: HTMLElement,
     dependencies: ObsidianPandocGuiDependencies,
     saveSettings: QueuedSettingsSave
@@ -138,7 +131,7 @@ function renderOutputFolderSettings(
 }
 
 function renderCustomOutputFolderSetting(
-    plugin: PandocExportSettingsPlugin,
+    plugin: PandocExportPlugin,
     containerEl: HTMLElement,
     dependencies: ObsidianPandocGuiDependencies,
     saveSettings: QueuedSettingsSave
@@ -172,7 +165,7 @@ function renderCustomOutputFolderSetting(
 }
 
 function updatePandocExportSettings(
-    plugin: PandocExportSettingsPlugin,
+    plugin: PandocExportPlugin,
     update: (settings: PandocExportSettings) => void
 ): void {
     const settings = plugin.settings.pandocExport;
@@ -180,7 +173,7 @@ function updatePandocExportSettings(
     update(settings);
 }
 
-function createQueuedSettingsSave(plugin: PandocExportSettingsPlugin): QueuedSettingsSave {
+function createQueuedSettingsSave(plugin: PandocExportPlugin): QueuedSettingsSave {
     let pending = false;
     let running = false;
     let currentSave = Promise.resolve();
@@ -206,7 +199,7 @@ function createQueuedSettingsSave(plugin: PandocExportSettingsPlugin): QueuedSet
 }
 
 function renderOdtAddonSettings(
-    plugin: PandocExportSettingsPlugin,
+    plugin: PandocExportPlugin,
     containerEl: HTMLElement,
     dependencies: ObsidianPandocGuiDependencies
 ): void {
@@ -257,7 +250,7 @@ function renderOdtAddonSettings(
     render();
 }
 
-function odtAddonStatusText(addon: NonNullable<PandocExportSettingsPlugin['settings']['pandocExport']>['preview']['odtAddon']): string {
+function odtAddonStatusText(addon: OdtPreviewAddonSettings): string {
     if (addon.status === 'installed') {
         return `Installed${addon.version ? ` (${addon.version})` : ''}.`;
     }
@@ -278,23 +271,12 @@ function confirmOdtAddonInstall(): boolean {
     ].join('\n'));
 }
 
-function getAddonInstallDir(plugin: PandocExportSettingsPlugin): string {
-    const adapter = plugin.app.vault.adapter as typeof plugin.app.vault.adapter & {
-        getBasePath?: () => string;
-    };
-    const vault = plugin.app.vault as typeof plugin.app.vault & {
-        configDir?: string;
-    };
-
-    return joinPath(
-        adapter.getBasePath?.() ?? '',
-        vault.configDir ?? '',
-        'pandoc-preview-addons'
-    );
+function getAddonInstallDir(plugin: PandocExportPlugin): string {
+    return joinPath(getVaultDir(plugin.app), plugin.app.vault.configDir, 'pandoc-preview-addons');
 }
 
 function renderAdvancedSettings(
-    plugin: PandocExportSettingsPlugin,
+    plugin: PandocExportPlugin,
     containerEl: HTMLElement,
     dependencies: ObsidianPandocGuiDependencies
 ): void {
@@ -308,7 +290,7 @@ function renderAdvancedSettings(
 }
 
 function renderProfileSettings(
-    plugin: PandocExportSettingsPlugin,
+    plugin: PandocExportPlugin,
     containerEl: HTMLElement,
     dependencies: ObsidianPandocGuiDependencies
 ): void {

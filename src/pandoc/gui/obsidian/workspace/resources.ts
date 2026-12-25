@@ -22,12 +22,7 @@ const LUA_FILTER_RESOURCES = [
 ] as const;
 
 export async function releaseBundledPandocLuaFilters(plugin: ResourcePlugin): Promise<void> {
-    const pluginDir = getPluginDir(plugin);
-    if (!pluginDir) {
-        return;
-    }
-
-    const filterDir = normalizePath(`${pluginDir}/lua_filter`);
+    const filterDir = normalizePath(`${getVaultRelativePluginDir(plugin)}/lua_filter`);
     const adapter = plugin.app.vault.adapter;
     await ensureDirectory(plugin.app, filterDir);
 
@@ -36,19 +31,9 @@ export async function releaseBundledPandocLuaFilters(plugin: ResourcePlugin): Pr
     }
 }
 
-function getPluginDir(plugin: ResourcePlugin): string {
-    if (plugin.manifest.dir) {
-        return normalizePath(plugin.manifest.dir);
-    }
-
-    const vault = plugin.app.vault as typeof plugin.app.vault & {
-        configDir?: string;
-    };
-    if (!vault.configDir) {
-        return '';
-    }
-
-    return normalizePath(`${vault.configDir}/plugins/${plugin.manifest.id}`);
+/** The vault adapter takes paths inside the vault, unlike Pandoc. */
+function getVaultRelativePluginDir(plugin: ResourcePlugin): string {
+    return plugin.manifest.dir ?? `${plugin.app.vault.configDir}/plugins/${plugin.manifest.id}`;
 }
 
 async function ensureDirectory(app: App, path: string): Promise<void> {

@@ -1,20 +1,12 @@
 import {
-    buildTemplateVariableContext,
-    renderExportTemplate
+    renderExportTemplate,
+    TEMPLATE_VARIABLE
 } from '../../../core';
-import type {
-    ExportVariables,
-    TemplateVariableContext
-} from '../../../core';
+import type { TemplateVariableContext } from '../../../core';
 
 export interface ValueDisplayPart {
     text: string;
     muted: boolean;
-}
-
-export interface ValueDisplay {
-    text: string;
-    parts: ValueDisplayPart[];
 }
 
 export interface VariableSuggestion {
@@ -22,74 +14,54 @@ export interface VariableSuggestion {
     value: string;
 }
 
-const TEMPLATE_VARIABLE = /\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
-
-export function renderTemplateValueDisplay(
+/** Fills in the variables of a template; `fadeVaultDir` mutes the vault folder in front of their paths. */
+export function templateDisplayParts(
     template: string,
-    variables: ExportVariables & Record<string, unknown>,
-    displayVariables: ExportVariables & Record<string, unknown>
-): ValueDisplay {
+    variables: TemplateVariableContext['variables'],
+    fadeVaultDir = false
+): ValueDisplayPart[] {
     const parts: ValueDisplayPart[] = [];
-    let lastIndex = 0;
-    let match: RegExpExecArray | null;
 
-    TEMPLATE_VARIABLE.lastIndex = 0;
-    while ((match = TEMPLATE_VARIABLE.exec(template)) !== null) {
-        appendDisplayPart(parts, template.slice(lastIndex, match.index), false);
-        for (const part of variableDisplayParts(match[0], variables, displayVariables)) {
-            appendDisplayPart(parts, part.text, part.muted);
+    // The captured names are the odd pieces of the split.
+    template.split(TEMPLATE_VARIABLE).forEach((piece, index) => {
+        if (index % 2 === 0) {
+            appendDisplayPart(parts, piece, false);
+            return;
         }
-        lastIndex = match.index + match[0].length;
-    }
-    appendDisplayPart(parts, template.slice(lastIndex), false);
 
-    return {
-        parts,
-        text: parts.map(part => part.text).join('')
-    };
+        const value = renderExportTemplate(`\${${piece}}`, variables);
+        const muted = fadeVaultDir && piece !== 'vaultDir' ? vaultPrefix(value, variables.vaultDir) : '';
+        appendDisplayPart(parts, muted, true);
+        appendDisplayPart(parts, value.slice(muted.length), false);
+    });
+
+    return parts;
 }
 
 export function getVariableSuggestions(
     query: string,
-    context: TemplateVariableContext | ExportVariables
+    context: TemplateVariableContext
 ): VariableSuggestion[] {
     const lowerQuery = query.toLowerCase();
-    const normalized = normalizeSuggestionContext(context);
     return [
-        ...normalized.builtInNames,
-        ...normalized.runtimeEnvNames
+        ...context.builtInNames,
+        ...context.runtimeEnvNames
     ]
         .filter(name => name.toLowerCase().startsWith(lowerQuery))
         .map(name => ({
             name,
-            value: renderExportTemplate(`\${${name}}`, normalized.variables)
+            value: renderExportTemplate(`\${${name}}`, context.variables)
         }));
 }
 
-function variableDisplayParts(
-    variableTemplate: string,
-    variables: ExportVariables,
-    displayVariables: ExportVariables
-): ValueDisplayPart[] {
-    const value = renderExportTemplate(variableTemplate, variables);
-    const variableValue = renderExportTemplate(variableTemplate, displayVariables);
-    if (value === variableTemplate) return [{ text: variableTemplate, muted: false }];
-    if (!variableValue) return [{ text: value, muted: true }];
-    if (!value.endsWith(variableValue) || value === variableValue) {
-        return [{ text: value, muted: false }];
-    }
+function vaultPrefix(path: string, vaultDir: string): string {
+    if (!vaultDir || !path.startsWith(vaultDir)) return '';
+    if (path === vaultDir) return path;
 
-    return [
-        { text: value.slice(0, -variableValue.length), muted: true },
-        { text: variableValue, muted: false }
-    ].filter(part => part.text.length > 0);
+    return /^[\\/]/.test(path.slice(vaultDir.length)) ? path.slice(0, vaultDir.length + 1) : '';
 }
 
-function appendDisplayPart(
-    parts: ValueDisplayPart[],
-    text: string,
-    muted: boolean
-): void {
+function appendDisplayPart(parts: ValueDisplayPart[], text: string, muted: boolean): void {
     if (!text) return;
     const previous = parts[parts.length - 1];
     if (previous?.muted === muted) {
@@ -98,14 +70,4 @@ function appendDisplayPart(
     }
 
     parts.push({ text, muted });
-}
-
-function normalizeSuggestionContext(
-    context: TemplateVariableContext | ExportVariables
-): TemplateVariableContext {
-    if ('variables' in context && 'builtInNames' in context && 'runtimeEnvNames' in context) {
-        return context;
-    }
-
-    return buildTemplateVariableContext(context);
 }

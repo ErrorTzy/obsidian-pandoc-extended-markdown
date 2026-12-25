@@ -11,7 +11,6 @@ import {
     searchOptionKeys
 } from '../../../core';
 import type {
-    ExportVariables,
     OptionField,
     OptionSpec,
     PandocOptionCatalog,
@@ -27,10 +26,8 @@ const PROTECTED_CORE_FIELDS: OptionField[] = ['from', 'to', 'output'];
 
 export interface PandocCommandRowActions {
     nextOptionIndex(): number;
-    getVariables(draft: ProfileDraft): ExportVariables;
-    getDisplayVariables?(draft: ProfileDraft): ExportVariables;
-    getTemplateVariableContext?(draft: ProfileDraft): TemplateVariableContext;
-    getDisplayTemplateVariableContext?(draft: ProfileDraft): TemplateVariableContext;
+    getTemplateContext(): TemplateVariableContext;
+    fadeVaultDir?: boolean;
     openFormatEditor(row: ProfileOptionRow, spec: OptionSpec, draft: ProfileDraft): void;
     openOptionSearch(onChoose: (option: OptionSpec) => void): void;
     pathBrowser?: PandocPathBrowser;

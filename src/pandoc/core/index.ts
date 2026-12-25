@@ -222,7 +222,8 @@ export {
 export {
     getExportTemplateVariableNames,
     renderExportTemplate,
-    renderExportTemplates
+    renderExportTemplates,
+    TEMPLATE_VARIABLE
 } from './templates/template';
 export {
     buildTemplateVariableContext,

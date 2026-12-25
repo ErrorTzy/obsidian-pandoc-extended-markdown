@@ -32,7 +32,8 @@ function createApp() {
                 getBasePath: () => '/vault',
                 getFullPath: (path: string) => `/vault/${path}`
             },
-            config: {}
+            config: {},
+            configDir: '.obsidian'
         },
         metadataCache: {
             getCache: () => null,

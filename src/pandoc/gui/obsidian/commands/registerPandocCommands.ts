@@ -7,21 +7,19 @@ import {
     TFile
 } from 'obsidian';
 
-import { PandocExtendedMarkdownSettings } from '../../../../shared/types/settingsTypes';
 import { COMMANDS, MESSAGES } from '../../../../core/constants';
 import { selectExportProfile } from '../../../core';
 import {
-    createPandocExportRequestFromFile,
-    PandocExportManager
+    createPandocExportManager,
+    createPandocExportRequestFromFile
 } from '../export';
 import type {
     ObsidianPandocGuiDependencies
 } from '../dependencies';
-import { PandocExportModal, PandocExportPluginLike } from '../modals/ExportModal';
+import type { PandocExportPlugin } from '../exportPlugin';
+import { PandocExportModal } from '../modals/ExportModal';
 
-export type PandocCommandPlugin = Plugin & PandocExportPluginLike & {
-    settings: PandocExtendedMarkdownSettings;
-};
+export type PandocCommandPlugin = Plugin & PandocExportPlugin;
 
 export function registerPandocExportCommands(
     plugin: PandocCommandPlugin,
@@ -90,20 +88,11 @@ async function exportActiveFileWithPreviousSettings(
         return;
     }
 
-    const manager = new PandocExportManager({
-        app: plugin.app,
-        manifest: plugin.manifest,
-        settings,
-        saveSettings: () => plugin.saveSettings(),
-        system: dependencies.exportSystem,
-        platformEnvDefaults: dependencies.platformEnvDefaults,
-        runtimeEnv: dependencies.runtimeEnv,
-        user: dependencies.exportUser
-    });
-    const result = await manager.exportFile(createPandocExportRequestFromFile(file, {
+    const request = createPandocExportRequestFromFile(file, {
         profile,
         outputFolder: settings.lastOutputFolder
-    }));
+    });
+    const result = await createPandocExportManager(plugin, dependencies).exportFile(request);
 
     new Notice(result.ok ? `Exported ${result.outputPath}` : result.error ?? 'Pandoc export failed.', 8000);
 }

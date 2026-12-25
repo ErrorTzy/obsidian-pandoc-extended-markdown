@@ -2,12 +2,14 @@ import { describe, expect, it } from '@jest/globals';
 
 import {
     buildExportVariables,
+    normalizePandocExportSettings,
     renderExportTemplate
 } from '../../../src/pandoc';
 import {
-    buildOptionDisplayExportVariables,
-    buildPreviewExportVariables
-} from '../../../src/pandoc/gui/obsidian/workspace/previewVariables';
+    buildExampleVariables,
+    buildFileVariables,
+    getDefaultOutputFolder
+} from '../../../src/pandoc/gui/obsidian/workspace/exportVariables';
 
 describe('export variables', () => {
     it('resolves vault, current file, output, plugin, filter, attachment, and embed paths', () => {
@@ -100,146 +102,104 @@ describe('export variables', () => {
         expect(variables.attachmentFolderPath).toBe('/vault/folder/attachments');
     });
 
-    it('builds copyable preview variables from the active file and output settings', () => {
-        const variables = buildPreviewExportVariables({
-            app: {
-                vault: {
-                    adapter: {
-                        getBasePath: () => '/vault',
-                        getFullPath: (path: string) => `/vault/${path}`
-                    },
-                    config: {
-                        attachmentFolderPath: 'assets'
-                    }
-                },
-                metadataCache: {
-                    getCache: () => null,
-                    getFirstLinkpathDest: () => null
-                },
-                workspace: {
-                    getActiveFile: () => ({
-                        path: 'folder/note.md',
-                        name: 'note.md',
-                        basename: 'note'
-                    })
-                }
-            } as any,
-            manifest: {
-                id: 'pandoc-extended-markdown',
-                dir: '.obsidian/plugins/pandoc-extended-markdown'
-            } as any,
-            settings: {
-                defaultOutputFolderMode: 'custom',
-                customOutputFolder: 'exports'
-            } as any,
-            extension: '.html'
+    it('reads the paths of a file from Obsidian', () => {
+        expect(buildFileVariables(createHost(), {
+            path: 'folder/note.md',
+            name: 'note.md',
+            basename: 'note'
+        }, '/exports/note.html', ':')).toMatchObject({
+            vaultDir: '/vault',
+            currentPath: '/vault/folder/note.md',
+            pluginDir: '/vault/.obsidian/plugins/pandoc-extended-markdown',
+            luaFilterDir: '/vault/.obsidian/plugins/pandoc-extended-markdown/lua_filter',
+            attachmentFolderPath: '/vault/assets',
+            embedDirs: '/vault/assets',
+            metadata: { title: 'Note' }
         });
+    });
 
-        expect(variables).toMatchObject({
+    it('takes the plugin folder from the manifest if it has one', () => {
+        const host = createHost();
+        host.manifest.dir = '.config/plugins/pem';
+
+        expect(buildFileVariables(host, { path: 'note.md' }, '/exports/note.html', ':').pluginDir)
+            .toBe('/vault/.config/plugins/pem');
+    });
+
+    it('opens the export dialog with the default output folder', () => {
+        const settings = normalizePandocExportSettings({ defaultOutputFolderMode: 'current' });
+
+        expect(getDefaultOutputFolder(createHost().app, settings, 'folder/note.md')).toBe('/vault/folder');
+    });
+
+    it('builds example variables from the active file and output settings', () => {
+        expect(buildExampleVariables(createExampleRequest())).toMatchObject({
             currentPath: '/vault/folder/note.md',
             currentDir: '/vault/folder',
             outputPath: '/vault/exports/note.html',
             outputDir: '/vault/exports',
-            pluginDir: '/vault/.obsidian/plugins/pandoc-extended-markdown',
-            luaFilterDir: '/vault/.obsidian/plugins/pandoc-extended-markdown/lua_filter',
             attachmentFolderPath: '/vault/assets'
         });
     });
 
-    it('builds option display variables without expanding relative paths to vault paths', () => {
-        const variables = buildOptionDisplayExportVariables({
-            app: {
-                vault: {
-                    adapter: {
-                        getBasePath: () => '/vault',
-                        getFullPath: (path: string) => `/vault/${path}`
-                    },
-                    config: {
-                        attachmentFolderPath: './attachments'
-                    }
-                },
-                metadataCache: {
-                    getCache: () => ({
-                        embeds: [{ link: 'image.png' }]
-                    }),
-                    getFirstLinkpathDest: () => ({ path: 'folder/attachments/image.png' })
-                },
-                workspace: {
-                    getActiveFile: () => ({
-                        path: 'folder/note.md',
-                        name: 'note.md',
-                        basename: 'note'
-                    })
-                }
-            } as any,
-            manifest: {
-                id: 'pandoc-extended-markdown',
-                dir: '.obsidian/plugins/pandoc-extended-markdown'
-            } as any,
-            settings: {
-                defaultOutputFolderMode: 'custom',
-                customOutputFolder: 'exports'
-            } as any,
-            extension: '.html'
-        });
+    it('builds example variables without an active file', () => {
+        const request = createExampleRequest();
+        request.app.workspace.getActiveFile = () => null;
 
-        expect(variables).toMatchObject({
-            currentPath: 'folder/note.md',
-            currentDir: 'folder',
-            outputPath: 'exports/note.html',
-            outputDir: 'exports',
-            pluginDir: '.obsidian/plugins/pandoc-extended-markdown',
-            luaFilterDir: '.obsidian/plugins/pandoc-extended-markdown/lua_filter',
-            attachmentFolderPath: 'folder/attachments',
-            embedDirs: 'folder/attachments'
+        expect(buildExampleVariables(request)).toMatchObject({
+            currentPath: '/vault/Untitled.md',
+            currentFileName: 'Untitled',
+            outputPath: '/vault/exports/Untitled.html'
         });
     });
 
-    it('keeps root-level current directory display variables empty', () => {
-        const variables = buildOptionDisplayExportVariables({
-            app: {
-                vault: {
-                    adapter: {
-                        getBasePath: () => '/vault',
-                        getFullPath: (path: string) => `/vault/${path}`
-                    },
-                    config: {
-                        attachmentFolderPath: './attachments'
-                    }
-                },
-                metadataCache: {
-                    getCache: () => ({
-                        embeds: [{ link: 'image.png' }]
-                    }),
-                    getFirstLinkpathDest: () => ({ path: 'image.png' })
-                },
-                workspace: {
-                    getActiveFile: () => ({
-                        path: 'note.md',
-                        name: 'note.md',
-                        basename: 'note'
-                    })
-                }
-            } as any,
-            manifest: {
-                id: 'pandoc-extended-markdown',
-                dir: '.obsidian/plugins/pandoc-extended-markdown'
-            } as any,
-            settings: {
-                defaultOutputFolderMode: 'current',
-                customOutputFolder: ''
-            } as any,
-            extension: '.html'
+    it('shows example paths with backslashes on Windows', () => {
+        expect(buildExampleVariables({ ...createExampleRequest(), windowsPaths: true })).toMatchObject({
+            currentPath: '\\vault\\folder\\note.md',
+            outputDir: '\\vault\\exports'
         });
-
-        expect(variables).toMatchObject({
-            currentPath: 'note.md',
-            currentDir: '',
-            outputPath: 'note.html',
-            outputDir: '',
-            attachmentFolderPath: 'attachments',
-            embedDirs: ''
-        });
-        expect(renderExportTemplate('${currentDir}/assets', variables)).toBe('/assets');
     });
 });
+
+function createHost() {
+    return {
+        app: {
+            vault: {
+                adapter: {
+                    getBasePath: () => '/vault',
+                    getFullPath: (path: string) => `/vault/${path}`
+                },
+                config: { attachmentFolderPath: 'assets' },
+                configDir: '.obsidian'
+            },
+            metadataCache: {
+                getCache: () => ({
+                    frontmatter: { title: 'Note' },
+                    embeds: [{ link: 'image.png' }]
+                }),
+                getFirstLinkpathDest: () => ({ path: 'assets/image.png' })
+            },
+            workspace: {
+                getActiveFile: (): unknown => ({
+                    path: 'folder/note.md',
+                    name: 'note.md',
+                    basename: 'note'
+                })
+            }
+        },
+        manifest: { id: 'pandoc-extended-markdown' }
+    } as any;
+}
+
+function createExampleRequest() {
+    return {
+        ...createHost(),
+        settings: normalizePandocExportSettings({
+            defaultOutputFolderMode: 'custom',
+            customOutputFolder: 'exports'
+        }),
+        extension: '.html',
+        pathDelimiter: ':',
+        windowsPaths: false
+    };
+}

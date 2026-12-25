@@ -1,4 +1,5 @@
 export {
+    createPandocExportManager,
     createPandocExportRequestFromFile,
     PandocExportManager
 } from './PandocExportManager';

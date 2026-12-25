@@ -1,17 +1,10 @@
 import { ExportVariables } from '../export/types';
 
-const TEMPLATE_VARIABLE = /\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
+/** Captures the name, so that `split` gives the names between the texts. */
+export const TEMPLATE_VARIABLE = /\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
 
 export function getExportTemplateVariableNames(template: string): string[] {
-    const variables: string[] = [];
-    let match: RegExpExecArray | null;
-
-    TEMPLATE_VARIABLE.lastIndex = 0;
-    while ((match = TEMPLATE_VARIABLE.exec(template)) !== null) {
-        variables.push(match[1]);
-    }
-
-    return variables;
+    return Array.from(template.matchAll(TEMPLATE_VARIABLE), match => match[1]);
 }
 
 export function renderExportTemplate(

@@ -4,13 +4,11 @@ import {
 import type {
     PandocCoreExportController
 } from '../../../core';
-import type {
-    PandocExportPluginLike
-} from './ExportModal';
+import type { PandocExportPlugin } from '../exportPlugin';
 
 export function renderExportModalOutputActions(
     container: HTMLElement,
-    plugin: PandocExportPluginLike,
+    plugin: PandocExportPlugin,
     controller: PandocCoreExportController
 ): void {
     const settings = plugin.settings.pandocExport;

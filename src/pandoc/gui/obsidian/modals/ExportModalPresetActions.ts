@@ -12,18 +12,15 @@ import {
 import type {
     PandocCoreExportController,
     PandocOptionCatalog,
-    ProfileDraft,
     ValidationIssue
 } from '../../../core';
-import type {
-    PandocExportPluginLike
-} from './ExportModal';
+import type { PandocExportPlugin } from '../exportPlugin';
 
 export interface ExportModalPresetActionsContext {
-    plugin: PandocExportPluginLike;
+    plugin: PandocExportPlugin;
     controller: PandocCoreExportController;
     catalog: PandocOptionCatalog;
-    knownTemplateNames(draft: ProfileDraft): string[];
+    knownTemplateNames(): string[];
     selectProfile(profileId: string): void;
     onDraftChange(): void;
     render(): void;
@@ -109,7 +106,7 @@ function currentPresetValidationIssues(
     const draft = context.controller.currentDraft();
     return [
         ...validateProfileDraftNames(context.controller.visibleDrafts()),
-        ...validateProfileDraft(draft, context.catalog, context.knownTemplateNames(draft))
+        ...validateProfileDraft(draft, context.catalog, context.knownTemplateNames())
     ];
 }
 

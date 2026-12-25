@@ -1,26 +1,16 @@
-import {
-    App,
-    Modal,
-    Notice,
-    PluginManifest,
-    TFile
-} from 'obsidian';
+import { Modal, Notice } from 'obsidian';
+import type { TFile } from 'obsidian';
 
-import { PandocExtendedMarkdownSettings } from '../../../../shared/types/settingsTypes';
-import {
-    buildModalDisplayVariables,
-    buildModalVariables,
-    createModalExportManager,
-    currentFileFolder,
-    initialOutputFolder,
-    selectedInitialProfileId
-} from './ExportModalContext';
 import { PandocExportModalActions } from './ExportModalActions';
 import { PandocFormatEditorModal } from './PandocFormatEditor';
 import { PandocOptionSearchModal } from './PandocOptionSearchModal';
+import { refreshTemplateDisplays } from './PandocTemplateValueInput';
 import type {
     ObsidianPandocGuiDependencies
 } from '../dependencies';
+import { createPandocExportManager } from '../export';
+import type { PandocExportPlugin } from '../exportPlugin';
+import { buildFileVariables, getDefaultOutputFolder } from '../workspace/exportVariables';
 import {
     renderCommandPreview,
     renderFooter,
@@ -36,8 +26,10 @@ import {
 import { renderPandocRows } from './PandocCommandRows';
 import {
     buildTemplateVariableContext,
+    joinPath,
     PandocCatalogService,
     PandocCoreExportController,
+    selectExportProfile,
     validateProfileDraftNames
 } from '../../../core';
 import {
@@ -47,17 +39,13 @@ import type {
     PandocOptionCatalog,
     PandocExportRequest,
     ProfileDraft,
+    TemplateVariableContext,
     ValidationIssue
 } from '../../../core';
 
-export interface PandocExportPluginLike {
-    app: App;
-    manifest: PluginManifest;
-    settings: PandocExtendedMarkdownSettings;
-    saveSettings: () => Promise<void>;
-}
+
 export class PandocExportModal extends Modal {
-    private readonly plugin: PandocExportPluginLike;
+    private readonly plugin: PandocExportPlugin;
     private readonly currentFile: TFile;
     private readonly dependencies: ObsidianPandocGuiDependencies;
     private readonly actions: PandocExportModalActions;
@@ -70,7 +58,7 @@ export class PandocExportModal extends Modal {
     private commandOptionsOpen = false;
 
     constructor(
-        plugin: PandocExportPluginLike,
+        plugin: PandocExportPlugin,
         currentFile: TFile,
         dependencies: ObsidianPandocGuiDependencies
     ) {
@@ -110,20 +98,20 @@ export class PandocExportModal extends Modal {
     }
 
     private async loadCatalog(): Promise<void> {
-        const settings = this.plugin.settings.pandocExport;
+        const settings = this.plugin.settings.pandocExport!;
         this.catalog = await new PandocCatalogService({
             service: this.dependencies.catalogProcess,
             shellRunner: this.dependencies.catalogShellRunner
         }).loadCatalog({
-            pandocPath: settings?.pandocPath
+            pandocPath: settings.pandocPath
         });
         this.controller = new PandocCoreExportController({
-            profiles: settings?.profiles ?? [],
+            profiles: settings.profiles,
             catalog: this.catalog,
             currentFileBaseName: this.currentFile.basename,
-            initialProfileId: selectedInitialProfileId(this.plugin),
-            initialOutputFolder: initialOutputFolder(this.plugin, this.currentFile),
-            initialOverwrite: !settings?.showOverwriteConfirmation,
+            initialProfileId: selectExportProfile(settings)?.id,
+            initialOutputFolder: getDefaultOutputFolder(this.app, settings, this.currentFile.path),
+            initialOverwrite: !settings.showOverwriteConfirmation,
             commandPreviewPlatform: this.commandPreviewPlatform(),
             runtime: {
                 user: new ObsidianPandocUserInteractionPort({
@@ -134,11 +122,10 @@ export class PandocExportModal extends Modal {
                 },
                 getExportRequest: () => this.currentExportRequest(),
                 getValidationIssues: () => this.currentValidationIssues(),
-                getVariables: () =>
-                    this.buildTemplateContext(this.controller!.currentDraft()).variables,
+                getVariables: () => this.templateContext().variables,
                 renderPreview: request => this.actions.renderPreview(request),
                 runExport: request =>
-                    createModalExportManager(this.plugin, this.dependencies).exportFile(request)
+                    createPandocExportManager(this.plugin, this.dependencies).exportFile(request)
             }
         });
         this.render();
@@ -171,7 +158,7 @@ export class PandocExportModal extends Modal {
             plugin: this.plugin,
             controller: this.controller,
             catalog: this.catalog,
-            knownTemplateNames: draft => this.knownTemplateNames(draft),
+            knownTemplateNames: () => this.knownTemplateNames(),
             selectProfile: profileId => {
                 void this.selectProfile(profileId);
             },
@@ -199,18 +186,14 @@ export class PandocExportModal extends Modal {
             this.catalog!,
             {
                 nextOptionIndex: () => this.controller!.nextOptionIndex(),
-                getVariables: () => this.buildVariables(),
-                getDisplayVariables: current => this.buildDisplayVariables(current),
-                getTemplateVariableContext: current => this.buildTemplateContext(current),
-                getDisplayTemplateVariableContext: current => this.buildDisplayTemplateContext(current),
+                getTemplateContext: () => this.templateContext(),
                 pathBrowser: this.dependencies.pathBrowser,
-                openFormatEditor: (row, spec, current) => {
+                openFormatEditor: (row, spec) => {
                     new PandocFormatEditorModal(this.app, {
-                        draft: current,
                         row,
                         spec,
                         catalog: this.catalog!,
-                        getVariables: editorDraft => this.buildDisplayVariables(editorDraft),
+                        variables: this.templateContext().variables,
                         onApply: value => {
                             row.value = value;
                             this.updateAfterDraftChange();
@@ -260,7 +243,7 @@ export class PandocExportModal extends Modal {
     private updateAfterDraftChange(): void {
         this.updateCommandPreview();
         this.refreshPresetActionStates();
-        this.refreshTemplateDisplays();
+        refreshTemplateDisplays(this.contentEl);
         this.actions.refreshPreviewDebounced();
     }
 
@@ -269,16 +252,9 @@ export class PandocExportModal extends Modal {
         this.previewEl.setText(this.commandPreviewDisplay());
     }
 
-    private refreshTemplateDisplays(): void {
-        this.contentEl
-            .querySelectorAll<HTMLInputElement>('.pem-pandoc-string-input')
-            .forEach(input => input.dispatchEvent(new Event('pem-pandoc-refresh-display')));
-    }
-
     private commandPreviewDisplay(): string {
         if (!this.controller || !this.catalog) return '';
-        const draft = this.controller.currentDraft();
-        return this.controller.commandPreview(this.buildTemplateContext(draft).variables).display;
+        return this.controller.commandPreview(this.templateContext().variables).display;
     }
 
     private currentExportRequest(): PandocExportRequest {
@@ -287,64 +263,37 @@ export class PandocExportModal extends Modal {
 
     private currentValidationIssues(): ValidationIssue[] {
         if (!this.controller || !this.catalog) return [];
-        const draft = this.controller.currentDraft();
         return [
             ...validateProfileDraftNames(this.controller.visibleDrafts()),
-            ...this.controller.validationIssues(this.knownTemplateNames(draft))
+            ...this.controller.validationIssues(this.knownTemplateNames())
         ];
     }
 
-    private buildTemplateContext(draft: ProfileDraft) {
-        return buildTemplateVariableContext(this.buildVariables(), {
-            includeRuntimeEnv: this.plugin.settings.pandocExport?.suggestRuntimeEnvVariables === true,
+    private templateContext(): TemplateVariableContext {
+        const outputPath = joinPath(
+            this.controller!.currentOutputFolder(),
+            this.controller!.outputFileNameForProfile()
+        );
+        const variables = buildFileVariables(
+            this.plugin,
+            this.currentFile,
+            outputPath,
+            this.dependencies.exportSystem.pathDelimiter()
+        );
+
+        return buildTemplateVariableContext(variables, {
+            includeRuntimeEnv: this.plugin.settings.pandocExport?.suggestRuntimeEnvVariables,
             runtimeEnv: this.dependencies.runtimeEnv
         });
     }
 
-    private buildDisplayTemplateContext(draft: ProfileDraft) {
-        return buildTemplateVariableContext(this.buildDisplayVariables(draft), {
-            includeRuntimeEnv: this.plugin.settings.pandocExport?.suggestRuntimeEnvVariables === true,
-            runtimeEnv: this.dependencies.runtimeEnv
-        });
-    }
-
-    private knownTemplateNames(draft: ProfileDraft): string[] {
-        const context = this.buildTemplateContext(draft);
+    private knownTemplateNames(): string[] {
+        const context = this.templateContext();
         return [...context.builtInNames, ...context.runtimeEnvNames];
-    }
-
-    private buildVariables() {
-        return buildModalVariables(
-            this.plugin,
-            this.currentFile,
-            this.controller?.currentOutputFolder() ?? currentFileFolder(this.plugin, this.currentFile),
-            this.outputFileNameForVariables(),
-            this.pathDelimiter()
-        );
-    }
-
-    private buildDisplayVariables(draft: ProfileDraft) {
-        return buildModalDisplayVariables(
-            this.plugin,
-            this.currentFile,
-            this.controller?.currentOutputFolder() ?? currentFileFolder(this.plugin, this.currentFile),
-            this.outputFileNameForVariables(),
-            draft,
-            this.catalog,
-            this.pathDelimiter()
-        );
-    }
-
-    private outputFileNameForVariables(): string {
-        return this.controller?.outputFileNameForProfile() ?? `${this.currentFile.basename}.html`;
     }
 
     private commandPreviewPlatform(): 'posix' | 'windows' {
         return this.dependencies.exportSystem.platform().os === 'windows' ? 'windows' : 'posix';
-    }
-
-    private pathDelimiter(): string {
-        return this.dependencies.exportSystem.pathDelimiter();
     }
 
     private setPreviewStatus(text: string): void {

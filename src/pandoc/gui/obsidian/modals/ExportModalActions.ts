@@ -1,6 +1,4 @@
-import {
-    createModalExportManager
-} from './ExportModalContext';
+import { createPandocExportManager } from '../export';
 import type {
     ObsidianPandocGuiDependencies
 } from '../dependencies';
@@ -14,10 +12,10 @@ import { PandocPreviewManager } from '../previewManager';
 import {
     ObsidianPandocPreviewRendererPort
 } from '../renderers';
-import type { PandocExportPluginLike } from './ExportModal';
+import type { PandocExportPlugin } from '../exportPlugin';
 
 interface ExportModalActionsConfig {
-    plugin: PandocExportPluginLike;
+    plugin: PandocExportPlugin;
     dependencies: ObsidianPandocGuiDependencies;
     getController(): PandocCoreExportController | undefined;
     getPreviewBodyEl(): HTMLElement | undefined;
@@ -120,10 +118,10 @@ export class PandocExportModalActions {
             this.previewManager = new PandocPreviewManager({
                 exportManager: {
                     previewFile: (request, outputPath) =>
-                        createModalExportManager(this.config.plugin, this.config.dependencies)
+                        createPandocExportManager(this.config.plugin, this.config.dependencies)
                             .previewFile(request, outputPath),
                     convertPreviewFile: (inputPath, outputPath, to, cwd, extraArgs) =>
-                        createModalExportManager(this.config.plugin, this.config.dependencies)
+                        createPandocExportManager(this.config.plugin, this.config.dependencies)
                             .convertPreviewFile(inputPath, outputPath, to, cwd, extraArgs)
                 },
                 settings: this.settings(),
