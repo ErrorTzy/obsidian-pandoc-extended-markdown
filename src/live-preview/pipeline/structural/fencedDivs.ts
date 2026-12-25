@@ -4,10 +4,9 @@ import type { LineDecorator } from '../types';
 
 import { Decoration } from '@codemirror/view';
 import { CSS_CLASSES } from '../../../core/constants';
-import { MAX_DEPTH_CLASS } from '../../../shared/rendering/fencedDivElement';
+import { MAX_DEPTH_CLASS, getFencedDivCssClasses } from '../../../shared/rendering/fencedDivElement';
 import { FencedDivClosingWidget, FencedDivHeaderWidget } from '../../widgets/fencedDivWidgets';
 import { showsSource } from '../selection';
-import { getFencedDivCssClasses } from './fencedDiv/parser';
 import { decorateLine } from './listItem';
 
 /** Frames the lines of fenced divs except for code, which has its own frame, and renders their fences. */

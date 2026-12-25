@@ -1,4 +1,4 @@
-import { isFencedDivClosing } from '../../../live-preview/pipeline/structural/fencedDiv/parser';
+import { isFencedDivClosing } from '../../../shared/fencedDivs/openingParser';
 import { removeStyleDelimiters } from '../../../shared/textStyles/inlineSpans';
 import { parsePandocListMarker } from '../../../shared/utils/pandocListMarkers';
 

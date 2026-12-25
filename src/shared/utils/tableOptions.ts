@@ -1,7 +1,7 @@
 import type { PandocBlockOptions } from '../tables/blockWalker';
 import type { SettingSwitches } from '../types/settingsTypes';
 
-import { parseFencedDivOpening } from '../../live-preview/pipeline/structural/fencedDiv/parser';
+import { parseFencedDivOpening } from '../fencedDivs/openingParser';
 
 import { isSyntaxFeatureEnabled } from '../types/settingsTypes';
 

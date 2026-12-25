@@ -4,7 +4,7 @@ import type { FencedDivAttributes, FencedDivReference } from '../types/fencedDiv
 import type { SettingSwitches } from '../types/settingsTypes';
 import type { FencedDivTypeCounters } from './fencedDivReferenceMetadata';
 
-import { parseFencedDivOpening } from '../../live-preview/pipeline/structural/fencedDiv/parser';
+import { parseFencedDivOpening } from '../fencedDivs/openingParser';
 import { getPandocTableContents } from '../rendering/tableRenderer';
 import { walkPandocBlocks } from '../tables/blockWalker';
 import { createDocumentLines } from '../tables/documentTables';

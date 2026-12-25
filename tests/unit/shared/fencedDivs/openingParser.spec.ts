@@ -1,4 +1,8 @@
-import { parseFencedDivOpening, isFencedDivClosing } from '../../../src/live-preview/pipeline/structural/fencedDiv/parser';
+import {
+    allowsFencedDivOpeningAfterLine,
+    isFencedDivClosing,
+    parseFencedDivOpening
+} from '../../../../src/shared/fencedDivs/openingParser';
 
 const pandocRejectedShortcutCombinationCases: Array<[string, string]> = [
     ['example 2 block', ':::example_2 {.attr}'],
@@ -34,12 +38,31 @@ describe('fenced div parser', () => {
             ['key-value-only attributes', '::: {title="Only metadata"}', []],
             ['unnumbered shorthand', '::: {-}', ['unnumbered']],
             ['unnumbered shorthand with class', '::: {- .note}', ['unnumbered', 'note']],
-            ['unnumbered shorthand before key-value', '::: {-key=value}', ['unnumbered']]
+            ['unnumbered shorthand before key-value', '::: {-key=value}', ['unnumbered']],
+            ['classes and an id as key-values', '::: {.a class="b c" id=x}', ['a', 'b', 'c']],
+            ['attributes without spaces between them', '::: {.a#x}', ['a']]
         ])('parses %s', (_name, line, expectedClasses) => {
             const parsed = parseFencedDivOpening(line);
 
             expect(parsed).not.toBeNull();
             expect(parsed?.classes).toEqual(expectedClasses);
+        });
+
+        it.each([
+            ['{.a clé=v}', { 'clé': 'v' }],
+            ["{.a k=a'b}", { k: "a'b" }],
+            ['{.a k="x"y=z}', { k: 'x', y: 'z' }],
+            ['{.a k=T\\&x}', { k: 'T&x' }],
+            ['{.a k="}"}', { k: '}' }],
+            ['{.a k=x k=y}', { k: 'x' }]
+        ])('parses the key-values of %s', (attributes, keyValues) => {
+            const parsed = parseFencedDivOpening(`::: ${attributes}`);
+
+            expect(Object.fromEntries(parsed?.keyValues ?? [])).toEqual({ title: 'A', ...keyValues });
+        });
+
+        it('reads an id which is a key-value', () => {
+            expect(parseFencedDivOpening('::: {.note id=foo}')?.id).toBe('foo');
         });
 
         it('uses the last repeated id like Pandoc', () => {
@@ -160,7 +183,8 @@ describe('fenced div parser', () => {
             ['plain braced word', '::: {note}', ['{note}']],
             ['numeric class in braces', '::: {.123}', ['{.123}']],
             ['invalid id character in braces', '::: {#x@}', ['{#x@}']],
-            ['comma in single invalid braced token', '::: {.x,}', ['{.x,}']]
+            ['comma in single invalid braced token', '::: {.x,}', ['{.x,}']],
+            ['braces which are not closed', '::: {.x', ['{.x']]
         ])('treats %s as a literal unbraced class', (_name, line, expectedClasses) => {
             const parsed = parseFencedDivOpening(line);
 
@@ -173,6 +197,9 @@ describe('fenced div parser', () => {
         it.each([
             ['one-space indented opening', ' ::: {.note}'],
             ['two-space indented opening', '  ::: {.note}'],
+            ['tab-indented opening', '\t::: {.note}'],
+            ['key which starts with a colon', '::: {.a :k=v}'],
+            ['quoted value which starts with a space', '::: {.a k=" x"}'],
             ['comma-separated braced attributes', '::: {.note, #id}'],
             ['invalid key with whitespace in braced attributes', '::: {.note @x=y}'],
             ['closing-only fence', '::::']
@@ -220,6 +247,16 @@ describe('fenced div parser', () => {
 
         it('does not take braces with spaces for a class', () => {
             expect(read('::: {.& }')).toBeNull();
+        });
+    });
+
+    describe('lines before openings', () => {
+        it.each(['', '# Heading', '---', '<div>x</div>'])('allows an opening after "%s"', line => {
+            expect(allowsFencedDivOpeningAfterLine(line)).toBe(true);
+        });
+
+        it.each(['paragraph', '- list item', '> quote', '<span>x</span>'])('allows none after "%s"', line => {
+            expect(allowsFencedDivOpeningAfterLine(line)).toBe(false);
         });
     });
 });

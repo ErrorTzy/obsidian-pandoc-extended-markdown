@@ -4,7 +4,7 @@ import {
     allowsFencedDivOpeningAfterLine,
     isFencedDivClosing,
     parseFencedDivOpening
-} from '../../../live-preview/pipeline/structural/fencedDiv/parser';
+} from '../../../shared/fencedDivs/openingParser';
 
 import { getDocumentLines } from '../../utils/documentAnalysis';
 import { createDocumentCache } from '../../utils/documentCache';

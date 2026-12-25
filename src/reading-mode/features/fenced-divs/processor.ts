@@ -3,7 +3,7 @@ import { FencedDivAttributes, FencedDivReference } from '../../../shared/types/f
 import { ProcessorConfig } from '../../../shared/types/processorConfig';
 import { createFencedDivElement } from '../../../shared/rendering/fencedDivElement';
 import { BlockContent } from '../../../shared/utils/blockContent';
-import { allowsFencedDivOpeningAfterLine, isFencedDivClosing } from '../../../live-preview/pipeline/structural/fencedDiv/parser';
+import { allowsFencedDivOpeningAfterLine, isFencedDivClosing } from '../../../shared/fencedDivs/openingParser';
 import {
     FencedDivTypeCounters,
     createFencedDivReferenceMetadata,

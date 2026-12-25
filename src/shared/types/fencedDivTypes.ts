@@ -1,8 +1,4 @@
 export interface FencedDivAttributes {
-    indent: string;
-    fence: string;
-    rawAttributes: string;
-    markerText: string;
     id?: string;
     classes: string[];
     keyValues: Map<string, string>;

@@ -1,4 +1,4 @@
-import { isFencedDivClosing, parseFencedDivOpening } from '../../../live-preview/pipeline/structural/fencedDiv/parser';
+import { isFencedDivClosing, parseFencedDivOpening } from '../../../shared/fencedDivs/openingParser';
 import { ParsedPandocListMarker, parsePandocListMarker } from '../../../shared/utils/pandocListMarkers';
 
 import { getDocumentLines } from '../../utils/documentAnalysis';

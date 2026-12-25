@@ -4,7 +4,7 @@ import type {
     PandocTablePosition
 } from './types';
 
-import { parseFencedDivOpening } from '../../live-preview/pipeline/structural/fencedDiv/parser';
+import { parseFencedDivOpening } from '../fencedDivs/openingParser';
 import { walkPandocBlocks } from './blockWalker';
 import type {
     PandocBlockContainer,

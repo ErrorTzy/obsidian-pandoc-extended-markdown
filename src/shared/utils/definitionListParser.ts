@@ -10,7 +10,7 @@ import type { ParsedPandocListMarker } from './pandocListMarkers';
 import {
     isFencedDivClosing,
     parseFencedDivOpening
-} from '../../live-preview/pipeline/structural/fencedDiv/parser';
+} from '../fencedDivs/openingParser';
 
 export interface PandocDefinitionListBlock {
     startLine: number;

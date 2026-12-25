@@ -989,7 +989,7 @@ Fenced div behavior is currently spread across these surfaces:
 The shared TypeScript parser and metadata utilities are used by most plugin
 surfaces:
 
-- `src/live-preview/pipeline/structural/fencedDiv/parser.ts`
+- `src/shared/fencedDivs/openingParser.ts`
 - `src/shared/utils/fencedDivReferenceMetadata.ts`
 - `src/shared/utils/documentDivs.ts`, which finds and numbers the divs of a note
   for all views, the panel, and autocomplete

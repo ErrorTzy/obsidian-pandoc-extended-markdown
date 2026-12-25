@@ -1,7 +1,7 @@
 import { setTooltip } from 'obsidian';
 
 import { CSS_CLASSES, DECORATION_STYLES } from '../../core/constants';
-import { getFencedDivCssClasses } from '../../live-preview/pipeline/structural/fencedDiv/parser';
+import { isFencedDivControlClass } from '../utils/fencedDivReferenceMetadata';
 
 /** The styles only tell this many nested divs apart. */
 export const MAX_DEPTH_CLASS = 6;
@@ -69,4 +69,33 @@ function getFencedDivSourceClasses(classes: string[]): string[] {
     }
 
     return sourceClasses;
+}
+
+/** Get the names which styles can use for the classes of a div, after a prefix. */
+export function getFencedDivCssClasses(classes: string[]): string[] {
+    const cssClasses: string[] = [];
+    const seen = new Set<string>();
+
+    for (const className of classes) {
+        if (isFencedDivControlClass(className)) {
+            continue;
+        }
+
+        const cssClass = normalizeFencedDivCssClass(className);
+        if (!cssClass || seen.has(cssClass)) {
+            continue;
+        }
+
+        seen.add(cssClass);
+        cssClasses.push(cssClass);
+    }
+
+    return cssClasses;
+}
+
+function normalizeFencedDivCssClass(className: string): string | undefined {
+    return className
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, '-')
+        .replace(/^-+|-+$/g, '') || undefined;
 }
