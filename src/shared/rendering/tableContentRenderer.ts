@@ -18,6 +18,7 @@ import { trimOuterBlankLines } from '../utils/definitionListParser';
 import { handleError } from '../utils/errorHandler';
 import { createDefinitionListElement } from './definitionListElement';
 import { createFencedDivElement } from './fencedDivElement';
+import { keepLeadingRule } from './fragmentStart';
 import { INLINE_START, isInlineParagraph } from './inlineParagraphs';
 import { renderPandocTable } from './tableRenderer';
 
@@ -242,7 +243,7 @@ export class TableContentRenderer {
         try {
             const target = this.hooks.createTarget?.() ?? document.createElement('div');
             const loaded = MarkdownRenderer.render(
-                app, [...blocks, ...linkDefinitions].join('\n\n'), target, sourcePath, this.component);
+                app, keepLeadingRule([...blocks, ...linkDefinitions].join('\n\n')), target, sourcePath, this.component);
             if (!target.hasChildNodes()) {
                 await loaded;
             }

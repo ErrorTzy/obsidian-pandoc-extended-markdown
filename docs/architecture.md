@@ -981,6 +981,7 @@ follow the behavior of Pandoc 3.11 and its `gridtables` 0.1.1.0 library.
 | **tableSections** | Clips row and column spans to their section |
 | **tableCaption**, **tableAttributes**, **htmlAttributes** | Captions, attributes, and their HTML names |
 | **cellSource**, **noteReferences** | Prepare cell Markdown so that a CommonMark renderer produces Pandoc's blocks and line breaks. Tables, fenced divs, and definition lists in a cell become placeholders, which `TableContentRenderer` replaces |
+| **fragmentStart** (`/shared/rendering/`) | Writes a rule at the start of a cell, definition, or other fragment as `***`. Obsidian takes `---` there for the start of properties, and `- ---` for a rule |
 | **inlineChunks**, **sourceLines**, **textWidth** | Inline spans, line classification, and display width |
 | **bracketReader** | Finds the end of brackets, link destinations, and attributes, for captions and [text styles](#text-styles-sharedtextstyles) |
 

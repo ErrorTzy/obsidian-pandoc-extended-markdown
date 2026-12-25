@@ -63,6 +63,12 @@ describe('TableContentRenderer', () => {
             .toContain('<u class="pem-underline">a **b**</u> `[c]{.ul}`');
     });
 
+    it('does not let Obsidian take a rule at the start for properties', async () => {
+        await renderCell('---\n\na: b\n\n---\n\nc', { blocks: true });
+
+        expect(render.mock.calls[0][1]).toBe('***\n\na: b\n\n---\n\nc');
+    });
+
     it.each([
         [false, 'a \\-- *b* -- c', '<p>a -- <em>b</em> -- c</p>', 'a ‹-›- b -- c'],
         [true, 'a \\-- b\n\n- \\^c^', '<p>a -- b</p><ul><li>^c^</li></ul>', 'a ‹-›- b‹^›c^']

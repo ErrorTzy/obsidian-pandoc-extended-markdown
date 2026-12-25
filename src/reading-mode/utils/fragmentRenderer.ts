@@ -1,5 +1,6 @@
 import { App, MarkdownRenderChild, MarkdownRenderer } from 'obsidian';
 
+import { keepLeadingRule } from '../../shared/rendering/fragmentStart';
 import { getPandocContainerContent } from '../../shared/utils/pandocListMarkers';
 import { getUsedLinkDefinitions } from '../../shared/tables/documentTables';
 import { createTableOptions } from '../../shared/utils/tableOptions';
@@ -76,7 +77,8 @@ export async function renderMarkdownFragment(
     // Document definitions come first, retaining normal first-definition wins
     // behavior even when the fragment contains a later duplicate definition.
     const sourceWithContext = definitions ? `${definitions}\n\n${styled}` : styled;
-    await MarkdownRenderer.render(context.app as App, sourceWithContext, target, context.sourcePath, child);
+    await MarkdownRenderer.render(
+        context.app as App, keepLeadingRule(sourceWithContext), target, context.sourcePath, child);
     markEscapedBlocks(target, source, options);
     finishStyledFragment(target, context.config);
 }

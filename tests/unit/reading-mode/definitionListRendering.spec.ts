@@ -328,6 +328,15 @@ describe('rendering of definition lists', () => {
                 expect(renderMock.mock.calls.length).toBe(renders);
             });
 
+            it.each([
+                ['Term\n:   ---\n\n    x\n\nafter', 'x'], ['Term\n\n:   ---\n\nafter', '']
+            ])('shows a rule at the start of a definition: %j', async (source, content) => {
+                renderMock.mockImplementation(renderMarkdown);
+                await showText(source);
+                expect(getContent()).toEqual([['Term', content], 'after']);
+                expect(preview.container.querySelectorAll('dd > hr')).toHaveLength(1);
+            });
+
             it('follows edits', async () => {
                 await showText('text\n\nTerm\n\n:   Def\n\nafter');
                 await showText('text\n\nTerm\n\n:   Changed\n\nafter');

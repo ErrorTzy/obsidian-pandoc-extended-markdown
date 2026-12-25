@@ -2,6 +2,7 @@ import { MarkdownRenderChild, MarkdownRenderer } from 'obsidian';
 
 import { CSS_CLASSES } from '../../../core/constants';
 
+import { keepLeadingRule } from '../../../shared/rendering/fragmentStart';
 import { ReadingModeContext } from '../../pipeline/types';
 import { renderMarkdownFragment } from '../../utils/fragmentRenderer';
 import { CellProcessor, createDefinitionProcessors } from '../tables/cellProcessor';
@@ -114,7 +115,7 @@ function queueDefinitionBodyFragment(
     const prepared = preparePandocLineBreaks(notes?.prepare(surroundings) ?? surroundings);
     const lines = prepared.source.split('\n');
     const wrappedSource = [
-        `- ${lines[0]}`,
+        `- ${keepLeadingRule(lines[0])}`,
         ...lines.slice(1).map(line => `  ${line}`)
     ].join('\n');
     const anchor = target.ownerDocument.createComment('pem-definition-body-fragment');

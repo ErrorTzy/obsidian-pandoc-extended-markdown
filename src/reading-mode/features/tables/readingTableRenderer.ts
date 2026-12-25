@@ -13,6 +13,7 @@ import type { TableSource } from './tableSource';
 import { CSS_CLASSES } from '../../../core/constants';
 
 import { createFencedDivElement } from '../../../shared/rendering/fencedDivElement';
+import { keepLeadingRule } from '../../../shared/rendering/fragmentStart';
 import { TableContentRenderer } from '../../../shared/rendering/tableContentRenderer';
 import { getUsedLinkDefinitions } from '../../../shared/tables/documentTables';
 import { replaceNoteReferences } from '../../../shared/tables/noteReferences';
@@ -161,10 +162,13 @@ export class ReadingTableRenderer {
             ...getUsedLinkDefinitions(linkDefinitions, placeholders)
                 .filter(definition => !placeholders.includes(definition))
         ].join('\n\n');
+        const { text, documentText } = this.source;
+        const isNote = range.lineStart === 0 && text === documentText;
         const content = createInternalFragmentTarget();
         const loaded = MarkdownRenderer.render(
             this.context.app as App,
-            markdown,
+            // Only a note has properties.
+            isNote ? markdown : keepLeadingRule(markdown),
             content,
             this.context.sourcePath,
             this.component

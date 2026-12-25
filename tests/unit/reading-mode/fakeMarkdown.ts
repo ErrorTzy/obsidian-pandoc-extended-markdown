@@ -16,6 +16,7 @@ interface Block {
 }
 
 const ITEM = /^( {0,3})([-+*]|\d+[.)])( +|$)(.*)$/;
+const RULE = /^ {0,3}([-*])(?:[ \t]*\1){2,}[ \t]*$/;
 const ENDS_PARAGRAPH = /^ {0,3}(?:>|[-+*] |1[.)] |`{3}|<pre)/;
 
 /** Render the blocks which Obsidian knows, like it does without a preview. */
@@ -60,6 +61,9 @@ function readBlock(lines: Line[], hasLines: boolean): { html: string; length: nu
     if (text.startsWith('<pre')) {
         const length = lines.findIndex(line => line.text.includes('</pre>')) + 1;
         return { html: lines.slice(0, length).map(line => line.text).join('\n'), length };
+    }
+    if (RULE.test(text)) {
+        return { html: '<hr>', length: 1 };
     }
     if (text.startsWith('```')) {
         const closing = lines.findIndex((line, index) => index > 0 && line.text.startsWith('```'));
