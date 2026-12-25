@@ -6,7 +6,7 @@ import { handleEmptyListSpecialCases, handleEmptyListItem } from './emptyListHan
 import { handleNonEmptyListItem } from './listItemHandler';
 import { handleContinuationLine } from './continuationHandler';
 import { formatOrderedListMarker } from '../../../shared/utils/orderedListMarkers';
-import { setPendingListBlockReconciliation } from '../utils/listBlockReconciliation';
+import { dispatchListEdit, getPosition } from '../utils/listEdit';
 import { renumberOrderedGroup } from '../utils/orderedSiblingRenumbering';
 import {
     findExplicitChildBlock,
@@ -127,11 +127,11 @@ function handleEnterBeforeExplicitChildBlock(
 
     const item = ownerContext.owner;
     const markerPrefixLength = item.indent.length + item.marker.length + item.spaces.length;
-    const cursorOffset = state.selection.main.from - line.from;
-    const beforeCursor = line.text.slice(0, cursorOffset);
-    const afterCursor = line.text.slice(cursorOffset);
+    const splitOffset = state.selection.main.from - line.from;
+    const beforeCursor = line.text.slice(0, splitOffset);
+    const afterCursor = line.text.slice(splitOffset);
 
-    if (cursorOffset < markerPrefixLength) {
+    if (splitOffset < markerPrefixLength) {
         return false;
     }
 
@@ -144,33 +144,26 @@ function handleEnterBeforeExplicitChildBlock(
                 settings
             )}`
             : explicitChild.indent;
-    const replacement = `${beforeCursor}\n${insertedLine}`;
-    const expectedLines = [...lines];
-    expectedLines.splice(lineIndex, 1, ...replacement.split('\n'));
-    if (settings.autoRenumberLists && explicitChild.markerType?.kind === 'ordered' && afterCursor.length === 0) {
-        renumberOrderedGroup(expectedLines, lineIndex + 1, {
+    const nextLines = [...lines];
+    nextLines.splice(lineIndex, 1, beforeCursor, insertedLine);
+    const isNewItem = explicitChild.markerType !== null && afterCursor.length === 0;
+    if (settings.autoRenumberLists && isNewItem && explicitChild.markerType?.kind === 'ordered') {
+        renumberOrderedGroup(nextLines, lineIndex + 1, {
             depth: ownerContext.owner.depth + 1,
             parentLineIndex: ownerContext.owner.lineIndex,
             markerType: explicitChild.markerType
         }, settings);
     }
-    const cursorPosition = line.from + beforeCursor.length + 1 +
-        (explicitChild.markerType && afterCursor.length === 0
-            ? getInsertedMarkerCursorOffset(insertedLine, explicitChild.markerType)
-            : insertedLine.length);
+    const cursorOffset = isNewItem && explicitChild.markerType
+        ? getInsertedMarkerCursorOffset(nextLines[lineIndex + 1], explicitChild.markerType)
+        : explicitChild.indent.length;
 
-    setPendingListBlockReconciliation(expectedLines, {
-        startIndex: 0,
-        endIndex: expectedLines.length - 1
-    });
-    view.dispatch(state.update({
-        changes: {
-            from: line.from,
-            to: line.to,
-            insert: replacement
-        },
-        selection: EditorSelection.cursor(cursorPosition)
-    }));
+    dispatchListEdit(
+        view,
+        nextLines,
+        EditorSelection.cursor(getPosition(nextLines, lineIndex + 1, cursorOffset)),
+        lineIndex + 1
+    );
 
     return true;
 }

@@ -29,10 +29,7 @@ import {
     isEnabledStandardListLine,
     showListAutocompletionError
 } from '../utils/debugNotice';
-import {
-    buildChangedLineChanges,
-    getLineStartOffset
-} from '../utils/documentChanges';
+import { dispatchListEdit, getPosition } from '../utils/listEdit';
 
 /**
  * Handles special cases for empty example and custom label lists.
@@ -146,13 +143,12 @@ function handleStandardEmptyListItem(config: EmptyListHandlingConfig): boolean {
             targetMarkerType,
             settings
         );
-    const newLine = `${targetIndent}${formatMarkerPrefix(
+    const nextLines = [...lines];
+    nextLines[lineIndex] = `${targetIndent}${formatMarkerPrefix(
         marker,
         targetMarkerType,
         getInsertedTaskState(targetMarkerType)
     )}`;
-    const nextLines = [...lines];
-    nextLines[lineIndex] = newLine;
 
     if (settings.autoRenumberLists && targetMarkerType.kind === 'ordered') {
         renumberOrderedGroup(nextLines, lineIndex, {
@@ -162,18 +158,9 @@ function handleStandardEmptyListItem(config: EmptyListHandlingConfig): boolean {
         }, settings);
     }
 
-    const lineChanges = buildChangedLineChanges(state.doc, lines, nextLines);
-    if (!lineChanges) {
-        return false;
-    }
-
-    view.dispatch({
-        changes: lineChanges.changes,
-        selection: EditorSelection.cursor(
-            getLineStartOffset(nextLines, lineIndex) +
-                getInsertedMarkerCursorOffset(newLine, targetMarkerType)
-        )
-    });
+    const cursorOffset = getInsertedMarkerCursorOffset(nextLines[lineIndex], targetMarkerType);
+    dispatchListEdit(
+        view, nextLines, EditorSelection.cursor(getPosition(nextLines, lineIndex, cursorOffset)));
 
     return true;
 }

@@ -15,10 +15,7 @@ import {
     showListAutocompletionError
 } from '../utils/debugNotice';
 import { renumberOrderedGroup } from '../utils/orderedSiblingRenumbering';
-import {
-    buildInsertedLineChanges,
-    getLineStartOffset
-} from '../utils/documentChanges';
+import { dispatchListEdit, getPosition } from '../utils/listEdit';
 import {
     formatMarkerPrefix,
     formatNonOrderedMarker,
@@ -193,9 +190,9 @@ function insertNewStandardListItem(
         return true;
     }
 
-    const nextDoc = `${state.doc.sliceString(0, insertPos)}\n${insertedLine}${state.doc.sliceString(insertPos)}`;
-    const nextLines = nextDoc.split('\n');
     const insertedLineIndex = currentLineIndex + 1;
+    const nextLines = [...allLines];
+    nextLines.splice(insertedLineIndex, 0, insertedLine);
 
     if (settings.autoRenumberLists && ownerContext.owner.markerType.kind === 'ordered') {
         renumberOrderedGroup(nextLines, insertedLineIndex, {
@@ -205,26 +202,14 @@ function insertNewStandardListItem(
         }, settings);
     }
 
-    const lineChanges = buildInsertedLineChanges(
-        state.doc,
-        allLines,
+    const cursorOffset = getInsertedMarkerCursorOffset(
+        nextLines[insertedLineIndex], ownerContext.owner.markerType);
+    dispatchListEdit(
+        view,
         nextLines,
-        insertedLineIndex,
-        insertPos
+        EditorSelection.cursor(getPosition(nextLines, insertedLineIndex, cursorOffset)),
+        insertedLineIndex
     );
-    if (!lineChanges) {
-        return false;
-    }
-
-    const finalInsertedLine = nextLines[insertedLineIndex];
-
-    view.dispatch({
-        changes: lineChanges.changes,
-        selection: EditorSelection.cursor(
-            getLineStartOffset(nextLines, insertedLineIndex) +
-                getInsertedMarkerCursorOffset(finalInsertedLine, ownerContext.owner.markerType)
-        )
-    });
 
     return true;
 }

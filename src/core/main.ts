@@ -36,7 +36,7 @@ import { CustomLabelReferenceSuggest } from '../editor-extensions/suggestions/cu
 import { FencedDivReferenceSuggest } from '../editor-extensions/suggestions/fencedDivReferenceSuggest';
 import { formatToPandocStandard, checkPandocFormatting } from '../editor-extensions/pandocValidator';
 import { createListAutocompletionKeymap } from '../editor-extensions/listAutocompletion';
-import { createListBlockReconciliationExtension } from '../editor-extensions/listAutocompletion/utils/listBlockReconciliation';
+import { createListEditFilter } from '../editor-extensions/listAutocompletion/utils/listEdit';
 import { pluginStateManager } from './state/pluginStateManager';
 import { ListPanelView, VIEW_TYPE_LIST_PANEL } from '../views/panels/ListPanelView';
 import { registerPandocExportCommands } from '../pandoc/gui/obsidian/commands/registerPandocCommands';
@@ -123,7 +123,7 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
         this.registerEditorExtension(Prec.highest(keymap.of(createListAutocompletionKeymap(
             () => this.settings
         ))));
-        this.registerEditorExtension(Prec.highest(createListBlockReconciliationExtension()));
+        this.registerEditorExtension(Prec.highest(createListEditFilter()));
     }
 
     private registerPostProcessor(): void {

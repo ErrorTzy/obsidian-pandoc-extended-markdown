@@ -1,16 +1,9 @@
-import { EditorSelection } from '@codemirror/state';
+import { EditorSelection, SelectionRange } from '@codemirror/state';
 import { EditorView, KeyBinding } from '@codemirror/view';
 import type { PandocExtendedMarkdownSettings } from '../../../core/settings';
 import { formatOrderedListMarker } from '../../../shared/utils/orderedListMarkers';
-import {
-    LineRange,
-    setPendingListBlockReconciliation
-} from '../utils/listBlockReconciliation';
+import { dispatchListEdit, getPosition } from '../utils/listEdit';
 import { renumberOrderedGroups } from '../utils/orderedSiblingRenumbering';
-import {
-    buildChangedLineChanges,
-    getLineStartOffset
-} from '../utils/documentChanges';
 import {
     hasEnabledStandardListOwnerCandidate,
     showListAutocompletionError
@@ -112,19 +105,9 @@ function moveTouchedOwners(
 
     applyExpectedRenumbering(nextLines, moves, settings);
 
-    const cursor = selection.empty
-        ? resolveMovedCursor(view, lines, nextLines, moves, selection.from, settings)
-        : selection.from;
-    const lineChanges = buildChangedLineChanges(state.doc, lines, nextLines);
-    if (!lineChanges) {
-        return true;
+    if (nextLines.some((line, index) => line !== lines[index])) {
+        dispatchListEdit(view, nextLines, getMovedSelection(view, nextLines, moves, settings));
     }
-
-    setPendingListBlockReconciliation(nextLines, getMovedChunkRange(moves, lineChanges.range));
-    view.dispatch({
-        changes: lineChanges.changes,
-        selection: EditorSelection.cursor(cursor)
-    });
 
     return true;
 }
@@ -381,61 +364,49 @@ function resolveMovedParentChildMarkerType(
     };
 }
 
-function resolveMovedCursor(
+/** Keep the selection at the text where it was, and a cursor out of the marker. */
+function getMovedSelection(
     view: EditorView,
-    originalLines: string[],
     nextLines: string[],
     moves: OwnerMove[],
-    cursorPosition: number,
     settings: PandocExtendedMarkdownSettings
-): number {
-    const cursorLine = view.state.doc.lineAt(cursorPosition);
-    const cursorLineIndex = cursorLine.number - 1;
-    const move = moves.find(candidate => candidate.lineIndices.includes(cursorLineIndex));
-    if (!move) {
-        return cursorPosition;
-    }
-
-    const oldOffset = cursorPosition - cursorLine.from;
-    const newOffset = cursorLineIndex === move.owner.lineIndex
-        ? getMovedOwnerCursorOffset(originalLines[cursorLineIndex], nextLines[cursorLineIndex], oldOffset, settings)
-        : Math.max(0, oldOffset + move.targetIndent.length - move.owner.indent.length);
-
-    return getLineStartOffset(nextLines, cursorLineIndex) +
-        Math.min(newOffset, nextLines[cursorLineIndex].length);
+): SelectionRange {
+    const { main } = view.state.selection;
+    const getMovedPosition = (position: number): number => {
+        const line = view.state.doc.lineAt(position);
+        const lineIndex = line.number - 1;
+        const offset = position - line.from;
+        const move = moves.find(candidate => candidate.lineIndices.includes(lineIndex));
+        const nextOffset = move && lineIndex !== move.owner.lineIndex
+            ? Math.max(0, offset + move.targetIndent.length - move.owner.indent.length)
+            : getMovedItemOffset(line.text, nextLines[lineIndex], offset, main.empty, settings);
+        return getPosition(nextLines, lineIndex, nextOffset);
+    };
+    return EditorSelection.range(getMovedPosition(main.anchor), getMovedPosition(main.head));
 }
 
-function getMovedOwnerCursorOffset(
-    oldLine: string,
-    newLine: string,
-    oldOffset: number,
+function getMovedItemOffset(
+    line: string,
+    nextLine: string,
+    offset: number,
+    isCursor: boolean,
     settings: PandocExtendedMarkdownSettings
 ): number {
-    const oldMarkerEnd = getMarkerEnd(oldLine, settings);
-    const newMarkerEnd = getMarkerEnd(newLine, settings);
+    const markerEnd = getMarkerEnd(line, settings);
+    const nextMarkerEnd = getMarkerEnd(nextLine, settings);
 
-    if (oldMarkerEnd === null || newMarkerEnd === null) {
-        return oldOffset;
+    if (markerEnd === null || nextMarkerEnd === null) {
+        return offset;
     }
-
-    return oldOffset <= oldMarkerEnd
-        ? newMarkerEnd
-        : Math.max(newMarkerEnd, oldOffset + newMarkerEnd - oldMarkerEnd);
+    if (offset >= markerEnd) {
+        return offset + nextMarkerEnd - markerEnd;
+    }
+    return isCursor ? nextMarkerEnd : Math.min(offset, nextMarkerEnd);
 }
 
 function getMarkerEnd(line: string, settings: PandocExtendedMarkdownSettings): number | null {
     const item = parseStructuralListItem(line, settings);
     return item ? item.indent.length + item.marker.length + item.spaces.length : null;
-}
-
-function getMovedChunkRange(
-    moves: OwnerMove[],
-    fallbackRange: LineRange
-): LineRange {
-    return moves.reduce((range, move) => ({
-        startIndex: Math.min(range.startIndex, move.chunk.startIndex),
-        endIndex: Math.max(range.endIndex, move.chunk.endIndex)
-    }), fallbackRange);
 }
 
 function applyExpectedRenumbering(
