@@ -51,7 +51,7 @@ export interface PandocExtendedMarkdownSettings extends SettingSwitches {
     unorderedListMarkerOrder: UnorderedListMarker[];
     orderedListMarkerOrder: OrderedListMarkerStyle[];
     panelOrder: PanelId[];
-    pandocExport?: PandocExportSettings;
+    pandocExport: PandocExportSettings;
 }
 
 /** Persisted settings accepted while migrating from the former inverted flag. */

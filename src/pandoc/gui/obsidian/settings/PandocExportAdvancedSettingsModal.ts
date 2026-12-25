@@ -37,9 +37,9 @@ export class PandocExportAdvancedSettingsModal extends Modal {
         this.dependencies = dependencies;
         const settings = plugin.settings.pandocExport;
         this.draft = {
-            previewDebounceMs: settings?.preview.debounceMs ?? 700,
-            suggestRuntimeEnvVariables: settings?.suggestRuntimeEnvVariables === true,
-            envRows: Object.entries(settings?.env ?? {})
+            previewDebounceMs: settings.preview.debounceMs,
+            suggestRuntimeEnvVariables: settings.suggestRuntimeEnvVariables,
+            envRows: Object.entries(settings.env)
                 .map(([key, value]) => ({ key, value }))
         };
     }
@@ -165,7 +165,6 @@ export class PandocExportAdvancedSettingsModal extends Modal {
         const env = validateEnvRows(this.draft.envRows);
         if (!env) return;
         const settings = this.plugin.settings.pandocExport;
-        if (!settings) return;
 
         settings.suggestRuntimeEnvVariables = this.draft.suggestRuntimeEnvVariables;
         settings.preview.debounceMs = this.draft.previewDebounceMs;
@@ -175,7 +174,7 @@ export class PandocExportAdvancedSettingsModal extends Modal {
     }
 
     private templateContext(): TemplateVariableContext {
-        const settings = this.plugin.settings.pandocExport!;
+        const settings = this.plugin.settings.pandocExport;
         const { runtimeEnv, system } = this.dependencies;
         const variables = buildExampleVariables({
             app: this.plugin.app,

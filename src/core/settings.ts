@@ -1,23 +1,17 @@
-// External libraries
 import { App, PluginSettingTab, Setting } from 'obsidian';
 
-// Types
 import type { PanelId } from '../shared/types/panelTypes';
 import type { SettingSwitch } from '../shared/types/settingsTypes';
 import type { PandocExtendedMarkdownPlugin } from './main';
 
-// Constants
 import { SETTINGS_UI } from './constants';
 
-// Utils
 import { ORDERED_LIST_MARKER_STYLES } from '../shared/types/orderedListTypes';
 import { DEFAULT_SETTINGS, getEnabledPanels } from '../shared/types/settingsTypes';
 import { UNORDERED_LIST_MARKERS } from '../shared/types/unorderedListTypes';
 
-// Internal modules
 import { OrderList, OrderListOptions } from './settingsOrderList';
 import { renderPandocExportSettingsSection } from '../pandoc/gui/obsidian/settings/pandocExportSettingsSection';
-import { createPandocDependencies } from '../pandoc/obsidianDependencies';
 
 interface SettingText {
     readonly NAME: string;
@@ -42,7 +36,7 @@ export class PandocExtendedMarkdownSettingTab extends PluginSettingTab {
         renderPandocExportSettingsSection(
             this.plugin,
             containerEl,
-            createPandocDependencies()
+            this.plugin.getPandocDependencies()
         );
     }
 

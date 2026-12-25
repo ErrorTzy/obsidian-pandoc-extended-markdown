@@ -40,6 +40,37 @@ describe('settings save queue', () => {
         expect(plugin.saveData).toHaveBeenCalledTimes(2);
     });
 
+    it('saves the folder which was typed last after an older save finishes', async () => {
+        const plugin = new PandocExtendedMarkdownPlugin(new App(), undefined as never);
+        const pendingSaves: Array<{ folder: string; resolve: () => void }> = [];
+        plugin.saveData = jest.fn((data: unknown) => new Promise<void>(resolve => {
+            const { pandocExport } = data as typeof DEFAULT_SETTINGS;
+            pendingSaves.push({ folder: pandocExport.customOutputFolder, resolve });
+        }));
+        plugin.settings = normalizeSettings({
+            pandocExport: { ...DEFAULT_SETTINGS.pandocExport, defaultOutputFolderMode: 'custom' }
+        });
+        const tab = new PandocExtendedMarkdownSettingTab(plugin.app, plugin);
+        tab.display();
+        const input = Array.from(tab.containerEl.querySelectorAll('.setting-item'))
+            .find(row => row.querySelector('.setting-item-name')?.textContent === 'Custom output folder')!
+            .querySelector<HTMLInputElement>('input')!;
+
+        for (const text of ['/', '/t', '/tm', '/tmp', '/tmp/']) {
+            input.value = text;
+            input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+        }
+        expect(pendingSaves.map(({ folder }) => folder)).toEqual(['/']);
+
+        pendingSaves[0].resolve();
+        await new Promise(resolve => window.setTimeout(resolve, 0));
+        expect(pendingSaves.map(({ folder }) => folder)).toEqual(['/', '/tmp/']);
+
+        pendingSaves[1].resolve();
+        await new Promise(resolve => window.setTimeout(resolve, 0));
+        expect(plugin.saveData).toHaveBeenCalledTimes(2);
+    });
+
     it('keeps the settings object, which controls of the settings tab hold', async () => {
         const plugin = new PandocExtendedMarkdownPlugin(new App(), undefined as never);
         const saved: Array<typeof DEFAULT_SETTINGS> = [];

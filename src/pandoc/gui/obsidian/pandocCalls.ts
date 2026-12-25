@@ -11,7 +11,7 @@ export function getPandocEnv(
     { platformEnvDefaults, runtimeEnv }: ObsidianPandocGuiDependencies,
     variables: Partial<ExportVariables> = getPluginVariables(plugin)
 ): Record<string, string> {
-    return buildPandocEnv(plugin.settings.pandocExport!.env, variables, platformEnvDefaults, runtimeEnv);
+    return buildPandocEnv(plugin.settings.pandocExport.env, variables, platformEnvDefaults, runtimeEnv);
 }
 
 /** For the calls of Pandoc which only ask it something. */
@@ -20,7 +20,7 @@ export function getPandocCallOptions(
     dependencies: ObsidianPandocGuiDependencies
 ): PandocCallOptions {
     return {
-        pandocPath: plugin.settings.pandocExport!.pandocPath,
+        pandocPath: plugin.settings.pandocExport.pandocPath,
         env: getPandocEnv(plugin, dependencies)
     };
 }

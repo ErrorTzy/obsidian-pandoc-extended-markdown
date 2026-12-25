@@ -3,6 +3,7 @@ import { App } from 'obsidian';
 import type { PandocExtendedMarkdownSettings } from '../../../src/shared/types/settingsTypes';
 
 import { PandocExtendedMarkdownSettingTab } from '../../../src/core/settings';
+import { createPandocDependencies } from '../../../src/pandoc/obsidianDependencies';
 import { normalizeSettings } from '../../../src/shared/types/settingsTypes';
 
 /** Show the settings tab, and find its controls by their texts. */
@@ -13,7 +14,8 @@ export function openSettingTab(settings: Partial<PandocExtendedMarkdownSettings>
         settings: normalizeSettings(settings),
         saveSettings: jest.fn().mockResolvedValue(undefined),
         updateListPanelAvailability: jest.fn(),
-        refreshListPanels: jest.fn()
+        refreshListPanels: jest.fn(),
+        getPandocDependencies: createPandocDependencies
     };
     const tab = new PandocExtendedMarkdownSettingTab(app, plugin as never);
     tab.display();

@@ -29,7 +29,7 @@ export class PandocExportManager {
 
     private createWorkflow(): PandocExportWorkflowService {
         const { desktop, runtimeEnv, system } = this.dependencies;
-        const settings = this.plugin.settings.pandocExport!;
+        const settings = this.plugin.settings.pandocExport;
 
         return new PandocExportWorkflowService({
             settings,

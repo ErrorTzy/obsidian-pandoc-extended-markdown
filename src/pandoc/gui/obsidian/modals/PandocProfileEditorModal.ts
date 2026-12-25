@@ -27,12 +27,13 @@ export class PandocProfileEditorModal extends Modal {
     private readonly plugin: PandocExportPlugin;
     private readonly dependencies: ObsidianPandocGuiDependencies;
     private readonly presets: PandocPresetManager;
+    private commandOptionsOpen = true;
 
     constructor(plugin: PandocExportPlugin, dependencies: ObsidianPandocGuiDependencies) {
         super(plugin.app);
         this.plugin = plugin;
         this.dependencies = dependencies;
-        this.presets = new PandocPresetManager(plugin.settings.pandocExport!.profiles);
+        this.presets = new PandocPresetManager(plugin.settings.pandocExport.profiles);
     }
 
     onOpen(): void {
@@ -82,6 +83,11 @@ export class PandocProfileEditorModal extends Modal {
                 fadeVaultDir: true,
                 render,
                 onChange: update
+            }, {
+                open: this.commandOptionsOpen,
+                onToggle: open => {
+                    this.commandOptionsOpen = open;
+                }
             });
         } else {
             this.renderCustomFields(draft, update);
@@ -132,7 +138,7 @@ export class PandocProfileEditorModal extends Modal {
     }
 
     private writeSettings(profiles: ExportProfile[]): Promise<void> {
-        this.plugin.settings.pandocExport!.profiles = profiles;
+        this.plugin.settings.pandocExport.profiles = profiles;
         return this.plugin.saveSettings();
     }
 
@@ -143,7 +149,7 @@ export class PandocProfileEditorModal extends Modal {
 
     private templateContext({ extension }: ExportProfile): TemplateVariableContext {
         const { system, runtimeEnv } = this.dependencies;
-        const settings = this.plugin.settings.pandocExport!;
+        const settings = this.plugin.settings.pandocExport;
         const variables = buildExampleVariables({
             app: this.app,
             manifest: this.plugin.manifest,

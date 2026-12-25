@@ -55,7 +55,7 @@ export class PandocExportModal extends Modal {
     }
 
     onOpen(): void {
-        if (!this.plugin.settings.pandocExport?.enabled) {
+        if (!this.plugin.settings.pandocExport.enabled) {
             new Notice('Pandoc export is disabled.');
             this.close();
             return;
@@ -220,6 +220,6 @@ export class PandocExportModal extends Modal {
     }
 
     private get settings(): PandocExportSettings {
-        return this.plugin.settings.pandocExport!;
+        return this.plugin.settings.pandocExport;
     }
 }

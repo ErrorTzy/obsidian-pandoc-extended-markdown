@@ -119,18 +119,19 @@ async function installSettingsSaveHarness(): Promise<void> {
             customOutputFolder: ''
         };
 
-        const originalSaveSettings = plugin.saveSettings.bind(plugin);
+        // The plugin itself puts its saves in a row, so that only the writing is replaced.
+        const originalSaveData = plugin.saveData;
         const calls: SaveCall[] = [];
         host.__pemSettingsSaveCalls = calls;
         host.__pemPersistedSettings = undefined;
         host.__pemRestoreSettingsSave = () => {
-            plugin.saveSettings = originalSaveSettings;
+            plugin.saveData = originalSaveData;
             delete host.__pemRestoreSettingsSave;
             delete host.__pemSettingsSaveCalls;
         };
 
-        plugin.saveSettings = () => {
-            const snapshot = JSON.parse(JSON.stringify(plugin.settings));
+        plugin.saveData = (data: unknown) => {
+            const snapshot = JSON.parse(JSON.stringify(data));
 
             return new Promise<void>(resolve => {
                 calls.push({

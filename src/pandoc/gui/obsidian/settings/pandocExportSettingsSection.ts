@@ -11,16 +11,11 @@ import type { OdtPreviewAddonSettings, PandocExportSettings } from '../../../cor
 import type { ObsidianPandocGuiDependencies } from '../dependencies';
 import type { PandocExportPlugin } from '../exportPlugin';
 
-type QueuedSettingsSave = () => Promise<void>;
-
 export function renderPandocExportSettingsSection(
     plugin: PandocExportPlugin,
     containerEl: HTMLElement,
     dependencies: ObsidianPandocGuiDependencies
 ): void {
-    if (!plugin.settings.pandocExport) return;
-    const saveSettings = createQueuedSettingsSave(plugin);
-
     new Setting(containerEl)
         .setName('Pandoc export (beta)')
         .setDesc(Platform.isDesktop ?
@@ -32,9 +27,9 @@ export function renderPandocExportSettingsSection(
         return;
     }
 
-    renderEnablePandocExportSetting(plugin, containerEl, saveSettings);
-    renderPandocPathSetting(plugin, containerEl, dependencies, saveSettings);
-    renderOutputFolderSettings(plugin, containerEl, dependencies, saveSettings);
+    renderEnablePandocExportSetting(plugin, containerEl);
+    renderPandocPathSetting(plugin, containerEl, dependencies);
+    renderOutputFolderSettings(plugin, containerEl, dependencies);
     renderOdtAddonSettings(plugin, containerEl, dependencies);
     renderAdvancedSettings(plugin, containerEl, dependencies);
     renderProfileSettings(plugin, containerEl, dependencies);
@@ -42,38 +37,32 @@ export function renderPandocExportSettingsSection(
 
 function renderEnablePandocExportSetting(
     plugin: PandocExportPlugin,
-    containerEl: HTMLElement,
-    saveSettings: QueuedSettingsSave
+    containerEl: HTMLElement
 ): void {
     new Setting(containerEl)
         .setName('Enable pandoc export')
         .addToggle(toggle => toggle
-            .setValue(plugin.settings.pandocExport?.enabled ?? false)
+            .setValue(plugin.settings.pandocExport.enabled)
             .onChange(async value => {
-                updatePandocExportSettings(plugin, settings => {
-                    settings.enabled = value;
-                });
-                await saveSettings();
+                plugin.settings.pandocExport.enabled = value;
+                await plugin.saveSettings();
             }));
 }
 
 function renderPandocPathSetting(
     plugin: PandocExportPlugin,
     containerEl: HTMLElement,
-    dependencies: ObsidianPandocGuiDependencies,
-    saveSettings: QueuedSettingsSave
+    dependencies: ObsidianPandocGuiDependencies
 ): void {
     new Setting(containerEl)
         .setName('Pandoc path')
         .setDesc('Leave blank to use pandoc from path.')
         .addText(text => text
             .setPlaceholder('Pandoc')
-            .setValue(plugin.settings.pandocExport?.pandocPath ?? '')
+            .setValue(plugin.settings.pandocExport.pandocPath)
             .onChange(async value => {
-                updatePandocExportSettings(plugin, settings => {
-                    settings.pandocPath = value;
-                });
-                await saveSettings();
+                plugin.settings.pandocExport.pandocPath = value;
+                await plugin.saveSettings();
             }))
         .addButton(button => button
             .setButtonText('Check')
@@ -89,8 +78,7 @@ function renderPandocPathSetting(
 function renderOutputFolderSettings(
     plugin: PandocExportPlugin,
     containerEl: HTMLElement,
-    dependencies: ObsidianPandocGuiDependencies,
-    saveSettings: QueuedSettingsSave
+    dependencies: ObsidianPandocGuiDependencies
 ): void {
     const customOutputFolderContainer = document.createElement('div');
     const renderCustomOutputFolder = (): void => {
@@ -98,8 +86,7 @@ function renderOutputFolderSettings(
         renderCustomOutputFolderSetting(
             plugin,
             customOutputFolderContainer,
-            dependencies,
-            saveSettings
+            dependencies
         );
     };
 
@@ -112,13 +99,12 @@ function renderOutputFolderSettings(
                 vault: 'Vault root',
                 custom: 'Custom folder'
             })
-            .setValue(plugin.settings.pandocExport?.defaultOutputFolderMode ?? 'current')
+            .setValue(plugin.settings.pandocExport.defaultOutputFolderMode)
             .onChange(async value => {
-                updatePandocExportSettings(plugin, settings => {
-                    settings.defaultOutputFolderMode = value as typeof settings.defaultOutputFolderMode;
-                });
+                plugin.settings.pandocExport.defaultOutputFolderMode =
+                    value as PandocExportSettings['defaultOutputFolderMode'];
                 renderCustomOutputFolder();
-                await saveSettings();
+                await plugin.saveSettings();
             }));
 
     containerEl.appendChild(customOutputFolderContainer);
@@ -128,11 +114,10 @@ function renderOutputFolderSettings(
 function renderCustomOutputFolderSetting(
     plugin: PandocExportPlugin,
     containerEl: HTMLElement,
-    dependencies: ObsidianPandocGuiDependencies,
-    saveSettings: QueuedSettingsSave
+    dependencies: ObsidianPandocGuiDependencies
 ): void {
     const settings = plugin.settings.pandocExport;
-    if (!settings || settings.defaultOutputFolderMode !== 'custom') return;
+    if (settings.defaultOutputFolderMode !== 'custom') return;
 
     new Setting(containerEl)
         .setName('Custom output folder')
@@ -140,58 +125,20 @@ function renderCustomOutputFolderSetting(
             text
                 .setValue(settings.customOutputFolder)
                 .onChange(async value => {
-                    updatePandocExportSettings(plugin, currentSettings => {
-                        currentSettings.customOutputFolder = value;
-                    });
-                    await saveSettings();
+                    plugin.settings.pandocExport.customOutputFolder = value;
+                    await plugin.saveSettings();
                 });
             addBrowseButton(
                 text.inputEl.parentElement ?? containerEl,
                 'folder',
                 text.inputEl,
                 value => {
-                    updatePandocExportSettings(plugin, currentSettings => {
-                        currentSettings.customOutputFolder = value;
-                    });
-                    void saveSettings();
+                    plugin.settings.pandocExport.customOutputFolder = value;
+                    void plugin.saveSettings();
                 },
                 dependencies.desktop
             );
         });
-}
-
-function updatePandocExportSettings(
-    plugin: PandocExportPlugin,
-    update: (settings: PandocExportSettings) => void
-): void {
-    const settings = plugin.settings.pandocExport;
-    if (!settings) return;
-    update(settings);
-}
-
-function createQueuedSettingsSave(plugin: PandocExportPlugin): QueuedSettingsSave {
-    let pending = false;
-    let running = false;
-    let currentSave = Promise.resolve();
-
-    return () => {
-        pending = true;
-        if (!running) {
-            running = true;
-            currentSave = (async () => {
-                try {
-                    while (pending) {
-                        pending = false;
-                        await plugin.saveSettings();
-                    }
-                } finally {
-                    running = false;
-                }
-            })();
-        }
-
-        return currentSave;
-    };
 }
 
 function renderOdtAddonSettings(
@@ -200,7 +147,6 @@ function renderOdtAddonSettings(
     dependencies: ObsidianPandocGuiDependencies
 ): void {
     const settings = plugin.settings.pandocExport;
-    if (!settings?.preview.odtAddon) return;
 
     const wrapper = document.createElement('div');
     containerEl.appendChild(wrapper);

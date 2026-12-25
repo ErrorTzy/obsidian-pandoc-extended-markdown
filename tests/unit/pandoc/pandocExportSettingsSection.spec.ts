@@ -91,58 +91,6 @@ describe('Pandoc export settings section', () => {
         expect(saveSettings).toHaveBeenCalledTimes(1);
     });
 
-    it('saves the latest custom output folder after an older save finishes', async () => {
-        const settings = normalizePandocExportSettings({
-            defaultOutputFolderMode: 'custom'
-        });
-        let persisted = '';
-        const pendingSaves: Array<{
-            value: string;
-            resolve: () => void;
-        }> = [];
-        const saveSettings = jest.fn(() => new Promise<void>(resolve => {
-            const value = settings.customOutputFolder;
-            pendingSaves.push({
-                value,
-                resolve: () => {
-                    persisted = value;
-                    resolve();
-                }
-            });
-        }));
-        const container = document.createElement('div');
-
-        renderPandocExportSettingsSection({
-            app: createApp(),
-            manifest: { id: 'pandoc-extended-markdown' } as never,
-            settings: { pandocExport: settings } as never,
-            saveSettings
-        }, container, createDependencies());
-
-        const input = getSettingRow(container, 'Custom output folder')
-            .querySelector<HTMLInputElement>('input');
-        if (!input) throw new Error('Custom output folder input not found.');
-
-        fireInput(input, '/');
-        fireInput(input, '/t');
-        fireInput(input, '/tm');
-        fireInput(input, '/tmp');
-        fireInput(input, '/tmp/');
-
-        expect(pendingSaves.map(save => save.value)).toEqual(['/']);
-
-        pendingSaves[0].resolve();
-        await flushPromises();
-
-        expect(pendingSaves.map(save => save.value)).toEqual(['/', '/tmp/']);
-
-        pendingSaves[1].resolve();
-        await flushPromises();
-
-        expect(persisted).toBe('/tmp/');
-        expect(saveSettings).toHaveBeenCalledTimes(2);
-    });
-
     it('keeps advanced-only controls out of the main settings section', () => {
         const settings = normalizePandocExportSettings({
             enabled: true,

@@ -1,6 +1,7 @@
 import { App } from 'obsidian';
 
 import { PandocExtendedMarkdownSettingTab } from '../../../src/core/settings';
+import { createPandocDependencies } from '../../../src/pandoc/obsidianDependencies';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../../../src/shared/types/settingsTypes';
 
 describe('Ordered list marker settings', () => {
@@ -11,7 +12,8 @@ describe('Ordered list marker settings', () => {
             settings: normalizeSettings({}),
             saveSettings: jest.fn().mockResolvedValue(undefined),
             updateListPanelAvailability: jest.fn(),
-            refreshListPanels: jest.fn()
+            refreshListPanels: jest.fn(),
+            getPandocDependencies: createPandocDependencies
         };
         const tab = new PandocExtendedMarkdownSettingTab(app, plugin as any);
 

@@ -16,9 +16,10 @@ import type { PandocExportPlugin } from '../exportPlugin';
 
 export type PandocCommandPlugin = Plugin & PandocExportPlugin;
 
+/** `getDependencies` is only called for an export, so that the start of Obsidian does not wait for it. */
 export function registerPandocExportCommands(
     plugin: PandocCommandPlugin,
-    dependencies: ObsidianPandocGuiDependencies
+    getDependencies: () => ObsidianPandocGuiDependencies
 ): void {
     if (!Platform.isDesktop) {
         return;
@@ -27,13 +28,13 @@ export function registerPandocExportCommands(
     plugin.addCommand({
         id: COMMANDS.PANDOC_EXPORT,
         name: 'Export with pandoc',
-        callback: () => openExportModalForActiveFile(plugin, dependencies)
+        callback: () => openExportModalForActiveFile(plugin, getDependencies)
     });
 
     plugin.addCommand({
         id: COMMANDS.PANDOC_EXPORT_PREVIOUS,
         name: 'Export with previous pandoc settings',
-        callback: () => exportActiveFileWithPreviousSettings(plugin, dependencies)
+        callback: () => exportActiveFileWithPreviousSettings(plugin, getDependencies)
     });
 
     plugin.registerEvent(plugin.app.workspace.on('file-menu', (menu: Menu, file: TAbstractFile) => {
@@ -41,34 +42,34 @@ export function registerPandocExportCommands(
             menu.addItem(item => item
                 .setTitle('Export with pandoc')
                 .setIcon('document')
-                .onClick(() => new PandocExportModal(plugin, file, dependencies).open()));
+                .onClick(() => new PandocExportModal(plugin, file, getDependencies()).open()));
         }
     }));
 }
 
 function openExportModalForActiveFile(
     plugin: PandocCommandPlugin,
-    dependencies: ObsidianPandocGuiDependencies
+    getDependencies: () => ObsidianPandocGuiDependencies
 ): void {
     const file = getFileToExport(plugin);
-    if (file) new PandocExportModal(plugin, file, dependencies).open();
+    if (file) new PandocExportModal(plugin, file, getDependencies()).open();
 }
 
 async function exportActiveFileWithPreviousSettings(
     plugin: PandocCommandPlugin,
-    dependencies: ObsidianPandocGuiDependencies
+    getDependencies: () => ObsidianPandocGuiDependencies
 ): Promise<void> {
     const file = getFileToExport(plugin);
     if (!file) return;
 
-    const settings = plugin.settings.pandocExport!;
+    const settings = plugin.settings.pandocExport;
     const profile = selectExportProfile(settings);
     if (!settings.lastExportProfileId || !settings.lastOutputFolder || !profile) {
-        new PandocExportModal(plugin, file, dependencies).open();
+        new PandocExportModal(plugin, file, getDependencies()).open();
         return;
     }
 
-    const result = await new PandocExportManager(plugin, dependencies).exportFile({
+    const result = await new PandocExportManager(plugin, getDependencies()).exportFile({
         currentFile: file,
         profile,
         outputFolder: settings.lastOutputFolder
@@ -87,5 +88,5 @@ function getFileToExport(plugin: PandocCommandPlugin): TFile | undefined {
 }
 
 function isPandocExportEnabled(plugin: PandocCommandPlugin): boolean {
-    return plugin.settings.pandocExport?.enabled === true;
+    return plugin.settings.pandocExport.enabled;
 }

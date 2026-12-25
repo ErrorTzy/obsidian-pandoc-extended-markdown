@@ -1,9 +1,9 @@
-// External libraries
 import { Plugin, Notice, Editor, WorkspaceLeaf, addIcon } from 'obsidian';
 import { Prec } from '@codemirror/state';
 import { keymap } from '@codemirror/view';
 
-// Types
+import type { ObsidianPandocGuiDependencies } from '../pandoc/gui/obsidian/dependencies';
+
 import {
     PandocExtendedMarkdownSettings,
     StoredPandocExtendedMarkdownSettings,
@@ -11,10 +11,8 @@ import {
 } from '../shared/types/settingsTypes';
 import { createProcessorConfig } from '../shared/types/processorConfig';
 
-// Constants
 import { MESSAGES, COMMANDS, UI_CONSTANTS, ICONS } from './constants';
 
-// Internal modules
 import { pandocExtendedMarkdownExtension } from '../live-preview/extension';
 import { editTableSource } from '../live-preview/tables/tableCellController';
 import { styleEditorContent } from '../live-preview/textStyles/renderedContent';
@@ -46,6 +44,7 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
     private settingsSavePending = false;
     private settingsSaveRunning = false;
     private settingsSavePromise = Promise.resolve();
+    private pandocDependencies: ObsidianPandocGuiDependencies | null = null;
     /** Stays the same object, as controls and views hold it while it changes. */
     settings: PandocExtendedMarkdownSettings;
 
@@ -68,7 +67,7 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
         this.registerView(VIEW_TYPE_LIST_PANEL, leaf => new ListPanelView(leaf, this));
 
         this.registerCommands();
-        registerPandocExportCommands(this, createPandocDependencies());
+        registerPandocExportCommands(this, () => this.getPandocDependencies());
 
         this.updateListPanelAvailability();
         // Only then are the panels there which were open before.
@@ -250,6 +249,12 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
                 view.refreshPanels();
             }
         }
+    }
+
+    /** Only create them if they are needed, as they read the environment of the computer. */
+    getPandocDependencies(): ObsidianPandocGuiDependencies {
+        this.pandocDependencies ??= createPandocDependencies();
+        return this.pandocDependencies;
     }
 
     async loadSettings() {
