@@ -1,10 +1,10 @@
 /** Locates styled text in a document, or in other text with several blocks. */
-import type { PandocBlockContainer, PandocBlockOptions } from '../tables/blockWalker';
+import type { PandocBlockContainer, PandocBlockOptions, PandocContainerLine } from '../tables/blockWalker';
 import type { InlineSpan, InlineSpanKind } from './inlineSpans';
 import type { SpanStyle, TextStyle } from './textStyles';
 
 import { walkPandocBlocks } from '../tables/blockWalker';
-import { createDocumentLines, getRawColumn } from '../tables/documentTables';
+import { createDocumentLines, createFragmentLines, getRawColumn } from '../tables/documentTables';
 import { findLineIndex, getLineStarts } from '../utils/lineStarts';
 import { findInlineSpans } from './inlineSpans';
 import { mayContainStyledText } from './textStyles';
@@ -33,9 +33,27 @@ export function findDocumentSpans(
     options: PandocBlockOptions,
     styles: readonly TextStyle[]
 ): DocumentSpan[] {
+    return findSpans(documentLines, createDocumentLines(documentLines), options, styles);
+}
+
+/** Find the spans of a part of a document, such as a cell. */
+export function findFragmentSpans(
+    texts: readonly string[],
+    options: PandocBlockOptions,
+    styles: readonly TextStyle[]
+): DocumentSpan[] {
+    return findSpans(texts, createFragmentLines(texts), options, styles);
+}
+
+function findSpans(
+    documentLines: readonly string[],
+    readLines: PandocContainerLine[],
+    options: PandocBlockOptions,
+    styles: readonly TextStyle[]
+): DocumentSpan[] {
     const spans: DocumentSpan[] = [];
     const lineStarts = getLineStarts(documentLines);
-    walkPandocBlocks(createDocumentLines(documentLines), options, {
+    walkPandocBlocks(readLines, options, {
         onInlines: (container, start, end) => {
             const text = container.texts.slice(start, end + 1).join('\n');
             if (mayContainStyledText(text)) {

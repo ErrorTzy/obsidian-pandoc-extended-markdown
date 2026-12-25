@@ -41,6 +41,11 @@ describe('prepareBlockContent', () => {
         });
     });
 
+    it('gives numbers to items between rules', () => {
+        expect(prepare('---\n\n#. x\n\n---\n\n#. y', { hashLists: true }).markdown)
+            .toBe('---\n\n1. x\n\n---\n\n1. y');
+    });
+
     it('replaces nested tables with placeholders', () => {
         const content = prepare('text\n\n+---+\n| a |\n+---+');
 

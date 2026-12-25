@@ -1,8 +1,7 @@
 /** Finds the paragraphs and other inline text in the source of a document. */
-import type { PandocBlockContainer, PandocBlockOptions } from '../tables/blockWalker';
+import type { PandocBlockContainer, PandocBlockOptions, PandocContainerLine } from '../tables/blockWalker';
 
 import { walkPandocBlocks } from '../tables/blockWalker';
-import { createDocumentLines } from '../tables/documentTables';
 
 export interface InlineSource {
     text: string;
@@ -14,26 +13,26 @@ export interface InlineSource {
 
 /** Find the inline text for which a condition holds, in the order of the source. */
 export function findInlineSources(
-    text: string,
+    lines: PandocContainerLine[],
     options: PandocBlockOptions,
     isNeeded: (source: string) => boolean = () => true
 ): InlineSource[] {
     const sources: InlineSource[] = [];
     const addSource = (
-        { texts, lines, note }: PandocBlockContainer,
+        container: PandocBlockContainer,
         start: number,
         end: number
     ): void => {
-        const source = texts.slice(start, end + 1).join('\n');
+        const source = container.texts.slice(start, end + 1).join('\n');
         if (isNeeded(source)) {
             sources.push({
                 text: source,
-                lines: lines.slice(start, end + 1).map(({ line }) => line),
-                isNote: note !== null
+                lines: container.lines.slice(start, end + 1).map(({ line }) => line),
+                isNote: container.note !== null
             });
         }
     };
-    walkPandocBlocks(createDocumentLines(text.split('\n')), options, {
+    walkPandocBlocks(lines, options, {
         onInlines: addSource,
         onHtml: addSource
     });

@@ -1,6 +1,7 @@
 import type { Text } from '@codemirror/state';
 import type { PandocExtendedMarkdownSettings } from '../../../shared/types/settingsTypes';
 
+import { createDocumentLines } from '../../../shared/tables/documentTables';
 import { isCustomLabelListsEnabled, isSyntaxFeatureEnabled } from '../../../shared/types/settingsTypes';
 import { DocumentDivs } from '../../../shared/utils/documentDivs';
 import { DocumentLabels } from '../../../shared/utils/documentLabels';
@@ -32,7 +33,7 @@ export class DocumentScan {
         this.labels = DocumentLabels.read(isCustomLabelListsEnabled(settings) ? text : '', options);
         this.fencedDivs = DocumentDivs.read(lines, settings);
         this.hashMarkers = readHashMarkers(
-            isSyntaxFeatureEnabled(settings, 'enableHashAutoNumber') ? lines : [], options);
+            isSyntaxFeatureEnabled(settings, 'enableHashAutoNumber') ? createDocumentLines(lines) : [], options);
         this.lines = DocumentLines.read(lines, options, this.labels);
     }
 

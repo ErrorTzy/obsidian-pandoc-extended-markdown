@@ -303,6 +303,13 @@ describe('DocumentDivs', () => {
         expect(Array.from(divs.contained.keys())).toEqual([0, 6, 12]);
     });
 
+    it('reads divs between rules in a cell', () => {
+        const divs = read(['+-----------+', '| ---       |', '|           |', '| ::: {#a}  |', '| x         |', '| :::       |',
+            '|           |', '| ---       |', '|           |', '| ::: {#b}  |', '| y         |', '| :::       |', '+-----------+'
+        ].join('\n'));
+        expect(Array.from(divs.labels.keys())).toEqual(['a', 'b']);
+    });
+
     it('reads no divs where Pandoc has code or indented text', () => {
         const divs = read(['```', '::: note', '```', '', '    ::: tip', '', '::: real', 'x', ':::'].join('\n'));
         expect(divs.all.map(({ attributes }) => attributes.classes)).toEqual([['real']]);

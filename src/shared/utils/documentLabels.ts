@@ -1,10 +1,10 @@
-import type { PandocBlockContainer, PandocBlockOptions } from '../tables/blockWalker';
+import type { PandocBlockContainer, PandocBlockOptions, PandocContainerLine } from '../tables/blockWalker';
 
 import { ListPatterns } from '../patterns';
 
 import { getPandocTableContents } from '../rendering/tableRenderer';
 import { MAX_CONTAINER_DEPTH, walkPandocBlocks } from '../tables/blockWalker';
-import { createDocumentLines } from '../tables/documentTables';
+import { createDocumentLines, createFragmentLines } from '../tables/documentTables';
 import { readInlineChunk } from '../tables/inlineChunks';
 import { findNoteReferences, INLINE_NOTE_START } from '../tables/noteReferences';
 import { PlaceholderContext } from './placeholderProcessor';
@@ -102,16 +102,16 @@ class LabelReader {
     constructor(private readonly options: PandocBlockOptions) {}
 
     read(lines: readonly string[]): Omit<LabelItem, 'label'>[] {
-        this.collect(lines, lines.map((_, index) => index), this.body);
+        this.collect(createDocumentLines(lines), this.body);
         const noteLabels = new Set(this.notes.keys());
         this.body.forEach(run => this.readRun(run, noteLabels));
         return this.items;
     }
 
     /** Find all text first, as notes can be defined after their references. */
-    private collect(texts: readonly string[], lineNumbers: readonly number[], target: TextRun[]): void {
+    private collect(sourceLines: PandocContainerLine[], target: TextRun[]): void {
         let isParagraph = false;
-        walkPandocBlocks(createDocumentLines(texts), this.options, {
+        walkPandocBlocks(sourceLines, this.options, {
             // The last definition of a note replaces earlier ones.
             onNote: ({ label }) => this.notes.set(label, []),
             // Paragraphs are also inline content, which is given right after them.
@@ -121,21 +121,21 @@ class LabelReader {
             onInlines: (container, start, end) => {
                 const text = container.texts.slice(start, end + 1).join('\n');
                 if (hasItemsOrNotes(text)) {
-                    const lines = container.lines.slice(start, end + 1).map(({ line }) => lineNumbers[line]);
+                    const lines = container.lines.slice(start, end + 1).map(({ line }) => line);
                     this.getTarget(container, target).push({ text, lines, isParagraph });
                 }
                 isParagraph = false;
             },
             onTable: (container, table) => {
-                const line = lineNumbers[container.lines[table.startLine].line];
+                const { line } = container.lines[table.startLine];
                 const runs = this.getTarget(container, target);
                 getPandocTableContents(table).forEach(({ source, blocks }) => {
                     if (!hasItemsOrNotes(source)) {
                         return;
                     }
                     if (blocks) {
-                        const cellTexts = source.split('\n');
-                        this.collect(cellTexts, cellTexts.map(() => line), runs);
+                        const cellLines = createFragmentLines(source.split('\n'));
+                        this.collect(cellLines.map(cellLine => ({ ...cellLine, line })), runs);
                     } else {
                         runs.push({ text: source, lines: [line], isParagraph: true });
                     }

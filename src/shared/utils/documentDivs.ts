@@ -1,4 +1,4 @@
-import type { PandocBlockContainer } from '../tables/blockWalker';
+import type { PandocBlockContainer, PandocContainerLine } from '../tables/blockWalker';
 import type { PandocTable } from '../tables/types';
 import type { FencedDivAttributes, FencedDivReference } from '../types/fencedDivTypes';
 import type { SettingSwitches } from '../types/settingsTypes';
@@ -7,7 +7,7 @@ import type { FencedDivTypeCounters } from './fencedDivReferenceMetadata';
 import { parseFencedDivOpening } from '../fencedDivs/openingParser';
 import { getPandocTableContents } from '../rendering/tableRenderer';
 import { walkPandocBlocks } from '../tables/blockWalker';
-import { createDocumentLines } from '../tables/documentTables';
+import { createDocumentLines, createFragmentLines } from '../tables/documentTables';
 import { isBlankLine } from '../tables/sourceLines';
 import { isFencedDivExtrasEnabled, isSyntaxFeatureEnabled } from '../types/settingsTypes';
 import {
@@ -120,7 +120,7 @@ export class DocumentDivs {
     ) {
         if (isSyntaxFeatureEnabled(settings, 'enableFencedDivs') &&
             documentLines.some(line => line.includes(':::'))) {
-            this.read(documentLines);
+            this.read(createDocumentLines(documentLines));
         }
     }
 
@@ -159,8 +159,8 @@ export class DocumentDivs {
         });
     }
 
-    private read(lines: readonly string[], position?: TablePosition): void {
-        walkPandocBlocks(createDocumentLines(lines), createTableOptions(this.settings), {
+    private read(lines: PandocContainerLine[], position?: TablePosition): void {
+        walkPandocBlocks(lines, createTableOptions(this.settings), {
             onFencedDiv: (container, index, isOpening) => isOpening
                 ? this.open(container, index, position)
                 : this.close(container, index, position),
@@ -173,7 +173,7 @@ export class DocumentDivs {
     private readTable(table: PandocTable, { startLine, cell }: TablePosition): void {
         getPandocTableContents(table).forEach(({ source, blocks }, index) => {
             if (blocks && source.includes(':::')) {
-                this.read(source.split('\n'), { startLine, cell: cell ?? index });
+                this.read(createFragmentLines(source.split('\n')), { startLine, cell: cell ?? index });
             }
         });
     }

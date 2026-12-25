@@ -1,6 +1,7 @@
 import type { ReadingModeContext } from '../../pipeline/types';
 import type { SourceSpan } from './sourceSpans';
 
+import { createFragmentLines } from '../../../shared/tables/documentTables';
 import { ProcessorConfig } from '../../../shared/types/processorConfig';
 import { styleRenderedContent } from '../../../shared/textStyles/renderedTextStyles';
 import { getEnabledTextStyles } from '../../../shared/textStyles/textStyles';
@@ -31,7 +32,7 @@ export function styleContentOfSource(
     source: string,
     config: ProcessorConfig
 ): void {
-    styleContent(element, config, () => findSourceSpans(source, config));
+    styleContent(element, config, () => findSourceSpans(createFragmentLines(source.split('\n')), config));
 }
 
 function styleContent(

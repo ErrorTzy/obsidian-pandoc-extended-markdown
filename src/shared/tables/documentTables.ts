@@ -169,12 +169,12 @@ function getContainedLines(
 
 /** Prepare the lines of a document, apart from its properties, for the block walker. */
 export function createDocumentLines(documentLines: readonly string[]): PandocContainerLine[] {
-    const start = getFrontMatterEnd(documentLines);
-    return documentLines.slice(start).map((line, index) => ({
-        text: expandTabs(line),
-        line: start + index,
-        offset: 0
-    }));
+    return createFragmentLines(documentLines).slice(getFrontMatterEnd(documentLines));
+}
+
+/** Prepare a part of a document, such as a cell, where `---` is a rule and starts no properties. */
+export function createFragmentLines(texts: readonly string[]): PandocContainerLine[] {
+    return texts.map((text, line) => ({ text: expandTabs(text), line, offset: 0 }));
 }
 
 /** Obsidian reads properties from any delimited block on the first line. */

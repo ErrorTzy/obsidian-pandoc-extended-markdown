@@ -2,7 +2,7 @@
 import type { PandocBlockOptions } from '../tables/blockWalker';
 import type { TextStyle } from './textStyles';
 
-import { findDocumentSpans } from './documentSpans';
+import { findFragmentSpans } from './documentSpans';
 import { findStyledSpans } from './inlineSpans';
 import { createStyleElements, getStyleTags } from './styleElements';
 import { mayContainStyledText } from './textStyles';
@@ -36,7 +36,7 @@ export function renderBlockTextStyles(
     if (!mayContainStyledText(source)) {
         return source;
     }
-    return applyReplacements(source, findDocumentSpans(source.split('\n'), options, styles)
+    return applyReplacements(source, findFragmentSpans(source.split('\n'), options, styles)
         .filter(({ kind }) => kind === 'styled')
         .flatMap(span => {
             const { opening, closing } = getStyleTags(span);

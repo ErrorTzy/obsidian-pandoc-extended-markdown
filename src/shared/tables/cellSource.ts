@@ -9,6 +9,7 @@ import type { PandocTable } from './types';
 import { findPandocDefinitionListBlocks } from '../utils/definitionListParser';
 import { readHashMarkers } from '../utils/hashListMarkers';
 import { walkPandocBlocks } from './blockWalker';
+import { createFragmentLines } from './documentTables';
 import { getWikilinkEnd, readInlineChunk } from './inlineChunks';
 import { skipBlankLines } from './sourceLines';
 
@@ -130,7 +131,7 @@ export function prepareBlockContent(
         firstParagraph = paragraph;
         replaceLines(container, start, end, () => joined);
     });
-    walkPandocBlocks(sourceLines.map((text, line) => ({ text, line, offset: 0 })), options, finder);
+    walkPandocBlocks(createFragmentLines(sourceLines), options, finder);
     const nested = finder.finish();
     nested.forEach(({ container, start, end }, index) =>
         // Blank lines keep the placeholder apart from adjacent Markdown.
@@ -160,7 +161,7 @@ function numberHashItems(lines: string[], options: PandocBlockOptions): string[]
     if (!options.hashLists) {
         return lines;
     }
-    const markers = readHashMarkers(lines, options);
+    const markers = readHashMarkers(createFragmentLines(lines), options);
     return lines.map((line, index) => {
         const digit = markers.get(index)?.match(/^\d*(\d)[.)]$/)?.[1];
         return digit ? line.replace(/#(?=[.)])/, digit) : line;

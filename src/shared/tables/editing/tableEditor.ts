@@ -4,6 +4,7 @@ import type { PandocTable, PandocTableCell, PandocTablePosition } from '../types
 
 import { escapePandocListMarker } from '../../utils/pandocListMarkers';
 import { walkPandocBlocks } from '../blockWalker';
+import { createFragmentLines } from '../documentTables';
 import { readInlineChunk } from '../inlineChunks';
 import { expandTabs } from '../sourceLines';
 import { getTextWidth } from '../textWidth';
@@ -179,7 +180,7 @@ function parseTable(
 ): PandocTable | null {
     let table: PandocTable | null = null;
     walkPandocBlocks(
-        lines.map((text, line) => ({ text, line, offset: 0 })),
+        createFragmentLines(lines),
         options,
         {
             onTable: (_container, candidate) => {

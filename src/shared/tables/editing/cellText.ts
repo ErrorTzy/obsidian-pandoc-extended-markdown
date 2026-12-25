@@ -3,10 +3,11 @@
  * it. The text has no syntax which only serves the layout of the table: wrapped
  * lines are joined, and separators within the text are not escaped.
  */
+import type { PandocBlockOptions } from '../blockWalker';
 import type { PandocTablePosition } from '../types';
 
 import { walkPandocBlocks } from '../blockWalker';
-import type { PandocBlockOptions } from '../blockWalker';
+import { createFragmentLines } from '../documentTables';
 import { readInlineChunk } from '../inlineChunks';
 
 /** Stands for an empty cell where Pandoc would otherwise not read a cell at all. */
@@ -124,7 +125,7 @@ export function readBlockText(
     /** Lines which continue a paragraph, with the column where their text starts. */
     const continuations = new Map<number, number>();
     walkPandocBlocks(
-        lines.map((text, line) => ({ text, line, offset: 0 })),
+        createFragmentLines(lines),
         options,
         {
             onParagraph: (container, start, end) => {

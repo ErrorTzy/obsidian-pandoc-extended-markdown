@@ -3,10 +3,12 @@
  * text has neither the backslashes of the source nor all attributes as written.
  */
 import type { ProcessorConfig } from '../../../shared/types/processorConfig';
+import type { PandocContainerLine } from '../../../shared/tables/blockWalker';
 import type { InlineSource } from '../../../shared/textStyles/inlineSources';
 import type { RenderedSpan } from '../../../shared/textStyles/renderedTextStyles';
 import type { SpanStyle, TextStyle } from '../../../shared/textStyles/textStyles';
 
+import { createDocumentLines } from '../../../shared/tables/documentTables';
 import { findInlineSources } from '../../../shared/textStyles/inlineSources';
 import { findRenderedStyledSpans, findStyledSpans } from '../../../shared/textStyles/inlineSpans';
 import { getRenderedTexts } from '../../../shared/textStyles/renderedText';
@@ -32,10 +34,10 @@ export interface SourceSpan extends RenderedSpan {
  * Find the spans of a text in their order. If that fails, brackets stay as they are, as
  * Obsidian does not show any section of a note after an error.
  */
-export function findSourceSpans(text: string, config: ProcessorConfig): SourceSpan[] {
+export function findSourceSpans(lines: PandocContainerLine[], config: ProcessorConfig): SourceSpan[] {
     const styles = getEnabledTextStyles(config);
     return withErrorBoundary(
-        () => findInlineSources(text, createTableOptions(config), mayContainStyledAttributes)
+        () => findInlineSources(lines, createTableOptions(config), mayContainStyledAttributes)
             .flatMap(source => findInlineSpans(source, styles)),
         [],
         'Find styled text'
@@ -43,7 +45,8 @@ export function findSourceSpans(text: string, config: ProcessorConfig): SourceSp
 }
 
 /** Find the spans of a document, for each of its sections. */
-export const getSourceSpans = createDocumentCache(findSourceSpans);
+export const getSourceSpans = createDocumentCache((text, config) =>
+    findSourceSpans(createDocumentLines(text.split('\n')), config));
 
 function findInlineSpans(
     { text, lines, isNote }: InlineSource,

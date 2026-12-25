@@ -1,6 +1,7 @@
 import type { PandocBlockOptions } from '../blockWalker';
 
 import { walkPandocBlocks } from '../blockWalker';
+import { createFragmentLines } from '../documentTables';
 import { getWikilinkEnd, readInlineChunk } from '../inlineChunks';
 import { isListStart } from '../sourceLines';
 import { getTextWidth } from '../textWidth';
@@ -41,7 +42,7 @@ export function wrapBlockText(
     }
     const wrapped: string[][] = lines.map(line => [line]);
     walkPandocBlocks(
-        lines.map((line, index) => ({ text: line, line: index, offset: 0 })),
+        createFragmentLines(lines),
         options,
         {
             onParagraph: (container, start, end) => {

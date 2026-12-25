@@ -1,11 +1,11 @@
-import type { PandocBlockOptions } from '../tables/blockWalker';
+import type { PandocBlockOptions, PandocContainerLine } from '../tables/blockWalker';
 import type { PandocTable } from '../tables/types';
 import type { FirstExample } from './pandocOrderedLists';
 
 import { EXAMPLE_LABEL } from '../patterns';
 import { getPandocTableContents } from '../rendering/tableRenderer';
 import { walkPandocBlocks } from '../tables/blockWalker';
-import { createDocumentLines } from '../tables/documentTables';
+import { createDocumentLines, createFragmentLines } from '../tables/documentTables';
 import { parseTaskCheckboxPrefix, stripTaskCheckboxFromContent } from './listContext';
 
 /** An item of an example list, with the number which Pandoc gives it. */
@@ -86,12 +86,12 @@ class ExampleCounter {
     constructor(private readonly options: PandocBlockOptions) {}
 
     read(lines: readonly string[]): NumberedExample[] {
-        this.walk(lines);
+        this.walk(createDocumentLines(lines));
         return this.examples;
     }
 
-    private walk(lines: readonly string[], position?: TablePosition): void {
-        walkPandocBlocks(createDocumentLines(lines), this.options, {
+    private walk(lines: PandocContainerLine[], position?: TablePosition): void {
+        walkPandocBlocks(lines, this.options, {
             onListItem: (container, start) => {
                 const match = container.texts[start].match(EXAMPLE_ITEM);
                 if (match) {
@@ -113,7 +113,7 @@ class ExampleCounter {
     private readTable(table: PandocTable, { line, cell }: TablePosition): void {
         getPandocTableContents(table).forEach(({ source, blocks }, index) => {
             if (blocks && source.includes('@')) {
-                this.walk(source.split('\n'), { line, cell: cell ?? index });
+                this.walk(createFragmentLines(source.split('\n')), { line, cell: cell ?? index });
             }
         });
     }

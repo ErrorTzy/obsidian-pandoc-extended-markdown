@@ -1,9 +1,8 @@
-import type { PandocBlockContainer, PandocBlockOptions } from '../tables/blockWalker';
+import type { PandocBlockContainer, PandocBlockOptions, PandocContainerLine } from '../tables/blockWalker';
 import type { OrderedListMarkerStyle } from '../types/orderedListTypes';
 import type { OrderedListMarker } from './pandocOrderedLists';
 
 import { walkPandocBlocks } from '../tables/blockWalker';
-import { createDocumentLines } from '../tables/documentTables';
 import { formatOrderedListMarker } from './orderedListMarkers';
 import { readOrderedListMarker } from './pandocOrderedLists';
 
@@ -20,15 +19,15 @@ interface CountedList {
  * They count within their list, and continue the style of its first marker.
  */
 export function readHashMarkers(
-    lines: readonly string[],
+    lines: PandocContainerLine[],
     options: PandocBlockOptions
 ): ReadonlyMap<number, string> {
     const markers = new Map<number, string>();
-    if (!lines.some(line => HASH_MARKER.test(line))) {
+    if (!lines.some(({ text }) => HASH_MARKER.test(text))) {
         return markers;
     }
     const lists = new WeakMap<PandocBlockContainer, CountedList>();
-    walkPandocBlocks(createDocumentLines(lines), options, {
+    walkPandocBlocks(lines, options, {
         onListItem: (container, start, _end, _item, continuesList) => {
             const marker = readOrderedListMarker(container.texts[start]);
             if (!marker) {

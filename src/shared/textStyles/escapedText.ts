@@ -6,7 +6,7 @@ import type { PandocBlockOptions } from '../tables/blockWalker';
 import type { ContentPiece } from '../utils/inlineContent';
 
 import { CSS_CLASSES } from '../../core/constants';
-
+import { createFragmentLines } from '../tables/documentTables';
 import { changeManyNodes } from '../utils/documentChanges';
 import { getInlineContent, isText } from '../utils/inlineContent';
 import { findFirstIndex } from '../utils/textSearch';
@@ -51,10 +51,10 @@ export function mayContainEscapedSyntax(source: string): boolean {
     return source.includes('\\') && ESCAPED_SYNTAX.test(source);
 }
 
-/** Mark the text of an element, which shows the given blocks and their footnotes. */
+/** Mark the text of an element, which shows the given part of a document and its footnotes. */
 export function markEscapedBlocks(element: HTMLElement, source: string, options: PandocBlockOptions): void {
     if (mayContainEscapedSyntax(source)) {
-        const sources = findInlineSources(source, options);
+        const sources = findInlineSources(createFragmentLines(source.split('\n')), options);
         markEscapedText(element, [
             ...sources.filter(({ isNote }) => !isNote),
             ...sources.filter(({ isNote }) => isNote)

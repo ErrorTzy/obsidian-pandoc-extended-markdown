@@ -26,6 +26,7 @@ describe('DocumentLabels', () => {
         ['not in headings, terms, and verse', '# {::P(#a)} x\n\n{::P(#b)} term\n:   {::P(#c)} x\n\n| {::P(#d)} x\n\n{::P(#e)} z', 'P(#c)=P1 P(#e)=P2'],
         ['not in code and formulas', '```\n{::P(#a)} x\n```\n\n    {::P(#b)} x\n\na `b\n{::P(#c)} y` $c\n{::P(#d)} y$\n{::P(#e)} z', 'P(#e)=P1'],
         ['in tables', `| a |\n|---|\n| {::P(#a)} x |\n\n${GRID}\n\n{::P(#b)} z`, 'P(#a)=P1 P(#c)=P2 P(#d)=P3 P(#e)=P4 P(#b)=P5'],
+        ['between rules in a cell', '+------------+\n| ---        |\n|            |\n| {::P(#a)} x|\n|            |\n| ---        |\n|            |\n| {::P(#b)} y|\n+------------+', 'P(#a)=P1 P(#b)=P2'],
         ['in notes where they are referred to', '{::P(#a)} x[^1]\n{::P(#b)} y\n\n[^1]: {::P(#n)} z\n\n[^2]: {::P(#u)} unused', 'P(#a)=P1 P(#n)=P2 P(#b)=P3'],
         ['in the notes of headings', '# x[^1]\n\n{::P(#b)} y\n\n[^1]: {::P(#n)} z', 'P(#n)=P1 P(#b)=P2'],
         ['in the last definition of a note', 'x[^1] y[^1]\n\n[^1]: {::P(#a)} z\n\n[^1]: {::P(#b)} z', 'P(#b)=P1'],
