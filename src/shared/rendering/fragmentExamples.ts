@@ -16,9 +16,10 @@ export function createExampleFragment(examples: FragmentExamples): HTMLElement {
     return element;
 }
 
-/** Find the examples of the fragment which an element is in. */
+/** Find the examples of the fragment which an element is in. A note embedded in it has its own. */
 export function findFragmentExamples(element: Element): FragmentExamples | null {
-    for (let current: Element | null = element; current; current = current.parentElement) {
+    for (let current: Element | null = element; current && !current.matches('.internal-embed');
+        current = current.parentElement) {
         const examples = fragments.get(current);
         if (examples) {
             return examples;

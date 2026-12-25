@@ -1,12 +1,14 @@
 import { App, MarkdownPostProcessorContext, MarkdownRenderer } from 'obsidian';
 
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
+import { readDocumentExamples } from '../../../src/reading-mode/features/example-lists/exampleNumbering';
 import { refreshExamplePreviews } from '../../../src/reading-mode/features/example-lists/examplePreviews';
 import { processReadingMode } from '../../../src/reading-mode/processor';
+import { createExampleFragment } from '../../../src/shared/rendering/fragmentExamples';
 import { createProcessorConfig } from '../../../src/shared/types/processorConfig';
 import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
 import { renderMarkdown } from './fakeMarkdown';
-import { FakePreview, SectionInput } from './tables/fakePreview';
+import { FakePreview, SectionInput, createApp } from './tables/fakePreview';
 
 const join = (...blocks: string[]): string => blocks.join('\n\n');
 const wait = (): Promise<void> => new Promise(resolve => window.setTimeout(resolve, 30));
@@ -117,6 +119,19 @@ describe('example numbers without sections', () => {
         pluginStateManager.clearAllStates();
         renderMock.mockImplementation(originalRender);
         document.body.replaceChildren();
+    });
+
+    it('numbers a note in a table cell of the editor by its own source', async () => {
+        const examples = readDocumentExamples('(@) x\n\n(@a) y', config);
+        const cell = createExampleFragment({ document: examples, own: [] });
+        cell.innerHTML = '<span class="internal-embed"><p>see (@a)</p></span>';
+        const paragraph = cell.querySelector('p') as HTMLElement;
+        await processReadingMode(paragraph, {
+            ...context('inner.md'),
+            getSectionInfo: () => ({ text: '(@a) x\n\nsee (@a)', lineStart: 2, lineEnd: 2 })
+        }, config, createApp());
+
+        expect(paragraph.textContent).toBe('see (1)');
     });
 
     it('numbers printed notes by their source, apart from the notes in them', async () => {
