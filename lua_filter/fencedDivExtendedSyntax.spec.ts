@@ -582,8 +582,8 @@ describe('FencedDivExtendedSyntax.lua', () => {
                 encoding: 'utf8'
             });
             expect(unzipResult.status).toBe(0);
-            expect(unzipResult.stdout).toContain('text:style-name="PEM Fenced Div"');
-            expect(unzipResult.stdout).toContain('text:style-name="PEM Fenced Div Title"');
+            expect(unzipResult.stdout).toContain('text:style-name="PEM_20_Fenced_20_Div"');
+            expect(unzipResult.stdout).toContain('text:style-name="PEM_20_Fenced_20_Div_20_Title"');
         } finally {
             rmSync(directory, { recursive: true, force: true });
         }
@@ -632,7 +632,7 @@ describe('FencedDivExtendedSyntax.lua', () => {
 
         expect(Array.from(html.matchAll(/<strong>(.*?)<\/strong>/g), ([, title]) => title))
             .toEqual(['T 1', 'T 2', 'T 3']);
-        expect(html).toContain('<td>T 3</td>');
+        expect(html).toContain('<td><p>T 3</p></td>');
     });
 
     it('leaves a fence alone in cells which only have text', () => {

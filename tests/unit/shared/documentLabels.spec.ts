@@ -16,7 +16,7 @@ const GRID = [
 ].join('\n');
 
 describe('DocumentLabels', () => {
-    // All labels are those of CustomLabelList.lua with Pandoc 3.11.
+    // All labels are those of CustomLabelList.lua with Pandoc 3.14.
     it.each([
         ['in the order of the source', '{::P(#b)} x\n{::P(#a)} y\n\n{::Q(#b)-(#c)} z', 'P(#b)=P1 P(#a)=P2 Q(#b)-(#c)=Q1-3'],
         ['after other lines of a paragraph', 'text\n   {::P(#a)} x\nmore\n{::P(#b)} y', 'P(#a)=P1 P(#b)=P2'],

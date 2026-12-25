@@ -43,7 +43,7 @@ describe('Pandoc export settings section', () => {
     });
 
     it('checks for Pandoc in the environment of an export', async () => {
-        const runProcess = jest.fn(async (_request: PandocRunRequest) => createRunResult({ stdout: 'pandoc 3.11' }));
+        const runProcess = jest.fn(async (_request: PandocRunRequest) => createRunResult({ stdout: 'pandoc 3.14' }));
         const container = document.createElement('div');
 
         renderPandocExportSettingsSection({

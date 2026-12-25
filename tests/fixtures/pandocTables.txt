@@ -1,4 +1,4 @@
-Tables written by pandoc 3.11 with: pandoc -f markdown -t html --wrap=preserve
+Tables written by pandoc 3.14 with: pandoc -f markdown -t html --wrap=preserve
 Each case has a name, the Markdown document, and the tables in the output.
 
 %%% manual simple
@@ -106,7 +106,7 @@ rows.</td></tr>
 |               |               | - tasty            |
 +---------------+---------------+--------------------+
 %%%
-<table style="width:74%;">
+<table style="width:73%;">
 <caption>Sample grid table.</caption>
 <colgroup><col style="width: 22%"><col style="width: 22%"><col style="width: 29%"></colgroup>
 <thead>
@@ -130,7 +130,7 @@ rows.</td></tr>
 | Bananas       | $1.34         | built-in wrapper   |
 +---------------+---------------+--------------------+
 %%%
-<table style="width:74%;">
+<table style="width:73%;">
 <colgroup><col style="width: 22%"><col style="width: 22%"><col style="width: 29%"></colgroup>
 <thead>
 <tr><th style="text-align: right;">Right</th><th style="text-align: left;">Left</th><th style="text-align: center;">Centered</th></tr>
@@ -144,7 +144,7 @@ rows.</td></tr>
 | Right         | Left          | Centered           |
 +---------------+---------------+--------------------+
 %%%
-<table style="width:74%;">
+<table style="width:73%;">
 <colgroup><col style="width: 22%"><col style="width: 22%"><col style="width: 29%"></colgroup>
 <tbody>
 <tr><td style="text-align: right;">Right</td><td style="text-align: left;">Left</td><td style="text-align: center;">Centered</td></tr>
@@ -362,7 +362,7 @@ A    B
 | 张三 | 18 |
 +------+----+
 %%%
-<table style="width:17%;">
+<table style="width:16%;">
 <colgroup><col style="width: 9%"><col style="width: 6%"></colgroup>
 <thead>
 <tr><th>姓名</th><th>年</th></tr>
@@ -493,7 +493,7 @@ text after
 |             | max   | 56.7 °C  |
 +-------------+-------+----------+
 %%%
-<table style="width:46%;">
+<table style="width:45%;">
 <colgroup><col style="width: 19%"><col style="width: 11%"><col style="width: 15%"></colgroup>
 <thead>
 <tr><th colspan="2">Property</th><th>Earth</th></tr>
@@ -857,7 +857,7 @@ term
 | para     |   |
 +----------+---+
 %%%
-<table style="width:21%;">
+<table style="width:20%;">
 <colgroup><col style="width: 15%"><col style="width: 5%"></colgroup>
 <tbody>
 <tr><td><ul>
@@ -873,7 +873,7 @@ term
 | a | b | c |
 +---+---+---+
 %%%
-<table style="width:17%;">
+<table style="width:16%;">
 <colgroup><col style="width: 5%"><col style="width: 5%"><col style="width: 5%"></colgroup>
 <tbody>
 <tr><td style="text-align: right;">a</td><td style="text-align: left;">b</td><td style="text-align: center;">c</td></tr>
@@ -950,7 +950,7 @@ baz
 
 end
 %%%
-<table style="width:6%;">
+<table style="width:5%;">
 <colgroup><col style="width: 5%"></colgroup>
 <thead>
 <tr><th>foo bar</th></tr>
@@ -987,7 +987,7 @@ baz
 
 end
 %%%
-<table style="width:7%;">
+<table style="width:6%;">
 <colgroup><col style="width: 6%"></colgroup>
 <thead>
 <tr><th>foo bar</th></tr>

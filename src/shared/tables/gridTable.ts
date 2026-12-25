@@ -103,7 +103,7 @@ function parseSeparatorAlignments(
 }
 
 /**
- * Alignments apply to columns by position, as in gridtables 0.1.1.0 (Pandoc 3.11).
+ * Alignments apply to columns by position, as in gridtables 0.1.1.1 (Pandoc 3.14).
  * Later versions instead give a segment's alignment to every column it spans.
  */
 function createColumns(

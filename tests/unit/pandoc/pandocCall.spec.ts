@@ -43,10 +43,10 @@ describe('calls of Pandoc', () => {
     });
 
     it('finds the version of the installed Pandoc', async () => {
-        const system = createSystem({ runProcess: async () => createRunResult({ stdout: 'pandoc 3.11\n' }) });
+        const system = createSystem({ runProcess: async () => createRunResult({ stdout: 'pandoc 3.14\n' }) });
         const without = createSystem({ runProcess: async () => createRunResult({ ok: false, error: 'ENOENT' }) });
 
-        await expect(findPandocVersion(system, {})).resolves.toBe('3.11');
+        await expect(findPandocVersion(system, {})).resolves.toBe('3.14');
         await expect(findPandocVersion(without, {})).resolves.toBeUndefined();
     });
 });

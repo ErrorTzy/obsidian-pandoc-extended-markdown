@@ -1,7 +1,7 @@
 /**
- * Commands which start a paragraph in Pandoc 3.11. With any other command, a line is a block of
+ * Commands which start a paragraph in Pandoc 3.14. With any other command, a line is a block of
  * raw TeX, so that unknown ones need no list.
- * Source: https://github.com/jgm/pandoc/tree/3.11/src/Text/Pandoc/Readers/LaTeX
+ * Source: https://github.com/jgm/pandoc/tree/3.14/src/Text/Pandoc/Readers/LaTeX
  */
 const INLINE_TEX_COMMANDS = new Set(`
 AA AE Ac Acf Acfp Acl Aclp Acp Acrfull Acrlong Acrshort Acs Acsp Autocite Autocites

@@ -114,4 +114,4 @@ Known references become the text which Obsidian shows, also if the div or label 
 
 Lists of custom labels become definition lists. In DOCX, ODT, and RTF, they are paragraphs with a bold label and a tab.
 
-The plugin is tested with Pandoc 3.11.
+The plugin is tested with Pandoc 3.14.

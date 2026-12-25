@@ -21,7 +21,7 @@ const TEXT_PREVIEW = createFormat('text', [
     'ansi', 'asciidoc', 'asciidoc_legacy', 'asciidoctor', 'bbcode', 'bbcode_fluxbb', 'bbcode_hubzilla',
     'bbcode_phpbb', 'bbcode_steam', 'bbcode_xenforo', 'beamer', 'biblatex', 'bibtex', 'commonmark',
     'commonmark_x', 'context', 'csljson', 'djot', 'docbook', 'docbook4', 'docbook5', 'dokuwiki', 'fb2',
-    'gfm', 'haddock', 'icml', 'ipynb', 'jats', 'jats_archiving', 'jats_articleauthoring',
+    'fodt', 'gfm', 'haddock', 'icml', 'ipynb', 'jats', 'jats_archiving', 'jats_articleauthoring',
     'jats_publishing', 'jira', 'json', 'latex', 'man', 'markdown', 'markdown_github', 'markdown_mmd',
     'markdown_phpextra', 'markdown_strict', 'markua', 'mediawiki', 'ms', 'muse', 'native', 'opendocument',
     'opml', 'org', 'plain', 'rst', 'rtf', 't2t', 'tei', 'texinfo', 'textile', 'typst', 'vimdoc', 'xml',

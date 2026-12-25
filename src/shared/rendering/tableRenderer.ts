@@ -62,16 +62,8 @@ export function renderPandocTable(
 function applyTableWidth(element: HTMLElement, table: PandocTable): void {
     const total = table.columns.reduce((sum, column) => sum + (column.width ?? 0), 0);
     if (total > 0 && total < 1 && !element.hasAttribute('style')) {
-        element.style.width = `${roundHalfEven(total * 100)}%`;
+        element.style.width = `${Math.trunc(total * 100)}%`;
     }
-}
-
-function roundHalfEven(value: number): number {
-    const floor = Math.floor(value);
-    if (value - floor === 0.5) {
-        return floor % 2 === 0 ? floor : floor + 1;
-    }
-    return Math.round(value);
 }
 
 /** Relative widths follow the source, so they change while a cell is edited. */

@@ -31,6 +31,7 @@ const FORMAT_EXTENSIONS: Record<string, string> = {
     epub2: '.epub',
     epub3: '.epub',
     fb2: '.fb2',
+    fodt: '.fodt',
     gfm: '.md',
     haddock: '.haddock',
     html: '.html',

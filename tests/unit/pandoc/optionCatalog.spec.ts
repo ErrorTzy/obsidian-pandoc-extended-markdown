@@ -323,7 +323,7 @@ describe('format extensions', () => {
 
 function loadCatalog({ version = true, manPage = '' }): Promise<PandocOptionCatalog> {
     const outputs: Record<string, string> = {
-        '--version': version ? 'pandoc 3.11\n' : '',
+        '--version': version ? 'pandoc 3.14\n' : '',
         '--help': HELP_TEXT,
         '--list-input-formats': 'markdown\n',
         '--list-output-formats': 'html\nmarkdown\n',

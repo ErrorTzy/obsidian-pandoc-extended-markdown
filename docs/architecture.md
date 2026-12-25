@@ -729,7 +729,7 @@ edits. If the source is not known, the labels are those in the rendered element.
 #### Tables (`/shared/tables/`)
 
 These modules parse Pandoc tables without Obsidian, CodeMirror, or Pandoc. They
-follow the behavior of Pandoc 3.11 and its `gridtables` 0.1.1.0 library.
+follow the behavior of Pandoc 3.14 and its `gridtables` 0.1.1.1 library.
 
 | Module | Purpose |
 |--------|---------|

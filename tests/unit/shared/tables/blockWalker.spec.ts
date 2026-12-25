@@ -20,7 +20,7 @@ function describeBlocks(text: string): string {
     return blocks.map(({ depth, text: content }) => '>'.repeat(depth) + (content || '-')).join(' | ');
 }
 
-// All blocks are those of Pandoc 3.11 with `lists_without_preceding_blankline`.
+// All blocks are those of Pandoc 3.14 with `lists_without_preceding_blankline`.
 describe('walkPandocBlocks', () => {
     it.each([
         ['a list with the number one', '- a. x\n  b. y', '- | >- | >>x | >- | >>y'],

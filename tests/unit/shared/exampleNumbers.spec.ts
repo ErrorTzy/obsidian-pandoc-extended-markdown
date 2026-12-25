@@ -16,7 +16,7 @@ const GRID = [
 ].join('\n');
 
 describe('DocumentExamples', () => {
-    // All numbers are those of Pandoc 3.11.
+    // All numbers are those of Pandoc 3.14.
     it.each([
         ['in the order of the source', '(@a) x\n(@) y\n\ntext\n\n(@b) z', 'a=1 =2 b=3'],
         ['with the number of the first one for a repeated label', '(@a) x\n\nt\n\n(@a) y\n\nt\n\n(@b) z', 'a=1 a=1 b=2'],
