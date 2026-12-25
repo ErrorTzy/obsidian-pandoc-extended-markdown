@@ -12,6 +12,7 @@ import { App, editorInfoField, editorLivePreviewField } from 'obsidian';
 import type { PandocExtendedMarkdownSettings } from '../../shared/types/settingsTypes';
 import type { RenderedTable } from './tableModel';
 
+import { withErrorBoundary } from '../../shared/errorHandler';
 import { parseTableDocument } from '../../shared/document/documentTables';
 import { createBlockOptions } from '../../shared/blocks/blockOptions';
 import { findOpenCodeFence } from '../document/openCodeFence';
@@ -48,8 +49,9 @@ export function pandocTableExtension(
     getSettings: () => PandocExtendedMarkdownSettings,
     getApp?: () => App | undefined
 ): Extension {
-    const parse = (state: EditorState): ParsedTable[] =>
-        createParsedTables(state, getSettings(), getApp?.());
+    // An error in a state field would make CodeMirror drop the edit.
+    const parse = (state: EditorState): ParsedTable[] => withErrorBoundary(
+        () => createParsedTables(state, getSettings(), getApp?.()), [], 'Read tables');
     const field = StateField.define<TableState>({
         create: state => createTableState(state, isLivePreview(state) ? parse(state) : []),
         update: (value, transaction) => updateTableState(value, transaction, parse),

@@ -6,6 +6,7 @@ import { App, Component, editorInfoField, editorLivePreviewField } from 'obsidia
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { pandocExtendedMarkdownExtension } from '../../../src/live-preview/extension';
 import * as decorations from '../../../src/live-preview/decorations/createDecorations';
+import * as documentTables from '../../../src/shared/document/documentTables';
 import { normalizeSettings } from '../../../src/shared/types/settingsTypes';
 
 const REBUILD_INTERVAL_MS = 100;
@@ -79,6 +80,17 @@ describe('the Live Preview extension', () => {
         create.mockRestore();
         view.dispatch({ selection: { anchor: 1 } });
         expect(getText(view)).toBe('Text1. one');
+    });
+
+    it('keeps edits if the tables of a note cannot be read', () => {
+        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const view = open('a | b\n--- | ---\nc | d');
+        const read = jest.spyOn(documentTables, 'parseTableDocument').mockImplementationOnce(() => {
+            throw new RangeError('Maximum call stack size exceeded');
+        });
+        view.dispatch({ changes: { from: view.state.doc.length, insert: '\n\ntext' } });
+        expect(read).toHaveBeenCalled();
+        expect(view.state.doc.toString()).toBe('a | b\n--- | ---\nc | d\n\ntext');
     });
 
     it('tells Reading mode the numbers of its own note, whichever one is active', () => {
