@@ -4,6 +4,7 @@ import type { ExtendedPostProcessorContext } from '../../../shared/types/obsidia
 import type { ProcessorConfig } from '../../../shared/types/processorConfig';
 import type { ReadingModeContext } from '../../pipeline/types';
 
+import { createDocumentLines, createFragmentLines } from '../../../shared/tables/documentTables';
 import { refreshPreviews } from '../../utils/previewRefresh';
 import { PreviewSections } from '../../utils/previewSections';
 import {
@@ -27,7 +28,7 @@ export function processListMarkers(context: ReadingModeContext): void {
         return;
     }
     if (!sectionInfo && shownSource !== undefined) {
-        processFragmentMarkers(element, shownSource, config);
+        applyMarkersOfSource(element, createDocumentLines(shownSource.split('\n')), config);
         return;
     }
     applyUnorderedListMarkerClasses(element, postProcessorContext, config);
@@ -43,7 +44,7 @@ export function processFragmentMarkers(
     config: ProcessorConfig
 ): void {
     if (config.enableUnorderedListMarkerStyles) {
-        applyMarkersOfSource(element, source.split('\n'), config);
+        applyMarkersOfSource(element, createFragmentLines(source.split('\n')), config);
     }
 }
 

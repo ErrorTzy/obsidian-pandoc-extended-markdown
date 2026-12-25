@@ -4,9 +4,8 @@ import type { SourceRange } from './sourceBlocks';
 import type { TableSource } from './tableSource';
 
 import { walkPandocBlocks } from '../../../shared/tables/blockWalker';
-import { createDocumentLines } from '../../../shared/tables/documentTables';
 import { getElementNodes } from '../../utils/domUtils';
-import { getPlacedBlocks } from './sourceBlocks';
+import { createSourceLines, getPlacedBlocks } from './sourceBlocks';
 
 const LINE_ATTRIBUTE = 'data-line';
 /** An item of a list which Obsidian knows too. */
@@ -28,13 +27,14 @@ export function getSourceListItems(nodes: readonly Node[], sectionStart: number)
 
 /** Find the lines in the document of the list items which Obsidian makes of a source. */
 export function readSourceItems(
-    { blocks, firstLine, lines, options }: TableSource,
+    { blocks, firstLine, isWholeNote, lines, options }: TableSource,
     { lineStart, lineEnd }: SourceRange = { lineStart: 0, lineEnd: lines.length - 1 }
 ): SourceListItem[] {
     const items: SourceListItem[] = [];
     const placedBlocks = getPlacedBlocks(blocks);
     // Obsidian always accepts lists without a blank line before them.
-    walkPandocBlocks(createDocumentLines(lines.slice(lineStart, lineEnd + 1)), {
+    walkPandocBlocks(createSourceLines(
+        lines.slice(lineStart, lineEnd + 1), lineStart === 0 ? { isWholeNote } : {}), {
         ...options,
         listsInterruptParagraphs: true
     }, {

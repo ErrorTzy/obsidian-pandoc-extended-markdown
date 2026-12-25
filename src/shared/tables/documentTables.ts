@@ -54,6 +54,11 @@ export function parseTableDocument(
     documentLines: readonly string[],
     options: PandocBlockOptions
 ): TableDocument {
+    return findTables(createDocumentLines(documentLines), options);
+}
+
+/** Locate the tables in the lines of a document, or of a part of one. */
+export function findTables(lines: PandocContainerLine[], options: PandocBlockOptions): TableDocument {
     const result: TableDocument = {
         tables: [],
         linkDefinitions: [],
@@ -62,7 +67,7 @@ export function parseTableDocument(
     };
     /** The classes of each open div. Those which ended are only replaced by the next ones. */
     const divClasses: string[][] = [];
-    walkPandocBlocks(createDocumentLines(documentLines), options, {
+    walkPandocBlocks(lines, options, {
         onFencedDiv: ({ fencedDivDepth, texts }, index, isOpening) => {
             if (isOpening) {
                 divClasses[fencedDivDepth] = parseFencedDivOpening(texts[index])?.classes ?? [];

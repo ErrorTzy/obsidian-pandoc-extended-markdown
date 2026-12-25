@@ -13,7 +13,7 @@ import type { SourceList, SourceListItem } from './sourceLists';
 import { createDefinitionListElement } from '../../../shared/rendering/definitionListElement';
 import { isInlineParagraph } from '../../../shared/rendering/inlineParagraphs';
 import { walkPandocBlocks } from '../../../shared/tables/blockWalker';
-import { createDocumentLines, getRawColumn } from '../../../shared/tables/documentTables';
+import { createFragmentLines, getRawColumn } from '../../../shared/tables/documentTables';
 import { isBlankLine } from '../../../shared/tables/sourceLines';
 import { DefinitionListFinder } from '../../../shared/utils/documentDefinitions';
 import { BLOCK_ELEMENTS, OBJECT_REPLACEMENT, isElement, isText } from '../../../shared/utils/inlineContent';
@@ -143,7 +143,7 @@ class RenderedListReader {
         const definitions = new DefinitionListFinder();
         const options = createTableOptions(config);
         options.listsInterruptParagraphs ||= isInItem;
-        walkPandocBlocks(createDocumentLines(this.texts), options, {
+        walkPandocBlocks(createFragmentLines(this.texts), options, {
             onListItem: (container, start, end, content, continuesList) => {
                 lists.addItem(container, start, end, content, continuesList);
                 definitions.addItem(container, start, content);

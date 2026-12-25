@@ -67,6 +67,11 @@ describe('blocks in containers', () => {
             expect(getHtml()).toBe(html);
         });
 
+        it('can start with a rule, which is no property of a note', async () => {
+            await show('> ::: note\n> ---\n>\n> (a) x\n>\n> ---\n> :::');
+            expect(getHtml()).toBe('<blockquote><div><hr><ol><li>x</li></ol><hr></div></blockquote>');
+        });
+
         it.each([
             ['> ::: note\n> in\n\nafter', '<blockquote><div><p>in</p></div></blockquote>|<p>after</p>'],
             ['- a\n\n  ::: note\n  in\n\n- b', '<ul><li><p>a</p><div><p>in</p></div></li><li><p>b</p></li></ul>']

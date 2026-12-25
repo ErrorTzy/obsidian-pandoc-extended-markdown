@@ -6,13 +6,16 @@
 import type {
     PandocBlockContainer,
     PandocBlockOptions,
-    PandocContainerContext
+    PandocContainerContext,
+    PandocContainerLine
 } from '../../../shared/tables/blockWalker';
+import type { SourcePart } from '../tables/sourceBlocks';
 
 import { walkPandocBlocks } from '../../../shared/tables/blockWalker';
-import { createDocumentLines, getRawColumn } from '../../../shared/tables/documentTables';
+import { getRawColumn } from '../../../shared/tables/documentTables';
 import { readInlineChunk } from '../../../shared/tables/inlineChunks';
 import { isPandocThematicBreak } from '../../../shared/utils/pandocListMarkers';
+import { createSourceLines } from '../tables/sourceBlocks';
 
 /** The end is inclusive. */
 interface LineRange {
@@ -61,17 +64,17 @@ const CALLOUT_TITLE = /^\[![^\]]+\]/;
 
 /** Rewrite the lines of a text, and tell which ones have changed. */
 export function rewriteForObsidian(
-    text: string,
+    part: SourcePart,
     options: PandocBlockOptions,
     context: Partial<PandocContainerContext>
 ): ObsidianSource {
-    const lines = text.split('\n');
+    const lines = part.text.split('\n');
     const changedLines = new Set<number>();
     const changedNotes = new Set<number>();
     const strayNoteLines: LineRange[] = [];
     let outerBlocks: OuterBlock[] = [];
     for (let pass = 0; pass < MAX_PASSES; pass++) {
-        const found = findRewrites(lines, options, context, changedLines);
+        const found = findRewrites(createSourceLines(lines, part), options, context, changedLines);
         outerBlocks = found.outerBlocks;
         if (found.rewrites.length === 0) {
             break;
@@ -88,7 +91,7 @@ export function rewriteForObsidian(
         });
     }
     return {
-        text: changedLines.size > 0 ? lines.join('\n') : text,
+        text: changedLines.size > 0 ? lines.join('\n') : part.text,
         changedBlocks: changedLines.size > 0
             ? outerBlocks.filter(block => !block.isNote && hasLine(changedLines, block))
             : [],
@@ -108,14 +111,14 @@ function hasLine(lines: ReadonlySet<number>, { lineStart, lineEnd }: LineRange):
 
 /** Find the lines to rewrite, except for those which are in others. */
 function findRewrites(
-    lines: string[],
+    lines: PandocContainerLine[],
     options: PandocBlockOptions,
     { firstExample, ...context }: Partial<PandocContainerContext>,
     changedLines: ReadonlySet<number>
 ): { rewrites: Rewrite[]; outerBlocks: OuterBlock[] } {
     const rewrites: Rewrite[] = [];
     const outerBlocks: OuterBlock[] = [];
-    walkPandocBlocks(createDocumentLines(lines), options, {
+    walkPandocBlocks(lines, options, {
         onBlock: (container, start, end, kind) => {
             if (container.depth === 0) {
                 addOuterBlock(outerBlocks, container, start, end);

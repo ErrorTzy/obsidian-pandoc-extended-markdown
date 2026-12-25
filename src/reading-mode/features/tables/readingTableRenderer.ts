@@ -180,7 +180,7 @@ export class ReadingTableRenderer {
         const loaded = MarkdownRenderer.render(
             this.context.app as App,
             // Only a note has properties.
-            this.source.isNote && range.lineStart === 0 ? markdown : keepLeadingRule(markdown),
+            this.source.isWholeNote && range.lineStart === 0 ? markdown : keepLeadingRule(markdown),
             content,
             this.context.sourcePath,
             this.component

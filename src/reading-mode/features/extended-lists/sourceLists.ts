@@ -45,7 +45,7 @@ export class ListFinder {
     constructor(
         private readonly config: ProcessorConfig,
         /** Whether the blocks are those of a whole note, whose lists can be long. */
-        private readonly isNote: boolean
+        private readonly isWholeNote: boolean
     ) {}
 
     addItem(
@@ -99,7 +99,7 @@ export class ListFinder {
             const { marker: { number, text } } = items[0];
             let start = number;
             // The items of a long list should not all be rendered along with one of them.
-            const parts = this.isNote && container.depth === 0
+            const parts = this.isWholeNote && container.depth === 0
                 ? splitAtBlankLines(container, items)
                 : [items];
             parts.filter(part => part.length < items.length && part.every(({ isLine }) => isLine))

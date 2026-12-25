@@ -5,6 +5,7 @@ import type {
     PandocBlockOptions,
     PandocBlockVisitor,
     PandocContainerContext,
+    PandocContainerLine,
     PandocNote
 } from '../../../shared/tables/blockWalker';
 import type { DocumentTable } from '../../../shared/tables/documentTables';
@@ -13,7 +14,7 @@ import type { SourceList, SourceListItem } from '../extended-lists/sourceLists';
 import type { ExtendedListStyle } from '../extended-lists/listElement';
 
 import { walkPandocBlocks } from '../../../shared/tables/blockWalker';
-import { createDocumentLines } from '../../../shared/tables/documentTables';
+import { createDocumentLines, createFragmentLines } from '../../../shared/tables/documentTables';
 import { isBlankLine } from '../../../shared/tables/sourceLines';
 import { DefinitionListFinder } from '../../../shared/utils/documentDefinitions';
 import { ListFinder, mayContainExtendedLists } from '../extended-lists/sourceLists';
@@ -25,6 +26,16 @@ export interface SourcePart {
     firstLine: number;
     /** Whether the lines are in a list item, where fewer lists start. */
     inList: boolean;
+    /** Whether these are all lines of a note, which can start with properties. */
+    isWholeNote?: true;
+}
+
+/** Prepare lines for the block walker. */
+export function createSourceLines(
+    lines: readonly string[],
+    { isWholeNote }: Pick<SourcePart, 'isWholeNote'>
+): PandocContainerLine[] {
+    return isWholeNote ? createDocumentLines(lines) : createFragmentLines(lines);
 }
 
 /** An item of a list or a definition without its marker. */
@@ -91,7 +102,7 @@ const MAX_TERMS_OF_LONG_LIST = 20;
 const POSSIBLE_BLOCK = /:::|^[ \t>]*[:~](?:\s|$)/m;
 
 /** A quick check of whether a text can have blocks which Obsidian does not know. */
-export function mayContainBlocks(text: string): boolean {
+function mayContainBlocks(text: string): boolean {
     return POSSIBLE_BLOCK.test(text) || mayContainExtendedLists(text);
 }
 
@@ -100,17 +111,16 @@ export function mayContainBlocks(text: string): boolean {
  * where they start, nor tells what it made of them.
  */
 export function findSourceBlocks(
-    { text, firstLine }: SourcePart,
+    part: SourcePart,
     options: PandocBlockOptions,
     config: ProcessorConfig,
-    isNote: boolean,
     context: Partial<PandocContainerContext>
 ): { blocks: PlacedBlock[]; notes: PandocNote[] } {
-    if (!mayContainBlocks(text)) {
+    if (!mayContainBlocks(part.text)) {
         return { blocks: [], notes: [] };
     }
-    const finder = new BlockFinder(config, isNote, firstLine);
-    walkPandocBlocks(createDocumentLines(text.split('\n')), options, finder, context);
+    const finder = new BlockFinder(config, part);
+    walkPandocBlocks(createSourceLines(part.text.split('\n'), part), options, finder, context);
     const found = finder.finish();
     return {
         blocks: found.filter(({ note }) => !note),
@@ -157,12 +167,9 @@ class BlockFinder implements PandocBlockVisitor {
 
     constructor(
         private readonly config: ProcessorConfig,
-        /** Whether the blocks are those of a whole note, and not of a part of one. */
-        private readonly isNote: boolean,
-        /** The line in the document which the first one is. */
-        private readonly firstLine: number
+        private readonly part: SourcePart
     ) {
-        this.lists = new ListFinder(config, isNote);
+        this.lists = new ListFinder(config, part.isWholeNote === true);
     }
 
     readonly onListItem = (
@@ -180,7 +187,7 @@ class BlockFinder implements PandocBlockVisitor {
 
     readonly onFencedDiv = (container: PandocBlockContainer, index: number, isOpening: boolean): void => {
         // Others show the divs of a note, whose sections they move.
-        const isShown = container.depth === 0 && this.isNote;
+        const isShown = container.depth === 0 && this.part.isWholeNote;
         if (isShown || container.inDefinition || !this.config.enableFencedDivs) {
             return;
         }
@@ -248,7 +255,7 @@ class BlockFinder implements PandocBlockVisitor {
     });
 
     private addDefinitions({ container, items }: DefinitionList): void {
-        const canBeSplit = this.isNote && container.depth === 0;
+        const canBeSplit = this.part.isWholeNote && container.depth === 0;
         let part: DefinitionList['items'] = [];
         items.forEach((item, index) => {
             part.push(item);
@@ -287,6 +294,6 @@ class BlockFinder implements PandocBlockVisitor {
     }
 
     private getDocumentLine({ lines }: PandocBlockContainer, index: number): number {
-        return this.firstLine + lines[index].line;
+        return this.part.firstLine + lines[index].line;
     }
 }

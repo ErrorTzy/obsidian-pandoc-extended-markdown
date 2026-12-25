@@ -1,11 +1,12 @@
 import { MarkdownPostProcessorContext } from 'obsidian';
 
+import type { PandocContainerLine } from '../../../shared/tables/blockWalker';
 import type { SectionInfo } from '../../../shared/types/obsidian-extended';
 
 import { CSS_CLASSES } from '../../../core/constants';
 
 import { walkPandocBlocks } from '../../../shared/tables/blockWalker';
-import { createDocumentLines } from '../../../shared/tables/documentTables';
+import { createFragmentLines } from '../../../shared/tables/documentTables';
 import { DEFAULT_SETTINGS, SettingSwitches } from '../../../shared/types/settingsTypes';
 import { createTableOptions } from '../../../shared/utils/tableOptions';
 import {
@@ -71,7 +72,8 @@ export function applyUnorderedListMarkerClasses(
         applyMarkersOfLines(element, sectionInfo);
     } else {
         const { text, lineStart, lineEnd } = sectionInfo;
-        applyMarkersOfSource(element, getDocumentLines(text).slice(lineStart, lineEnd + 1), settings);
+        const lines = createFragmentLines(getDocumentLines(text).slice(lineStart, lineEnd + 1));
+        applyMarkersOfSource(element, lines, settings);
     }
 }
 
@@ -103,7 +105,7 @@ export function applyMarkersOfLines(
  */
 export function applyMarkersOfSource(
     element: HTMLElement,
-    source: readonly string[],
+    source: PandocContainerLine[],
     settings: Partial<SettingSwitches>
 ): void {
     const items = getListItems(element).filter(isUnordered);
@@ -143,14 +145,14 @@ function isShownBy(source: readonly SourceItem[], items: readonly HTMLElement[])
 
 /** Read the items of a source, and those in each of its footnotes. */
 function readSourceItems(
-    source: readonly string[],
+    source: PandocContainerLine[],
     settings: Partial<SettingSwitches>
 ): { body: SourceItem[]; notes: SourceItem[][] } {
     const body: SourceItem[] = [];
     const notes = new Map<number, SourceItem[]>();
     // Obsidian, which rendered the source, always accepts lists without a blank line before them.
     const options = createTableOptions({ ...settings, enableListsWithoutPrecedingBlankline: true });
-    walkPandocBlocks(createDocumentLines(source), options, {
+    walkPandocBlocks(source, options, {
         onListItem: ({ texts, note, inDefinition }, start) => {
             const match = texts[start].match(UNORDERED_ITEM);
             if (!match || inDefinition) {
