@@ -1,30 +1,36 @@
-import { EditorSuggest } from 'obsidian';
-import type { Editor, EditorPosition, EditorSuggestContext, EditorSuggestTriggerInfo, TFile } from 'obsidian';
+import {
+    Editor,
+    EditorPosition,
+    EditorSuggest,
+    EditorSuggestContext,
+    EditorSuggestTriggerInfo
+} from 'obsidian';
+
 import type { PandocExtendedMarkdownPlugin } from '../../core/main';
-import type { FencedDivSuggestion } from '../../shared/types/fencedDivTypes';
-import { CSS_CLASSES, TEXT_PROCESSING } from '../../core/constants';
 import { isFencedDivExtrasEnabled } from '../../shared/types/settingsTypes';
 import { DocumentDivs } from '../../shared/utils/documentDivs';
-import { withErrorBoundary } from '../../shared/utils/errorHandler';
+import {
+    createPreview,
+    insertReference,
+    matchesQuery,
+    renderSuggestionContent
+} from './suggestionUtils';
 
 const CITATION_QUERY_STOP = /[\s,;)\]}]/;
 const WORD_CHARACTER = /[A-Za-z0-9_]/;
-const NO_PREVIEW_TEXT = '(no content)';
 
-type DivFactory = (options?: { cls?: string }) => HTMLElement;
-type ObsidianDivParent = HTMLElement & {
-    createDiv?: DivFactory;
-};
+interface FencedDivSuggestion {
+    label: string;
+    preview: string;
+}
 
+/** Suggests the ids of fenced divs after `@`, but not within citations in brackets. */
 export class FencedDivReferenceSuggest extends EditorSuggest<FencedDivSuggestion> {
-    plugin: PandocExtendedMarkdownPlugin;
-
-    constructor(plugin: PandocExtendedMarkdownPlugin) {
+    constructor(private readonly plugin: PandocExtendedMarkdownPlugin) {
         super(plugin.app);
-        this.plugin = plugin;
     }
 
-    onTrigger(cursor: EditorPosition, editor: Editor, file: TFile | null): EditorSuggestTriggerInfo | null {
+    onTrigger(cursor: EditorPosition, editor: Editor): EditorSuggestTriggerInfo | null {
         if (!isFencedDivExtrasEnabled(this.plugin.settings)) {
             return null;
         }
@@ -65,93 +71,24 @@ export class FencedDivReferenceSuggest extends EditorSuggest<FencedDivSuggestion
         };
     }
 
-    getSuggestions(context: EditorSuggestContext): FencedDivSuggestion[] {
-        return withErrorBoundary(
-            () => this.getSuggestionsInternal(context),
-            [],
-            'FencedDivReferenceSuggest.getSuggestions'
-        );
+    getSuggestions({ editor, query }: EditorSuggestContext): FencedDivSuggestion[] {
+        const { labels } = DocumentDivs.read(editor.getValue().split('\n'), this.plugin.settings);
+        return [...labels.values()]
+            .filter(({ label, displayName }) => matchesQuery(query, label, displayName))
+            .map(({ label, displayName, content }) => ({
+                label,
+                preview: `${displayName} - ${createPreview(content)}`
+            }))
+            .sort((left, right) => left.label.localeCompare(right.label));
     }
 
-    private getSuggestionsInternal(context: EditorSuggestContext): FencedDivSuggestion[] {
-        if (!isFencedDivExtrasEnabled(this.plugin.settings)) {
-            return [];
+    renderSuggestion({ label, preview }: FencedDivSuggestion, el: HTMLElement): void {
+        renderSuggestionContent(el, preview).setText(`@${label}`);
+    }
+
+    selectSuggestion({ label }: FencedDivSuggestion): void {
+        if (this.context) {
+            insertReference(this.context, `@${label}`);
         }
-
-        const query = context.query.toLowerCase();
-        const { labels } = DocumentDivs.read(context.editor.getValue().split('\n'), this.plugin.settings);
-        const suggestions: FencedDivSuggestion[] = [];
-
-        for (const reference of labels.values()) {
-            const labelMatches = reference.label.toLowerCase().startsWith(query);
-            const displayNameMatches = reference.displayName.toLowerCase().startsWith(query);
-            if (query && !labelMatches && !displayNameMatches) {
-                continue;
-            }
-
-            suggestions.push({
-                label: reference.label,
-                displayName: reference.displayName,
-                previewText: this.createPreviewText(reference.content),
-                lineNumber: reference.lineNumber
-            });
-        }
-
-        return suggestions.sort((a, b) => a.label.localeCompare(b.label));
-    }
-
-    renderSuggestion(suggestion: FencedDivSuggestion, el: HTMLElement): void {
-        withErrorBoundary(
-            () => this.renderSuggestionInternal(suggestion, el),
-            undefined,
-            'FencedDivReferenceSuggest.renderSuggestion'
-        );
-    }
-
-    private renderSuggestionInternal(suggestion: FencedDivSuggestion, el: HTMLElement): void {
-        const container = this.createDiv(el, CSS_CLASSES.SUGGESTION_CONTENT);
-        const title = this.createDiv(container, CSS_CLASSES.SUGGESTION_TITLE);
-        title.textContent = `@${suggestion.label}`;
-
-        const preview = this.createDiv(container, CSS_CLASSES.SUGGESTION_PREVIEW);
-        preview.textContent = `${suggestion.displayName} - ${suggestion.previewText}`;
-    }
-
-    selectSuggestion(suggestion: FencedDivSuggestion, evt: MouseEvent | KeyboardEvent): void {
-        if (!this.context) return;
-
-        const { editor, start, end } = this.context;
-        const replacement = `@${suggestion.label}`;
-        editor.replaceRange(replacement, start, end);
-        editor.setCursor({
-            line: start.line,
-            ch: start.ch + replacement.length
-        });
-    }
-
-    private createPreviewText(content: string): string {
-        if (!content) {
-            return NO_PREVIEW_TEXT;
-        }
-
-        const normalized = content.replace(/\s+/g, ' ').trim();
-        if (normalized.length <= TEXT_PROCESSING.PREVIEW_TRUNCATE_LENGTH) {
-            return normalized;
-        }
-
-        return normalized.substring(0, TEXT_PROCESSING.PREVIEW_TRUNCATE_LENGTH) +
-            TEXT_PROCESSING.PREVIEW_ELLIPSIS;
-    }
-
-    private createDiv(parent: HTMLElement, className: string): HTMLElement {
-        const obsidianParent = parent as ObsidianDivParent;
-        if (obsidianParent.createDiv) {
-            return obsidianParent.createDiv({ cls: className });
-        }
-
-        const div = document.createElement('div');
-        div.className = className;
-        parent.appendChild(div);
-        return div;
     }
 }
