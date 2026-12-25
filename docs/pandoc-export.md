@@ -109,6 +109,7 @@ pandoc input.md --preserve-tabs -f lua_filter/CustomLabelReader.lua \
 - `--preserve-tabs` is necessary, because Pandoc converts tabs before it calls the reader.
 - For fenced divs alone, `--lua-filter=lua_filter/FencedDivExtendedSyntax.lua` with `-f markdown` is enough in most cases. Only the reader finds a list or another block directly below a shorthand opening such as `::: Theorem #thm`.
 - Without the reader, `CustomLabelList.lua` misses labels without text after them, does not know escaped ones, and takes labels such as `{::A B}` and `{::A  B}`, which only differ in the number of spaces, for the same.
+- Pandoc's `smart` extension, which `markdown` has by default, makes curly quotes of the primes in `{::A'}`. Only the reader keeps them, so use `-f markdown-smart` without it.
 
 The export of the plugin does the same for the input format `markdown` with any extensions. It adds only filters which the preset does not have, and leaves other input formats and custom commands alone.
 

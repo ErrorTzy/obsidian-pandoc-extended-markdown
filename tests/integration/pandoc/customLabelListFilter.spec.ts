@@ -154,6 +154,46 @@ pandocDescribe('CustomLabelList Pandoc filter', () => {
         expect(actual).not.toMatch(/[\u200b\u200c\u2060\u2063]|data-pem-custom-label/);
     });
 
+    it('restores labels in the destination of a link', () => {
+        const label = "{::P  Q'}";
+        const output = render(`{::P} x\n\nsee [l](<http://a/${label}>) \`${label}\` {::P}`, sourceReader);
+
+        expect(decodeURI(/href="(.*?)"/.exec(output)![1]).replaceAll('&#39;', "'")).toBe(`http://a/${label}`);
+        expect(output).toContain(`<code>${label}</code> (P)`);
+    });
+
+    describe('with smart punctuation', () => {
+        const DEFINITIONS = `{::P(#a)} one\n{::Q} two\n{::"R"} three\n{::S'} four\n\n`;
+        const show = (text: string): string =>
+            render(DEFINITIONS + text, sourceReader).split('</dl>')[1].trim();
+
+        it.each([
+            [`see {::P(#a)'}`, `see (P1')`],
+            [`see {::P(#a)''}`, `see (P1'')`],
+            [`see {::P(#a)'} and {::Q'}`, `see (P1') and (Q')`],
+            [`it's {::Q'} 'x {::Q'}' "{::Q''}"`, `it’s (Q') ‘x (Q')’ “(Q'')”`],
+            [`see {::"R"}, {::S}, {::S''}`, `see ("R"), (S), (S'')`],
+            [`**{::Q'}** {::Q'}.`, `<strong>(Q')</strong> (Q').`],
+            [`see {::X'} \\{::Q'}`, `see {::X'} {::Q'}`],
+            [`\`{::Q'}\` {::Q'}`, `<code>{::Q'}</code> (Q')`]
+        ])('keeps the primes of labels: %s', (text, expected) => {
+            expect(show(text)).toBe(`<p>${expected}</p>`);
+        });
+
+        it('keeps them in labels of items', () => {
+            expect(render(DEFINITIONS, sourceReader)).toContain(`<dt>(S')</dt>`);
+        });
+
+        it.each([
+            `  Name      Label\n--------- --------------\n{::Q'}    it's\nx         a {::Q''} 'y'`,
+            `+--------+----------------+\n| {::Q'} | it's           |\n+--------+----------------+\n` +
+                `| x      | a {::Q''} 'y'  |\n+--------+----------------+`
+        ])('keeps the columns of a table', table => {
+            expect(show(table).match(/<td[^]*?<\/td>/g)?.map(cell => cell.replace(/<.*?>/g, '').trim()))
+                .toEqual([`(Q')`, 'it’s', 'x', `a (Q'') ‘y’`]);
+        });
+    });
+
     it('avoids token collisions with source text', () => {
         const output = render('\u2060 \u2060\u2060\n\n'
             + '{::P(#a  b)} body\n{::P(#a b)} other');

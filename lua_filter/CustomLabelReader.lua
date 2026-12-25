@@ -13,6 +13,8 @@ local map_blocks_with = support.map_blocks_with
 local TOKEN_END = utf8.char(0x2063)
 -- The start of every token, as `tostring()` shows it.
 local SHOWN_PREFIX = '\\8288'
+-- A kind of token which is text again once Pandoc has read the source.
+local QUOTES = 'quotes'
 local TOKEN_ZERO, TOKEN_ONE = utf8.char(0x200b), utf8.char(0x200c)
 
 Extensions = pandoc.format.extensions('markdown')
@@ -29,7 +31,7 @@ local function get_format(options)
     return format
 end
 
-local function new_protection(source)
+local function new_protection(source, is_smart)
     -- Format characters have zero display width. Unlike long ASCII tokens,
     -- they do not move grid/simple-table cell boundaries or column widths.
     local prefix = utf8.char(0x2060)
@@ -49,7 +51,10 @@ local function new_protection(source)
         tokens[#tokens + 1], by_value[value] = entry, entry
         return left .. value .. right
     end
-    return { prefix = prefix, tokens = tokens, by_value = by_value, token = token }
+    return {
+        prefix = prefix, tokens = tokens, by_value = by_value, token = token,
+        is_smart = is_smart, quote_tokens = {},
+    }
 end
 
 -- --preserve-tabs is required to receive original tabs from Pandoc. Expand
@@ -71,6 +76,16 @@ local function expand_tabs(text, column, tab_stop)
     return table.concat(result), column
 end
 
+-- With `smart`, Pandoc makes curly quotes of the primes in labels, and quotes the text between them.
+local function protect_quotes(text, protection)
+    if not protection.is_smart then return text end
+    local quote_tokens = protection.quote_tokens
+    return (text:gsub('[\'"]+', function(quotes)
+        quote_tokens[quotes] = quote_tokens[quotes] or protection.token(QUOTES, quotes, true)
+        return quote_tokens[quotes]
+    end))
+end
+
 local function protect_label(label, protection, column, tab_stop)
     local cursor, result = 1, {}
     while true do
@@ -81,11 +96,11 @@ local function protect_label(label, protection, column, tab_stop)
         expanded, column = expand_tabs(prefix, column, tab_stop)
         local space = label:sub(first, last)
         expanded, column = expand_tabs(space, column, tab_stop)
-        result[#result + 1] = prefix .. (space == ' ' and space
+        result[#result + 1] = protect_quotes(prefix, protection) .. (space == ' ' and space
             or protection.token(Annotations.WHITESPACE, space, true, expanded))
         cursor = last + 1
     end
-    result[#result + 1] = label:sub(cursor)
+    result[#result + 1] = protect_quotes(label:sub(cursor), protection)
     return table.concat(result)
 end
 
@@ -119,7 +134,8 @@ end
 
 local function restore_text(text, protection, uri)
     if type(text) ~= 'string' then return text end
-    if not text:find(protection.prefix, 1, true) and not uri then return text end
+    -- Looking for each token takes long, and most texts have none.
+    if not text:find(protection.prefix, 1, true) then return text end
     for _, token in ipairs(protection.tokens) do
         local pattern = token.left .. token.value .. token.right
         local literal = token.literal or token.raw
@@ -164,7 +180,8 @@ local function decode_run(run, protection)
         last = last + (token.right ~= '' and 1 or 0)
         if token.kind == Annotations.ESCAPED_OPENING then last = last + 1 end
         result:extend(TextRun.slice(run, cursor, first - 1))
-        result:insert(Annotations.create(token.kind, token.raw))
+        result:insert(token.kind == QUOTES and pandoc.Str(token.raw)
+            or Annotations.create(token.kind, token.raw))
         cursor = last + 1
     end
     result:extend(TextRun.slice(run, cursor, math.huge))
@@ -300,7 +317,7 @@ local function remove_cell_padding(doc)
 end
 
 local function read_with_labels(sources, options)
-    local protection = new_protection(tostring(sources))
+    local protection = new_protection(tostring(sources), List.includes(options.extensions, 'smart'))
     local protected = sources:map(function(source)
         return { name = source.name, text = protect_source(source.text, protection, options.tab_stop) }
     end)
