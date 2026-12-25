@@ -70,8 +70,8 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
         this.addSettingTab(new PandocExtendedMarkdownSettingTab(this.app, this));
         
         // Register all extensions and processors
-        this.registerExtensions();
-        this.registerPostProcessor();
+        this.registerEditorExtensions();
+        this.registerReadingMode();
         
         // Set up mode change detection
         this.setupModeChangeDetection();
@@ -111,7 +111,7 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
         addIcon(ICONS.LIST_PANEL_ID, ICONS.LIST_PANEL_SVG);
     }
 
-    private registerExtensions(): void {
+    private registerEditorExtensions(): void {
         // Register CodeMirror extension for live preview with settings
         this.registerEditorExtension(pandocExtendedMarkdownExtension(
             () => this.settings,
@@ -130,7 +130,7 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
         this.registerEditorExtension(Prec.highest(createListEditFilter()));
     }
 
-    private registerPostProcessor(): void {
+    private registerReadingMode(): void {
         // Register markdown post-processor for reading mode
         this.registerMarkdownPostProcessor((element, context) => {
             if (isInternalMarkdownFragment(element)) {
