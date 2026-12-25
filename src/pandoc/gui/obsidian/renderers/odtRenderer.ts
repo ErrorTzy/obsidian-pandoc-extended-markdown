@@ -31,7 +31,7 @@ export async function renderOdtPreview(request: PreviewRenderRequest): Promise<v
     applyPageSizeStyle(frame, pageSize);
     frame.style.width = `${pageSize.widthPx}px`;
     frame.style.height = `${pageSize.heightPx}px`;
-    pager.refreshFit();
+    pager.setPageSize(pageSize);
 
     pages = await showOdtInFrame(frame, script, data, pageSize);
     pager.setPageCount(pages.count);

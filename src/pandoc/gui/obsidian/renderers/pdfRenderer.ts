@@ -5,21 +5,27 @@ export async function renderPdfPreview(request: PreviewRenderRequest): Promise<v
     await import('pdfjs-dist/legacy/build/pdf.worker.mjs');
     const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
     const data = await request.readBinary(request.artifact.filePath);
-    const loadingTask = pdfjs.getDocument({ data });
-    const document = await loadingTask.promise;
-    let pager: PreviewPager;
+    const pdf = await pdfjs.getDocument({ data }).promise;
+    const pager = new PreviewPager(request, {
+        onPageChange: pageIndex => {
+            void renderPage(pageIndex);
+        }
+    });
     const renderPage = async (pageIndex: number) => {
-        pager.clearStage();
-        const page = await document.getPage(pageIndex + 1);
+        const page = await pdf.getPage(pageIndex + 1);
+        // Meanwhile the user may have gone to another page.
+        if (pageIndex !== pager.currentPageIndex) return;
+
         const viewport = page.getViewport({ scale: 1.35 });
         const outputScale = window.devicePixelRatio || 1;
+        pager.stage.empty();
         const canvas = pager.stage.createEl('canvas', { cls: 'pem-pandoc-pdf-page' });
         canvas.width = Math.floor(viewport.width * outputScale);
         canvas.height = Math.floor(viewport.height * outputScale);
         canvas.style.width = `${viewport.width}px`;
         canvas.style.height = `${viewport.height}px`;
         canvas.style.aspectRatio = `${viewport.width} / ${viewport.height}`;
-        pager.refreshFit();
+        pager.setPageSize({ widthPx: viewport.width, heightPx: viewport.height });
         void page.render({
             canvas,
             viewport,
@@ -31,13 +37,7 @@ export async function renderPdfPreview(request: PreviewRenderRequest): Promise<v
             console.error('PDF preview page render failed', error);
         });
     };
-    pager = new PreviewPager(request, {
-        initialPageCount: document.numPages,
-        onPageChange: pageIndex => {
-            void renderPage(pageIndex);
-        }
-    });
-    pager.setPageCount(document.numPages);
+    pager.setPageCount(pdf.numPages);
 
     await renderPage(0);
 }

@@ -66,6 +66,6 @@ function createScrollablePage(
     applyPageSizeStyle(page, pageSize);
     page.style.width = `${pageSize.widthPx}px`;
     page.style.height = `${pageSize.heightPx}px`;
-    pager.refreshFit();
+    pager.setPageSize(pageSize);
     return page;
 }

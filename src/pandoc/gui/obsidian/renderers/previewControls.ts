@@ -1,47 +1,41 @@
 import { setTooltip } from 'obsidian';
 
 import { calculateViewportFitScale } from './previewSizing';
+import type { PreviewPageSize } from './previewPageMetadata';
 import type { PreviewArea } from './types';
 
 export interface PreviewPagerOptions {
-    fitMode?: PreviewFitMode;
     pageLabel?: string;
-    initialPageCount?: number;
-    onPageChange?: (pageIndex: number) => void;
+    onPageChange: (pageIndex: number) => void;
 }
 
-export type PreviewFitMode = 'viewport' | 'width';
-
-interface PreviewContentSize {
-    width: number;
-    height: number;
-}
-
+/**
+ * Shows one page at a time on its `stage`, with controls for the page and the zoom.
+ * The renderer puts the page there, and says how large it is and how many there are.
+ */
 export class PreviewPager {
     readonly host: HTMLElement;
     readonly viewportShell: HTMLElement;
     readonly viewport: HTMLElement;
     readonly stage: HTMLElement;
+    /** Takes the space of the scaled stage. */
+    private readonly stageBox: HTMLElement;
 
     private readonly pageInput: HTMLInputElement;
     private readonly pageTotalEl: HTMLElement;
     private readonly previousButton: HTMLButtonElement;
     private readonly nextButton: HTMLButtonElement;
     private readonly zoomInput: HTMLInputElement;
-    private readonly fitMode: PreviewFitMode;
     private readonly pageLabel: string;
-    private readonly onPageChange?: (pageIndex: number) => void;
-    private resizeObserver?: ResizeObserver;
-    private stageObserver?: MutationObserver;
+    private readonly onPageChange: (pageIndex: number) => void;
+    private pageSize?: PreviewPageSize;
     private fitScale = 1;
     private pageIndex = 0;
-    private pageCount: number;
+    private pageCount = 1;
     private zoom = 1;
 
-    constructor({ container, toolbar }: PreviewArea, options: PreviewPagerOptions = {}) {
-        this.fitMode = options.fitMode ?? 'viewport';
+    constructor({ container, toolbar }: PreviewArea, options: PreviewPagerOptions) {
         this.pageLabel = options.pageLabel ?? 'Page';
-        this.pageCount = Math.max(1, options.initialPageCount ?? 1);
         this.onPageChange = options.onPageChange;
         this.host = container.createDiv({ cls: 'pem-pandoc-paged-preview' });
 
@@ -75,7 +69,8 @@ export class PreviewPager {
 
         this.viewportShell = this.host.createDiv({ cls: 'pem-pandoc-paged-preview-viewport-shell' });
         this.viewport = this.viewportShell.createDiv({ cls: 'pem-pandoc-paged-preview-viewport' });
-        this.stage = this.viewport.createDiv({ cls: 'pem-pandoc-paged-preview-stage' });
+        this.stageBox = this.viewport.createDiv({ cls: 'pem-pandoc-paged-preview-stage-box' });
+        this.stage = this.stageBox.createDiv({ cls: 'pem-pandoc-paged-preview-stage' });
         const sideNavOverlay = this.viewportShell.createDiv({
             cls: 'pem-pandoc-paged-preview-side-nav-overlay'
         });
@@ -127,8 +122,7 @@ export class PreviewPager {
             }
         };
 
-        this.installFitObservers();
-        this.refreshFit();
+        new ResizeObserver(() => this.refreshFit()).observe(this.viewport);
         this.update();
     }
 
@@ -136,39 +130,35 @@ export class PreviewPager {
         return this.pageIndex;
     }
 
-    get totalPages(): number {
-        return this.pageCount;
-    }
-
     setPageCount(pageCount: number): void {
-        const normalizedPageCount = Number.isFinite(pageCount) ? Math.floor(pageCount) : 1;
-        this.pageCount = Math.max(1, normalizedPageCount);
-        this.setPage(this.pageIndex, false);
-    }
-
-    setPage(pageIndex: number, emit = true): void {
-        const nextPage = Math.max(0, Math.min(this.pageCount - 1, Math.floor(pageIndex)));
-        const changed = nextPage !== this.pageIndex;
-        this.pageIndex = nextPage;
+        this.pageCount = Math.max(1, pageCount);
         this.update();
-        if (emit && (changed || this.pageCount === 1)) {
-            this.onPageChange?.(this.pageIndex);
-        }
     }
 
-    clearStage(): void {
-        this.stage.empty();
+    /** Fits a page of this size into the preview. Until then, the stage is not scaled. */
+    setPageSize(pageSize: PreviewPageSize): void {
+        this.pageSize = pageSize;
         this.refreshFit();
     }
 
-    refreshFit(): void {
-        const availableSize = this.availableViewportSize();
-        const contentSize = this.visibleContentSize();
+    setPage(pageIndex: number): void {
+        const nextPage = Math.max(0, Math.min(this.pageCount - 1, pageIndex));
+        const changed = nextPage !== this.pageIndex;
+        this.pageIndex = nextPage;
+        this.update();
+        if (changed) this.onPageChange(nextPage);
+    }
+
+    private refreshFit(): void {
+        if (!this.pageSize) return;
+
+        const style = window.getComputedStyle(this.viewport);
         this.fitScale = calculateViewportFitScale({
-            availableWidth: availableSize.width,
-            availableHeight: this.fitMode === 'width' ? contentSize.height : availableSize.height,
-            contentWidth: contentSize.width,
-            contentHeight: contentSize.height
+            // The client size would change with the scroll bars, which depend on this scale.
+            availableWidth: this.viewport.offsetWidth - cssPixels(style.paddingLeft) - cssPixels(style.paddingRight),
+            availableHeight: this.viewport.offsetHeight - cssPixels(style.paddingTop) - cssPixels(style.paddingBottom),
+            contentWidth: this.pageSize.widthPx,
+            contentHeight: this.pageSize.heightPx
         });
         this.update();
     }
@@ -179,9 +169,13 @@ export class PreviewPager {
     }
 
     private update(): void {
-        const scaledZoom = this.fitScale * this.zoom;
         this.host.style.setProperty('--pem-pandoc-preview-fit-scale', this.fitScale.toFixed(4));
-        this.host.style.setProperty('--pem-pandoc-preview-zoom', scaledZoom.toFixed(4));
+        if (this.pageSize) {
+            const stageScale = this.fitScale * this.zoom;
+            this.host.style.setProperty('--pem-pandoc-preview-zoom', stageScale.toFixed(4));
+            this.stageBox.style.width = `${this.pageSize.widthPx * stageScale}px`;
+            this.stageBox.style.height = `${this.pageSize.heightPx * stageScale}px`;
+        }
         if (document.activeElement !== this.zoomInput) {
             this.updateZoomInput();
         }
@@ -206,54 +200,6 @@ export class PreviewPager {
 
     private updateZoomInput(): void {
         this.zoomInput.value = `${Math.round(this.zoom * 100)}%`;
-    }
-
-    private installFitObservers(): void {
-        if (typeof ResizeObserver !== 'undefined') {
-            this.resizeObserver = new ResizeObserver(() => this.refreshFit());
-            this.resizeObserver.observe(this.viewport);
-        }
-        if (typeof MutationObserver !== 'undefined') {
-            this.stageObserver = new MutationObserver(() => this.refreshFit());
-            this.stageObserver.observe(this.stage, {
-                attributes: true,
-                attributeFilter: ['class', 'style'],
-                childList: true,
-                subtree: true
-            });
-        }
-    }
-
-    private availableViewportSize(): PreviewContentSize {
-        const style = window.getComputedStyle(this.viewport);
-        const width = viewportDimension(this.viewport, 'width') -
-            cssPixels(style.paddingLeft) -
-            cssPixels(style.paddingRight);
-        const height = viewportDimension(this.viewport, 'height') -
-            cssPixels(style.paddingTop) -
-            cssPixels(style.paddingBottom);
-        return {
-            width: Math.max(0, width),
-            height: Math.max(0, height)
-        };
-    }
-
-    private visibleContentSize(): PreviewContentSize {
-        const elements = this.visiblePreviewElements();
-        return elements.reduce<PreviewContentSize>((size, element) => {
-            size.width = Math.max(size.width, naturalElementDimension(element, 'width', this.fitScale * this.zoom));
-            size.height = Math.max(size.height, naturalElementDimension(element, 'height', this.fitScale * this.zoom));
-            return size;
-        }, { width: 0, height: 0 });
-    }
-
-    private visiblePreviewElements(): HTMLElement[] {
-        const directChildren = Array.from(this.stage.children) as HTMLElement[];
-        const fixedPageShells = Array.from(this.stage.querySelectorAll<HTMLElement>(
-            '.pem-pandoc-docx-page-shell, .pem-pandoc-pptx-page-shell'
-        ));
-        return [...directChildren, ...fixedPageShells]
-            .filter(element => !element.closest('.is-hidden'));
     }
 
     private updateSideNavigation(event: MouseEvent): void {
@@ -328,41 +274,6 @@ function parseZoomInput(value: string): number | undefined {
     const parsed = Number.parseFloat(normalized);
     if (!Number.isFinite(parsed) || parsed <= 0) return undefined;
     return parsed / 100;
-}
-
-function naturalElementDimension(
-    element: HTMLElement,
-    property: 'width' | 'height',
-    currentScale: number
-): number {
-    const rect = element.getBoundingClientRect();
-    const rectValue = rect[property] > 0 && currentScale > 0 ? rect[property] / currentScale : 0;
-    return Math.max(
-        dimensionFromElement(element, property),
-        rectValue,
-        cssPixels(element.style[property]),
-        cssPixels(element.style.getPropertyValue(`--pem-pandoc-page-${property}`))
-    );
-}
-
-function dimensionFromElement(element: HTMLElement, property: 'width' | 'height'): number {
-    const clientProperty = property === 'width' ? 'clientWidth' : 'clientHeight';
-    const offsetProperty = property === 'width' ? 'offsetWidth' : 'offsetHeight';
-    const scrollProperty = property === 'width' ? 'scrollWidth' : 'scrollHeight';
-    return Math.max(
-        element[clientProperty],
-        element[offsetProperty],
-        element[scrollProperty]
-    );
-}
-
-function viewportDimension(element: HTMLElement, property: 'width' | 'height'): number {
-    const clientProperty = property === 'width' ? 'clientWidth' : 'clientHeight';
-    const clientValue = element[clientProperty];
-    if (clientValue > 0) return clientValue;
-
-    const rect = element.getBoundingClientRect();
-    return rect[property];
 }
 
 function cssPixels(value: string): number {

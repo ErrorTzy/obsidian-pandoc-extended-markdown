@@ -1,22 +1,23 @@
 import { PreviewPager } from './previewControls';
 import { extractDocxPageSizes } from './previewPageMetadata';
-import { installDocxPreviewFit } from './previewSizing';
+import { paginateDocxPreview } from './previewSizing';
+import type { DocxPreviewPage } from './previewSizing';
 import type { PreviewRenderRequest } from './types';
 
 export async function renderDocxPreview(request: PreviewRenderRequest): Promise<void> {
     const { renderAsync } = await import('docx-preview');
     const data = await request.readBinary(request.artifact.filePath);
     const pageSizes = extractDocxPageSizes(data);
-    let pager: PreviewPager;
+    let pages: DocxPreviewPage[] = [];
     const showPage = (pageIndex: number) => {
-        showOnlyPage(pager.stage, '.pem-pandoc-docx-page-shell', pageIndex);
-        pager.refreshFit();
+        pages.forEach(({ element }, index) => element.classList.toggle('is-hidden', index !== pageIndex));
+        if (pages[pageIndex]) pager.setPageSize(pages[pageIndex].pageSize);
     };
-    pager = new PreviewPager(request, { onPageChange: showPage });
-    const wrapper = pager.stage.createDiv({ cls: 'pem-pandoc-docx-preview' });
+    const pager = new PreviewPager(request, { onPageChange: showPage });
+    const preview = pager.stage.createDiv({ cls: 'pem-pandoc-docx-preview' });
     await renderAsync(
         data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength),
-        wrapper,
+        preview,
         undefined,
         {
             className: 'pem-pandoc-docx',
@@ -28,15 +29,7 @@ export async function renderDocxPreview(request: PreviewRenderRequest): Promise<
             renderFooters: true
         }
     );
-    installDocxPreviewFit(request.container, pageSizes);
-    const pageCount = pager.stage.querySelectorAll('.pem-pandoc-docx-page-shell').length;
-    pager.setPageCount(pageCount);
+    pages = paginateDocxPreview(preview, pageSizes);
+    pager.setPageCount(pages.length);
     showPage(pager.currentPageIndex);
-}
-
-function showOnlyPage(root: HTMLElement, selector: string, pageIndex: number): void {
-    Array.from(root.querySelectorAll<HTMLElement>(selector))
-        .forEach((page, index) => {
-            page.classList.toggle('is-hidden', index !== pageIndex);
-        });
 }

@@ -16,27 +16,24 @@ export async function renderPptxPreview(request: PreviewRenderRequest): Promise<
     });
     await viewer.loadFile(data);
 
-    const slideCount = Math.max(1, viewer.getSlideCount());
-    let pager: PreviewPager;
+    const pager = new PreviewPager(request, {
+        pageLabel: 'Slide',
+        onPageChange: slideIndex => {
+            void renderSlide(slideIndex);
+        }
+    });
     const renderSlide = async (slideIndex: number) => {
-        pager.clearStage();
+        pager.stage.empty();
         const shell = pager.stage.createDiv({ cls: 'pem-pandoc-pptx-page-shell' });
         applyPageSizeStyle(shell, pageSize);
         const canvas = shell.createEl('canvas', { cls: 'pem-pandoc-pptx-canvas' });
         applyPageSizeStyle(canvas, pageSize);
         canvas.style.width = `${pageSize.widthPx}px`;
         canvas.style.height = `${pageSize.heightPx}px`;
-        pager.refreshFit();
         await viewer.render(canvas, { quality: 'high', slideIndex });
     };
-    pager = new PreviewPager(request, {
-        pageLabel: 'Slide',
-        initialPageCount: slideCount,
-        onPageChange: slideIndex => {
-            void renderSlide(slideIndex);
-        }
-    });
-    pager.setPageCount(slideCount);
+    pager.setPageCount(viewer.getSlideCount());
+    pager.setPageSize(pageSize);
 
     await renderSlide(0);
 }

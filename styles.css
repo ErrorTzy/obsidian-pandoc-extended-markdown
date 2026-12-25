@@ -204,12 +204,15 @@
     position: relative;
 }
 
-.pem-pandoc-paged-preview-stage {
+.pem-pandoc-paged-preview-stage-box {
     margin: 0 auto;
-    max-width: none;
-    transform-origin: top center;
+}
+
+/* Not `zoom`, which changes where lines wrap, so that they no longer fit the pages which were cut before. */
+.pem-pandoc-paged-preview-stage {
+    transform: scale(var(--pem-pandoc-preview-zoom, 1));
+    transform-origin: top left;
     width: max-content;
-    zoom: var(--pem-pandoc-preview-zoom, 1);
 }
 
 .pem-pandoc-flow-preview {

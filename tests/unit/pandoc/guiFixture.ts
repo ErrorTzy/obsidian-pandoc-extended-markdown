@@ -92,6 +92,24 @@ export function createContainer(): HTMLElement {
     return new Modal(new App()).contentEl;
 }
 
+const resizeCallbacks: Array<() => void> = [];
+
+/** jsdom has no ResizeObserver, because it has no layout. */
+window.ResizeObserver = class {
+    constructor(callback: ResizeObserverCallback) {
+        resizeCallbacks.push(() => callback([], this));
+    }
+
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+};
+
+/** Tells all observers that sizes have changed. */
+export function notifyResize(): void {
+    resizeCallbacks.forEach(callback => callback());
+}
+
 export function createPreviewArea(): PreviewArea {
     return { container: createContainer(), toolbar: { left: createContainer(), center: createContainer() } };
 }

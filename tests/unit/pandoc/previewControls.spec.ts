@@ -1,122 +1,72 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 
 import { PreviewPager } from '../../../src/pandoc/gui/obsidian/renderers/previewControls';
-import { createPreviewArea } from './guiFixture';
+import { createPreviewArea, notifyResize } from './guiFixture';
 
 describe('PreviewPager', () => {
-    it('counts the viewport-fitted size as 100%', () => {
-        const area = createPreviewArea();
-        const pager = new PreviewPager(area);
-        const page = pager.stage.createDiv();
-        page.style.width = '800px';
-        page.style.height = '1000px';
-        defineDimension(pager.viewport, 'clientWidth', 1000);
-        defineDimension(pager.viewport, 'clientHeight', 420);
+    it('does not scale the stage before it knows the size of the page', () => {
+        const { zoom, zoomInput } = createPager({ width: 400, height: 500 });
 
-        pager.refreshFit();
+        setInput(zoomInput, '200%');
 
-        expect(pager.host.style.getPropertyValue('--pem-pandoc-preview-fit-scale')).toBe('0.4200');
-        expect(pager.host.style.getPropertyValue('--pem-pandoc-preview-zoom')).toBe('0.4200');
-        expect(area.toolbar.left.querySelector<HTMLInputElement>('[aria-label="Zoom percentage"]')?.value).toBe('100%');
+        expect(zoom()).toBe(1);
+    });
+
+    it('counts the size at which the page fits as 100%', () => {
+        const { pager, zoom, zoomInput } = createPager({ width: 1000, height: 420 });
+
+        pager.setPageSize({ widthPx: 800, heightPx: 1000 });
+
+        expect(zoom()).toBe(0.42);
+        expect(zoomInput.value).toBe('100%');
     });
 
     it('applies edited zoom percentages relative to the fitted size', () => {
-        const area = createPreviewArea();
-        const pager = new PreviewPager(area);
-        const page = pager.stage.createDiv();
-        page.style.width = '800px';
-        page.style.height = '1000px';
-        defineDimension(pager.viewport, 'clientWidth', 400);
-        defineDimension(pager.viewport, 'clientHeight', 500);
-        pager.refreshFit();
-        const zoomInput = area.toolbar.left.querySelector<HTMLInputElement>('[aria-label="Zoom percentage"]');
+        const { pager, zoom, zoomInput } = createPager({ width: 400, height: 500 });
+        pager.setPageSize({ widthPx: 800, heightPx: 1000 });
 
-        expect(zoomInput).not.toBeNull();
-        zoomInput!.value = '114%';
-        zoomInput!.dispatchEvent(new Event('change'));
+        setInput(zoomInput, '114%');
 
-        expect(zoomInput?.value).toBe('114%');
-        expect(pager.host.style.getPropertyValue('--pem-pandoc-preview-fit-scale')).toBe('0.5000');
-        expect(pager.host.style.getPropertyValue('--pem-pandoc-preview-zoom')).toBe('0.5700');
+        expect(zoomInput.value).toBe('114%');
+        expect(zoom()).toBe(0.57);
     });
 
-    it('keeps the fit of an enlarged page when the viewport changes', () => {
-        const area = createPreviewArea();
-        const pager = new PreviewPager(area);
-        const page = pager.stage.createDiv();
-        // Browsers scale the rectangle of an element inside a CSS zoom, but not its offset size.
-        const zoom = () => Number(pager.host.style.getPropertyValue('--pem-pandoc-preview-zoom'));
-        page.getBoundingClientRect = () => ({ width: 800 * zoom(), height: 1000 * zoom() }) as DOMRect;
-        defineDimension(page, 'offsetWidth', 800);
-        defineDimension(page, 'offsetHeight', 1000);
-        defineDimension(pager.viewport, 'clientWidth', 400);
-        defineDimension(pager.viewport, 'clientHeight', 500);
-        pager.refreshFit();
-        const zoomInput = area.toolbar.left.querySelector<HTMLInputElement>('[aria-label="Zoom percentage"]')!;
-        zoomInput.value = '300%';
-        zoomInput.dispatchEvent(new Event('change'));
+    it('keeps the zoom of an enlarged page when the size of the viewport changes', () => {
+        const { pager, resize, zoom, zoomInput } = createPager({ width: 400, height: 500 });
+        pager.setPageSize({ widthPx: 800, heightPx: 1000 });
+        setInput(zoomInput, '300%');
 
-        pager.refreshFit();
-
+        notifyResize();
         expect(zoom()).toBe(1.5);
+
+        resize({ width: 800, height: 1000 });
+        expect(zoom()).toBe(3);
     });
 
-    it('does not treat existing scroll overflow as available viewport space', () => {
-        const area = createPreviewArea();
-        const pager = new PreviewPager(area);
-        const page = pager.stage.createDiv();
-        page.style.width = '800px';
-        page.style.height = '1000px';
-        defineDimension(pager.viewport, 'clientWidth', 1000);
-        defineDimension(pager.viewport, 'clientHeight', 500);
-        defineDimension(pager.viewport, 'offsetWidth', 1200);
-        defineDimension(pager.viewport, 'offsetHeight', 1200);
-        defineDimension(pager.viewport, 'scrollWidth', 1200);
-        defineDimension(pager.viewport, 'scrollHeight', 1200);
+    it('fits each page if the pages have several sizes', () => {
+        const { pager, zoom } = createPager({ width: 400, height: 500 });
 
-        pager.refreshFit();
+        pager.setPageSize({ widthPx: 800, heightPx: 1000 });
+        pager.setPageSize({ widthPx: 1000, heightPx: 800 });
 
-        expect(pager.host.style.getPropertyValue('--pem-pandoc-preview-fit-scale')).toBe('0.5000');
-        expect(pager.host.style.getPropertyValue('--pem-pandoc-preview-zoom')).toBe('0.5000');
+        expect(zoom()).toBe(0.4);
     });
 
-    it('fits scrollable previews by width without shrinking long content to height', () => {
-        const area = createPreviewArea();
-        const pager = new PreviewPager(area, { fitMode: 'width' });
-        const page = pager.stage.createDiv();
-        page.style.width = '800px';
-        page.style.height = '3000px';
-        defineDimension(pager.viewport, 'clientWidth', 400);
-        defineDimension(pager.viewport, 'clientHeight', 500);
+    it('reports a page only if it changes', () => {
+        const { area, onPageChange, pager } = createPager();
+        pager.setPageCount(3);
+        const pageInput = area.toolbar.center.querySelector('input')!;
 
-        pager.refreshFit();
+        setInput(pageInput, '9');
+        setInput(pageInput, '3');
+        setInput(pageInput, 'x');
 
-        expect(pager.host.style.getPropertyValue('--pem-pandoc-preview-fit-scale')).toBe('0.5000');
-        expect(pager.host.style.getPropertyValue('--pem-pandoc-preview-zoom')).toBe('0.5000');
-    });
-
-    it('fits DOCX page shells without measuring clipped source fragments', () => {
-        const area = createPreviewArea();
-        const pager = new PreviewPager(area);
-        const preview = pager.stage.createDiv({ cls: 'pem-pandoc-docx-preview' });
-        const shell = preview.createDiv({ cls: 'pem-pandoc-docx-page-shell' });
-        const viewport = shell.createDiv({ cls: 'pem-pandoc-docx-page-viewport' });
-        const sourcePage = viewport.createEl('section', { cls: 'pem-pandoc-docx' });
-        shell.style.width = '800px';
-        shell.style.height = '1000px';
-        sourcePage.style.width = '800px';
-        sourcePage.style.height = '3000px';
-        defineDimension(pager.viewport, 'clientWidth', 400);
-        defineDimension(pager.viewport, 'clientHeight', 500);
-
-        pager.refreshFit();
-
-        expect(pager.host.style.getPropertyValue('--pem-pandoc-preview-fit-scale')).toBe('0.5000');
+        expect(onPageChange.mock.calls).toEqual([[2]]);
+        expect(pageInput.value).toBe('3');
     });
 
     it('keeps side navigation outside the scroll viewport', () => {
-        const area = createPreviewArea();
-        const pager = new PreviewPager(area);
+        const { pager } = createPager();
 
         const overlay = pager.host.querySelector('.pem-pandoc-paged-preview-side-nav-overlay');
         const zones = pager.host.querySelectorAll('.pem-pandoc-paged-preview-side-nav-zone');
@@ -134,8 +84,8 @@ describe('PreviewPager', () => {
     });
 
     it('sets side navigation hover state when entering side zones', () => {
-        const area = createPreviewArea();
-        const pager = new PreviewPager(area, { initialPageCount: 3 });
+        const { pager } = createPager();
+        pager.setPageCount(3);
         const leftZone = pager.host.querySelector<HTMLElement>(
             '.pem-pandoc-paged-preview-side-nav-zone.is-left'
         );
@@ -162,8 +112,7 @@ describe('PreviewPager', () => {
     });
 
     it('uses SVG chevrons for side navigation buttons', () => {
-        const area = createPreviewArea();
-        const pager = new PreviewPager(area);
+        const { pager } = createPager();
         const previous = pager.host.querySelector<HTMLButtonElement>('[aria-label="Previous page"]');
         const next = pager.host.querySelector<HTMLButtonElement>('[aria-label="Next page"]');
 
@@ -174,8 +123,8 @@ describe('PreviewPager', () => {
     });
 
     it('disables previous on the first page and next on the last page', () => {
-        const area = createPreviewArea();
-        const pager = new PreviewPager(area, { initialPageCount: 3 });
+        const { pager } = createPager();
+        pager.setPageCount(3);
         const previous = pager.host.querySelector<HTMLButtonElement>('[aria-label="Previous page"]');
         const next = pager.host.querySelector<HTMLButtonElement>('[aria-label="Next page"]');
 
@@ -189,9 +138,28 @@ describe('PreviewPager', () => {
     });
 });
 
-function defineDimension(element: HTMLElement, name: string, value: number): void {
-    Object.defineProperty(element, name, {
-        configurable: true,
-        value
-    });
+function createPager(viewportSize = { width: 0, height: 0 }) {
+    const area = createPreviewArea();
+    const onPageChange = jest.fn();
+    const pager = new PreviewPager(area, { onPageChange });
+    const resize = ({ width, height }: typeof viewportSize) => {
+        Object.defineProperty(pager.viewport, 'offsetWidth', { configurable: true, value: width });
+        Object.defineProperty(pager.viewport, 'offsetHeight', { configurable: true, value: height });
+        notifyResize();
+    };
+    resize(viewportSize);
+
+    return {
+        area,
+        onPageChange,
+        pager,
+        resize,
+        zoom: () => Number(pager.host.style.getPropertyValue('--pem-pandoc-preview-zoom') || 1),
+        zoomInput: area.toolbar.left.querySelector('input')!
+    };
+}
+
+function setInput(input: HTMLInputElement, value: string): void {
+    input.value = value;
+    input.dispatchEvent(new Event('change'));
 }

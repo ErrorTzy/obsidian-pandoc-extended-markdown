@@ -6,20 +6,13 @@ import {
 export { calculateViewportFitScale } from './previewFit';
 export type { PreviewFitScaleOptions } from './previewFit';
 
-const previewSizingObservers = new WeakMap<HTMLElement, ResizeObserver>();
 const MAX_TEXT_LINE_BOX_HEIGHT = 120;
 const ATOMIC_PREVIEW_LOCAL_NAMES = new Set([
     'canvas', 'embed', 'frame', 'iframe', 'image', 'img', 'object', 'pre', 'svg', 'table', 'video'
 ]);
 
-interface DocxPreviewPage {
-    page: HTMLElement;
-    shell: HTMLElement;
-    pageSize: PreviewPageSize;
-}
-
-interface FixedPreviewPage {
-    shell: HTMLElement;
+export interface DocxPreviewPage {
+    element: HTMLElement;
     pageSize: PreviewPageSize;
 }
 
@@ -65,126 +58,53 @@ export function calculateNaturalPageSlices(
     return slices.length > 0 ? slices : [{ start: flowStart, height: pageHeight }];
 }
 
-export function resetPreviewSizing(container: HTMLElement): void {
-    previewSizingObservers.get(container)?.disconnect();
-    previewSizingObservers.delete(container);
+/**
+ * Cuts the long sections which docx-preview makes into pages. The lines are measured in CSS pixels, so the
+ * preview must not be scaled yet.
+ */
+export function paginateDocxPreview(preview: HTMLElement, pageSizes: PreviewPageSize[]): DocxPreviewPage[] {
+    return Array.from(preview.querySelectorAll<HTMLElement>('section.pem-pandoc-docx'))
+        .flatMap((section, index) =>
+            paginateDocxSection(section, pageSizeAt(pageSizes, index, DEFAULT_DOCX_PAGE_SIZE)));
 }
 
-export function installDocxPreviewFit(
-    container: HTMLElement,
-    pageSizes: PreviewPageSize[] = []
-): void {
-    resetPreviewSizing(container);
-
-    const preview = container.querySelector<HTMLElement>('.pem-pandoc-docx-preview');
-    const wrapper = preview?.querySelector<HTMLElement>('.pem-pandoc-docx-wrapper');
-    if (!preview || !wrapper) return;
-
-    const pages = wrapDocxPreviewPages(wrapper, pageSizes);
-    if (pages.length === 0) return;
-
-    const fit = () => {
-        fitDocxPreviewPages(preview, pages);
-    };
-    fit();
-
-    if (typeof ResizeObserver === 'undefined') return;
-
-    const observer = new ResizeObserver(fit);
-    observer.observe(preview);
-    for (const { page } of pages) observer.observe(page);
-    previewSizingObservers.set(container, observer);
-}
-
-export function installFixedPagePreviewFit(
-    container: HTMLElement,
-    options: {
-        previewSelector: string;
-        shellSelector: string;
-        scaleProperty: string;
-        pageSizes: PreviewPageSize[];
-    }
-): void {
-    resetPreviewSizing(container);
-
-    const preview = container.querySelector<HTMLElement>(options.previewSelector);
-    if (!preview) return;
-
-    const pages = Array.from(preview.querySelectorAll<HTMLElement>(options.shellSelector))
-        .map((shell, index) => ({
-            shell,
-            pageSize: pageSizeAt(options.pageSizes, index, DEFAULT_DOCX_PAGE_SIZE)
-        }));
-    if (pages.length === 0) return;
-
-    const fit = () => {
-        fitFixedPreviewPages(preview, pages, options.scaleProperty);
-    };
-    fit();
-
-    if (typeof ResizeObserver === 'undefined') return;
-
-    const observer = new ResizeObserver(fit);
-    observer.observe(preview);
-    previewSizingObservers.set(container, observer);
-}
-
-function wrapDocxPreviewPages(
-    wrapper: HTMLElement,
-    pageSizes: PreviewPageSize[]
-): DocxPreviewPage[] {
-    return Array.from(wrapper.querySelectorAll<HTMLElement>('section.pem-pandoc-docx'))
-        .flatMap((page, index) => {
-            return paginateDocxPreviewPage(wrapper, page, pageSizeAt(pageSizes, index, DEFAULT_DOCX_PAGE_SIZE));
-        });
-}
-
-function paginateDocxPreviewPage(
-    wrapper: HTMLElement,
-    page: HTMLElement,
-    pageSize: PreviewPageSize
-): DocxPreviewPage[] {
-    applyDocxPageSize(page, pageSize, true);
+/** Each page shows its part of a whole copy of the section. */
+function paginateDocxSection(section: HTMLElement, pageSize: PreviewPageSize): DocxPreviewPage[] {
+    applyDocxPageSize(section, pageSize, true);
     const contentRect = docxContentRect(pageSize);
-    const renderedHeight = renderedDocxHeight(page, pageSize);
-    const flowEnd = docxFlowEnd(renderedHeight, pageSize, contentRect);
+    const renderedHeight = Math.max(pageSize.heightPx, section.scrollHeight, section.offsetHeight);
     const slices = calculateNaturalPageSlices({
         flowStart: contentRect.top,
-        flowEnd,
+        flowEnd: docxFlowEnd(renderedHeight, pageSize, contentRect),
         pageHeight: contentRect.height,
-        unbreakableBoxes: collectUnbreakableBoxes(page)
+        unbreakableBoxes: collectUnbreakableBoxes(section)
     });
-    const pages: DocxPreviewPage[] = [];
-    const anchor = page.nextSibling;
+    const parent = section.parentElement!;
+    const anchor = section.nextSibling;
 
-    for (let pageIndex = 0; pageIndex < slices.length; pageIndex += 1) {
-        const slice = slices[pageIndex];
-        const fragmentPage = pageIndex === 0 ? page : page.cloneNode(true) as HTMLElement;
+    return slices.map((slice, sliceIndex) => {
+        const copy = sliceIndex === 0 ? section : section.cloneNode(true) as HTMLElement;
         const shell = createDocxPageShell(pageSize);
         const fragment = document.createElement('div');
         fragment.className = 'pem-pandoc-docx-page-fragment';
         const viewport = createDocxPageViewport(contentRect, slice.height);
 
         applyDocxPageSize(fragment, pageSize, false);
-        prepareDocxFragmentPage(fragmentPage, renderedHeight, pageSize, contentRect, slice);
-        wrapper.insertBefore(shell, anchor);
-        viewport.appendChild(fragmentPage);
+        copy.style.minHeight = `${renderedHeight}px`;
+        copy.style.transform = `translate(-${Math.floor(contentRect.left)}px, -${Math.floor(slice.start)}px)`;
+        parent.insertBefore(shell, anchor);
+        viewport.appendChild(copy);
         fragment.appendChild(viewport);
         shell.appendChild(fragment);
-        pages.push({
-            page: fragmentPage,
-            pageSize,
-            shell
-        });
-    }
-
-    return pages;
+        return { element: shell, pageSize };
+    });
 }
 
 function createDocxPageShell(pageSize: PreviewPageSize): HTMLElement {
     const shell = document.createElement('div');
     shell.className = 'pem-pandoc-docx-page-shell';
-    shell.style.aspectRatio = `${pageSize.widthPx} / ${pageSize.heightPx}`;
+    shell.style.width = `${pageSize.widthPx}px`;
+    shell.style.height = `${pageSize.heightPx}px`;
     return shell;
 }
 
@@ -196,49 +116,6 @@ function createDocxPageViewport(contentRect: PageContentRect, height: number): H
     viewport.style.width = `${contentRect.width}px`;
     viewport.style.height = `${height}px`;
     return viewport;
-}
-
-function prepareDocxFragmentPage(
-    page: HTMLElement,
-    renderedHeight: number,
-    pageSize: PreviewPageSize,
-    contentRect: PageContentRect,
-    slice: PreviewPageSlice
-): void {
-    applyDocxPageSize(page, pageSize, true);
-    page.style.minHeight = `${renderedHeight}px`;
-    page.style.transform = `translate(-${Math.floor(contentRect.left)}px, -${
-        Math.floor(slice.start)
-    }px)`;
-}
-
-function renderedDocxHeight(page: HTMLElement, pageSize: PreviewPageSize): number {
-    return Math.max(pageSize.heightPx, page.scrollHeight, page.offsetHeight);
-}
-
-function fitDocxPreviewPages(preview: HTMLElement, pages: DocxPreviewPage[]): void {
-    const scale = 1;
-    preview.style.setProperty('--pem-pandoc-docx-page-scale', scale.toFixed(4));
-    for (const { pageSize, shell } of pages) {
-        shell.style.width = `${Math.ceil(naturalWidth(pageSize))}px`;
-        shell.style.height = `${Math.ceil(naturalHeight(pageSize))}px`;
-    }
-}
-
-function fitFixedPreviewPages(
-    preview: HTMLElement,
-    pages: FixedPreviewPage[],
-    scaleProperty: string
-): void {
-    const availableWidth = Math.max(1, preview.clientWidth - horizontalPadding(preview));
-    const widestPage = Math.max(...pages.map(({ pageSize }) => naturalWidth(pageSize)), 1);
-    const scale = Math.min(1, availableWidth / widestPage);
-
-    preview.style.setProperty(scaleProperty, scale.toFixed(4));
-    for (const { pageSize, shell } of pages) {
-        shell.style.width = `${Math.ceil(naturalWidth(pageSize) * scale)}px`;
-        shell.style.height = `${Math.ceil(naturalHeight(pageSize) * scale)}px`;
-    }
 }
 
 function applyDocxPageSize(
@@ -378,22 +255,4 @@ function naturalPageBoundary(
     }
 
     return boundary;
-}
-
-function naturalWidth(pageSize: PreviewPageSize): number {
-    return Math.max(1, pageSize.widthPx);
-}
-
-function naturalHeight(pageSize: PreviewPageSize): number {
-    return Math.max(1, pageSize.heightPx);
-}
-
-function horizontalPadding(element: HTMLElement): number {
-    const style = window.getComputedStyle(element);
-    return cssPixels(style.paddingLeft) + cssPixels(style.paddingRight);
-}
-
-function cssPixels(value: string): number {
-    const pixels = Number.parseFloat(value);
-    return Number.isFinite(pixels) ? pixels : 0;
 }

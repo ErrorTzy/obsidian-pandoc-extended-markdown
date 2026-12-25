@@ -16,6 +16,17 @@ const mockEpubBook = {
 };
 jest.mock('epubjs', () => ({ __esModule: true, default: () => mockEpubBook }));
 
+const mockDocx = {
+    renderAsync: async (_data: ArrayBuffer, preview: HTMLElement) => {
+        preview.innerHTML = `<div class="pem-pandoc-docx-wrapper">
+            <section class="pem-pandoc-docx"></section><section class="pem-pandoc-docx"></section>
+        </div>`;
+        // The pages are in the document for a while before the preview can cut them.
+        await new Promise(resolve => setTimeout(resolve));
+    }
+};
+jest.mock('docx-preview', () => ({ renderAsync: (...args: [ArrayBuffer, HTMLElement]) => mockDocx.renderAsync(...args) }));
+
 const ODT_ARTIFACT: PandocPreviewArtifact = {
     rendererId: 'odt-webodf',
     filePath: '/tmp/preview.odt',
@@ -81,6 +92,27 @@ describe('ObsidianPandocPreviewRendererPort', () => {
         expect(container.querySelector('iframe')).toBeNull();
         expect(toolbar.left.textContent).toBe('');
         expect(toolbar.center.textContent).toBe('');
+    });
+
+    it('measures the lines of a DOCX file before it scales the page', async () => {
+        jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(408);
+        jest.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(1056);
+        const { container, port } = createPort();
+        const zoom = () => container.querySelector<HTMLElement>('.pem-pandoc-paged-preview')?.style
+            .getPropertyValue('--pem-pandoc-preview-zoom');
+        const zoomsWhileMeasuring: unknown[] = [];
+        const getRect = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+            .mockImplementation(function (this: HTMLElement) {
+                if (this.tagName === 'SECTION') zoomsWhileMeasuring.push(zoom());
+                return { width: 816, height: 1056, top: 0, left: 0 } as DOMRect;
+            });
+
+        await port.render({ rendererId: 'docx', filePath: '/tmp/preview.docx' });
+        getRect.mockRestore();
+
+        expect(zoomsWhileMeasuring).toEqual(['', '']);
+        expect(zoom()).toBe('0.5000');
+        jest.restoreAllMocks();
     });
 
     it('frees an EPUB book when another file is shown and when the preview ends', async () => {
