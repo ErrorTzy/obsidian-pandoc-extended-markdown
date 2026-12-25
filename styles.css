@@ -1,9 +1,32 @@
-/* List Marker Styles */
-.pem-list-marker {
-    cursor: text;
-}
+/*
+ * Contents. Each part starts with its name between equals signs:
+ *
+ * - Pandoc Export: Dialog
+ * - Pandoc Export: Preview
+ * - Pandoc Export: Options
+ * - Pandoc Export: Option Search
+ * - Pandoc Export: Format
+ * - Pandoc Export: Narrow Windows
+ * - Lists
+ * - Unordered List Markers
+ * - Fancy Lists
+ * - Definition Lists
+ * - Example Lists
+ * - Custom Label Lists
+ * - Fenced Divs
+ * - Reference Suggestions
+ * - Superscript, Subscript, And Dashes
+ * - Underline And Small Caps
+ * - List Panel: Tabs
+ * - Settings: Orders Of Panels And Markers
+ * - List Panel: Items
+ * - Hover Popovers
+ * - Highlight Of A Line After A Click
+ * - Tables
+ */
 
-/* Pandoc export command builder */
+/* === Pandoc Export: Dialog === */
+
 .pem-pandoc-command-modal {
     max-width: calc(100vw - 48px);
     width: min(1040px, calc(100vw - 48px));
@@ -35,6 +58,8 @@
     grid-template-columns: minmax(300px, 0.95fr) minmax(420px, 1.25fr);
     min-width: 0;
 }
+
+/* === Pandoc Export: Preview === */
 
 .pem-pandoc-preview-pane {
     border: 1px solid var(--background-modifier-border);
@@ -414,6 +439,8 @@
     display: block;
     overflow: hidden;
 }
+
+/* === Pandoc Export: Options === */
 
 .pem-pandoc-export-builder {
     min-width: 0;
@@ -925,6 +952,8 @@
     padding-top: 8px;
 }
 
+/* === Pandoc Export: Option Search === */
+
 .pem-pandoc-option-search-modal {
     max-width: calc(100vw - 48px);
     width: min(820px, calc(100vw - 48px));
@@ -1016,6 +1045,8 @@
     overflow-y: auto;
     white-space: pre-wrap;
 }
+
+/* === Pandoc Export: Format === */
 
 .pem-pandoc-format-modal {
     max-width: calc(100vw - 48px);
@@ -1164,6 +1195,8 @@
     color: var(--text-muted);
 }
 
+/* === Pandoc Export: Narrow Windows === */
+
 @media (max-width: 720px) {
     .pem-pandoc-export-preview-layout {
         grid-template-columns: 1fr;
@@ -1212,7 +1245,60 @@
     }
 }
 
-/* Source-aware unordered list marker styles */
+/* === Lists === */
+
+.pem-list-marker {
+    cursor: text;
+}
+
+/* List Line Indentation - Matching Obsidian's default list behavior */
+/* Obsidian already handles text-indent for HyperMD-list-line */
+/* We only need to ensure proper padding for alignment */
+.HyperMD-list-line.pem-list-line {
+    /* Only padding needed - Obsidian handles text-indent internally */
+    padding-inline-start: 29px;
+}
+
+/* For nested lists */
+.HyperMD-list-line-2.pem-list-line {
+    padding-inline-start: var(--list-indent-editing, 30px);
+}
+
+.pem-list-continuation-widget {
+    display: inline-block;
+    pointer-events: none;
+    white-space: pre;
+    width: 0; /* width is set inline by widget */
+    flex-shrink: 0;
+}
+
+/* Pandoc list-extension parity: paragraph-interrupting markers render as source text */
+.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list {
+    padding-inline-start: 0 !important;
+    text-indent: 0 !important;
+}
+
+.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list::before {
+    content: none !important;
+    display: none !important;
+}
+
+.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list .cm-formatting-list,
+.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list .cm-formatting-list .list-bullet {
+    color: inherit !important;
+    font-size: inherit !important;
+}
+
+.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list .cm-formatting-list::before,
+.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list .cm-formatting-list::after,
+.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list .cm-formatting-list .list-bullet::before,
+.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list .cm-formatting-list .list-bullet::after {
+    content: none !important;
+    display: none !important;
+}
+
+/* === Unordered List Markers === */
+
 .HyperMD-list-line:not(.cm-active).pem-unordered-list-marker-plus .cm-formatting-list-ul:not(:has(.list-bullet)),
 .HyperMD-list-line:not(.cm-active).pem-unordered-list-marker-star .cm-formatting-list-ul:not(:has(.list-bullet)) {
     color: transparent;
@@ -1267,47 +1353,8 @@
     list-style-type: circle;
 }
 
-/* Pandoc list-extension parity: paragraph-interrupting markers render as source text */
-.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list {
-    padding-inline-start: 0 !important;
-    text-indent: 0 !important;
-}
+/* === Fancy Lists === */
 
-.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list::before {
-    content: none !important;
-    display: none !important;
-}
-
-.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list .cm-formatting-list,
-.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list .cm-formatting-list .list-bullet {
-    color: inherit !important;
-    font-size: inherit !important;
-}
-
-.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list .cm-formatting-list::before,
-.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list .cm-formatting-list::after,
-.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list .cm-formatting-list .list-bullet::before,
-.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list .cm-formatting-list .list-bullet::after {
-    content: none !important;
-    display: none !important;
-}
-
-/* Custom Label Placeholder Styles */
-.pem-custom-label-placeholder {
-    text-decoration: underline;
-    text-decoration-style: dotted;
-    text-decoration-color: var(--text-muted);
-}
-
-/* Inline placeholder number styles */
-.pem-inline-placeholder-number {
-    text-decoration: underline;
-    text-decoration-style: dotted;
-    text-decoration-color: var(--text-muted);
-    cursor: text;
-}
-
-/* Fancy Lists Styles */
 .pem-list-upper-alpha {
     list-style-type: upper-alpha;
 }
@@ -1364,7 +1411,8 @@
     content: "(" counter(list-item, upper-roman) ") ";
 }
 
-/* Definition Lists Styles */
+/* === Definition Lists === */
+
 :where(.pem-definition-list, .cm-pem-definition-term, .cm-pem-definition-paragraph) {
     --pem-definition-list-bg: transparent;
     --pem-definition-list-border-color: transparent;
@@ -1472,6 +1520,92 @@
     opacity: 1;
 }
 
+/* Terms in Live Preview */
+.cm-pem-definition-term {
+    background: var(--pem-definition-list-bg);
+    border-color: var(--pem-definition-list-border-color);
+    border-radius: var(--pem-definition-list-border-radius);
+    border-style: var(--pem-definition-list-border-style);
+    border-width: var(--pem-definition-list-border-width);
+    color: var(--pem-definition-term-color);
+    font-size: var(--pem-definition-term-font-size);
+    font-style: var(--pem-definition-term-font-style);
+    font-weight: var(--pem-definition-term-font-weight);
+    text-align: var(--pem-definition-term-align);
+    text-decoration: var(--pem-definition-term-text-decoration);
+}
+
+/* === Example Lists === */
+
+.markdown-preview-view ol.pem-example-list {
+    list-style-position: outside;
+    list-style-type: decimal;
+    padding-inline-start: var(--list-indent, 2em);
+}
+
+.markdown-preview-view ol.pem-example-list > li.pem-example-item {
+    display: list-item;
+    margin: var(--list-spacing, 0.075em) 0;
+}
+
+.markdown-preview-view ol.pem-example-list > li.pem-example-item::marker {
+    color: var(--list-marker-color, var(--text-muted));
+    content: "(" attr(data-example-number) ") ";
+}
+
+.pem-example-reference {
+    color: var(--text-accent);
+    cursor: pointer;
+}
+
+.pem-example-reference:hover {
+    text-decoration: underline;
+}
+
+/* === Custom Label Lists === */
+
+.pem-custom-label-item {
+    position: relative;
+}
+
+.markdown-preview-view p.pem-custom-label-item {
+    margin: var(--p-spacing, 1rem) 0;
+}
+
+.markdown-preview-view p.pem-custom-label-item > strong:first-child {
+    color: var(--text-normal);
+    display: inline-block;
+    margin-inline-end: 0.35em;
+    min-width: 2.5em;
+}
+
+.markdown-preview-view p.pem-custom-label-item .pem-list-marker {
+    color: var(--text-normal);
+}
+
+.pem-custom-label-placeholder {
+    text-decoration: underline;
+    text-decoration-style: dotted;
+    text-decoration-color: var(--text-muted);
+}
+
+/* Inline placeholder number styles */
+.pem-inline-placeholder-number {
+    text-decoration: underline;
+    text-decoration-style: dotted;
+    text-decoration-color: var(--text-muted);
+    cursor: text;
+}
+
+/* Duplicate markers (for both example lists and custom label lists) */
+.pem-duplicate-markers {
+    color: var(--text-error);
+    text-decoration: underline;
+    cursor: help;
+}
+
+/* === Fenced Divs === */
+
 :where(.pem-fenced-div),
 :where(.cm-pem-fenced-div-line),
 :where(.cm-content > .cm-pem-fenced-div-line + .math.math-block.cm-embed-block:has(+ .cm-pem-fenced-div-line)) {
@@ -1524,21 +1658,7 @@
     display: none;
 }
 
-/* CodeMirror-specific definition term styling */
-.cm-pem-definition-term {
-    background: var(--pem-definition-list-bg);
-    border-color: var(--pem-definition-list-border-color);
-    border-radius: var(--pem-definition-list-border-radius);
-    border-style: var(--pem-definition-list-border-style);
-    border-width: var(--pem-definition-list-border-width);
-    color: var(--pem-definition-term-color);
-    font-size: var(--pem-definition-term-font-size);
-    font-style: var(--pem-definition-term-font-style);
-    font-weight: var(--pem-definition-term-font-weight);
-    text-align: var(--pem-definition-term-align);
-    text-decoration: var(--pem-definition-term-text-decoration);
-}
-
+/* The lines of a div in Live Preview, and formulas between them, which are no lines */
 .cm-pem-fenced-div-line,
 .cm-content > .cm-pem-fenced-div-line + .math.math-block.cm-embed-block:has(+ .cm-pem-fenced-div-line) {
     --pem-fenced-div-current-indent: 0px;
@@ -1806,81 +1926,8 @@
     text-decoration: underline;
 }
 
-/* Example Lists Styles */
-.markdown-preview-view ol.pem-example-list {
-    list-style-position: outside;
-    list-style-type: decimal;
-    padding-inline-start: var(--list-indent, 2em);
-}
+/* === Reference Suggestions === */
 
-.markdown-preview-view ol.pem-example-list > li.pem-example-item {
-    display: list-item;
-    margin: var(--list-spacing, 0.075em) 0;
-}
-
-.markdown-preview-view ol.pem-example-list > li.pem-example-item::marker {
-    color: var(--list-marker-color, var(--text-muted));
-    content: "(" attr(data-example-number) ") ";
-}
-
-.markdown-preview-view p.pem-custom-label-item {
-    margin: var(--p-spacing, 1rem) 0;
-}
-
-.markdown-preview-view p.pem-custom-label-item > strong:first-child {
-    color: var(--text-normal);
-    display: inline-block;
-    margin-inline-end: 0.35em;
-    min-width: 2.5em;
-}
-
-.markdown-preview-view p.pem-custom-label-item .pem-list-marker {
-    color: var(--text-normal);
-}
-
-.pem-example-reference {
-    color: var(--text-accent);
-    cursor: pointer;
-}
-
-.pem-example-reference:hover {
-    text-decoration: underline;
-}
-
-/* Duplicate markers (for both example lists and custom label lists) */
-.pem-duplicate-markers {
-    color: var(--text-error);
-    text-decoration: underline;
-    cursor: help;
-}
-
-/* List Line Indentation - Matching Obsidian's default list behavior */
-/* Obsidian already handles text-indent for HyperMD-list-line */
-/* We only need to ensure proper padding for alignment */
-.HyperMD-list-line.pem-list-line {
-    /* Only padding needed - Obsidian handles text-indent internally */
-    padding-inline-start: 29px;
-}
-
-/* For nested lists */
-.HyperMD-list-line-2.pem-list-line {
-    padding-inline-start: var(--list-indent-editing, 30px);
-}
-
-.pem-list-continuation-widget {
-    display: inline-block;
-    pointer-events: none;
-    white-space: pre;
-    width: 0; /* width is set inline by widget */
-    flex-shrink: 0;
-}
-
-/* Custom Label Lists */
-.pem-custom-label-item {
-    position: relative;
-}
-
-/* Example Reference Suggestions */
 .pem-suggestion-content {
     padding: 6px 10px;
 }
@@ -1913,7 +1960,8 @@
     opacity: 0.7;
 }
 
-/* Superscript and Subscript Styles */
+/* === Superscript, Subscript, And Dashes === */
+
 .pem-superscript,
 sup.pem-superscript {
     vertical-align: super;
@@ -1932,10 +1980,9 @@ sub.pem-subscript {
     font-variant-ligatures: none;
 }
 
-/*
- * Text Styles. The elements with the classes of Pandoc come from HTML spans, in the
- * text or in tables.
- */
+/* === Underline And Small Caps === */
+
+/* The elements with the classes of Pandoc come from HTML spans, in the text or in tables. */
 .pem-underline,
 .pem-underline-enabled :is(.cm-html-embed, .cm-callout, .cm-table-widget, .pem-table-widget) span:is(.underline, .ul) {
     text-decoration-line: underline;
@@ -1995,7 +2042,8 @@ sub.pem-subscript {
     cursor: var(--cursor-link);
 }
 
-/* List Panel View Styles */
+/* === List Panel: Tabs === */
+
 .pem-list-panel-view-container {
     display: flex;
     flex-direction: column;
@@ -2095,7 +2143,8 @@ button.pem-list-panel-icon-button.is-active {
     scrollbar-gutter: stable;
 }
 
-/* Panel Order Settings Styles */
+/* === Settings: Orders Of Panels And Markers === */
+
 .pem-panel-order-info {
     flex: 0 0 auto;
     max-width: 200px;
@@ -2195,7 +2244,8 @@ button.pem-list-panel-icon-button.is-active {
     text-align: left;
 }
 
-/* Shared structured panel collection */
+/* === List Panel: Items === */
+
 .pem-panel-collection {
     --pem-panel-preview-lines: 3;
     --pem-panel-preview-fade-height: 1.6em;
@@ -2431,15 +2481,11 @@ button.pem-panel-identity-token {
 }
 
 .pem-footnote-panel-empty {
-    display: flex;
-    align-items: center;
-    justify-content: center;
     height: 100%;
-    color: var(--text-muted);
-    font-style: italic;
 }
 
-/* Hover popover styles */
+/* === Hover Popovers === */
+
 .pem-hover-popover {
     position: absolute;
     z-index: 1000;
@@ -2487,7 +2533,8 @@ button.pem-panel-identity-token {
     line-height: 1.5;
 }
 
-/* Highlight animation for scrolled-to lines */
+/* === Highlight Of A Line After A Click === */
+
 @keyframes custom-label-highlight-fade {
     0% {
         background-color: rgba(255, 213, 0, 0.4);
@@ -2502,7 +2549,8 @@ button.pem-panel-identity-token {
     position: relative;
 }
 
-/* Pandoc tables */
+/* === Tables === */
+
 .pem-table-widget {
     cursor: text;
     overflow-x: auto;

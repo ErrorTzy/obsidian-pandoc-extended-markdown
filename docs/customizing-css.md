@@ -11,7 +11,9 @@ Each class of a div gives a class with a prefix. For `::: {.theorem #thm}`, thes
 - Live Preview, on each line: `cm-pem-fenced-div-theorem`
 - Reading mode, on the block: `pem-fenced-div-theorem`
 
-They are in lowercase, and any character except `a-z`, `0-9`, `_`, and `-` becomes `-`. The block in Reading mode also has the class as you wrote it.
+They are in lowercase. Other characters than `a-z`, `0-9`, `_`, and `-` become one `-` for each run of them, and the name neither starts nor ends with `-`: `Main.Result:` gives `cm-pem-fenced-div-main-result`. A class with only such characters, like `定理`, gives none, so add another one to style it, as in `::: {.定理 .theorem}`.
+
+The block in Reading mode also has each class as you wrote it.
 
 | Variable | Style |
 | --- | --- |
@@ -19,6 +21,7 @@ They are in lowercase, and any character except `a-z`, `0-9`, `_`, and `-` becom
 | `--pem-fenced-div-rail-width` | Width of this rule |
 | `--pem-fenced-div-bg` | Background |
 | `--pem-fenced-div-inner-bg` | Background and rules of divs in the div |
+| `--pem-fenced-div-content-indent` | Indentation of the text from the rule |
 | `--pem-fenced-div-nest-indent` | Indentation of divs in the div |
 | `--pem-fenced-div-border-color`, `-style`, `-width`, `-radius` | Border around the div |
 
