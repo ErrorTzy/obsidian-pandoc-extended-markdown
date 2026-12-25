@@ -1,7 +1,7 @@
 # Architecture
 
 This document tells how the code is organized and which rules it follows. What the plugin does is in the
-[syntax reference](syntax-reference.md), and each file starts with a comment on what it does.
+[syntax reference](syntax-reference.md). Comments in the code tell why it is as it is.
 
 ## Overview
 
@@ -21,7 +21,7 @@ graph LR
 | Folder | Content |
 | --- | --- |
 | `src/core/` | Plugin entry (`main.ts`), settings tab, constants, and what is known about open notes |
-| `src/shared/` | Everything about the syntax, without an editor or a view |
+| `src/shared/` | Everything about the syntax: how to read it, and in `rendering/` the elements which both modes show |
 | `src/live-preview/` | Live Preview, with CodeMirror decorations and widgets |
 | `src/reading-mode/` | Reading mode, from a Markdown post-processor |
 | `src/editor-extensions/` | Keys in lists, formatting commands, and suggestions |
@@ -45,20 +45,23 @@ calls a visitor for each block:
 | --- | --- |
 | `onBlock` | each block, with its kind |
 | `onListItem` | each item of a list, with its content as a container of its own |
-| `onInlines` | each run of text which can have inline syntax |
+| `onParagraph` | each paragraph |
+| `onInlines` | each run of text which can have inline syntax: paragraphs, headings, terms, and the lines of line blocks |
 | `onFencedDiv` | the start and end of a div |
 | `onTable` | each table |
 | `onHtml` | the lines of HTML tags which start a block |
+| `onReference`, `onNote` | the definitions of links and of footnotes |
 
 A visitor gets the lines of a *container*, without the markers of the quotes and items around them. Each
 one knows its line and column in the document.
 
-A regular expression is fine for text whose block is known. Those for markers are in `shared/lists/`.
+A regular expression is fine for text whose block is known. Those for markers are in `shared/lists/`. The keys in lists are
+an exception: they read single lines (`parseListItem()`), as what is being written is often no list for Pandoc yet.
 
 ### Models Of A Document
 
 A number or a reference depends on the whole note, but Obsidian only asks for a part of it: the lines
-around the cursor, or one section. So each of these classes reads a whole note once, and all views ask it:
+around the cursor, or one section. So each of these reads a whole note, and all views get the same answer:
 
 | Model | Knows |
 | --- | --- |
@@ -66,12 +69,13 @@ around the cursor, or one section. So each of these classes reads a whole note o
 | `DocumentLabels` | `{::P(#a)}` items and what their labels show |
 | `DocumentDivs` | fenced divs with their titles, numbers, and ends |
 | `readHashMarkers()` | the numbers of `#.` items |
-| `parseTableDocument()` | tables, link definitions, and footnotes |
+| `TableDocument` | tables, link definitions, and footnotes |
 
 - They number things in the order of the source. Never count while something is rendered: Obsidian renders
   sections in any order, repeats some, and leaves out those which an edit has not changed.
 - Do not read a note again for each element. Live Preview keeps the models in `DocumentScan.of(doc, settings)`,
   and Reading mode in caches from `reading-mode/utils/documentCache.ts`. All share the results, so nobody may change them.
+  The list panel reads them again when its note has changed.
 - The cells of grid tables have blocks as well. What is in them only has the line of its table, so ask for it by its
   table and cell.
 
@@ -99,14 +103,15 @@ source. It parses each result again, and only uses it if nothing else has change
 
 ### Decorations
 
-`createDecorations()` runs after an edit, a move of the cursor, and scrolling:
+`createDecorations()` runs after a move of the cursor, while scrolling, and once there has been no edit for 100 ms. Until then
+the decorations only move with the text:
 
 1. `DocumentScan` has the models of the document, and `DocumentLines` in it what Pandoc reads on each line: the
    marker of an item and its level, the term of a definition, code, and where the inline text starts.
 2. Each of the `LINE_DECORATORS` looks at each visible line, and decorates it if it has its syntax. Several can
    decorate the same line, and their order does not matter.
-3. Each of the `INLINE_MATCHERS` finds its syntax in the inline text of the line. Matches in code, math, and links
-   are dropped. If matches overlap, the first one is shown.
+3. Each of the `INLINE_MATCHERS` finds its syntax in the inline text of the line. Matches in code, math, wikilinks, and the
+   targets of links are dropped (`InlineRun`). If matches overlap, the first one is shown.
 
 Syntax which the cursor or a selection touches shows its source (`showsSource()`).
 
@@ -117,13 +122,13 @@ or `inline/index.ts`. [An example](#add-an-inline-syntax) is below.
 
 A widget extends `BaseWidget`, and gets what it shows from its constructor. `eq()` compares only this, so that
 CodeMirror can keep the element while text before it changes. An element can therefore outlive its widget: event
-handlers ask for the position with `getPosition()`, and never keep one.
+handlers get the position from the element with `view.posAtDOM()`, and never keep one.
 
 ### Tables
 
 CodeMirror only lets a state field replace whole lines, so tables are not among the decorations above.
 `tableExtension.ts` parses the document in the same transaction as each change, and replaces each table with a
-`PandocTableWidget`. Decorations leave the lines in the facet `renderedTables` alone.
+`PandocTableWidget`. The other decorations leave tables alone, as `DocumentLines` has no inline text for their lines.
 
 | Modules | Purpose |
 | --- | --- |
@@ -163,8 +168,8 @@ changed in two ways:
 graph TD
     Section[Section which Obsidian rendered] --> Known{Does Obsidian know<br>the blocks in it?}
     Known -- yes --> Steps["pipeline/elementPipeline.ts<br>changes its HTML"]
-    Known -- no --> Blocks["source-blocks/<br>render them again from the source"]
-    Blocks --> Steps
+    Known -- no --> Blocks["source-blocks/<br>renders them again from the source"]
+    Blocks --> Parts["Also in elementPipeline.ts:<br>the steps for a part of the source"]
 ```
 
 `ReadingModeContext` has what is known about an element: its lines in the note, if it is a section, and the
@@ -175,6 +180,9 @@ graph TD
 `processElement()` takes the `ELEMENT_STEPS` in their order, which the comments there explain. One of them shows the
 `INLINE_SYNTAX`, which finds text to replace in the text nodes of a paragraph. Each step belongs to a folder in
 `features/`.
+
+What is rendered from the source goes through fewer steps, as its blocks are known already: `createTextProcessor()` and
+`createCellProcessor()` have those. A new step may have to be added there, too.
 
 Obsidian does not tell which characters had a backslash before them, so the first step marks those by comparing the text with
 the source.
@@ -192,7 +200,7 @@ sections in the wrong places. Changing the HTML back is not possible, so `source
 4. `SourceBlockRenderer` creates the element. Obsidian's Markdown renderer gets the source with a placeholder for each block,
    and the content of the blocks is rendered the same way, so that any block can be in any other one.
 
-An embedded note or a PDF has no sections. `staticDocument.ts` renders it again from its file.
+A PDF has no sections, and neither have the notes which are embedded in it. `staticDocument.ts` renders them again from their files.
 
 Fenced divs which are in no quote or list are different, as rendering a long div anew would take too long. `features/fenced-divs/`
 moves the content of their sections into the div, and `utils/sectionContent.ts` keeps track of what belongs to which section.
@@ -214,7 +222,7 @@ changed a file or the layout, and updates what is shown:
 ## Editor Extensions
 
 [List editing](list-editing.md) has the rules of the keys, and its examples are run as tests. A key goes through these
-steps in `listAutocompletion/`:
+steps in `listAutocompletion/`, except for Shift+Enter, which only adds a line:
 
 1. `handlers/` find the item at the cursor with `listChunk.ts`, which parses the lines between two blank ones into a tree.
 2. They decide which lines to change. `targetMarkerType.ts` chooses the marker at a new depth, and `renumbering.ts`
@@ -233,8 +241,8 @@ expanded.
 ## Settings And State
 
 `shared/types/settingsTypes.ts` defines the settings with their defaults, and `core/settings.ts` the settings tab.
-`normalizeSettings()` completes and migrates saved ones. Ask `isSyntaxFeatureEnabled()` whether syntax is on, because a
-saved setting can lack new switches. `plugin.settings` stays the same object as long as the plugin runs.
+`normalizeSettings()` completes and migrates saved ones. Ask `isSyntaxFeatureEnabled()` whether syntax is on, which also has an
+answer for settings without all switches. `plugin.settings` stays the same object as long as the plugin runs.
 
 `pluginStateManager` knows the modes of all open notes, and passes the models of a note from Live Preview to what
 Obsidian renders in the editor as in Reading mode, such as callouts and hover previews.
@@ -264,8 +272,8 @@ them. The time for each step may only grow with the size of what it handles:
 
 ### Errors
 
-CodeMirror removes a view plugin after an error, with all that it shows. Wrap what runs on its own in
-`withErrorBoundary()`, which reports the error and returns a fallback. Do not catch errors elsewhere, unless you can
+CodeMirror removes a view plugin after an error, with all that it shows, and an error in a state field makes it drop the edit. So the
+work of both goes into `withErrorBoundary()`, which reports the error and returns a fallback. Do not catch errors elsewhere, unless you can
 handle them.
 
 ### Code
@@ -283,15 +291,21 @@ handle them.
 3. Live Preview: write an `InlineMatcher`, and add it to `INLINE_MATCHERS`. `inline/smartDashes.ts` is a short example. If
    Obsidian needs to know the text, use a widget from `widgets/`.
 4. Reading mode: write an `InlineSyntax`, and add it to `INLINE_SYNTAX` in `pipeline/elementPipeline.ts`.
-   `features/smart-dashes/smartDashes.ts` is a short example.
-5. Test both. `showLivePreview('a -- b')` in `tests/helpers/livePreview.ts` gets what the editor shows.
-6. Add it to the [syntax reference](syntax-reference.md), and if exports should have it, to `lua_filter/`.
+   `features/smart-dashes/smartDashes.ts` is a short example. If the result has text which could be read as syntax again, add its
+   class to `SKIP_SELECTOR` in `inline/inlineReplacement.ts`.
+5. Cells of tables are rendered from their source, by `TableContentRenderer` for both modes. In Reading mode their text goes through
+   `INLINE_SYNTAX` as well, and in Live Preview too, as Obsidian calls the post-processor for them. Only what depends on the note needs
+   more: add it to `TableRenderContext`, fill it for both modes, and add it to `getRenderKey()`, or cells stay as they were.
+6. Test both. `showLivePreview('a -- b')` in `tests/helpers/livePreview.ts` gets what the decorations show, without text styles and
+   tables.
+7. Add it to the [syntax reference](syntax-reference.md), and if exports should have it, to `lua_filter/`.
 
 ### Add a block syntax
 
 1. [Add a switch](#add-a-setting) for it, and to `createBlockOptions()` if it changes how Pandoc reads the note.
-2. `walkPandocBlocks()`: add a reader to `blockReaders`, whose order is that of Pandoc. It returns the line after the block, or
-   null. If it has blocks inside, walk them as a container, like `readQuote()`. Compare it with Pandoc in
+2. `walkPandocBlocks()`: add a reader to `blockReaders`, whose order is that of Pandoc, unless there is one already. It returns the
+   line after the block, or null. Give the block a `PandocBlockKind`, as visitors only see `other` without one. If it has
+   blocks inside, walk them as a container, like `readQuote()`. Compare it with Pandoc in
    `tests/integration/pipeline/pandocBlockOracle.spec.ts`.
 3. If something can refer to it or it has a number, add a [model](#models-of-a-document), and keep it in `DocumentScan`.
 4. Live Preview: if its lines stay lines, let `DocumentLines` tell what they are, and write a `LineDecorator`.
@@ -299,7 +313,9 @@ handle them.
 5. Reading mode: describe it as a content of `PlacedBlock` in `source-blocks/sourceBlocks.ts`, find it in `BlockFinder`, let the
    quick check `mayContainBlocks()` know its first characters, and render it in `SourceBlockRenderer.renderBlock()`. This also shows it in
    quotes, lists, footnotes, embeds, and PDFs.
-6. Cells of grid tables: `shared/tables/cellSource.ts` finds the blocks in them, for both modes.
+6. Cells of grid tables: `shared/tables/cellSource.ts` finds the blocks in them, and `renderNestedBlock()` in
+   `TableContentRenderer` creates
+   their elements, for both modes.
 7. Add it to the [syntax reference](syntax-reference.md), and if exports should have it, to `lua_filter/`.
 
 ### Add a setting
@@ -327,10 +343,12 @@ values in `normalizeSettings()`. Describe both in the [syntax reference](syntax-
 | --- | --- |
 | a block which Pandoc does not read, in all views | `walkPandocBlocks()`. Compare with `pandoc -t native` |
 | a wrong number or reference in all views | the model in `shared/document/` |
+| different numbers in two views | which text each view reads. Live Preview stops at an unclosed code fence, and a view updates a moment after an edit |
 | something wrong in Live Preview only | `DocumentLines`, and then the decorator or matcher |
 | something wrong in Reading mode only | whether `findSourceBlocks()` finds the block, and then `SourceBlockRenderer`. For everything else, the step in `ELEMENT_STEPS` |
 | something old after an edit in Reading mode | the module in [After An Edit](#after-an-edit) |
 | something wrong in exports only | `lua_filter/` |
 
-The folders in `tests/unit/` are those of `src/`. Start with a failing test there. `showLivePreview()` and `FakePreview` get
-what a note shows. See [tests/README.md](../tests/README.md).
+The folders in `tests/unit/` are those of `src/`. Start with a failing test there, or in
+`tests/integration/features/listEditing.spec.ts` for the
+keys in lists. `showLivePreview()` and `FakePreview` get what a note shows. See [tests/README.md](../tests/README.md).
