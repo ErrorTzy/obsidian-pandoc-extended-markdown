@@ -46,9 +46,9 @@ describe('definition lists in Live Preview', () => {
     });
 
     it('have a level for each list around them', () => {
-        const levels = showLivePreview('Term\n: Parent\n    : one\n\n- Term\n  : two').map(({ classes }) =>
+        const levels = showLivePreview('Term\n: Parent\n    : one\n\ntext\n\n- Term\n  : two').map(({ classes }) =>
             classes.find(name => /^HyperMD-list-line-\d/.test(name))?.slice(-1));
-        expect(levels).toEqual([undefined, '1', '2', undefined, '1', '2']);
+        expect(levels).toEqual([undefined, '1', '2', undefined, undefined, undefined, '1', '2']);
     });
 
     it('mark the text of a term, but not the marker before it', () => {

@@ -72,4 +72,24 @@ describe('walkPandocBlocks', () => {
     ])('finds a list after %s', (_name, text, expected) => {
         expect(describeBlocks(text)).toBe(expected);
     });
+
+    it.each([
+        ['after one blank line', 'A\n\n: x', ['A']],
+        ['not after two of them', 'A\n\n\n: x', []],
+        ['after any number of them in the rest of a list', 'A\n: x\n\nB\n\n\n\n: y', ['A', 'B']],
+        ['not after a list which has ended', 'A\n: x\n\ntext\n\nB\n\n\n: y', ['A']],
+        ['not above a table caption', 'A\n\n: x\n\n| a |\n|---|', []],
+        ['above what would be a caption in the rest of a list', 'A\n: x\n\nB\n\n: y\n\n| a |\n|---|', ['A', 'B']],
+        ['not in a heading', '# A\n: x', []],
+        ['in any line in the rest of a list', 'A\n: x\n\n# B\n: y\n\n- C\n: z', ['A', '# B', '- C']],
+        ['in a quote', '> A\n> : x\n>\n> B\n>\n>\n> : y', ['A', 'B']]
+    ])('finds terms %s', (_name, text, expected) => {
+        const terms: string[] = [];
+        walk(text, {
+            onBlock: ({ texts }, start, _end, kind) => {
+                terms.push(...kind === 'definition' ? [texts[start]] : []);
+            }
+        });
+        expect(terms).toEqual(expected);
+    });
 });

@@ -149,8 +149,14 @@ class PandocBlockWalker {
     private readonly isDivOpening: (line: string) => boolean;
     /** The last ordered list of each container. */
     private readonly orderedLists = new WeakMap<PandocBlockContainer, OpenOrderedList>();
+    /** The first line with text after the last definition in each container. */
+    private readonly definitionEnds = new WeakMap<PandocBlockContainer, number>();
     /** Reader precedence matters: a bullet precedes a table, a number follows it. */
     private readonly blockReaders: Array<{ kind?: PandocBlockKind; read: BlockReader }> = [
+        // Any line can be the next term of a definition list.
+        { kind: 'definition', read: (container, index) => this.definitionEnds.get(container) === index
+            ? this.readDefinition(container, index)
+            : null },
         { kind: 'code', read: (container, index) => this.readFencedCode(container, index) },
         { read: (container, index) => this.readMetadata(container, index) },
         { read: (container, index) => this.readListItem(container, index, 'bullet') },
@@ -453,14 +459,12 @@ class PandocBlockWalker {
 
     private readDefinition(container: PandocBlockContainer, index: number): number | null {
         const { texts } = container;
-        let definition = index + 1;
-        if (definition < texts.length && isBlankLine(texts[definition])) {
-            // At most one blank line may separate a term from its definition.
-            definition++;
-            // A caption after one line of text belongs to the table below it.
-            if (parsePandocTable(texts, definition, this.getContext(container))) {
-                return null;
-            }
+        const isFirstTerm = this.definitionEnds.get(container) !== index;
+        let definition = skipBlankLines(texts, index + 1);
+        // More than one blank line, or a caption of a table below, prevents a list, but does not end one.
+        if (isFirstTerm && (definition > index + 2 || (
+            definition === index + 2 && parsePandocTable(texts, definition, this.getContext(container))))) {
+            return null;
         }
         if (definition >= texts.length || !isListStart(texts[definition]) ||
             parsePandocListMarker(texts[definition], false)?.kind !== 'definition') {
@@ -473,6 +477,7 @@ class PandocBlockWalker {
             next = this.readListItem(container, next, 'definition');
             end = next ?? end;
         }
+        this.definitionEnds.set(container, skipBlankLines(texts, end));
         return end === definition ? null : end;
     }
 
