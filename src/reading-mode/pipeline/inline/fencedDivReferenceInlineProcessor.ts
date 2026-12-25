@@ -15,18 +15,15 @@ export class FencedDivReferenceInlineProcessor implements InlineTextProcessor {
     private readonly parts = new WeakMap<InlineTextPiece['run'], OrderedRanges<CitationPart>>();
 
     isEnabled(context: ReadingModeContext): boolean {
-        return context.config.enableFencedDivs &&
-            context.config.enableFencedDivExtras;
+        return context.config.enableFencedDivs && context.config.enableFencedDivExtras &&
+            context.divLabels.size > 0;
     }
 
     findMatches(text: string, { run, start }: InlineTextPiece, context: ReadingModeContext): InlineTextMatch[] {
-        const labels = context.counters.fencedDivLabels;
-        if (labels.size === 0) {
-            return [];
-        }
+        const { divLabels } = context;
         // A citation can begin in the text before a node, and end after it.
         const parts = this.parts.get(run) ?? new OrderedRanges(
-            findCitations(run.text, key => labels.has(key), run).flatMap(citation => citation.parts));
+            findCitations(run.text, key => divLabels.has(key), run).flatMap(citation => citation.parts));
         this.parts.set(run, parts);
         return parts.getInPiece(start, text.length).map(({ key, isStart, ...part }) => ({
             start: part.start,
@@ -52,7 +49,7 @@ export class FencedDivReferenceInlineProcessor implements InlineTextProcessor {
         } else {
             span.className = CSS_CLASSES.FENCED_DIV_REFERENCE;
             span.dataset.pandocDivRef = label;
-            showFencedDivReference(span, context.counters.fencedDivLabels.get(label));
+            showFencedDivReference(span, context.divLabels.get(label));
         }
         return span;
     }

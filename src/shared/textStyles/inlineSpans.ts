@@ -9,7 +9,7 @@ import type { SpanStyle, TextStyle } from './textStyles';
 import { BracketReader, MAX_BRACKET_DEPTH } from '../tables/bracketReader';
 import { getVerbatimHtmlEnd, readInlineChunk } from '../tables/inlineChunks';
 import { parseTableAttributes } from '../tables/tableAttributes';
-import { getSpanStyle, mayContainStyledText, TEXT_STYLES } from './textStyles';
+import { getSpanStyle, mayContainStyledText } from './textStyles';
 
 /**
  * Links are only reported if they are within styled text or contain some, and
@@ -64,20 +64,6 @@ export function findRenderedStyledSpans(
     return mayContainStyledText(text)
         ? new InlineSpanScanner(text, false, styles).scan().filter(({ kind }) => kind === 'styled')
         : [];
-}
-
-/**
- * Remove what is not shown of styled text, so that rendered text compares equal to
- * itself before it was styled, whichever styles are enabled.
- */
-export function removeStyleDelimiters(text: string): string {
-    const removed = findRenderedStyledSpans(text, TEXT_STYLES)
-        .flatMap(({ from, contentFrom, contentTo, to }) => [[from, contentFrom], [contentTo, to]])
-        .sort(([left], [right]) => left - right);
-    // This can be a whole note, so its text is only copied once.
-    const shown = removed.map(([from], index) =>
-        text.slice(index > 0 ? removed[index - 1][1] : 0, from));
-    return shown.join('') + text.slice(removed[removed.length - 1]?.[1] ?? 0);
 }
 
 class InlineSpanScanner {

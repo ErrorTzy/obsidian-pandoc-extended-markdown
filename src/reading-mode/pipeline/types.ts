@@ -2,6 +2,7 @@ import { MarkdownPostProcessorContext } from 'obsidian';
 
 import { ProcessorConfig } from '../../shared/types/processorConfig';
 import type { DocumentCounters } from '../../core/state/pluginStateManager';
+import type { FencedDivReference } from '../../shared/types/fencedDivTypes';
 import { SectionInfo } from '../../shared/types/obsidian-extended';
 import type { RenderedText } from '../../shared/utils/citationReader';
 import type { DocumentLabels } from '../../shared/utils/documentLabels';
@@ -22,6 +23,8 @@ export interface ReadingModeContext {
     config: ProcessorConfig;
     examples: ExampleNumbering;
     labels: DocumentLabels;
+    /** What the ids of fenced divs refer to. */
+    divLabels: ReadonlyMap<string, FencedDivReference>;
     counters: DocumentCounters;
     app?: ObsidianAppLike;
     validationLines: string[];

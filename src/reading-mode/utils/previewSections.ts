@@ -92,13 +92,6 @@ function readShownPositions(
     return positions.size > 0 ? positions : null;
 }
 
-/** Whether an element is before another one, if both are in the same document. */
-export function isBeforeInDocument(element: Element, other: Element): boolean {
-    const position = other.compareDocumentPosition(element);
-    return (position & Node.DOCUMENT_POSITION_PRECEDING) !== 0 &&
-        (position & Node.DOCUMENT_POSITION_DISCONNECTED) === 0;
-}
-
 export interface FoundSections {
     /** Elements of all sections, whether they are in the document or not. */
     sections: HTMLElement[];

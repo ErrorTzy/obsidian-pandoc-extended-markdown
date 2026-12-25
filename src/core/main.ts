@@ -19,7 +19,7 @@ import { pandocExtendedMarkdownExtension } from '../live-preview/extension';
 import { editTableSource } from '../live-preview/tables/tableCellController';
 import { styleEditorContent } from '../live-preview/textStyles/renderedContent';
 import { processReadingMode, refreshReadingPreviews } from '../reading-mode/processor';
-import { isInternalMarkdownFragment } from '../reading-mode/utils/fragmentRenderer';
+import { isInternalMarkdownFragment } from '../reading-mode/utils/internalFragment';
 import { restoreScrollMethods } from '../reading-mode/utils/movedContentScroll';
 import { ExampleReferenceSuggest } from '../editor-extensions/suggestions/exampleReferenceSuggest';
 import { CustomLabelReferenceSuggest } from '../editor-extensions/suggestions/customLabelReferenceSuggest';

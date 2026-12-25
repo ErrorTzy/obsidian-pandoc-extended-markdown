@@ -409,10 +409,6 @@ Obsidian renders `[*a* b]{.smallcaps}` as text with brackets around other elemen
 - An error in a post-processor leaves the whole note empty. `findSourceSpans()` therefore
   reports a document which it cannot parse, whose brackets then stay in the text.
 - Footnotes are in a section of their own, whose text is anywhere in the source.
-- `renderMarkdownFragment()` renders source again for fenced divs. It writes the elements into the
-  source, so there is nothing to match, and `finishStyledFragment()` only has to complete them.
-- These features compare rendered text with source or with other rendered text, which may
-  be styled already. `removeStyleDelimiters()` makes both the same.
 - To Pandoc, an HTML span with one of the classes is the same as a bracketed span.
   `styleHtmlSpans()` therefore creates the same elements for it, except in `<pre>`.
 - Pandoc joins underlined text without anything in between, whichever syntax it has, but
@@ -432,10 +428,8 @@ Obsidian removes the backslash from `\^a^` or `\--`, so that rendered text looks
   both. Otherwise the text stays as it is.
 - Only the source of the section is read, and only if it has a backslash before a character
   which the plugin can take for syntax. The section of footnotes uses `createDocumentCache()`.
-- `.`, `#`, and `)` only matter in the marker of a list. `startsWithEscapedMarker()` keeps
-  `\(a) x` in cells and definitions, whose lists are found by their text, from becoming a list.
-- Cells, definitions, and fragments which are rendered again are marked by the code which
-  renders them, as it knows their source.
+- `.`, `#`, and `)` only matter in the marker of a list.
+- Cells and definitions are marked by the code which renders them, as it knows their source.
 - Live Preview reads the source itself, so its processors check for backslashes with
   `isEscaped()`. The cells of tables which Obsidian shows in Live Preview have no known source.
 
@@ -445,7 +439,7 @@ Obsidian removes the backslash from `\^a^` or `\--`, so that rendered text looks
 |-----------|----------|---------|
 | **EscapedTextProcessor** | 10 | Marks characters after a backslash, which are no syntax |
 | **UnorderedListMarkerProcessor** | 20 | Adds or clears source-marker classes on rendered unordered list items |
-| **FencedDivBlockProcessor** | 60 | Tells the preview of a section that its fenced divs may have changed, or schedules the DOM-based rendering if there is none |
+| **FencedDivBlockProcessor** | 60 | Tells the preview of a section that its fenced divs may have changed. Shows those of an element without a section at once |
 | **ExtendedListBlockProcessor** | 120 | Shows the lists of elements without a source, see [Extended Lists](#extended-lists) |
 | **CustomLabelListProcessor** | 130 | Shows the markers of custom label items, and gives each item in a paragraph its own one. Any label which is left is a reference for the inline processors |
 | **InlineTextEngineProcessor** | 300 | Runs registered inline processors through the shared text-node replacement engine |
@@ -473,14 +467,6 @@ reads them like Pandoc, and for Pandoc the text stays the same:
 - Quotes without a list, headings, and rules directly after text stay as Obsidian shows them, although
   they are text for Pandoc, unless a changed line is in the same paragraph.
 
-Captured fenced-div closings use a source-checked list-prefix split: only the
-delimiter is removed, existing item subtrees move together, and a shared outside
-list tail retains its original list/item nodes and ordered numbering. Native
-list items never enter the paragraph-fragment splitter. Delimiter removal
-preflights the entire text suffix before mutating live DOM.
-Captured prefixes are matched against renderer-derived source signatures when
-the application renderer is available, preserving inline-extension semantics.
-
 ##### Extended Lists
 
 Obsidian makes text of the ordered lists which it does not know. They are
@@ -495,7 +481,7 @@ render. `showRenderedLists()` reads the lines of their paragraphs like a source,
 
 - Obsidian removes the indentation of these lines. An item only has the lines directly after it.
 - Cells and captions with inline content only have no lists (`isInlineParagraph()`).
-- An element such as an image, or an escaped character, is never part of a marker.
+- An element such as an image, or an escaped character, is never part of a marker (`getLineSource()`).
 
 The checkbox of a task has the line of its item in the section, like those of Obsidian, whose own
 handler toggles it.
@@ -538,7 +524,7 @@ Pipeline processors should orchestrate work only. Feature-specific parsing, rend
 | **example-lists/** | Numbers examples and their references, and updates them after edits, see [Example Numbers](#example-numbers) |
 | **extended-lists/** | Shows ordered lists which Obsidian does not know, see [Extended Lists](#extended-lists) |
 | **definition-lists/** | Keeps the line breaks of definitions, see [Definition Lists](#definition-lists) |
-| **fenced-divs/** | Owns fenced-div scheduling, source-opening validation, DOM candidate splitting, block rendering, label hydration, and reference hydration |
+| **fenced-divs/** | Puts the content between two fences into a div, and updates references after edits |
 | **custom-labels/** | Owns custom-label list parsing, marker rendering, definition paragraph rendering, and reference replacement |
 | **native-lists/** | Rewrites lines which Obsidian reads in another way than Pandoc, see [Native Lists](#native-lists) |
 | **tables/** | Shows Pandoc tables in place of the sections which Obsidian made of their lines, see [Tables](#tables-reading-modefeaturestables) |
@@ -555,15 +541,8 @@ Fenced-div file names describe their ownership:
 | **sourceDivs.ts** | Gets the `DocumentDivs` of a note, which its sections share |
 | **sectionSplitter.ts** | Takes the content of a section apart where its fences are |
 | **sectionLines.ts** | Finds the source lines of rendered text |
-| **staticDivs.ts** | Shows the divs of a note which Obsidian rendered at once, as in a PDF or an embed in one |
-| **processor.ts** | Finds divs in rendered text, for elements which are not known to be in a note |
-| **candidateDom.ts** | Splits and replaces rendered paragraph/list-item DOM candidates |
-| **sourceOpenings.ts** | Validates which rendered openers are allowed by source block boundaries |
-| **divContent.ts** | Adds lines to all open divs, and only joins the content of those with a reference |
-| **listClosings.ts** | Finds the closing fences after lists in the source, by the words of each list |
-| **capturedListSignatures.ts**, **capturedListClosing.ts** | Match closing fences which Obsidian took for list content, and split them off |
-| **rendering.ts** | Updates titles, and hydrates labels and references. `fencedDivElement` in `/shared/rendering/` creates the DOM |
-| **types.ts** | Shares fenced-div reading-mode implementation types |
+| **staticDivs.ts** | Shows the divs of an element without sections: a printed note, or one whose source is not known |
+| **divReferences.ts** | Shows references which have become known, and updates the others |
 
 An open or embedded note has sections, and Obsidian keeps the element of each one whose HTML
 stays the same, with whatever is in it. `DivPreview` therefore shows divs by the lines of the
@@ -593,9 +572,11 @@ sections, and not by what is rendered:
 
 A printed note, and the embeds in it, have no sections. `showStaticDivs()` splits all of their blocks
 at once in the same way, and matches the fences in the text with those in the source by their order.
-Any other element, such as one of a view whose renderer cannot be found, is processed by its rendered
-text. There a div which is not closed stays open for what is added later, but only takes what comes
-after it.
+
+Obsidian does not tell where any other element comes from, such as a callout in Live Preview or what
+another plugin renders. `showDivsInText()` makes a source of its rendered blocks, so that
+`DocumentDivs` finds the divs there too. Those with an id have the title and number of their note,
+and nothing is changed outside of the element.
 
 Every note only has its own divs. An embedded note ends the ones which it leaves open, and is one
 block for the note around it.
@@ -845,9 +826,8 @@ contains. `tests/unit/shared/textStyles/longDocuments.spec.ts` checks that this 
 | Utility | Purpose | Used For |
 |---------|---------|----------|
 | **domUtils** | DOM traversal helpers | Reading mode processors and feature implementations |
-| **fragmentRenderer** | Renders source fragments through Obsidian, with the link definitions of their document. `readRenderedText()` keeps their text | Native lists, fenced divs |
 | **documentCache** | Keeps what was parsed from the last few documents | All parsers of whole notes |
-| **documentAnalysis** | Lines and list blocks of a document, for all of its sections | Native lists |
+| **documentLines** | The lines of a document, which all of its sections share | Everything that reads the lines of a note |
 | **renderedLines** | Splits rendered text into its lines, and joins them again | Extended lists, fenced divs |
 | **previewSections** | Finds the renderer of a note in a tab, an embed, or a card of a canvas, reads the positions of all its sections at once, and has changed ones measured again | Tables, fenced divs |
 | **sectionContent** | Moves the content of a section into another one, and finds, replaces, or returns it | Fenced divs, tables |
@@ -855,7 +835,7 @@ contains. `tests/unit/shared/textStyles/longDocuments.spec.ts` checks that this 
 | **numberedPreview** | Updates what sections show after an edit if its numbers depend on the whole note, as Obsidian only renders changed sections | Example lists, custom labels |
 | **previewRefresh** | Updates a feature in all previews of a note after edits for which Obsidian renders nothing | Tables, fenced divs |
 | **timeBudget** | Limits the time for work which is repeated after each change | Native lists, fenced divs |
-| **internalFragment** | Marks elements which this plugin renders into, so that its own post-processor skips them | fragmentRenderer, tables |
+| **internalFragment** | Marks elements which this plugin renders into, so that its own post-processor skips them | Tables |
 
 ## Processing Pipeline Details
 
@@ -946,8 +926,8 @@ For each content region from Phase 1:
    - source path and section info
    - ProcessorConfig
    - document counters and label maps from PluginStateManager
-3. readShownSource() reads the file of an embedded or printed note, which has no section
-   info, if its text may contain underlined text or small caps
+3. withSource() reads the file of a note for an element without section info, if its text needs it:
+   embedded and printed notes are matched with it, others only get the numbers and labels of the note
 4. processWithTables() replaces the tables, and decides what the pipeline processes:
    - sections without tables go to the pipeline as they are
    - sections of a table are emptied, and the last one shows the table
@@ -956,14 +936,12 @@ For each content region from Phase 1:
 5. createDefaultReadingModePipeline() registers block and inline processors
 6. ReadingModePipeline runs enabled processors by priority:
    - source-aware marker classes
-   - section-scoped fenced div rendering
-   - native list correction after fenced-div assembly
+   - fenced divs
    - extended lists of elements without a source
    - custom label items
    - shared inline text replacement
    - underlined text and small caps, whose brackets can be in different text nodes
-7. Processors own any required scheduling or source lookup
-8. Idempotency is enforced with processed-element state and inline skip rules
+7. Inline skip rules keep a result from being processed again
 ```
 
 ### State Management Flow

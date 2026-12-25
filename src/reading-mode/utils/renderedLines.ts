@@ -1,4 +1,4 @@
-import { getTextWithLineBreaks } from '../features/fenced-divs/candidateDom';
+import { OBJECT_REPLACEMENT } from '../../shared/utils/inlineContent';
 
 /** A line of a paragraph or list item, as Obsidian rendered it. */
 export interface RenderedLine {
@@ -20,7 +20,7 @@ export function readRenderedLines(nodes: readonly Node[]): RenderedLine[] {
         } else {
             const line = lines[lines.length - 1];
             line.nodes.push(node);
-            line.text += node.nodeType === Node.ELEMENT_NODE ? getTextWithLineBreaks(node as Element) : '';
+            line.text += getText(node);
         }
     }
     return lines;
@@ -40,8 +40,22 @@ export function joinRenderedLines(lines: readonly RenderedLine[]): Node[] {
         start + index < end - 1 ? [...nodes, ...lineBreak] : nodes);
 }
 
+/**
+ * Get the text of a line as it could be in Markdown. An element at its start, such as code or an
+ * escaped character, is no marker of a block, whatever its text is.
+ */
+export function getLineSource({ nodes, text }: RenderedLine): string {
+    return nodes[0]?.nodeType === Node.ELEMENT_NODE ? OBJECT_REPLACEMENT + text : text;
+}
+
 export function isBlank({ nodes, text }: RenderedLine): boolean {
     return text.trim() === '' && nodes.every(({ nodeType }) => nodeType !== Node.ELEMENT_NODE);
+}
+
+function getText(node: Node): string {
+    return node.nodeName === 'BR' ? '\n'
+        : node.nodeType === Node.TEXT_NODE ? node.textContent ?? ''
+            : Array.from(node.childNodes, getText).join('');
 }
 
 function addText(text: string, lines: RenderedLine[]): void {

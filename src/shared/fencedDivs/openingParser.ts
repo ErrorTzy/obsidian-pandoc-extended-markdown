@@ -7,7 +7,6 @@ import { synthesizeFencedDivTitleFromClasses } from '../utils/fencedDivReference
 import { getInlineText } from '../utils/inlineText';
 
 const OPENING_FENCE = /^:{3,}(.*)$/;
-const CLOSING_FENCE = /^:{3,}[ \t]*$/;
 const TRAILING_COLONS = /^[ \t]*:*[ \t]*$/;
 const TRAILING_VISUAL_COLONS = /[ \t]+:+[ \t]*$/;
 const UNBRACED_CLASS = /^(\S+)(?:[ \t]+:+)?$/;
@@ -16,35 +15,8 @@ const TITLE_CLASS = /^title=(.+)$/;
 const SHORTHAND_ID = /^#([^\s@,=]+)$/;
 const SHORTHAND_KEY_VALUE = /^([A-Za-z:][A-Za-z0-9_:.-]*)=(.*)$/;
 const SHORTHAND_CLASS = /^(?!:+$)[^\s#={},]+$/;
-const HTML_BLOCK_TAGS = new Set([
-    'address', 'article', 'aside', 'base', 'basefont', 'blockquote', 'body',
-    'caption', 'center', 'col', 'colgroup', 'dd', 'details', 'dialog', 'dir',
-    'div', 'dl', 'dt', 'fieldset', 'figcaption', 'figure', 'footer', 'form',
-    'frame', 'frameset', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'head', 'header',
-    'hr', 'html', 'iframe', 'legend', 'li', 'link', 'main', 'menu', 'menuitem',
-    'nav', 'noframes', 'ol', 'optgroup', 'option', 'p', 'param', 'search',
-    'section', 'summary', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead',
-    'title', 'tr', 'track', 'ul'
-]);
-
 interface FencedDivParserSettings {
     enableReadableFencedDivSyntax?: boolean;
-}
-
-/** Whether a line ends the innermost open div. */
-export function isFencedDivClosing(lineText: string): boolean {
-    return CLOSING_FENCE.test(lineText);
-}
-
-export function allowsFencedDivOpeningAfterLine(lineText: string): boolean {
-    const trimmedLine = lineText.trim();
-    if (!trimmedLine) {
-        return true;
-    }
-
-    return isAtxHeading(trimmedLine) ||
-        isThematicBreak(trimmedLine) ||
-        isSingleLineHtmlBlock(trimmedLine);
 }
 
 /** Parse a line which can start a div, and give the div a title made of its classes if it has none. */
@@ -116,21 +88,6 @@ function readTitleClass(attributes: FencedDivAttributes | null): FencedDivAttrib
     return title === undefined
         ? null
         : { classes: [], keyValues: new Map([['title', unquoteText(title)]]) };
-}
-
-function isAtxHeading(lineText: string): boolean {
-    return /^#{1,6}(?:[ \t]+|$)/.test(lineText);
-}
-
-function isThematicBreak(lineText: string): boolean {
-    return /^(?:\*[ \t]*){3,}$/.test(lineText) ||
-        /^(?:-[ \t]*){3,}$/.test(lineText) ||
-        /^(?:_[ \t]*){3,}$/.test(lineText);
-}
-
-function isSingleLineHtmlBlock(lineText: string): boolean {
-    const match = lineText.match(/^<([A-Za-z][A-Za-z0-9-]*)(?:\s[^>]*)?>.*<\/\1>$/);
-    return Boolean(match?.[1] && HTML_BLOCK_TAGS.has(match[1].toLowerCase()));
 }
 
 /** Parse a shorthand like `::: {.theorem #a} Title`. */

@@ -29,25 +29,6 @@ export interface FencedDivReferenceMetadata {
 
 export type FencedDivTypeCounters = Map<string, number[]>;
 
-export function createFencedDivReference(
-    label: string,
-    title: string,
-    classes: string[],
-    lineNumber: number,
-    content: string,
-    counters: FencedDivTypeCounters
-): FencedDivReference {
-    const metadata = createFencedDivReferenceMetadata(title, classes, counters);
-
-    return createFencedDivReferenceFromMetadata(
-        label,
-        classes,
-        lineNumber,
-        content,
-        metadata
-    );
-}
-
 export function createFencedDivReferenceFromMetadata(
     label: string,
     classes: string[],
@@ -164,23 +145,6 @@ export function getFencedDivTypeKey(typeLabel: string): string {
         .toLowerCase()
         .replace(TITLE_PUNCTUATION, '-')
         .replace(/^-+|-+$/g, '') || DEFAULT_TYPE_LABEL.toLowerCase();
-}
-
-export function createFencedDivTypeCounters(
-    references: Iterable<FencedDivReference>
-): FencedDivTypeCounters {
-    const counters: FencedDivTypeCounters = new Map();
-
-    for (const reference of references) {
-        const numberParts = reference.numberParts || [];
-        if (!reference.numberingEnabled || numberParts.length === 0) {
-            continue;
-        }
-
-        counters.set(reference.typeKey, [...numberParts]);
-    }
-
-    return counters;
 }
 
 function normalizeTitle(title: string | undefined): string {

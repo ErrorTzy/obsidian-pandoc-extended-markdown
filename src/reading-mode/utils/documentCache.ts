@@ -22,18 +22,3 @@ export function createDocumentCache<Result, Config = ProcessorConfig>(
         return entry.result;
     };
 }
-
-/** Remember what was made of an array of lines, which must not change afterwards. */
-export function createLinesCache<Result>(
-    create: (lines: string[]) => Result
-): (lines: string[]) => Result {
-    const results = new WeakMap<string[], { result: Result }>();
-    return lines => {
-        let entry = results.get(lines);
-        if (!entry) {
-            entry = { result: create(lines) };
-            results.set(lines, entry);
-        }
-        return entry.result;
-    };
-}

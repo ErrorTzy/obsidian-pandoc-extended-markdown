@@ -1,5 +1,6 @@
 import { App, MarkdownPostProcessorContext, TFile } from 'obsidian';
 
+import { findFragmentExamples } from '../shared/rendering/fragmentExamples';
 import { ExtendedPostProcessorContext, SectionInfo } from '../shared/types/obsidian-extended';
 import { ProcessorConfig } from '../shared/types/processorConfig';
 import { getEnabledTextStyles, mayContainStyledAttributes } from '../shared/textStyles/textStyles';
@@ -9,6 +10,7 @@ import { processLabelSection, refreshLabelPreviews } from './features/custom-lab
 import { SourceNumbering, readDocumentExamples } from './features/example-lists/exampleNumbering';
 import { processExampleSection, refreshExamplePreviews } from './features/example-lists/examplePreviews';
 import { refreshFencedDivPreviews } from './features/fenced-divs/divPreviews';
+import { readSourceDivs } from './features/fenced-divs/sourceDivs';
 import { processWithTables, refreshTablePreviews } from './features/tables/processor';
 import { refreshListMarkerPreviews } from './features/unordered-lists/markerPreviews';
 import {
@@ -16,6 +18,7 @@ import {
     createReadingModeContext
 } from './pipeline/registry';
 import { isShownFromFile, readShownSource } from './pipeline/shownSource';
+import { readFullSourceText } from './pipeline/sourceText';
 import { ObsidianAppLike, ReadingModeContext } from './pipeline/types';
 
 export function processReadingMode(
@@ -27,11 +30,10 @@ export function processReadingMode(
     const readingContext = createReadingModeContext(element, context, config, app);
     processExampleSection(readingContext);
     processLabelSection(readingContext);
-    if (!needsShownSource(readingContext)) {
+    if (!needsSource(readingContext)) {
         return processWithTables(readingContext, runPipeline);
     }
-    return readShownSource(readingContext).then(shownSource =>
-        processWithTables(withShownSource(readingContext, shownSource), runPipeline));
+    return withSource(readingContext).then(context => processWithTables(context, runPipeline));
 }
 
 /**
@@ -50,25 +52,36 @@ export function refreshReadingPreviews(app: App, changedFile?: TFile): void {
 }
 
 /** Whether an element has syntax which cannot be told from what Obsidian rendered. */
-function needsShownSource(context: ReadingModeContext): boolean {
-    if (context.sectionInfo || !isShownFromFile(context)) {
+function needsSource(context: ReadingModeContext): boolean {
+    const { config, counters, element, sectionInfo } = context;
+    // The editor has told the numbers of its tables.
+    if (sectionInfo || findFragmentExamples(element)) {
         return false;
     }
-    const { config } = context;
-    const text = context.element.textContent ?? '';
-    return (config.enableExampleLists && text.includes('@')) ||
+    const text = element.textContent ?? '';
+    const hasNumbers = (config.enableExampleLists && text.includes('@')) ||
         (config.enableCustomLabelLists && text.includes('{::')) ||
-        (config.enableUnorderedListMarkerStyles && context.element.querySelector('ul') !== null) ||
+        (config.enableFencedDivs && /@|:::/.test(text));
+    if (!isShownFromFile(context)) {
+        // An open note has told its numbers already.
+        return hasNumbers && counters.examples === undefined;
+    }
+    return hasNumbers ||
+        (config.enableUnorderedListMarkerStyles && element.querySelector('ul') !== null) ||
         (getEnabledTextStyles(config).length > 0 && mayContainStyledAttributes(text));
 }
 
-function withShownSource(context: ReadingModeContext, shownSource?: string): ReadingModeContext {
-    const { config } = context;
-    return shownSource === undefined ? context : {
+/** Add what the file of a note tells about an element without a source. */
+async function withSource(context: ReadingModeContext): Promise<ReadingModeContext> {
+    const { app, config, sourcePath } = context;
+    const shownSource = await readShownSource(context);
+    const text = shownSource ?? await readFullSourceText(sourcePath, app);
+    return text === undefined ? context : {
         ...context,
         shownSource,
-        examples: SourceNumbering.ofDocument(readDocumentExamples(shownSource, config)),
-        labels: readDocumentLabels(shownSource, config)
+        examples: SourceNumbering.ofDocument(readDocumentExamples(text, config)),
+        labels: readDocumentLabels(text, config),
+        divLabels: readSourceDivs(text, config).labels
     };
 }
 

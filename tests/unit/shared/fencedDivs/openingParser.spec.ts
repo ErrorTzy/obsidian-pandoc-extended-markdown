@@ -1,8 +1,4 @@
-import {
-    allowsFencedDivOpeningAfterLine,
-    isFencedDivClosing,
-    parseFencedDivOpening
-} from '../../../../src/shared/fencedDivs/openingParser';
+import { parseFencedDivOpening } from '../../../../src/shared/fencedDivs/openingParser';
 
 const pandocRejectedShortcutCombinationCases: Array<[string, string]> = [
     ['example 2 block', ':::example_2 {.attr}'],
@@ -208,16 +204,6 @@ describe('fenced div parser', () => {
         });
     });
 
-    describe('closings', () => {
-        it.each([':::', ':::::', ':::   '])('parses %s as a closing fence', line => {
-            expect(isFencedDivClosing(line)).toBe(true);
-        });
-
-        it.each([' :::', '::: end', '::'])('rejects %s as a closing fence', line => {
-            expect(isFencedDivClosing(line)).toBe(false);
-        });
-    });
-
     describe('text of shorthand openings', () => {
         const read = (line: string) => {
             const parsed = parseFencedDivOpening(line);
@@ -247,16 +233,6 @@ describe('fenced div parser', () => {
 
         it('does not take braces with spaces for a class', () => {
             expect(read('::: {.& }')).toBeNull();
-        });
-    });
-
-    describe('lines before openings', () => {
-        it.each(['', '# Heading', '---', '<div>x</div>'])('allows an opening after "%s"', line => {
-            expect(allowsFencedDivOpeningAfterLine(line)).toBe(true);
-        });
-
-        it.each(['paragraph', '- list item', '> quote', '<span>x</span>'])('allows none after "%s"', line => {
-            expect(allowsFencedDivOpeningAfterLine(line)).toBe(false);
         });
     });
 });

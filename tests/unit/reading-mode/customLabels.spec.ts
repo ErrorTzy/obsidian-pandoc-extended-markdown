@@ -5,7 +5,6 @@ import { refreshLabelPreviews } from '../../../src/reading-mode/features/custom-
 import { processReadingMode } from '../../../src/reading-mode/processor';
 import { createProcessorConfig } from '../../../src/shared/types/processorConfig';
 import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
-import { DocumentLabels } from '../../../src/shared/utils/documentLabels';
 import { createSections, renderMarkdown } from './fakeMarkdown';
 import { FakePreview } from './tables/fakePreview';
 
@@ -105,13 +104,14 @@ describe('custom label items', () => {
         expect(element.innerHTML).toBe(html);
     });
 
-    it('reads labels in elements whose source is not known', () => {
+    it('reads labels in elements whose source is not known', async () => {
         const element = show('<p>see {::P(#b)} {::P(#c)}</p><p>{::P(#a)} x</p><ul><li>{::P(#b)} y</li></ul>');
+        await wait();
         expect(getTexts(element, 'p, li')).toEqual(['see (P2) {::P(#c)}', '(P1) x', '(P2) y']);
     });
 
     it('uses the latest known labels of the note, as in callouts of the editor', () => {
-        pluginStateManager.getDocumentCounters('note.md').labels = DocumentLabels.ofItems(['P(#a)', 'P(#b)']);
+        show('', '{::P(#a)} x\n{::P(#b)} y');
         expect(getTexts(show('<p>{::P(#b)} y {::P(#a)} {::P(#c)}</p>'), 'p')).toEqual(['(P2) y (P1) {::P(#c)}']);
     });
 });

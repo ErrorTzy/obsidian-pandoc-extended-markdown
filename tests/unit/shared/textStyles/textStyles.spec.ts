@@ -1,8 +1,5 @@
 import { BracketReader } from '../../../../src/shared/tables/bracketReader';
-import {
-    findInlineSpans,
-    removeStyleDelimiters
-} from '../../../../src/shared/textStyles/inlineSpans';
+import { findInlineSpans } from '../../../../src/shared/textStyles/inlineSpans';
 import {
     appendStyledText,
     renderBlockTextStyles,
@@ -182,18 +179,5 @@ describe('enabled styles', () => {
 
         expect(spans.map(({ from, styles }) => ({ from, styles })))
             .toEqual([{ from: 3, styles: ['smallcaps'] }]);
-    });
-});
-
-describe('removeStyleDelimiters', () => {
-    it.each([
-        ['a [b]{.smallcaps} c', 'a b c'],
-        ['[a [b]{.ul} c]{.smallcaps #i}[ d ]{.ul}', 'a b cd'],
-        ['[[a]{.ul}]{.ul}', 'a'],
-        ['x []{.ul}y [ ]{.smallcaps}z', 'x y z'],
-        ['[a]{.x} [b] {.ul}', '[a]{.x} [b] {.ul}'],
-        ['', '']
-    ])('leaves the text of %j', (text, expected) => {
-        expect(removeStyleDelimiters(text)).toBe(expected);
     });
 });

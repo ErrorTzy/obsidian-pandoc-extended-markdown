@@ -18,9 +18,8 @@ export class ExampleReferenceInlineProcessor implements InlineTextProcessor {
         if (!text.includes('@')) {
             return [];
         }
-        const { fencedDivLabels } = context.counters;
         const references = this.references.get(run) ??
-            findExampleReferences(run.text, key => fencedDivLabels.has(key), run);
+            findExampleReferences(run.text, key => context.divLabels.has(key), run);
         this.references.set(run, references);
         return getRangesInPiece(references, start, text.length)
             .filter(({ label }) => context.examples.getNumber(label) !== undefined)

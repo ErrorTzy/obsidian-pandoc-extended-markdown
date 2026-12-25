@@ -213,14 +213,7 @@ export class TableContentRenderer {
                 })
             );
         }
-        const div = this.context.divs?.[this.divIndex++];
-        const { block: element, content } = createFencedDivElement(
-            div?.attributes.id,
-            div?.attributes.classes ?? [],
-            (div?.depth ?? 0) + 1,
-            div?.title,
-            div?.reference.blockTitleText
-        );
+        const { block: element, content } = createFencedDivElement(this.context.divs?.[this.divIndex++]);
         this.render(content, { source: block.body, blocks: true, paragraphs: 'keep' });
         return element;
     }

@@ -1,18 +1,19 @@
 import { setTooltip } from 'obsidian';
 
+import type { DocumentDiv } from '../utils/documentDivs';
+
 import { CSS_CLASSES, DECORATION_STYLES } from '../../core/constants';
 import { isFencedDivControlClass } from '../utils/fencedDivReferenceMetadata';
 
 /** The styles only tell this many nested divs apart. */
 export const MAX_DEPTH_CLASS = 6;
 
+/** Create the elements of a div. One without a source, as in the sidebar, has no attributes. */
 export function createFencedDivElement(
-    label: string | undefined,
-    classes: string[],
-    depth: number,
-    title: string = '',
-    blockTitleText: string = ''
+    div?: Pick<DocumentDiv, 'attributes' | 'depth' | 'title' | 'reference'>
 ): { block: HTMLElement, content: HTMLElement } {
+    const { id: label, classes = [] } = div?.attributes ?? {};
+    const depth = (div?.depth ?? 0) + 1;
     const block = document.createElement('div');
     const sourceClasses = getFencedDivSourceClasses(classes);
     const semanticClasses = getFencedDivCssClasses(classes)
@@ -32,10 +33,11 @@ export function createFencedDivElement(
     if (classes.length > 0) {
         block.dataset.pandocDivClasses = classes.join(' ');
     }
-    if (title) {
-        block.setAttribute('title', title);
+    if (div?.title) {
+        block.setAttribute('title', div.title);
     }
 
+    const blockTitleText = div?.reference.blockTitleText;
     if (blockTitleText) {
         const titleElement = document.createElement('div');
         titleElement.className = CSS_CLASSES.FENCED_DIV_TITLE;

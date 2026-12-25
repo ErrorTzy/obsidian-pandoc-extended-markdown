@@ -72,6 +72,7 @@ export function createReadingModeContext(
         counters,
         validationLines: sectionInfo?.text ? getDocumentLines(sectionInfo.text) : [],
         examples,
-        labels: counters.labels ?? readShownLabels(element)
+        labels: counters.labels ?? readShownLabels(element),
+        divLabels: counters.fencedDivLabels
     };
 }

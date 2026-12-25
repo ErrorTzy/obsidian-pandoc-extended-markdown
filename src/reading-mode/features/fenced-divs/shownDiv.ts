@@ -1,6 +1,8 @@
+import type { FencedDivReference } from '../../../shared/types/fencedDivTypes';
 import type { DocumentDiv } from '../../../shared/utils/documentDivs';
 import type { DivContent } from './sectionSplitter';
 
+import { CSS_CLASSES } from '../../../core/constants';
 import { createFencedDivElement } from '../../../shared/rendering/fencedDivElement';
 import {
     getLineElements,
@@ -10,7 +12,6 @@ import {
     returnSectionContent,
     shiftLines
 } from '../../utils/sectionContent';
-import { updateFencedDivTitle } from './rendering';
 import { SectionLines } from './sectionLines';
 import { SectionSplitter } from './sectionSplitter';
 
@@ -127,7 +128,7 @@ export class ShownDiv {
             section.fenceLines.map(line => ({ line, div: fences.get(line) }))
                 .filter(({ line, div }) => div?.startLine === line)
                 .forEach(({ div }, blockIndex) =>
-                    updateFencedDivTitle(blocks[blockIndex], (div as DocumentDiv).reference));
+                    updateTitle(blocks[blockIndex], (div as DocumentDiv).reference));
         });
     }
 }
@@ -196,9 +197,7 @@ class SectionSplit implements DivContent {
             this.openDiv = this.openDiv?.parent ?? null;
             return;
         }
-        const { attributes: { id, classes }, depth, reference, title } = div;
-        const { block, content } =
-            createFencedDivElement(id, classes, depth + 1, title, reference.blockTitleText);
+        const { block, content } = createFencedDivElement(div);
         this.add(block);
         this.blocks.push(block);
         this.openDiv = {
@@ -226,6 +225,14 @@ class SectionSplit implements DivContent {
             lineElements: getLineElements(this.movedNodes),
             lineOffset: 0
         };
+    }
+}
+
+/** Show the current title of a div, whose number can change with other divs. */
+function updateTitle(block: HTMLElement, { blockTitleText }: FencedDivReference): void {
+    const title = block.querySelector<HTMLElement>(`:scope > .${CSS_CLASSES.FENCED_DIV_TITLE}`);
+    if (title && title.textContent !== blockTitleText) {
+        title.textContent = blockTitleText;
     }
 }
 

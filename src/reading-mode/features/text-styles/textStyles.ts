@@ -56,9 +56,3 @@ function styleContent(
     });
     joinUnderlinedText(element);
 }
-
-/** Complete text whose source already contained the elements of its bracketed spans. */
-export function finishStyledFragment(element: HTMLElement, config: ProcessorConfig): void {
-    styleHtmlSpans(element, getEnabledTextStyles(config));
-    joinUnderlinedText(element);
-}

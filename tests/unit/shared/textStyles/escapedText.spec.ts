@@ -1,4 +1,4 @@
-import { markEscapedBlocks, startsWithEscapedMarker } from '../../../../src/shared/textStyles/escapedText';
+import { markEscapedBlocks } from '../../../../src/shared/textStyles/escapedText';
 import { createProcessorConfig } from '../../../../src/shared/types/processorConfig';
 import { createTableOptions } from '../../../../src/shared/utils/tableOptions';
 
@@ -55,20 +55,5 @@ describe('markEscapedBlocks', () => {
         expect(mark('a \\-- b', '<p>c -- d</p>')).toBe('<p>c -- d</p>');
         expect(mark('a \\-- b', '<p>a - b</p>')).toBe('<p>a - b</p>');
         expect(mark('a \\\\ b', '<p>a \\ b</p>')).toBe('<p>a \\ b</p>');
-    });
-});
-
-describe('startsWithEscapedMarker', () => {
-    it.each([
-        ['\\(a) x', '(a) x', true],
-        ['y\n\\(@a) x', 'y\n(@a) x', true],
-        ['a\\. x', 'a. x', true],
-        ['y \\(@a) x', 'y (@a) x', false],
-        ['(a) \\-- x', '(a) -- x', false]
-    ])('looks for a backslash in the marker of %s', (source, html, expected) => {
-        const element = render(`<p>${html}</p>`);
-        markEscapedBlocks(element, source, OPTIONS);
-
-        expect(startsWithEscapedMarker(element.firstElementChild as Element)).toBe(expected);
     });
 });

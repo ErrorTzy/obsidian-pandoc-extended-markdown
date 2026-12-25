@@ -1,5 +1,5 @@
 import { parseTableDocument } from '../../../../src/shared/tables/documentTables';
-import { findInlineSpans, removeStyleDelimiters } from '../../../../src/shared/textStyles/inlineSpans';
+import { findInlineSpans, findRenderedStyledSpans } from '../../../../src/shared/textStyles/inlineSpans';
 import { getRenderedTexts } from '../../../../src/shared/textStyles/renderedText';
 import { styleRenderedContent } from '../../../../src/shared/textStyles/renderedTextStyles';
 import { TEXT_STYLES } from '../../../../src/shared/textStyles/textStyles';
@@ -69,13 +69,13 @@ describe('text styles in corrupted text', () => {
         const { result, duration } = measure(() => ({
             spans: findInlineSpans(markdown, TEXT_STYLES),
             rendered: getRenderedTexts(markdown),
-            shown: removeStyleDelimiters(markdown)
+            styled: findRenderedStyledSpans(markdown, TEXT_STYLES)
         }));
 
         const last = result.spans[result.spans.length - 1];
         expect(markdown.slice(last.from, last.to)).toBe(SPAN);
         expect(result.rendered[0].text.endsWith(` ${SPAN}`)).toBe(true);
-        expect(result.shown.endsWith(' x')).toBe(true);
+        expect(result.styled[result.styled.length - 1].to).toBe(markdown.length);
         expect(duration).toBeLessThan(TIME_LIMIT_MS);
     });
 

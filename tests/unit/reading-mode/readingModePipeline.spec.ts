@@ -2,7 +2,6 @@ import { MarkdownPostProcessorContext } from 'obsidian';
 
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { RenderedNumbering } from '../../../src/reading-mode/features/example-lists/exampleNumbering';
-import { processFencedDivs } from '../../../src/reading-mode/features/fenced-divs/processor';
 import { ReadingModePipeline } from '../../../src/reading-mode/pipeline/ReadingModePipeline';
 import { processInlineTextNodes } from '../../../src/reading-mode/pipeline/inline/textReplacementEngine';
 import {
@@ -58,30 +57,6 @@ describe('reading mode pipeline', () => {
     afterEach(() => {
         pluginStateManager.clearAllStates();
         document.body.innerHTML = '';
-    });
-
-    it('does not read the text of deeply nested lists again for each level', () => {
-        const countReads = (depth: number): number => {
-            const element = document.createElement('div');
-            let parent: HTMLElement = element;
-            for (let level = 0; level < depth; level++) {
-                const item = document.createElement('li');
-                item.append(`(@) item ${level}`);
-                const list = document.createElement('ul');
-                list.append(item);
-                parent.append(list);
-                parent = item;
-            }
-            const read = jest.spyOn(Node.prototype, 'textContent', 'get');
-            processFencedDivs(element, docPath, createConfig());
-            const reads = read.mock.calls.length;
-            read.mockRestore();
-            pluginStateManager.clearAllStates();
-            return reads;
-        };
-
-        // Twice as many levels need about twice as many reads, and not four times.
-        expect(countReads(240) / countReads(120)).toBeLessThan(3.2);
     });
 
     it('runs processors in priority order', () => {

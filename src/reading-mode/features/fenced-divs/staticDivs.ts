@@ -1,5 +1,7 @@
+import type { FencedDivReference } from '../../../shared/types/fencedDivTypes';
 import type { ProcessorConfig } from '../../../shared/types/processorConfig';
 import type { DocumentDivs } from '../../../shared/utils/documentDivs';
+import type { ReadingModeContext } from '../../pipeline/types';
 import type { DivContent } from './sectionSplitter';
 
 import { createFencedDivElement } from '../../../shared/rendering/fencedDivElement';
@@ -7,8 +9,11 @@ import { walkPandocBlocks } from '../../../shared/tables/blockWalker';
 import { createDocumentLines } from '../../../shared/tables/documentTables';
 import { createTableOptions } from '../../../shared/utils/tableOptions';
 import { isPrintWrapper, isPrintedDocument, wrapPrintedBlock } from '../../pipeline/shownSource';
+import { getLineSource, readRenderedLines } from '../../utils/renderedLines';
+import { isInEmbed } from '../../utils/sectionContent';
+import { showDivReferences } from './divReferences';
 import { SectionLines } from './sectionLines';
-import { SectionSplitter } from './sectionSplitter';
+import { SectionSplitter, getOwnNodes, getTextContainers } from './sectionSplitter';
 import { readSourceDivs } from './sourceDivs';
 
 const FOOTNOTES = 'section.footnotes';
@@ -24,7 +29,6 @@ export function showStaticDivs(element: HTMLElement, text: string, config: Proce
     if (source.divs.length === 0) {
         return;
     }
-    const lines = getTextLines(source.shownLines, config);
     const isPrinted = isPrintedDocument(element);
     const footnotes = Array.from(element.children)
         .filter(child => child.matches(FOOTNOTES) || child.querySelector(`:scope > ${FOOTNOTES}`));
@@ -36,22 +40,59 @@ export function showStaticDivs(element: HTMLElement, text: string, config: Proce
                 : [node]);
 
     element.replaceChildren();
-    new SectionSplitter(
-        new StaticContent(element, source, isPrinted),
-        new SectionLines(lines, 0, lines.length - 1),
-        Array.from(source.fences.keys())
-    ).split(nodes, 0);
+    splitAtFences(
+        nodes, getTextLines(source.shownLines, config), source, new StaticContent(element, source, isPrinted));
     element.append(...footnotes);
 }
 
-/** Shows the blocks of a note in the divs which are open there. */
+/**
+ * Show the divs of an element without a source, such as a callout in the editor or what another
+ * plugin renders. Its text is read like a source, except in quotes and lists, which have their own.
+ */
+export function showDivsInText(context: ReadingModeContext): void {
+    const { config, divLabels, element } = context;
+    if (!element.textContent?.includes(':::')) {
+        return;
+    }
+    const ownLabels = new Map<string, FencedDivReference>();
+    const containers = new Set(Array.from(element.querySelectorAll('p'))
+        .filter(paragraph => paragraph.textContent?.includes(':::') && !isInEmbed(paragraph, element))
+        .map(({ parentElement }) => parentElement as HTMLElement));
+    containers.forEach(container => {
+        const text = Array.from(container.children, readBlockSource).join('\n\n');
+        const source = readSourceDivs(text, config);
+        if (source.divs.length > 0) {
+            const nodes = Array.from(container.childNodes);
+            container.replaceChildren();
+            splitAtFences(nodes, source.shownLines, source, new StaticContent(container, source, false, divLabels));
+            source.labels.forEach((reference, label) => ownLabels.set(label, reference));
+        }
+    });
+    if (ownLabels.size > 0) {
+        showDivReferences({ ...context, divLabels: new Map([...ownLabels, ...divLabels]) });
+    }
+}
+
+function splitAtFences(
+    nodes: readonly Node[],
+    lines: readonly string[],
+    { fences }: DocumentDivs,
+    content: DivContent
+): void {
+    new SectionSplitter(content, new SectionLines(lines, 0, lines.length - 1), Array.from(fences.keys()))
+        .split(nodes, 0);
+}
+
+/** Shows blocks in the divs which are open there. */
 class StaticContent implements DivContent {
     private readonly openDivs: HTMLElement[] = [];
 
     constructor(
         private readonly root: HTMLElement,
         private readonly source: DocumentDivs,
-        private readonly isPrinted: boolean
+        private readonly isPrinted: boolean,
+        /** What is known about divs which are only a part of their note here. */
+        private readonly noteLabels?: ReadonlyMap<string, FencedDivReference>
     ) {}
 
     add(node: Node): void {
@@ -66,9 +107,9 @@ class StaticContent implements DivContent {
             this.openDivs.pop();
             return;
         }
-        const { attributes: { id, classes }, depth, reference, title } = div;
-        const { block, content } =
-            createFencedDivElement(id, classes, depth + 1, title, reference.blockTitleText);
+        const { attributes, depth, title } = div;
+        const reference = this.noteLabels?.get(attributes.id ?? '') ?? div.reference;
+        const { block, content } = createFencedDivElement({ attributes, depth, reference, title });
         this.add(block);
         this.openDivs.push(content);
     }
@@ -84,4 +125,18 @@ function getTextLines(documentLines: readonly string[], config: ProcessorConfig)
     });
     return documentLines.map((line, index) =>
         textLines.has(index) || !FENCE_OR_COMMENT.test(line) ? line : '');
+}
+
+/** Write a rendered block as Markdown, as far as that matters to the fences in it. */
+function readBlockSource(block: Element): string {
+    const marker = block.matches('ul, ol') ? '- ' : block.matches('blockquote, .callout') ? '> ' : null;
+    if (block.matches('p') || marker === null) {
+        return block.matches('p') ? readTextSource(block) : '***';
+    }
+    return getTextContainers(block).map(container => marker + readTextSource(container)).join('\n');
+}
+
+function readTextSource(container: Element): string {
+    // Obsidian does not show comments, so that this is code or an escaped character.
+    return readRenderedLines(getOwnNodes(container)).map(getLineSource).join('\n').replace(/%%/g, '');
 }

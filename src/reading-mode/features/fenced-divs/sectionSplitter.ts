@@ -1,8 +1,7 @@
 import type { RenderedLine } from '../../utils/renderedLines';
 import type { SectionLines } from './sectionLines';
 
-import { isBlank, joinRenderedLines, readRenderedLines } from '../../utils/renderedLines';
-import { splitListPrefix } from './capturedListClosing';
+import { getLineSource, isBlank, joinRenderedLines, readRenderedLines } from '../../utils/renderedLines';
 import { isFenceText } from './sectionLines';
 
 const LIST = 'ul, ol';
@@ -57,7 +56,7 @@ export class SectionSplitter {
         const element = node as HTMLElement;
         if (element.matches('p')) {
             const lines = readRenderedLines(Array.from(element.childNodes));
-            this.addLines(lines, this.lines.findAll(lines.map(({ text }) => text)), element);
+            this.addLines(lines, element);
             return;
         }
         const line = this.lines.findLineAfterHiddenFence(getFirstLine(element));
@@ -73,11 +72,8 @@ export class SectionSplitter {
     }
 
     /** Add the lines of a paragraph, of which each part between fences becomes another one. */
-    private addLines(
-        lines: readonly RenderedLine[],
-        sourceLines: readonly (number | null)[],
-        paragraph: HTMLElement
-    ): void {
+    private addLines(lines: readonly RenderedLine[], paragraph: HTMLElement): void {
+        const sourceLines = this.lines.findAll(lines.map(getLineSource));
         let part: RenderedLine[] = [];
         const addPart = (): void => {
             if (!part.every(isBlank)) {
@@ -118,11 +114,9 @@ export class SectionSplitter {
         if (!block.textContent?.includes(':::')) {
             return null;
         }
-        const containers = Array.from(block.querySelectorAll(TEXT_CONTAINER))
-            .filter(container => !container.closest(OPAQUE));
-        for (const container of containers) {
+        for (const container of getTextContainers(block)) {
             const lines = readRenderedLines(getOwnNodes(container));
-            for (const [index, { text }] of lines.entries()) {
+            for (const [index, text] of lines.map(getLineSource).entries()) {
                 const line = isFenceText(text) ? this.lines.findFence(text) : null;
                 if (line !== null && this.fenceLines.includes(line)) {
                     return { line, container, before: lines.slice(0, index), after: lines.slice(index + 1) };
@@ -139,9 +133,9 @@ export class SectionSplitter {
 
         const item = block.matches(LIST) ? getRootItem(container, block) : null;
         const hasItemsAfter = Boolean(item?.nextElementSibling);
-        this.content.add(item ? splitListPrefix(block, block, item) : block);
+        this.content.add(item ? splitList(block, item) : block);
         this.applyFences(line);
-        this.addLines(after, this.lines.findAll(after.map(({ text }) => text)), createParagraph(block));
+        this.addLines(after, block.ownerDocument.createElement('p'));
         if (hasItemsAfter) {
             this.addBlock(block);
         }
@@ -152,8 +146,13 @@ function getFirstLine({ textContent }: Element): string {
     return textContent?.trim().split('\n', 1)[0] ?? '';
 }
 
+/** Get the paragraphs and list items in a list or quote whose text can have a fence. */
+export function getTextContainers(block: Element): Element[] {
+    return Array.from(block.querySelectorAll(TEXT_CONTAINER)).filter(container => !container.closest(OPAQUE));
+}
+
 /** Get the text of a paragraph or list item, without the blocks after it. */
-function getOwnNodes(container: Element): Node[] {
+export function getOwnNodes(container: Element): Node[] {
     const nodes = Array.from(container.childNodes);
     const end = nodes.findIndex(node =>
         node.nodeType === Node.ELEMENT_NODE && (node as Element).matches(BLOCK));
@@ -168,6 +167,17 @@ function getRootItem(element: Element, list: Element): Element | null {
     return item;
 }
 
-function createParagraph({ ownerDocument }: Element): HTMLElement {
-    return ownerDocument.createElement('p');
+/** Move the items after one of them into another list, and return the list before them. */
+function splitList(list: Element, lastItem: Element): Element {
+    if (!lastItem.nextElementSibling) {
+        return list;
+    }
+    const start = list.cloneNode(false) as Element;
+    const items = Array.from(list.children);
+    const count = items.indexOf(lastItem) + 1;
+    start.append(...items.slice(0, count));
+    if (list.nodeName === 'OL') {
+        list.setAttribute('start', String((list as HTMLOListElement).start + count));
+    }
+    return start;
 }

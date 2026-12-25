@@ -6,12 +6,12 @@ import type { ReadingModeContext } from '../../pipeline/types';
 import type { DivSection } from './shownDiv';
 
 import { updateFencedDivLabels } from '../../../shared/utils/documentDivs';
+import { withErrorBoundary } from '../../../shared/utils/errorHandler';
 import { followMovedContent } from '../../utils/movedContentScroll';
 import { refreshPreviews } from '../../utils/previewRefresh';
 import { PreviewSections, findPreviewRenderer } from '../../utils/previewSections';
 import { TimeBudget } from '../../utils/timeBudget';
-import { scheduleCoordinatedFencedDivRun } from './processingCoordinator';
-import { processHydratedFencedDivReferences, updateFencedDivReferences } from './rendering';
+import { showDivReferences, updateDivReferences } from './divReferences';
 import { ShownDiv } from './shownDiv';
 import { readSourceDivs } from './sourceDivs';
 
@@ -19,7 +19,7 @@ const previews = new WeakMap<HTMLElement, DivPreview>();
 
 /**
  * Show the fenced divs of a preview, now that Obsidian has rendered one of its sections. Returns
- * false if the element is not a section, or if the renderer does not tell what sections it has.
+ * false if the element is not a section.
  */
 export function processDivSection(context: ReadingModeContext): boolean {
     const { containerEl } = context.postProcessorContext as ExtendedPostProcessorContext;
@@ -28,20 +28,11 @@ export function processDivSection(context: ReadingModeContext): boolean {
     }
     let preview = previews.get(containerEl);
     if (!preview) {
-        if (!PreviewSections.read(context.app, containerEl)) {
-            return false;
-        }
         preview = new DivPreview(containerEl, context);
         previews.set(containerEl, preview);
     }
     preview.process(context);
     return true;
-}
-
-/** Whether an element is in a note whose divs are shown, such as the output of another plugin. */
-export function isInDivPreview(element: HTMLElement): boolean {
-    const container = element.closest<HTMLElement>('.markdown-preview-section');
-    return container !== null && previews.has(container);
 }
 
 /** Update divs after edits for which Obsidian renders nothing, such as removing a fence. */
@@ -76,10 +67,9 @@ class DivPreview {
             return;
         }
         this.isScheduled = true;
-        scheduleCoordinatedFencedDivRun(this.container, async () => {
-            await this.waitForOtherSections();
+        void this.waitForOtherSections().then(() => {
             this.isScheduled = false;
-            this.update();
+            withErrorBoundary(() => this.update(), undefined, 'Show fenced divs in reading mode');
         });
     }
 
@@ -102,13 +92,14 @@ class DivPreview {
 
     private update(): void {
         const start = performance.now();
-        const preview = PreviewSections.read(this.context.app, this.container);
+        const { app, postProcessorContext } = this.context;
+        const preview = PreviewSections.read(app, this.container, postProcessorContext);
         if (preview) {
             const previousSource = this.source;
             this.source = readSourceDivs(preview.text, this.context.config);
             if (this.source.divs.length > 0 || this.shownDivs.length > 0) {
                 this.showDivs(this.source, preview);
-                followMovedContent(findPreviewRenderer(this.context.app as App | undefined, this.container));
+                followMovedContent(findPreviewRenderer(app as App | undefined, this.container));
                 if (previousSource && previousSource !== this.source) {
                     this.updateReferences(this.source, preview);
                 }
@@ -155,13 +146,11 @@ class DivPreview {
 
     /** References in other sections stay as they are when a div gets another number. */
     private updateReferences(source: DocumentDivs, preview: PreviewSections): void {
-        const { config, counters: { fencedDivLabels: labels }, sourcePath } = this.context;
-        updateFencedDivLabels(labels, source);
-        for (const section of preview.sections) {
-            updateFencedDivReferences(section, labels);
-            if (labels.size > 0) {
-                processHydratedFencedDivReferences(section, sourcePath, config);
-            }
+        const { counters: { fencedDivLabels }, divLabels } = this.context;
+        updateFencedDivLabels(fencedDivLabels, source);
+        for (const element of preview.sections) {
+            updateDivReferences(element, divLabels);
+            showDivReferences({ ...this.context, element });
         }
     }
 }

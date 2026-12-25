@@ -83,14 +83,8 @@ export class ReadingTableRenderer {
     }
 
     private renderDiv({ body, startLine }: ContainedDiv): HTMLElement {
-        const div = readSourceDivs(this.source.documentText, this.context.config).contained.get(startLine);
-        const { block, content } = createFencedDivElement(
-            div?.attributes.id,
-            div?.attributes.classes ?? [],
-            (div?.depth ?? 0) + 1,
-            div?.title,
-            div?.reference.blockTitleText
-        );
+        const divs = readSourceDivs(this.source.documentText, this.context.config);
+        const { block, content } = createFencedDivElement(divs.contained.get(startLine));
         this.renderPart(body, rendered => content.append(rendered));
         return block;
     }

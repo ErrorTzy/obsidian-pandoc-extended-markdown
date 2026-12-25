@@ -87,20 +87,6 @@ export function markEscapedText(element: HTMLElement, sources: readonly string[]
     });
 }
 
-/**
- * Whether a paragraph has a line which would start with the marker of a list, if there was no
- * backslash in it.
- */
-export function startsWithEscapedMarker(paragraph: Element): boolean {
-    return Array.from(paragraph.querySelectorAll(`.${CSS_CLASSES.ESCAPED_TEXT}`)).some(mark => {
-        let text = '';
-        for (let node = mark.previousSibling; node && node.nodeName !== 'BR'; node = node.previousSibling) {
-            text = (node.textContent ?? '') + text;
-        }
-        return MARKER_START.test(text.slice(text.lastIndexOf('\n') + 1));
-    });
-}
-
 function splitLines(text: string): TextLine[] {
     let start = 0;
     return text.split('\n').map(line => {
