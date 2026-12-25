@@ -177,7 +177,7 @@ export const getTextMarkerLines = createDocumentCache((text: string, config: Pro
 
 /** A quick check of whether a text can have lists which Obsidian does not know. */
 export function mayContainExtendedLists(text: string): boolean {
-    return /^(?:[ \t>]|[-+*:~][ \t]|\d+[.)][ \t]|\[\^[^\]\s]+\]:)*(?:\(@[\w-]*\)|#[.)]|[A-Za-z]{1,9}[.)])(?:\s|$)/m
+    return /^(?:[ \t>]|[-+*:~][ \t]|\d+[.)][ \t]|\[\^[^\]\s]+\]:)*(?:\(@[^\s)]*\)|#[.)]|[A-Za-z]{1,9}[.)])(?:\s|$)/m
         .test(text);
 }
 

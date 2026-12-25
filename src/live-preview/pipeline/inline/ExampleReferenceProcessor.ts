@@ -1,13 +1,13 @@
 import { Decoration } from '@codemirror/view';
 import { InlineProcessor, InlineMatch, ProcessingContext, ContentRegion } from '../types';
 import { isSyntaxFeatureEnabled } from '../../../shared/types/settingsTypes';
-import { ListPatterns } from '../../../shared/patterns';
+import { findExampleReferences } from '../../../shared/utils/citations';
 import { ExampleReferenceWidget } from '../../widgets';
 import { getRegionCursorPosition } from '../../../shared/utils/cursorUtils';
 import { buildReferenceContext } from '../../../shared/utils/contextUtils';
 
 /**
- * Processes example references ((@label)) in content
+ * Processes references to examples, such as `(@label)` and `@label`, in content
  */
 export class ExampleReferenceProcessor implements InlineProcessor {
     name = 'example-reference';
@@ -21,29 +21,21 @@ export class ExampleReferenceProcessor implements InlineProcessor {
             return matches;
         }
 
-        const pattern = ListPatterns.EXAMPLE_REFERENCE;
-        
         // Get cursor position relative to region
         const regionCursorPos = getRegionCursorPosition(context, region);
         
-        let match;
-        while ((match = pattern.exec(text)) !== null) {
-            const label = match[1];
-            
-            // Check if cursor is within this reference
-            const refStart = match.index;
-            const refEnd = match.index + match[0].length;
-            const cursorInRef = regionCursorPos >= refStart && regionCursorPos <= refEnd;
+        for (const { label, start, end, hasParentheses } of findExampleReferences(text)) {
+            const cursorInRef = regionCursorPos >= start && regionCursorPos <= end;
             
             // Only create match if label exists and cursor is not within it
             if (context.exampleLabels.has(label) && !cursorInRef) {
                 matches.push({
-                    from: refStart,
-                    to: refEnd,
+                    from: start,
+                    to: end,
                     type: 'example-ref',
                     data: { 
                         label,
-                        rawText: match[0],
+                        hasParentheses,
                         region
                     }
                 });
@@ -71,7 +63,8 @@ export class ExampleReferenceProcessor implements InlineProcessor {
                 absolutePosition,
                 context.app,
                 context.component,
-                referenceContext
+                referenceContext,
+                match.data.hasParentheses !== false
             ),
             inclusive: false
         });

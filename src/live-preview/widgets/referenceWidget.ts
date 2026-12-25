@@ -1,6 +1,7 @@
 import { EditorView } from '@codemirror/view';
 import { App, Component } from 'obsidian';
 import { CSS_CLASSES } from '../../core/constants';
+import { formatExampleNumber } from '../../shared/utils/citations';
 import { BaseWidget } from './BaseWidget';
 
 // Widget for example references
@@ -17,7 +18,9 @@ export class ExampleReferenceWidget extends BaseWidget {
             exampleContent?: Map<string, string>;
             customLabels?: Map<string, string>;
             rawToProcessed?: Map<string, string>;
-        }
+        },
+        /** Whether the parentheses around the label are a part of the reference. */
+        private hasParentheses = true
     ) {
         super(view, pos);
     }
@@ -27,7 +30,7 @@ export class ExampleReferenceWidget extends BaseWidget {
     }
 
     protected setContent(element: HTMLElement): void {
-        element.textContent = `(${this.number})`;
+        element.textContent = formatExampleNumber(this.number, this.hasParentheses);
     }
 
     protected setupTooltip(element: HTMLElement): void {
@@ -54,6 +57,7 @@ export class ExampleReferenceWidget extends BaseWidget {
                other.tooltipText === this.tooltipText &&
                other.app === this.app &&
                other.component === this.component &&
+               other.hasParentheses === this.hasParentheses &&
                other.context === this.context;
     }
 }

@@ -51,6 +51,13 @@ describe('inline syntax in Live Preview', () => {
         expect(show(text)).toBe(expected);
     });
 
+    it.each([
+        ['see @a, (@a), (see @b-c), 中@a, a@a.com', 'see «1», «(1)», (see «2»), 中«1», a«1».com'],
+        ['[(@a)] [see @a] [a; (@a)] @a.b \\@a (@zz)', '[(@a)] [see @a] [a; «(1)»] @a.b \\@a (@zz)']
+    ])('reads the references to examples in %s like Pandoc', (text, expected) => {
+        expect(show(text)).toBe(expected);
+    });
+
     it('keeps the text of wikilinks, which is no Markdown', () => {
         expect(show('[[A -- B]] ![[2^3^]] [[A|(@a) -- H~2~]] [a -- b](u) x -- y'))
             .toBe('[[A -- B]] ![[2^3^]] [[A|(@a) -- H~2~]] [a «\u2013» b](u) x «\u2013» y');

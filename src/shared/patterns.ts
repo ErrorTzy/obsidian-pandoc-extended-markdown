@@ -3,13 +3,17 @@
  * These patterns are pre-compiled and cached for better performance.
  */
 
+/** Letters and numbers of any script, where `_` and `-` have to be followed by one. */
+export const EXAMPLE_LABEL = String.raw`(?:[_-]?[\p{L}\p{N}])+`;
+
 export class ListPatterns {
     // Base patterns as static readonly properties
     static readonly HASH_LIST = /^(\s*)(#\.)(\s+)/;
     static readonly FANCY_LIST = /^(\s*)(([A-Z]+|[a-z]+|[IVXLCDM]+|[ivxlcdm]+)([.)]))(\s+)/;
-    static readonly EXAMPLE_LIST = /^(\s*)(\(@([a-zA-Z0-9_-]*)\))(\s+)/;
-    static readonly EXAMPLE_LIST_WITH_CONTENT = /^(\s*)\(@([a-zA-Z0-9_-]+)\)\s+(.*)$/;
-    static readonly EXAMPLE_REFERENCE = /\(@([a-zA-Z0-9_-]+)\)/g;
+    static readonly EXAMPLE_LIST = new RegExp(
+        String.raw`^(\s*)(\(@((?:${EXAMPLE_LABEL})?)\))(\s+)`, 'u');
+    static readonly EXAMPLE_LIST_WITH_CONTENT = new RegExp(
+        String.raw`^(\s*)\(@(${EXAMPLE_LABEL})\)\s+(.*)$`, 'u');
     static readonly DEFINITION_MARKER = /^(\s*)([~:])(\s+)/;
     static readonly DEFINITION_MARKER_WITH_INDENT = /^(\s*)([~:])(\s+)/;
     static readonly DEFINITION_INDENTED = /^( {4}|\t)/;
@@ -54,7 +58,8 @@ export class ListPatterns {
     static readonly SINGLE_ROMAN_CHAR = /^[IVXLCDM]$/i;
     static readonly ANY_ROMAN_CHARS = /^[ivxlcdmIVXLCDM]+$/i;
     static readonly ALPHABETIC_CHARS = /^[A-Za-z]+$/;
-    static readonly EXAMPLE_LIST_OPTIONAL_SPACE = /^(\s*)\(@([a-zA-Z0-9_-]*)\)(\s*)/;
+    static readonly EXAMPLE_LIST_OPTIONAL_SPACE = new RegExp(
+        String.raw`^(\s*)\(@((?:${EXAMPLE_LABEL})?)\)(\s*)`, 'u');
     static readonly NUMBERED_LIST_WITH_SPACE = /^\s*\d+[.)]\s/;
     static readonly DEFINITION_MARKER_ONLY = /^[~:]$/;
     
@@ -63,16 +68,20 @@ export class ListPatterns {
     static readonly EMPTY_DECIMAL_ORDERED_LIST = /^(\s*)\d+[.)](\s*)$/;
     static readonly EMPTY_FANCY_LIST = /^(\s*)([A-Za-z]+|[ivxlcdmIVXLCDM]+)([.)])(\s*)$/;
     static readonly EMPTY_UNORDERED_LIST = /^(\s*)([-+*])(\s*)$/;
-    static readonly EMPTY_EXAMPLE_LIST = /^(\s*)\(@([a-zA-Z0-9_-]*)\)(\s*)$/;
+    static readonly EMPTY_EXAMPLE_LIST = new RegExp(
+        String.raw`^(\s*)\(@((?:${EXAMPLE_LABEL})?)\)(\s*)$`, 'u');
     static readonly EMPTY_EXAMPLE_LIST_NO_LABEL = /^(\s*)\(@\)(\s*)$/;
     static readonly EMPTY_DEFINITION_LIST = /^(\s*)([~:])(\s*)$/;
     static readonly EMPTY_CUSTOM_LABEL_LIST = /^(\s*)(\{::([a-zA-Z][a-zA-Z0-9_']*)*\})(\s*)$/;
     static readonly EMPTY_CUSTOM_LABEL_LIST_NO_LABEL = /^(\s*)(\{::\})(\s*)$/;
     
     // Complex list patterns for autocompletion
-    static readonly ANY_LIST_MARKER = /^(\s*)(#\.|[A-Za-z]+[.)]|[ivxlcdmIVXLCDM]+[.)]|\(@[a-zA-Z0-9_-]*\)|[~:]|\{::[a-zA-Z][a-zA-Z0-9_']*\})/;
-    static readonly ANY_LIST_MARKER_WITH_SPACE = /^(\s*)(#\.|[A-Za-z]+[.)]|[ivxlcdmIVXLCDM]+[.)]|\(@[a-zA-Z0-9_-]*\)|[~:]|\{::[a-zA-Z][a-zA-Z0-9_']*\})(\s+)/;
-    static readonly ANY_LIST_MARKER_WITH_INDENT_AND_SPACE = /^(\s+)(#\.|[A-Za-z]+[.)]|[ivxlcdmIVXLCDM]+[.)]|\(@[a-zA-Z0-9_-]*\)|[~:]|\{::[a-zA-Z][a-zA-Z0-9_']*\})(\s+)/;
+    static readonly ANY_LIST_MARKER = new RegExp(
+        String.raw`^(\s*)(#\.|[A-Za-z]+[.)]|[ivxlcdmIVXLCDM]+[.)]|\(@(?:${EXAMPLE_LABEL})?\)|[~:]|\{::[a-zA-Z][a-zA-Z0-9_']*\})`, 'u');
+    static readonly ANY_LIST_MARKER_WITH_SPACE = new RegExp(
+        String.raw`^(\s*)(#\.|[A-Za-z]+[.)]|[ivxlcdmIVXLCDM]+[.)]|\(@(?:${EXAMPLE_LABEL})?\)|[~:]|\{::[a-zA-Z][a-zA-Z0-9_']*\})(\s+)`, 'u');
+    static readonly ANY_LIST_MARKER_WITH_INDENT_AND_SPACE = new RegExp(
+        String.raw`^(\s+)(#\.|[A-Za-z]+[.)]|[ivxlcdmIVXLCDM]+[.)]|\(@(?:${EXAMPLE_LABEL})?\)|[~:]|\{::[a-zA-Z][a-zA-Z0-9_']*\})(\s+)`, 'u');
     static readonly UNORDERED_LIST_MARKER_WITH_SPACE = /^(\s*)([-+*])(\s+)/;
     static readonly UNORDERED_LIST_MARKER_WITH_INDENT_AND_SPACE = /^(\s+)([-+*])(\s+)/;
     static readonly ORDERED_LIST_MARKER_WITH_SPACE = /^(\s*)(\d+[.)]|[A-Za-z]+[.)])(\s+)/;
@@ -194,19 +203,6 @@ export class ListPatterns {
      */
     static isIndentedContent(line: string): boolean {
         return this.DEFINITION_INDENTED.test(line);
-    }
-    
-    /**
-     * Find all example references in a text.
-     */
-    static findExampleReferences(text: string): RegExpMatchArray[] {
-        const matches: RegExpMatchArray[] = [];
-        const regex = new RegExp(this.EXAMPLE_REFERENCE.source, 'g');
-        let match;
-        while ((match = regex.exec(text)) !== null) {
-            matches.push(match);
-        }
-        return matches;
     }
     
     /**

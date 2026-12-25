@@ -6,7 +6,7 @@ const DEFINITIONS = [
 ];
 
 /** Show a paragraph which Obsidian has rendered of a source. */
-async function show(html: string, source: string): Promise<string> {
+async function render(html: string, source: string): Promise<Element | null> {
     const preview = new FakePreview(true);
     document.body.append(preview.container.parentElement as HTMLElement);
     let line = 0;
@@ -17,9 +17,13 @@ async function show(html: string, source: string): Promise<string> {
         return [`<p>${index === 0 ? html : block.replace(/\n/g, '<br>\n')}</p>`, start, end];
     }));
     await new Promise(resolve => window.setTimeout(resolve, 20));
-    const text = preview.container.querySelector('p')?.textContent ?? '';
+    const shown = preview.container.firstElementChild;
     preview.unload();
-    return text;
+    return shown;
+}
+
+async function show(html: string, source: string): Promise<string> {
+    return (await render(html, source))?.querySelector('p')?.textContent ?? '';
 }
 
 describe('inline syntax in Reading mode', () => {
@@ -40,6 +44,22 @@ describe('inline syntax in Reading mode', () => {
         expect(await show('[see <em>x</em> @thm] @thm [<em>p</em>] @thm' +
             '<sup class="footnote-ref"><a>[1]</a></sup>', source))
             .toBe('[see x @thm] @thm [p] T[1]');
+    });
+
+    it.each([
+        ['see @a, (@a), (see @b-c), 中@a, a@a.com, @a’s', 'see 1, (1), (see 2), 中1, a1.com, 1’s'],
+        ['[(@a)] [see @a] [a; (@a)] @a.b @a-1 (@zz)', '[(@a)] [see @a] [a; (1)] @a.b @a-1 (@zz)']
+    ])('reads the references to examples in %s like Pandoc', async (text, expected) => {
+        expect(await show(text, text)).toBe(expected);
+    });
+
+    it.each([
+        ['A.  see (@a) and @b-c', 'see (1) and 2'],
+        ['(@d) see (@a) and @b-c', 'see (2) and 3'],
+        ['#. see (@a) and @b-c', 'see (1) and 2']
+    ])('shows references in the item %s', async (text, expected) => {
+        const shown = await render(text, text);
+        expect(shown?.querySelector('ol > li')?.textContent?.trim()).toBe(expected);
     });
 
     it('keeps the text of wikilinks, which is no Markdown', async () => {

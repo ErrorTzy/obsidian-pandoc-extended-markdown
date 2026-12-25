@@ -1,6 +1,6 @@
 import { ListPatterns } from '../patterns';
 import { FencedDivReference } from '../types/fencedDivTypes';
-import { replaceCitations } from '../utils/citations';
+import { replaceCitations, replaceExampleReferences } from '../utils/citations';
 
 /**
  * Context for content processing containing all necessary data
@@ -106,15 +106,10 @@ export class ContentProcessorRegistry {
         this.registerProcessor({
             id: 'example-references',
             process: (content: string, context: ProcessingContext): string => {
-                if (!context.exampleLabels) return content;
-                
-                return content.replace(
-                    ListPatterns.EXAMPLE_REFERENCE,
-                    (match: string, label: string) => {
-                        const number = context.exampleLabels!.get(label);
-                        return number !== undefined ? `(${number})` : match;
-                    }
-                );
+                const { exampleLabels } = context;
+                return exampleLabels
+                    ? replaceExampleReferences(content, label => exampleLabels.get(label))
+                    : content;
             }
         });
         

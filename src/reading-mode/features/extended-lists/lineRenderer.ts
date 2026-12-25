@@ -6,12 +6,10 @@
  */
 
 import { CSS_CLASSES } from '../../../core/constants';
-import { ListPatterns } from '../../../shared/patterns';
 import { renderDefinitionListAt } from '../definition-lists/parsedLineAdapter';
-import { createExampleReference } from '../example-lists/exampleReferences';
 import { appendMathContent } from './mathContentRenderer';
 
-import { ParsedLine, HashListData, FancyListData, ExampleListData, DefinitionData, ReferenceData } from './lineParser';
+import { ParsedLine, HashListData, FancyListData, ExampleListData, DefinitionData } from './lineParser';
 
 export interface RenderContext {
     strictLineBreaks: boolean;
@@ -24,28 +22,24 @@ export class ReadingModeRenderer {
      * Render a parsed line to DOM elements
      */
     renderLine(
-        parsedLine: ParsedLine, 
-        context: RenderContext,
+        parsedLine: ParsedLine,
         lineNumber?: number
     ): (HTMLElement | Text)[] {
         switch (parsedLine.type) {
             case 'hash':
-                return this.renderHashList(parsedLine.metadata as HashListData, lineNumber, context);
+                return this.renderHashList(parsedLine.metadata as HashListData, lineNumber);
             
             case 'fancy':
-                return this.renderFancyList(parsedLine.metadata as FancyListData, context);
+                return this.renderFancyList(parsedLine.metadata as FancyListData);
             
             case 'example':
-                return this.renderExampleList(parsedLine.metadata as ExampleListData, lineNumber, context);
+                return this.renderExampleList(parsedLine.metadata as ExampleListData, lineNumber);
             
             case 'definition-term':
                 return this.renderDefinitionTerm(parsedLine.metadata as DefinitionData);
             
             case 'definition-item':
-                return this.renderDefinitionItem(parsedLine.metadata as DefinitionData, context);
-            
-            case 'reference':
-                return this.renderWithReferences(parsedLine.content, parsedLine.metadata as ReferenceData, context);
+                return this.renderDefinitionItem(parsedLine.metadata as DefinitionData);
             
             default:
                 return [document.createTextNode(parsedLine.content)];
@@ -67,9 +61,7 @@ export class ReadingModeRenderer {
                 parsedLines,
                 index,
                 context,
-                (element, content, renderContext) => {
-                    this.appendContent(element, content, renderContext);
-                }
+                (element, content) => this.appendContent(element, content)
             );
 
             if (index > 0) {
@@ -95,7 +87,7 @@ export class ReadingModeRenderer {
                 }
             }
 
-            const lineElements = this.renderLine(parsedLine, context, lineNumber);
+            const lineElements = this.renderLine(parsedLine, lineNumber);
             elements.push(...lineElements);
             index++;
         }
@@ -106,7 +98,7 @@ export class ReadingModeRenderer {
     /**
      * Render hash auto-numbering list
      */
-    private renderHashList(data: HashListData, number?: number, context?: RenderContext): (HTMLElement | Text)[] {
+    private renderHashList(data: HashListData, number?: number): (HTMLElement | Text)[] {
         const elements: (HTMLElement | Text)[] = [];
         
         const span = document.createElement('span');
@@ -115,9 +107,7 @@ export class ReadingModeRenderer {
         elements.push(span);
         
         if (data.content) {
-            // Process content for references
-            const contentElements = this.processContentForReferences(data.content, context);
-            elements.push(...contentElements);
+            elements.push(document.createTextNode(data.content));
         }
         
         return elements;
@@ -126,7 +116,7 @@ export class ReadingModeRenderer {
     /**
      * Render fancy list marker
      */
-    private renderFancyList(data: FancyListData, context?: RenderContext): (HTMLElement | Text)[] {
+    private renderFancyList(data: FancyListData): (HTMLElement | Text)[] {
         const elements: (HTMLElement | Text)[] = [];
         
         const span = document.createElement('span');
@@ -135,9 +125,7 @@ export class ReadingModeRenderer {
         elements.push(span);
         
         if (data.content) {
-            // Process content for references
-            const contentElements = this.processContentForReferences(data.content, context);
-            elements.push(...contentElements);
+            elements.push(document.createTextNode(data.content));
         }
         
         return elements;
@@ -146,7 +134,7 @@ export class ReadingModeRenderer {
     /**
      * Render example list
      */
-    private renderExampleList(data: ExampleListData, number?: number, context?: RenderContext): (HTMLElement | Text)[] {
+    private renderExampleList(data: ExampleListData, number?: number): (HTMLElement | Text)[] {
         const elements: (HTMLElement | Text)[] = [];
         
         const span = document.createElement('span');
@@ -158,9 +146,7 @@ export class ReadingModeRenderer {
         elements.push(span);
         
         if (data.content) {
-            // Process content for references
-            const contentElements = this.processContentForReferences(data.content, context);
-            elements.push(...contentElements);
+            elements.push(document.createTextNode(data.content));
         }
         
         return elements;
@@ -180,66 +166,23 @@ export class ReadingModeRenderer {
     /**
      * Render definition item
      */
-    private renderDefinitionItem(data: DefinitionData, context?: RenderContext): (HTMLElement | Text)[] {
+    private renderDefinitionItem(data: DefinitionData): (HTMLElement | Text)[] {
         const elements: (HTMLElement | Text)[] = [];
         
         const span = document.createElement('span');
         span.textContent = '• ';
         elements.push(span);
         
-        // Process content for references
-        const contentElements = this.processContentForReferences(data.content, context);
-        elements.push(...contentElements);
+        elements.push(document.createTextNode(data.content));
         
         return elements;
     }
 
-    appendContent(element: HTMLElement, content: string, context: RenderContext): void {
-        if (appendMathContent(element, content, text => {
-            this.appendTextContent(element, text, context);
-        })) {
-            return;
+    /** Append text, whose references and other inline syntax are rendered later on. */
+    appendContent(element: HTMLElement, content: string): void {
+        if (!appendMathContent(element, content, text => element.append(text))) {
+            element.append(content);
         }
-
-        this.appendTextContent(element, content, context);
-    }
-
-    private appendTextContent(element: HTMLElement, content: string, context: RenderContext): void {
-        this.processContentForReferences(content, context).forEach(child => {
-            element.appendChild(child);
-        });
-    }
-
-    /**
-     * Render text with example references
-     */
-    private renderWithReferences(
-        text: string, 
-        data: ReferenceData, 
-        context: RenderContext
-    ): (HTMLElement | Text)[] {
-        const elements: (HTMLElement | Text)[] = [];
-        let lastIndex = 0;
-
-        data.references.forEach(ref => {
-            // Add text before reference
-            if (ref.startIndex > lastIndex) {
-                elements.push(document.createTextNode(text.substring(lastIndex, ref.startIndex)));
-            }
-
-            // Render as plain text if reference not found
-            elements.push(createExampleReference(ref.label, context) ??
-                document.createTextNode(ref.fullMatch));
-
-            lastIndex = ref.endIndex;
-        });
-
-        // Add remaining text
-        if (lastIndex < text.length) {
-            elements.push(document.createTextNode(text.substring(lastIndex)));
-        }
-
-        return elements;
     }
 
     /**
@@ -254,59 +197,5 @@ export class ReadingModeRenderer {
      */
     createNewline(): Text {
         return document.createTextNode('\n');
-    }
-
-    /**
-     * Process content text for references and return appropriate elements
-     */
-    private processContentForReferences(
-        content: string,
-        context?: RenderContext
-    ): (HTMLElement | Text)[] {
-        if (!context) {
-            return [document.createTextNode(content)];
-        }
-
-        // Check for example references
-        const references = ListPatterns.findExampleReferences(content);
-        
-        if (references.length === 0) {
-            // Check for custom label references if needed
-            const customRefs = ListPatterns.findCustomLabelReferences(content);
-            if (customRefs.length === 0) {
-                return [document.createTextNode(content)];
-            }
-            // For now, we'll just return the text as-is for custom label refs
-            // since they need special processing in a separate pass
-            return [document.createTextNode(content)];
-        }
-
-        // Process example references
-        const elements: (HTMLElement | Text)[] = [];
-        let lastIndex = 0;
-
-        references.forEach(match => {
-            const startIndex = match.index!;
-            const endIndex = startIndex + match[0].length;
-            const label = match[1];
-
-            // Add text before reference
-            if (startIndex > lastIndex) {
-                elements.push(document.createTextNode(content.substring(lastIndex, startIndex)));
-            }
-
-            // Render as plain text if reference not found
-            elements.push(createExampleReference(label, context) ??
-                document.createTextNode(match[0]));
-
-            lastIndex = endIndex;
-        });
-
-        // Add remaining text
-        if (lastIndex < content.length) {
-            elements.push(document.createTextNode(content.substring(lastIndex)));
-        }
-
-        return elements;
     }
 }

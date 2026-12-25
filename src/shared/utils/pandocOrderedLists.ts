@@ -1,3 +1,4 @@
+import { EXAMPLE_LABEL } from '../patterns';
 import { isWideMarkerSpacing, parsePandocListMarker } from './pandocListMarkers';
 
 /** The marker of an item in an ordered list. */
@@ -27,7 +28,7 @@ export interface FirstExample {
 const NATIVE_MARKER = /^\d+[.)]$/;
 /** The space before content, if there is some. */
 const SPACING = /^\s+(?=\S)/;
-const EXAMPLE_LABEL = /^\(?@([A-Za-z0-9_-]*)/;
+const EXAMPLE_MARKER = new RegExp(String.raw`^\(?@((?:${EXAMPLE_LABEL})?)`, 'u');
 const UPPERCASE_WITH_PERIOD = /^upper-\w+:period$/;
 /** The numbers which continue a list, by its style. */
 const NUMERALS: Record<string, RegExp> = {
@@ -50,7 +51,7 @@ export function readOrderedListMarker(line: string): OrderedListMarker | null {
         text,
         group: marker.orderedGroup,
         number: marker.orderedStartNumber ?? 1,
-        label: text.match(EXAMPLE_LABEL)?.[1] ?? null,
+        label: text.match(EXAMPLE_MARKER)?.[1] ?? null,
         hasWideSpacing: isWideMarkerSpacing(line.slice(marker.markerEnd).match(SPACING)?.[0] ?? '')
     };
 }

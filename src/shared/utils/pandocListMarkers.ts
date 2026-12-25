@@ -1,3 +1,4 @@
+import { EXAMPLE_LABEL } from '../patterns';
 import { getIndentColumns } from './orderedListMarkers';
 
 export type PandocListMarkerKind = 'bullet' | 'ordered' | 'definition';
@@ -21,7 +22,10 @@ interface ParsedOrderedMarker {
 }
 
 const UNORDERED_LIST_MARKER = /^([ \t]*)([-+*])(?:([ \t]+)|$)/;
-const ORDERED_LIST_MARKER = /^([ \t]*)(\((?:@[A-Za-z0-9_-]*|#|[A-Za-z0-9]+)\)|(?:@[A-Za-z0-9_-]*|#|[A-Za-z0-9]+)[.)])([ \t]+|$)/;
+const NUMERAL = `(?:@(?:${EXAMPLE_LABEL})?|#|[A-Za-z0-9]+)`;
+const EXAMPLE_NUMERAL = new RegExp(`^@(?:${EXAMPLE_LABEL})?$`, 'u');
+const ORDERED_LIST_MARKER = new RegExp(
+    String.raw`^([ \t]*)(\(${NUMERAL}\)|${NUMERAL}[.)])([ \t]+|$)`, 'u');
 const THEMATIC_BREAK = /^[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const DEFINITION_LIST_MARKER = /^([ \t]*)[:~]([ \t]+|$)/;
 const PANDOC_ROMAN_NUMERAL = /^(M*)(CM)?(D)?(CD)?(C*)(XC)?(L)?(XL)?(X*)(IX)?(V)?(IV)?(I*)$/;
@@ -256,7 +260,7 @@ function parseSimpleOrderedNumeral(
     if (numeral === '#') {
         return { delimiter, style: 'default', number: 1 };
     }
-    if (/^@(?:[A-Za-z0-9]+|[_-][A-Za-z0-9]+)*$/.test(numeral)) {
+    if (EXAMPLE_NUMERAL.test(numeral)) {
         return { delimiter, style: 'example', number: 1 };
     }
     if (numeral === 'i' || numeral === 'I') {

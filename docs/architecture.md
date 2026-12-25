@@ -234,7 +234,7 @@ text is not ordinary Markdown. Only processors with `decoratesTableLines`, such 
 
 | Processor | Priority | Processes | Regions |
 |-----------|----------|-----------|---------|
-| **ExampleReferenceProcessor** | 10 | `(@ref)` → `(number)` | list-content, definition-content |
+| **ExampleReferenceProcessor** | 10 | `(@ref)` → `(number)`, `@ref` → `number` | list-content, definition-content |
 | **FencedDivReferenceProcessor** | 12 | `@id` → fenced-div `referenceText` such as `Proposition 1` or `Warning` | normal, fenced-div-content, list-content, definition-content |
 | **SuperscriptProcessor** | 20 | `^text^` → superscript | list-content, definition-content |
 | **SubscriptProcessor** | 20 | `~text~` → subscript | list-content, definition-content |
@@ -668,7 +668,7 @@ Inline processors report text-node matches and create replacement nodes. They do
 
 | Processor | Purpose |
 |-----------|---------|
-| **ExampleReferenceInlineProcessor** | `(@ref)` → resolved example number with tooltip |
+| **ExampleReferenceInlineProcessor** | `(@ref)`, `@ref` → resolved example number with tooltip |
 | **FencedDivReferenceInlineProcessor** | `@id`, `[@id]` → numbered fenced-div reference with tooltip |
 | **SuperscriptInlineProcessor** | `^text^` → `<sup class="pem-superscript">` |
 | **SubscriptInlineProcessor** | `~text~` → `<sub class="pem-subscript">` |
@@ -1018,7 +1018,7 @@ contains. `tests/unit/shared/textStyles/longDocuments.spec.ts` checks that this 
 | **texEnvironments** | Last `\end` of each TeX environment in a text | Block scanners |
 | **blockContent** | Lines of nested blocks, which are kept once and only joined to read them | Fenced divs |
 | **documentChanges** | `changeManyNodes()` changes many nodes of an element without a layout for each | Reading mode inline processors, text styles |
-| **citations** | Finds the citations which the Lua filter for fenced divs replaces, and those which it leaves alone | References to fenced divs in both modes |
+| **citations** | Finds the references to examples and the citations which the Lua filter for fenced divs replaces, and leaves other citations alone | References to fenced divs and examples in both modes, hover previews |
 | **inlineContent** | Reads the text of rendered paragraphs, which can be in many nodes | Reading mode inline processors, text styles |
 | **placeholderProcessor** | Process `#a`, `#b` | Custom labels |
 | **cursorUtils** | Cursor position calculations | Inline processors |

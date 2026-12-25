@@ -1,10 +1,13 @@
 /**
- * Finds the citations which the Lua filter for fenced divs replaces with a reference, such
- * as `@thm` and `[@thm]`. As in Pandoc, others are only recognized to leave them alone.
+ * Finds the citations which refer to something in the note. Pandoc replaces those of examples,
+ * as in `(@good)`, and the Lua filter for fenced divs others, such as `@thm` and `[@thm]`.
+ * All others are only recognized to leave them alone.
  */
+import { EXAMPLE_LABEL } from '../patterns';
 import { BracketReader } from '../tables/bracketReader';
 import { getWikilinkEnd, readInlineChunk } from '../tables/inlineChunks';
 import { parseTableAttributes } from '../tables/tableAttributes';
+import { isEscaped } from './smartDash';
 
 export interface Citation {
     start: number;
@@ -12,8 +15,18 @@ export interface Citation {
     key: string;
 }
 
+export interface ExampleReference {
+    start: number;
+    end: number;
+    label: string;
+    /** Whether it includes the parentheses around the label. */
+    hasParentheses: boolean;
+}
+
 /** Punctuation only belongs to a key if there is more of the key after it. */
 const KEY = /-?@(?:\{([^\s{}]+)\}|((?:[\p{L}\p{N}_*])(?:[\p{L}\p{N}_]|[:.#$%&\-+?<>~/](?=[\p{L}\p{N}_])|[:/](?=\/))*))/uy;
+const LABEL = new RegExp(`@(${EXAMPLE_LABEL})`, 'uy');
+const LABEL_ONLY = new RegExp(`^${EXAMPLE_LABEL}$`, 'u');
 const WORD_END = /[\p{L}\p{N}]$/u;
 const ELLIPSIS = '...';
 /** At most one line break can precede the brackets which belong to a citation. */
@@ -24,7 +37,15 @@ const LOCATOR_SPACING = /[ \t]*(?:\n[ \t]*)?(?=\[(?!\^))/y;
  * in one run of inline content.
  */
 export function findCitations(text: string, isSource = true): Citation[] {
-    return text.includes('@') ? new CitationReader(text, isSource).read() : [];
+    return text.includes('@') ? new CitationReader(text, isSource).read().citations : [];
+}
+
+/**
+ * Find what refers to an example if one has the label. Brackets make it a citation, as in
+ * `[see (@good)]`, but it can be directly after a word.
+ */
+export function findExampleReferences(text: string, isSource = true): ExampleReference[] {
+    return text.includes('@') ? new CitationReader(text, isSource).read().references : [];
 }
 
 /** Replace the citations in source text for which there is a reference. */
@@ -32,21 +53,45 @@ export function replaceCitations(
     source: string,
     getReference: (key: string) => string | undefined
 ): string {
+    return replaceRanges(source, findCitations(source), ({ key }) => getReference(key));
+}
+
+/** Replace the references in source text whose label has a number. */
+export function replaceExampleReferences(
+    source: string,
+    getNumber: (label: string) => number | undefined
+): string {
+    return replaceRanges(source, findExampleReferences(source), ({ label, hasParentheses }) => {
+        const number = getNumber(label);
+        return number === undefined ? undefined : formatExampleNumber(number, hasParentheses);
+    });
+}
+
+export function formatExampleNumber(number: number, hasParentheses: boolean): string {
+    return hasParentheses ? `(${number})` : String(number);
+}
+
+function replaceRanges<T extends { start: number; end: number }>(
+    source: string,
+    ranges: readonly T[],
+    getText: (range: T) => string | undefined
+): string {
     let end = 0;
-    const parts = findCitations(source).flatMap(citation => {
-        const reference = getReference(citation.key);
-        if (reference === undefined) {
+    const parts = ranges.flatMap(range => {
+        const text = getText(range);
+        if (text === undefined) {
             return [];
         }
-        const text = source.slice(end, citation.start);
-        end = citation.end;
-        return [text, reference];
+        const before = source.slice(end, range.start);
+        end = range.end;
+        return [before, text];
     });
     return parts.join('') + source.slice(end);
 }
 
 class CitationReader {
-    private readonly citations: Citation[] = [];
+    readonly citations: Citation[] = [];
+    readonly references: ExampleReference[] = [];
     private readonly brackets: BracketReader;
     /** The offsets after the destinations of links, by those before them. */
     private readonly linkEnds = new Map<number, number>();
@@ -60,11 +105,11 @@ class CitationReader {
         this.brackets = new BracketReader(text, isSource);
     }
 
-    read(): Citation[] {
+    read(): this {
         for (let offset = 0; offset < this.text.length;) {
             offset = this.readInline(offset);
         }
-        return this.citations;
+        return this;
     }
 
     /** Return the offset after the construct at an offset. */
@@ -78,9 +123,12 @@ class CitationReader {
         }
         const citation = this.readKey(offset);
         if (!citation) {
-            return offset + 1;
+            return this.readExampleLabel(offset) ?? offset + 1;
         }
         this.keyEnd = citation.end;
+        if (LABEL_ONLY.test(citation.key)) {
+            this.readExampleLabel(citation.end - citation.key.length - 1);
+        }
         const locatorEnd = this.getLocatorEnd(citation.end);
         const locator = this.text.slice(citation.end, locatorEnd ?? citation.end);
         if (!/[^[\]\s]/.test(locator)) {
@@ -155,6 +203,26 @@ class CitationReader {
         KEY.lastIndex = start;
         const match = KEY.exec(text);
         return match && { start, end: KEY.lastIndex, key: match[1] ?? match[2] };
+    }
+
+    /** Return the offset after a label, which does not need a space before it. */
+    private readExampleLabel(at: number): number | null {
+        const { text } = this;
+        LABEL.lastIndex = at;
+        const label = LABEL.exec(text)?.[1];
+        if (label === undefined) {
+            return null;
+        }
+        const end = LABEL.lastIndex;
+        const hasParentheses = text[at - 1] === '(' && text[end] === ')' &&
+            !(this.isSource && isEscaped(text, at - 1));
+        this.references.push({
+            start: hasParentheses ? at - 1 : at,
+            end: hasParentheses ? end + 1 : end,
+            label,
+            hasParentheses
+        });
+        return end;
     }
 
     /** An address like `a@b` is text. */

@@ -46,7 +46,7 @@ function updateSection(
     updateExampleReferences(
         queryOwn(section, `.${CSS_CLASSES.EXAMPLE_REF}`), exampleContext.renderContext);
     // References to new labels are still text.
-    if (section.textContent?.includes('(@')) {
+    if (section.textContent?.includes('@')) {
         processInlineTextNodes(
             section,
             { ...context, config, ...exampleContext, element: section },

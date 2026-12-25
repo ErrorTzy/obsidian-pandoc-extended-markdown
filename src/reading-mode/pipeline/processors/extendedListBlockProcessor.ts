@@ -190,9 +190,7 @@ export class ExtendedListBlockProcessor implements BlockDomProcessor {
         const rendered = renderPandocDefinitionSource(
             sourceText,
             context.renderContext,
-            (target, content, renderContext) => {
-                this.renderer.appendContent(target, content, renderContext);
-            },
+            (target, content) => this.renderer.appendContent(target, content),
             context.config
         );
 
@@ -268,7 +266,7 @@ function containsPandocSyntax(text: string, config?: ProcessorConfig): boolean {
         (config?.enableFancyLists !== false && !!ListPatterns.isFancyList(text)) ||
         (config?.enableExampleLists !== false && !!ListPatterns.isExampleList(text)) ||
         (config?.enableDefinitionLists !== false && !!ListPatterns.isDefinitionMarker(text)) ||
-        (config?.enableExampleLists !== false && ListPatterns.findExampleReferences(text).length > 0);
+        (config?.enableExampleLists !== false && text.includes('(@'));
 
     const hasCustomLabelSyntax = config?.enableCustomLabelLists &&
         (ListPatterns.isCustomLabelList(text) ||

@@ -5,6 +5,7 @@ import type { FencedDivReference } from '../../../shared/types/fencedDivTypes';
 import { CSS_CLASSES, DECORATION_STYLES } from '../../../core/constants';
 import { Citation, findCitations } from '../../../shared/utils/citations';
 import { InlineTextMatch, InlineTextPiece, InlineTextProcessor, ReadingModeContext } from '../types';
+import { getRangesInPiece } from './textRanges';
 
 export class FencedDivReferenceInlineProcessor implements InlineTextProcessor {
     name = 'fenced-div-reference';
@@ -25,14 +26,12 @@ export class FencedDivReferenceInlineProcessor implements InlineTextProcessor {
         // Brackets around a citation can begin in the text before a node, and end after it.
         const citations = this.citations.get(run) ?? findCitations(run.text, false);
         this.citations.set(run, citations);
-        return citations
-            .filter(({ key, ...citation }) => labels.has(key) &&
-                citation.start >= start && citation.end <= start + text.length)
-            .map(({ key, ...citation }) => ({
-                start: citation.start - start,
-                end: citation.end - start,
+        return getRangesInPiece(citations, start, text.length)
+            .filter(({ key }) => labels.has(key))
+            .map(({ key, ...range }) => ({
+                ...range,
                 type: 'fenced-div-ref',
-                data: { label: key, source: text.slice(citation.start - start, citation.end - start) }
+                data: { label: key, source: text.slice(range.start, range.end) }
             }));
     }
 

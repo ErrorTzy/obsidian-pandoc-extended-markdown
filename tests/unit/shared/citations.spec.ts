@@ -1,4 +1,9 @@
-import { findCitations, replaceCitations } from '../../../src/shared/utils/citations';
+import {
+    findCitations,
+    findExampleReferences,
+    replaceCitations,
+    replaceExampleReferences
+} from '../../../src/shared/utils/citations';
 
 const LABELS: Record<string, string> = { thm: 'T', 'a.b': 'AB', 'a:b': 'ACB' };
 const show = (source: string): string => replaceCitations(source, key => LABELS[key]);
@@ -81,5 +86,34 @@ describe('citations', () => {
         const start = performance.now();
         findCitations(text);
         expect(performance.now() - start).toBeLessThan(2000);
+    });
+});
+
+const NUMBERS: Record<string, number> = { x: 1, 'y-z': 2, 'ä': 3, 文: 4 };
+
+/** All of this is what Pandoc shows if the examples are before the text. */
+describe('references to examples', () => {
+    it.each([
+        ['@x (@x) (see @x) (@x, @y-z) @ä @文', '1 (1) (see 1) (1, 2) 3 4'],
+        ['中@x a@x.com .@x @x\'s (@x*) ((@x))', '中1 a1.com .1 1\'s (1*) ((1))'],
+        ['(@x)(@x) @x@x (@x @x) -@x -(@x)', '(1)(1) 11 (1 1) -1 -(1)'],
+        ['@x [p] [a; (@x)] \\(@x) *(@x)* **@x**', '1 [p] [a; (1)] \\(1) *(1)* **1**'],
+        ['[(@x)](u) [(@x)]{.a} [see @x](u) [(@x)][r]', '[(1)](u) [(1)]{.a} [see 1](u) [(1)][r]']
+    ])('reads the labels in %s', (source, expected) => {
+        expect(replaceExampleReferences(source, label => NUMBERS[label])).toBe(expected);
+    });
+
+    it.each([
+        '[@x]', '[see @x]', '[(@x)]', '[a (@x) b]', '@{x}', '@x.y', '@x:y', '@x文', '@x_', '@x-1', '(@xy)',
+        '\\@x', '(\\@x)', '`(@x)`', '$(@x)$', '[[(@x)]]', '[[a|(@x)]]', '[a](@x)', '@ x', '(@)'
+    ])('takes %s for text or a citation', source => {
+        expect(replaceExampleReferences(source, label => NUMBERS[label])).toBe(source);
+    });
+
+    it('reads rendered text as it is', () => {
+        expect(findExampleReferences('`(@x) @x', false)).toEqual([
+            { start: 1, end: 5, label: 'x', hasParentheses: true },
+            { start: 6, end: 8, label: 'x', hasParentheses: false }
+        ]);
     });
 });

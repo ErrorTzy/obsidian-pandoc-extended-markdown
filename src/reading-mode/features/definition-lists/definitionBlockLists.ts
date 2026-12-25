@@ -41,7 +41,7 @@ export class SourceDefinitionLists implements DefinitionBlockLists {
         return renderPandocDefinitionListBlock(
             block,
             this.renderContext,
-            (target, content, context) => this.renderer.appendContent(target, content, context)
+            (target, content) => this.renderer.appendContent(target, content)
         );
     }
 }

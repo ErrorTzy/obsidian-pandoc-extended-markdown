@@ -2,6 +2,7 @@ import type { PandocBlockOptions } from '../tables/blockWalker';
 import type { PandocTable } from '../tables/types';
 import type { FirstExample } from './pandocOrderedLists';
 
+import { EXAMPLE_LABEL } from '../patterns';
 import { getPandocTableContents } from '../rendering/tableRenderer';
 import { walkPandocBlocks } from '../tables/blockWalker';
 import { createDocumentLines } from '../tables/documentTables';
@@ -23,7 +24,7 @@ export interface NumberedExample {
 
 type TablePosition = Pick<NumberedExample, 'line' | 'cell'>;
 
-const EXAMPLE_ITEM = /^ {0,3}\(?@([A-Za-z0-9_-]*)[.)](\s+|$)/;
+const EXAMPLE_ITEM = new RegExp(String.raw`^ {0,3}\(?@((?:${EXAMPLE_LABEL})?)[.)](\s+|$)`, 'u');
 
 /** The examples of a document, by their positions and labels. */
 export class DocumentExamples {

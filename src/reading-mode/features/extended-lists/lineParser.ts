@@ -23,9 +23,9 @@ import { parseExampleListMarker } from './exampleListMarker';
 import { parseDefinitionListMarker } from './definitionListMarker';
 
 export interface ParsedLine {
-    type: 'hash' | 'fancy' | 'example' | 'definition-term' | 'definition-item' | 'plain' | 'reference';
+    type: 'hash' | 'fancy' | 'example' | 'definition-term' | 'definition-item' | 'plain';
     content: string;
-    metadata?: HashListData | FancyListData | ExampleListData | DefinitionData | ReferenceData;
+    metadata?: HashListData | FancyListData | ExampleListData | DefinitionData;
     dataLine?: number;
     /** The line in the document, if `dataLine` is the one in its section. */
     sourceLine?: number;
@@ -61,15 +61,6 @@ export interface DefinitionData {
     content: string;
     indent: string;
     marker: string;
-}
-
-export interface ReferenceData {
-    references: Array<{
-        fullMatch: string;
-        label: string;
-        startIndex: number;
-        endIndex: number;
-    }>;
 }
 
 export class ReadingModeParser {
@@ -202,20 +193,6 @@ export class ReadingModeParser {
             };
         }
 
-        // Check for example references
-        const references = config?.enableExampleLists !== false
-            ? this.findExampleReferences(line)
-            : [];
-        if (references.length > 0) {
-            return {
-                type: 'reference',
-                content: line,
-                metadata: {
-                    references
-                } as ReferenceData
-            };
-        }
-
         return {
             type: 'plain',
             content: line
@@ -265,27 +242,6 @@ export class ReadingModeParser {
         }
         return nextLines;
     }
-
-    /**
-     * Find example references in text
-     */
-    private findExampleReferences(text: string): ReferenceData['references'] {
-        const references: ReferenceData['references'] = [];
-        const regex = ListPatterns.EXAMPLE_REFERENCE;
-        let match;
-
-        while ((match = regex.exec(text)) !== null) {
-            references.push({
-                fullMatch: match[0],
-                label: match[1],
-                startIndex: match.index,
-                endIndex: match.index + match[0].length
-            });
-        }
-
-        return references;
-    }
-
 }
 
 function parseListContent(

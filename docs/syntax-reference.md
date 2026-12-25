@@ -138,7 +138,11 @@ When distinct marker rendering is enabled:
 See examples (@intro) and (@final).
 ```
 
-Example lists are numbered in document order. References to named examples render as their generated numbers. Labels may contain letters, numbers, underscores, and hyphens.
+Example lists are numbered in document order. References to named examples render as their generated numbers. As in Pandoc:
+
+- A reference does not need parentheses of its own: `(see @intro)` shows `(see 1)`.
+- Labels contain letters and numbers of any script, and single underscores and hyphens before them, such as `(@good-example)`. `(@a.b)` and `(@a-)` are text.
+- Brackets with only a reference or with text before it, such as `[@intro]` and `[see @intro]`, are citations and stay as they are. So does `@intro.x`.
 
 ## Definition Lists
 

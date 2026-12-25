@@ -1,34 +1,38 @@
-import { ListPatterns } from '../../../shared/patterns';
+import { ExampleReference, findExampleReferences } from '../../../shared/utils/citations';
 import { createExampleReference } from '../../features/example-lists/exampleReferences';
 import { InlineTextMatch, InlineTextPiece, InlineTextProcessor, ReadingModeContext } from '../types';
+import { getRangesInPiece } from './textRanges';
 
 export class ExampleReferenceInlineProcessor implements InlineTextProcessor {
     name = 'example-reference';
     phase = 'inline' as const;
     priority = 310;
+    private readonly references = new WeakMap<InlineTextPiece['run'], ExampleReference[]>();
 
     isEnabled(context: ReadingModeContext): boolean {
         return context.config.enableExampleLists !== false;
     }
 
-    findMatches(text: string, _piece: InlineTextPiece, context: ReadingModeContext): InlineTextMatch[] {
-        return ListPatterns.findExampleReferences(text)
-            .filter(match => match.index !== undefined)
-            .filter(match => context.renderContext.getExampleNumber?.(match[1]) !== undefined)
-            .map(match => ({
-                start: match.index!,
-                end: match.index! + match[0].length,
+    findMatches(text: string, { run, start }: InlineTextPiece, context: ReadingModeContext): InlineTextMatch[] {
+        if (!text.includes('@')) {
+            return [];
+        }
+        const references = this.references.get(run) ?? findExampleReferences(run.text, false);
+        this.references.set(run, references);
+        return getRangesInPiece(references, start, text.length)
+            .filter(({ label }) => context.renderContext.getExampleNumber?.(label) !== undefined)
+            .map(({ label, ...range }) => ({
+                start: range.start,
+                end: range.end,
                 type: 'example-ref',
-                data: {
-                    label: match[1]
-                }
+                data: { label, source: text.slice(range.start, range.end) }
             }));
     }
 
     createReplacement(match: InlineTextMatch, context: ReadingModeContext): Node {
-        const label = getStringData(match, 'label');
-        return createExampleReference(label, context.renderContext) ??
-            document.createTextNode(`(@${label})`);
+        const source = getStringData(match, 'source');
+        return createExampleReference(getStringData(match, 'label'), source, context.renderContext) ??
+            document.createTextNode(source);
     }
 
     process(): void {

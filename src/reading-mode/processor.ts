@@ -43,7 +43,7 @@ function needsShownSource(context: ReadingModeContext): boolean {
     }
     const { config } = context;
     const text = context.element.textContent ?? '';
-    return (config.enableExampleLists !== false && text.includes('(@')) ||
+    return (config.enableExampleLists !== false && text.includes('@')) ||
         (config.enableCustomLabelLists === true && text.includes('{::')) ||
         (config.enableUnorderedListMarkerStyles !== false && context.element.querySelector('ul') !== null) ||
         (getEnabledTextStyles(config).length > 0 && mayContainStyledAttributes(text));

@@ -25,6 +25,8 @@ describe('DocumentExamples', () => {
         ['in footnotes, where they are defined', '(@a) x[^1]\n\n[^1]: (@f) y\n\n(@b) z', 'a=1 f=2 b=3'],
         ['in the cells of a grid table', `(@a) x\n\n${GRID}\n\n(@b) z`, 'a=1 c=2 d=3 =4 b=5'],
         ['not in the cells of a pipe table', '(@a) x\n\n| (@c) y | h |\n|---|---|\n| (@d) y | z |\n\n(@b) z', 'a=1 b=2'],
+        ['with labels of any script', '(@ä) x\n(@文) y\n(@-a) z\n(@b_c-1) z', 'ä=1 文=2 -a=3 b_c-1=4'],
+        ['only with labels which Pandoc reads', '(@b-) x\n\n(@c__d) x\n\n(@_) x\n\n(@a.b) x\n\n(@e) x', 'e=1'],
         ['not in code', '```\n(@a) x\n```\n\n    (@b) y\n\n(@c) z', 'c=1'],
         ['not in a paragraph', 'text\n(@a) x\n\n(@b) y (@b)', 'b=1'],
         ['not in the item of another example', '(@a) x\n\n    (@b) y\n\n(@c) z', 'a=1 c=2'],
