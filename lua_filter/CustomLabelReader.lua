@@ -9,10 +9,25 @@ local support = dofile(pandoc.path.join {
     pandoc.path.directory(PANDOC_SCRIPT_FILE), 'CustomLabelSupport.lua',
 })
 local Annotations, TextRun = support.Annotations, support.TextRun
+local map_blocks_with = support.map_blocks_with
 local TOKEN_END = utf8.char(0x2063)
+-- The start of every token, as `tostring()` shows it.
+local SHOWN_PREFIX = '\\8288'
 local TOKEN_ZERO, TOKEN_ONE = utf8.char(0x200b), utf8.char(0x200c)
 
 Extensions = pandoc.format.extensions('markdown')
+
+-- Pandoc needs much longer for a format whose extensions are in a table.
+local function get_format(options)
+    local enabled, format = {}, 'markdown'
+    for _, name in ipairs(options.extensions) do enabled[name] = true end
+    for name, is_default in pairs(Extensions) do
+        if (enabled[name] or false) ~= is_default then
+            format = format .. (is_default and '-' or '+') .. name
+        end
+    end
+    return format
+end
 
 local function new_protection(source)
     -- Format characters have zero display width. Unlike long ASCII tokens,
@@ -199,13 +214,13 @@ local function name_openings(source, name, openings, read_opening)
         local opening = fence and not is_native_opening(attributes) and
             read_opening(fence .. ' ' .. attributes)
         if not opening then return nil end
-        openings:insert({ line = line, attributes = opening })
+        openings:insert({ line = line, text = line:sub(start + #fence), attributes = opening })
         return newline .. line:sub(1, start - 1) .. fence .. ' ' .. name .. #openings
     end):sub(2)
 end
 
 -- Read shorthand openings as the fences of any other div, unless they are text or code where
--- they are: what Pandoc has not made a div is read again as it was.
+-- they are. Code gets its lines back, but Pandoc has to read text again as it was.
 local function read_with_fences(sources, options, read)
     local text = tostring(sources)
     local read_opening = text:find(':::', 1, true) and load_fenced_div_syntax()
@@ -213,7 +228,7 @@ local function read_with_fences(sources, options, read)
 
     local name, openings = 'pem-fenced-div-', List{}
     while text:find(name, 1, true) do name = name .. '-' end
-    local format = { format = 'markdown', extensions = options.extensions }
+    local format = get_format(options)
     local named = sources:map(function(source)
         return { name = source.name, text = name_openings(source.text, name, openings,
             function(line) return read_opening(line, format) end) }
@@ -221,18 +236,31 @@ local function read_with_fences(sources, options, read)
 
     local name_pattern = name:gsub('%-', '%%-') .. '(%d+)'
     while true do
-        local divs, has_text = {}, false
-        local doc = read(pandoc.types.Sources(named)):walk { Div = function(div)
-            local index = tonumber(div.classes[1] and div.classes[1]:match('^' .. name_pattern .. '$'))
-            if not index then return nil end
-            divs[index] = true
-            local attributes = openings[index].attributes
-            return pandoc.Div(div.content,
-                pandoc.Attr(attributes.id, attributes.classes, attributes.key_values))
-        end }
+        local is_read, has_text = {}, false
+        local doc = read(pandoc.types.Sources(named)):walk {
+            Div = function(div)
+                local index = tonumber(div.classes[1] and div.classes[1]:match('^' .. name_pattern .. '$'))
+                if not index then return nil end
+                is_read[index] = true
+                local attributes = openings[index].attributes
+                return pandoc.Div(div.content,
+                    pandoc.Attr(attributes.id, attributes.classes, attributes.key_values))
+            end,
+            CodeBlock = function(code)
+                if not code.text:find(name, 1, true) then return nil end
+                code.text = code.text:gsub(' ' .. name_pattern, function(index)
+                    local text = openings[tonumber(index)].text
+                    -- The width of a tab depends on its column.
+                    if text:find('\t', 1, true) then return nil end
+                    is_read[tonumber(index)] = true
+                    return text
+                end)
+                return code
+            end,
+        }
         for _, source in ipairs(named) do
             source.text = source.text:gsub('[^\r\n]*' .. name_pattern, function(index)
-                if divs[tonumber(index)] then return nil end
+                if is_read[tonumber(index)] then return nil end
                 has_text = true
                 return openings[tonumber(index)].line
             end)
@@ -276,15 +304,20 @@ local function read_with_labels(sources, options)
     local protected = sources:map(function(source)
         return { name = source.name, text = protect_source(source.text, protection, options.tab_stop) }
     end)
-    local doc = pandoc.read(pandoc.types.Sources(protected), {
-        format = 'markdown', extensions = options.extensions,
-    }, options)
+    local doc = pandoc.read(pandoc.types.Sources(protected), get_format(options), options)
     if #protection.tokens == 0 then return doc end
-    local json = restore_fields(pandoc.json.decode(pandoc.json.encode(doc), false), protection)
-    doc = pandoc.read(pandoc.json.encode(json), 'json')
-    return remove_cell_padding(doc:walk {
-        Inlines = function(inlines) return decode_inlines(inlines, protection) end,
-    })
+
+    local function restore(part)
+        local json = pandoc.json.decode(pandoc.write(part, 'json'), false)
+        part = pandoc.read(pandoc.json.encode(restore_fields(json, protection)), 'json')
+        return remove_cell_padding(part:walk {
+            Inlines = function(inlines) return decode_inlines(inlines, protection) end,
+        })
+    end
+    local blocks = map_blocks_with(SHOWN_PREFIX, doc.blocks, function(run)
+        return restore(pandoc.Pandoc(run)).blocks
+    end)
+    return pandoc.Pandoc(blocks, restore(pandoc.Pandoc({}, doc.meta)).meta)
 end
 
 function Reader(sources, options)

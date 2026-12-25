@@ -6,6 +6,29 @@ local List = require 'pandoc.List'
 local KIND_ATTRIBUTE = 'data-pem-custom-label'
 local RAW_WHITESPACE_ATTRIBUTE = 'data-pem-custom-label-whitespace'
 
+-- Lua gets a copy of everything which it looks at, which takes much longer than Pandoc needs to
+-- read and write it. So only change the blocks which have a text anywhere in them, also in their
+-- code, notes, and attributes. `transform` gets each run of such blocks next to each other.
+local function map_blocks_with(text, blocks, transform)
+    local result, run = List{}, List{}
+    local function flush()
+        if #run > 0 then
+            result:extend(transform(run))
+            run = List{}
+        end
+    end
+    for _, block in ipairs(blocks) do
+        if tostring(block):find(text, 1, true) then
+            run:insert(block)
+        else
+            flush()
+            result:insert(block)
+        end
+    end
+    flush()
+    return result
+end
+
 local Annotations = {
     WHITESPACE = 'whitespace',
     SEPARATOR = 'separator',
@@ -113,4 +136,4 @@ function TextRun.map(inlines, transform, text_of)
     return result
 end
 
-return { Annotations = Annotations, TextRun = TextRun }
+return { Annotations = Annotations, TextRun = TextRun, map_blocks_with = map_blocks_with }

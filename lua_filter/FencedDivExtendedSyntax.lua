@@ -747,7 +747,8 @@ local function read_container(blocks, is_open_around)
 
         local function insert_text()
             if #text > 0 then
-                insert((#open_divs > 1 and pandoc.Para or create_paragraph)(join_lines(text)))
+                local create = open_divs[#open_divs].is_readable and pandoc.Para or create_paragraph
+                insert(create(join_lines(text)))
                 text = List{}
             end
         end
@@ -815,10 +816,25 @@ local function read_container(blocks, is_open_around)
     return open_divs[1].content, rest
 end
 
+-- Text which starts with a fence, as `tostring()` shows it.
+local FENCE_TEXT = 'Str ":::'
+
+local function has_text_fence(blocks)
+    for _, block in ipairs(blocks) do
+        if tostring(block):find(FENCE_TEXT, 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
 -- Pandoc closes a div which is still open at the end of its container, and lets the closing
 -- fence of a div around a list or quote follow the text in it without a blank line. Such lines
 -- are returned separately if there is an open div around the blocks.
 function normalize_readable_blocks(blocks, is_open_around)
+    if not has_text_fence(blocks) then
+        return blocks
+    end
     return read_container(blocks, is_open_around or false)
 end
 
@@ -1019,9 +1035,24 @@ local function scan_blocks(blocks, state)
     end
 end
 
+-- Walks the metadata, and the blocks which have a text anywhere in them, as `tostring()` shows
+-- them. Lua gets a copy of everything which it looks at, so walking all blocks takes much longer.
+local function walk_with(text, doc, filter)
+    local meta = pandoc.Pandoc({}, doc.meta):walk(filter).meta
+    local blocks = List{}
+    for _, block in ipairs(doc.blocks) do
+        if tostring(block):find(text, 1, true) then
+            blocks:extend(pandoc.Blocks({ block }):walk(filter))
+        else
+            blocks:insert(block)
+        end
+    end
+    return pandoc.Pandoc(blocks, meta)
+end
+
 -- Footnotes are mostly at the end of the source, so their divs come after the others.
 local function scan_notes(doc, state)
-    return doc:walk({
+    return walk_with('Note [', doc, {
         Note = function(note)
             note.content = normalize_readable_blocks(note.content)
             scan_blocks(note.content, state)
@@ -1163,8 +1194,8 @@ local function process_doc(doc)
     }
     scan_blocks(doc.blocks, state)
     doc = scan_notes(doc, state)
-    doc = doc:walk(citation_filter(state.references))
-    doc = doc:walk(title_filter(state))
+    doc = walk_with('Cite [', doc, citation_filter(state.references))
+    doc = walk_with(TEMP_INDEX_ATTRIBUTE, doc, title_filter(state))
 
     if #state.div_metadata > 0 then
         if is_html_output() then

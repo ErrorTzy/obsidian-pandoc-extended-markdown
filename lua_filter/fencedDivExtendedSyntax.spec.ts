@@ -187,6 +187,12 @@ describe('FencedDivExtendedSyntax.lua', () => {
         expect(outline(markdown)).toBe(expected);
     });
 
+    it.each(['', '\n\nText\n:::'])('keeps the kind of text in divs of Pandoc (rest: %j)', rest => {
+        const [div] = renderBlocks(`<div class="x">text</div>${rest}`);
+
+        expect(divContent(div).map(block => block.t)).toEqual(['Div', 'Plain']);
+    });
+
     it('does not take code for a fence', () => {
         expect(renderBlocks('::: a b\n\n`:::`\n\nx\n\n:::')).toHaveLength(1);
     });

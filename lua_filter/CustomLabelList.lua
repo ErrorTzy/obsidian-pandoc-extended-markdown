@@ -8,7 +8,7 @@
     4. Reference resolution is read-only; unmatched nodes remain untouched.
 
   Keep the expression grammar and prime matching aligned with
-  src/shared/lists/placeholderContext.ts and src/shared/patterns.ts.
+  src/shared/lists/placeholderContext.ts and src/shared/lists/customLabels.ts.
   Shared annotations and inline operations live in CustomLabelSupport.lua,
   loaded beside this filter independently of the working directory.
 --]]
@@ -21,6 +21,7 @@ local support = dofile(pandoc.path.join {
     pandoc.path.directory(PANDOC_SCRIPT_FILE), 'CustomLabelSupport.lua',
 })
 local Annotations, TextRun = support.Annotations, support.TextRun
+local map_blocks_with = support.map_blocks_with
 
 local function format_label(label)
     return '(' .. label .. ')'
@@ -259,20 +260,34 @@ function InlineProcessor.process(inlines, registry)
     return TextRun.map(inlines, function(run) return InlineProcessor.resolve_run(run, registry) end)
 end
 
+-- All markers have these colons, so a block without them has nothing to change.
+local MARKER_COLONS = '::'
+
 local function process_document(doc)
     local registry = LabelRegistry.new()
-    DocumentScanner.scan(doc.blocks, registry)
-    -- Bottom-up Blocks traversal transforms every original sequence once,
-    -- preserving parent containers and avoiding re-parsing generated bodies.
-    doc.blocks = pandoc.Pandoc(doc.blocks):walk {
-        Blocks = function(blocks) return BlockTransformer.transform(blocks, registry) end,
-    }.blocks
-    doc = doc:walk {
-        Inlines = function(inlines) return InlineProcessor.process(inlines, registry) end,
-    }
-    -- Unwrap only after all syntax detection/resolution has finished; otherwise
-    -- an escaped opening could be mistaken for an ordinary marker again.
-    return doc:walk { Span = Annotations.unwrap }
+
+    local function resolve_references(part)
+        -- Unwrap only after all syntax detection/resolution has finished; otherwise
+        -- an escaped opening could be mistaken for an ordinary marker again.
+        return part:walk {
+            Inlines = function(inlines) return InlineProcessor.process(inlines, registry) end,
+        }:walk { Span = Annotations.unwrap }
+    end
+
+    -- References can come before the definitions, so register all of these first.
+    map_blocks_with(MARKER_COLONS, doc.blocks, function(blocks)
+        DocumentScanner.scan(blocks, registry)
+        return blocks
+    end)
+    local blocks = map_blocks_with(MARKER_COLONS, doc.blocks, function(blocks)
+        -- Bottom-up Blocks traversal transforms every original sequence once,
+        -- preserving parent containers and avoiding re-parsing generated bodies.
+        return resolve_references(pandoc.Pandoc(blocks):walk {
+            Blocks = function(sequence) return BlockTransformer.transform(sequence, registry) end,
+        }).blocks
+    end)
+    -- Metadata has references, but no definitions.
+    return pandoc.Pandoc(blocks, resolve_references(pandoc.Pandoc({}, doc.meta)).meta)
 end
 
 return {{ Pandoc = process_document }}

@@ -53,6 +53,12 @@ pandocDescribe('CustomLabelList Pandoc filter', () => {
         }
     });
 
+    it('shows references in metadata', () => {
+        const output = render('---\ntitle: See {::P(#a)}, not \\{::P(#a)}\n---\n\n{::P(#a)} x', undefined, ['-s']);
+
+        expect(output).toContain('<title>See (P1), not {::P(#a)}</title>');
+    });
+
     it('takes a marker alone in a table cell for a reference', () => {
         const pipe = render('| {::P(#a)} |\n|---|\n| {::P(#b)} x |\n| {::P(#b)}   |');
         const grid = render('+-----------+\n| {::P(#b)} |\n| {::P(#a)} |\n|           |\n| {::P(#a)} |\n+-----------+\n\n{::P(#a)} x');
