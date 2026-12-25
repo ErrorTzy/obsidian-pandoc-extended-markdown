@@ -14,8 +14,7 @@ import type { SourceList, SourceListItem } from '../features/extended-lists/sour
 import type { ExtendedListStyle } from '../features/extended-lists/listElement';
 
 import { walkPandocBlocks } from '../../shared/blocks/blockWalker';
-import { createDocumentLines, createFragmentLines } from '../../shared/document/documentTables';
-import { isBlankLine } from '../../shared/blocks/sourceLines';
+import { createDocumentLines, createFragmentLines, isBlankLine } from '../../shared/blocks/sourceLines';
 import { DefinitionListFinder } from '../../shared/document/documentDefinitions';
 import { ListFinder, mayContainExtendedLists } from '../features/extended-lists/sourceLists';
 

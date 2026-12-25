@@ -1,6 +1,5 @@
 export const CSS_CLASSES = {
     // Fancy List Classes
-    FANCY_LIST: 'pem-list-fancy',
     FANCY_LIST_PAREN: 'pem-list-paren',
     FANCY_LIST_TWO_PARENS: 'pem-list-two-parens',
 

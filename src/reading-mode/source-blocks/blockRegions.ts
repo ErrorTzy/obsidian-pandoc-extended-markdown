@@ -1,6 +1,6 @@
 import type { SourceBlock, SourceRange } from './sourceBlocks';
 
-import { getRawColumn } from '../../shared/document/documentTables';
+import { getRawColumn } from '../../shared/blocks/sourceLines';
 
 /** Neighbouring sections which are rendered together, as they share the lines of blocks. */
 export interface BlockRegion<Section extends SourceRange> extends SourceRange {

@@ -2,7 +2,7 @@ import type { PlacedBlock, SourceRange } from './sourceBlocks';
 
 import { CSS_CLASSES } from '../../core/constants';
 
-import { getRawColumn } from '../../shared/document/documentTables';
+import { getRawColumn } from '../../shared/blocks/sourceLines';
 
 /** Anything but a blank line, which would make a surrounding list loose. */
 const FILLER = '.';

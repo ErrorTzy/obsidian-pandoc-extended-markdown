@@ -13,7 +13,7 @@ import type {
 import type { SourcePart } from './sourceBlocks';
 
 import { walkPandocBlocks } from '../../shared/blocks/blockWalker';
-import { getRawColumn } from '../../shared/document/documentTables';
+import { getRawColumn } from '../../shared/blocks/sourceLines';
 import { readInlineChunk } from '../../shared/inline/inlineChunks';
 import { isPandocThematicBreak } from '../../shared/lists/pandocListMarkers';
 import { createSourceLines } from './sourceBlocks';

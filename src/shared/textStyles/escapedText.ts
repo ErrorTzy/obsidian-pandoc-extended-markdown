@@ -6,7 +6,7 @@ import type { PandocBlockOptions } from '../blocks/blockWalker';
 import type { ContentPiece } from '../inline/inlineContent';
 
 import { CSS_CLASSES } from '../../core/constants';
-import { createFragmentLines } from '../document/documentTables';
+import { createFragmentLines } from '../blocks/sourceLines';
 import { changeManyNodes } from '../rendering/documentChanges';
 import { getInlineContent, isText } from '../inline/inlineContent';
 import { findFirstIndex } from '../inline/textSearch';

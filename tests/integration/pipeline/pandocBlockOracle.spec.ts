@@ -1,5 +1,5 @@
 import { walkPandocBlocks } from '../../../src/shared/blocks/blockWalker';
-import { createDocumentLines } from '../../../src/shared/document/documentTables';
+import { createDocumentLines } from '../../../src/shared/blocks/sourceLines';
 import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
 import { createBlockOptions } from '../../../src/shared/blocks/blockOptions';
 import { convertNotes, describeWithPandoc } from '../../helpers/pandocOracle';

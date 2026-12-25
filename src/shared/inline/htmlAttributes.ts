@@ -26,7 +26,7 @@ const KNOWN_HTML_ATTRIBUTES = new Set([
 const EVENT_HANDLER_ATTRIBUTE = /^on/i;
 
 /** Return the name Pandoc's HTML5 writer uses, or null for an unsafe attribute. */
-export function getHtmlAttributeName(name: string): string | null {
+function getHtmlAttributeName(name: string): string | null {
     if (EVENT_HANDLER_ATTRIBUTE.test(name)) {
         return null;
     }

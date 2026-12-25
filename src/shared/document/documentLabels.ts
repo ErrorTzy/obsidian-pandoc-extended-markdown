@@ -4,7 +4,7 @@ import { matchCustomLabelItem } from '../lists/customLabels';
 
 import { getPandocTableContents } from '../rendering/tableRenderer';
 import { MAX_CONTAINER_DEPTH, walkPandocBlocks } from '../blocks/blockWalker';
-import { createDocumentLines, createFragmentLines } from './documentTables';
+import { createDocumentLines, createFragmentLines } from '../blocks/sourceLines';
 import { readInlineChunk } from '../inline/inlineChunks';
 import { findNoteReferences, INLINE_NOTE_START } from '../inline/noteReferences';
 import { PlaceholderContext } from '../lists/placeholderContext';

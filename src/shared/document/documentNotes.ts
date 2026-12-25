@@ -6,7 +6,7 @@ import type {
 import type { PandocTable, PandocTablePosition } from '../tables/types';
 
 import { MAX_CONTAINER_DEPTH, walkPandocBlocks } from '../blocks/blockWalker';
-import { createDocumentLines, getRawColumn } from './documentTables';
+import { createDocumentLines, getRawColumn } from '../blocks/sourceLines';
 import { findNoteReferences, INLINE_NOTE_START } from '../inline/noteReferences';
 import { getPandocTableCells } from '../tables/types';
 import { findFirstIndex, getLineOffsets } from '../inline/textSearch';

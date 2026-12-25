@@ -1,8 +1,13 @@
 import type { PandocBlockContainer, PandocBlockKind, PandocBlockOptions } from '../blocks/blockWalker';
 
 import { walkPandocBlocks } from '../blocks/blockWalker';
-import { createDocumentLines, getRawColumn } from './documentTables';
-import { endsParagraph, isBlankLine, skipBlankLines } from '../blocks/sourceLines';
+import {
+    createDocumentLines,
+    endsParagraph,
+    getRawColumn,
+    isBlankLine,
+    skipBlankLines
+} from '../blocks/sourceLines';
 
 /** A term of a definition list. */
 export interface DefinedTerm {

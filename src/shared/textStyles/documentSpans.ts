@@ -4,7 +4,7 @@ import type { InlineSpan, InlineSpanKind } from './inlineSpans';
 import type { SpanStyle, TextStyle } from './textStyles';
 
 import { walkPandocBlocks } from '../blocks/blockWalker';
-import { createDocumentLines, createFragmentLines, getRawColumn } from '../document/documentTables';
+import { createDocumentLines, createFragmentLines, getRawColumn } from '../blocks/sourceLines';
 import { findLineIndex, getLineStarts } from '../inline/lineStarts';
 import { findInlineSpans } from './inlineSpans';
 import { mayContainStyledText } from './textStyles';

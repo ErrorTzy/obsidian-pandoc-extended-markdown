@@ -1,5 +1,5 @@
 import { walkPandocBlocks } from '../shared/blocks/blockWalker';
-import { createDocumentLines } from '../shared/document/documentTables';
+import { createDocumentLines } from '../shared/blocks/sourceLines';
 import { PandocExtendedMarkdownSettings } from '../shared/types/settingsTypes';
 import { createBlockOptions } from '../shared/blocks/blockOptions';
 

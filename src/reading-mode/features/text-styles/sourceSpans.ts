@@ -8,7 +8,7 @@ import type { InlineSource } from '../../../shared/textStyles/inlineSources';
 import type { RenderedSpan } from '../../../shared/textStyles/renderedTextStyles';
 import type { SpanStyle, TextStyle } from '../../../shared/textStyles/textStyles';
 
-import { createDocumentLines } from '../../../shared/document/documentTables';
+import { createDocumentLines } from '../../../shared/blocks/sourceLines';
 import { findInlineSources } from '../../../shared/textStyles/inlineSources';
 import { findRenderedStyledSpans, findStyledSpans } from '../../../shared/textStyles/inlineSpans';
 import { getRenderedTexts } from '../../../shared/textStyles/renderedText';

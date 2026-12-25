@@ -1,4 +1,4 @@
-import { createDocumentLines } from '../../../../src/shared/document/documentTables';
+import { createDocumentLines } from '../../../../src/shared/blocks/sourceLines';
 import { readHashMarkers } from '../../../../src/shared/lists/hashListMarkers';
 
 describe('readHashMarkers', () => {

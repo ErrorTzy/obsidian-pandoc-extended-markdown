@@ -10,7 +10,7 @@ import type {
     PandocNote
 } from '../blocks/blockWalker';
 import { countNoteReferences } from '../inline/noteReferences';
-import { expandTabs } from '../blocks/sourceLines';
+import { createDocumentLines } from '../blocks/sourceLines';
 
 /** The lines of a table and its caption, without the markup of their container. */
 export interface ContainedTableLines {
@@ -176,38 +176,4 @@ function getContainedLines(
         offsets: lines.slice(startLine, endLine + 1).map(line => line.offset),
         context: { fencedDivDepth, inList }
     };
-}
-
-/** Prepare the lines of a document, apart from its properties, for the block walker. */
-export function createDocumentLines(documentLines: readonly string[]): PandocContainerLine[] {
-    return createFragmentLines(documentLines).slice(getFrontMatterEnd(documentLines));
-}
-
-/** Prepare a part of a document, such as a cell, where `---` is a rule and starts no properties. */
-export function createFragmentLines(texts: readonly string[]): PandocContainerLine[] {
-    return texts.map((text, line) => ({ text: expandTabs(text), line, offset: 0 }));
-}
-
-/** Obsidian reads properties from any delimited block on the first line. */
-function getFrontMatterEnd(lines: readonly string[]): number {
-    if (lines[0]?.trimEnd() !== '---') {
-        return 0;
-    }
-    const closing = lines.findIndex((line, index) => index > 0 && line.trimEnd() === '---');
-    return closing + 1;
-}
-
-/** Convert a column in tab-expanded text to an offset in the original line. */
-export function getRawColumn(line: string, expandedColumn: number): number {
-    if (!line.includes('\t')) {
-        return Math.min(expandedColumn, line.length);
-    }
-    let column = 0;
-    for (let offset = 0; offset < line.length; offset++) {
-        if (column >= expandedColumn) {
-            return offset;
-        }
-        column += line[offset] === '\t' ? 4 - (column % 4) : 1;
-    }
-    return line.length;
 }

@@ -9,7 +9,7 @@ import type { PandocTable } from './types';
 import { DefinitionListFinder } from '../document/documentDefinitions';
 import { readHashMarkers } from '../lists/hashListMarkers';
 import { walkPandocBlocks } from '../blocks/blockWalker';
-import { createFragmentLines } from '../document/documentTables';
+import { createFragmentLines } from '../blocks/sourceLines';
 import { getWikilinkEnd, readInlineChunk } from '../inline/inlineChunks';
 
 const HARD_BREAK = '<br>';

@@ -1,7 +1,7 @@
 import type { Text } from '@codemirror/state';
 import type { PandocExtendedMarkdownSettings } from '../../shared/types/settingsTypes';
 
-import { createDocumentLines } from '../../shared/document/documentTables';
+import { createDocumentLines } from '../../shared/blocks/sourceLines';
 import { isCustomLabelListsEnabled, isSyntaxFeatureEnabled } from '../../shared/types/settingsTypes';
 import { DocumentDivs } from '../../shared/document/documentDivs';
 import { DocumentLabels } from '../../shared/document/documentLabels';

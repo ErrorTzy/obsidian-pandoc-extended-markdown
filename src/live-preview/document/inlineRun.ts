@@ -1,6 +1,6 @@
 import type { PandocContainerLine } from '../../shared/blocks/blockWalker';
 
-import { getRawColumn } from '../../shared/document/documentTables';
+import { getRawColumn } from '../../shared/blocks/sourceLines';
 import { CHUNK_START, getWikilinkEnd, readInlineChunk } from '../../shared/inline/inlineChunks';
 import { findFirstIndex, getLineOffsets } from '../../shared/inline/textSearch';
 

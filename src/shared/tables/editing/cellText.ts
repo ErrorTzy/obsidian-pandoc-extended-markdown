@@ -7,7 +7,7 @@ import type { PandocBlockOptions } from '../../blocks/blockWalker';
 import type { PandocTablePosition } from '../types';
 
 import { walkPandocBlocks } from '../../blocks/blockWalker';
-import { createFragmentLines } from '../../document/documentTables';
+import { createFragmentLines } from '../../blocks/sourceLines';
 import { readInlineChunk } from '../../inline/inlineChunks';
 
 /** Stands for an empty cell where Pandoc would otherwise not read a cell at all. */

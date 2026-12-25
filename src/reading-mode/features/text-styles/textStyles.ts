@@ -1,7 +1,7 @@
 import type { ReadingModeContext } from '../../pipeline/context';
 import type { SourceSpan } from './sourceSpans';
 
-import { createFragmentLines } from '../../../shared/document/documentTables';
+import { createFragmentLines } from '../../../shared/blocks/sourceLines';
 import { ProcessorConfig } from '../../../shared/types/processorConfig';
 import { styleRenderedContent } from '../../../shared/textStyles/renderedTextStyles';
 import { getEnabledTextStyles } from '../../../shared/textStyles/textStyles';

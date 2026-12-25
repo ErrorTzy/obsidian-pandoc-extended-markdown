@@ -4,7 +4,7 @@ import type { SectionInfo } from '../../../shared/types/obsidian-extended';
 import { CSS_CLASSES } from '../../../core/constants';
 
 import { walkPandocBlocks } from '../../../shared/blocks/blockWalker';
-import { createFragmentLines } from '../../../shared/document/documentTables';
+import { createFragmentLines } from '../../../shared/blocks/sourceLines';
 import type { SettingSwitches } from '../../../shared/types/settingsTypes';
 import { createBlockOptions } from '../../../shared/blocks/blockOptions';
 import {

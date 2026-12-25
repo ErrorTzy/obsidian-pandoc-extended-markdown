@@ -36,7 +36,7 @@ export function joinPath(...parts: string[]): string {
         .join('/');
 }
 
-export function isAbsolutePath(filePath: string): boolean {
+function isAbsolutePath(filePath: string): boolean {
     return /^(?:[\\/]|[A-Za-z]:[\\/])/.test(filePath);
 }
 

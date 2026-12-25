@@ -1,6 +1,6 @@
 import type { ReadingModeContext } from '../../pipeline/context';
 
-import { createDocumentLines } from '../../../shared/document/documentTables';
+import { createDocumentLines } from '../../../shared/blocks/sourceLines';
 import { markEscapedBlocks, markEscapedText, mayContainEscapedSyntax } from '../../../shared/textStyles/escapedText';
 import { findInlineSources } from '../../../shared/textStyles/inlineSources';
 import { createBlockOptions } from '../../../shared/blocks/blockOptions';

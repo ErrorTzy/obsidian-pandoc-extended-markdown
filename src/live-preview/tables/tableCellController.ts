@@ -560,7 +560,7 @@ function hasFocusOrLostIt({ dom, hasFocus }: EditorView): boolean {
     return hasFocus || (!dom.isConnected && (activeElement === null || activeElement === body));
 }
 
-export function selectAll(view: EditorView): EditorSelection {
+function selectAll(view: EditorView): EditorSelection {
     return EditorSelection.single(0, view.state.doc.length);
 }
 

@@ -9,7 +9,7 @@ import type { DocumentLabels } from '../../shared/document/documentLabels';
 
 import { matchCustomLabelItem } from '../../shared/lists/customLabels';
 import { walkPandocBlocks } from '../../shared/blocks/blockWalker';
-import { createDocumentLines, getRawColumn } from '../../shared/document/documentTables';
+import { createDocumentLines, getRawColumn } from '../../shared/blocks/sourceLines';
 import { parseTaskCheckboxPrefix } from '../../shared/lists/taskCheckbox';
 import { parsePandocListMarker } from '../../shared/lists/pandocListMarkers';
 import { findOpenCodeFence } from './openCodeFence';

@@ -5,7 +5,7 @@ export function isInternalMarkdownFragment(element: Element): boolean {
     return element.closest(`[${INTERNAL_MARKDOWN_FRAGMENT_ATTRIBUTE}]`) !== null;
 }
 
-export function markInternalMarkdownFragment(element: HTMLElement): void {
+function markInternalMarkdownFragment(element: HTMLElement): void {
     element.setAttribute(INTERNAL_MARKDOWN_FRAGMENT_ATTRIBUTE, '');
 }
 

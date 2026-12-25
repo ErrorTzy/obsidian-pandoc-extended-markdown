@@ -6,7 +6,7 @@ import type { DivTarget } from './sectionSplitter';
 
 import { createFencedDivElement } from '../../../shared/rendering/fencedDivElement';
 import { walkPandocBlocks } from '../../../shared/blocks/blockWalker';
-import { createDocumentLines } from '../../../shared/document/documentTables';
+import { createDocumentLines } from '../../../shared/blocks/sourceLines';
 import { createBlockOptions } from '../../../shared/blocks/blockOptions';
 import { replaceInlineSyntax } from '../../pipeline/inline/inlineReplacement';
 import { isPrintWrapper, isPrintedDocument, wrapPrintedBlock } from '../../pipeline/shownSource';
