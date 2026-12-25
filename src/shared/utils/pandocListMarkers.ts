@@ -63,10 +63,6 @@ export function escapePandocListMarker(line: string): string {
         line.slice(marker.markerStart + escapeOffset);
 }
 
-export function getPandocContainerContent(line: string): string {
-    return splitContainerPrefix(line).content;
-}
-
 export function isPandocThematicBreak(content: string): boolean {
     return THEMATIC_BREAK.test(content);
 }

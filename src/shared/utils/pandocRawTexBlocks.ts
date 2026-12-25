@@ -1,5 +1,4 @@
 import { BracketSyntax, LinePosition, LineSearch } from './lineSearch';
-import { getPandocContainerContent } from './pandocListMarkers';
 import { isPandocInlineTexCommand } from './pandocTexCommandNames';
 
 const ENVIRONMENT = /^ {0,3}\\begin\{([^}]+)\}/;
@@ -20,7 +19,7 @@ export function getRawTexEnvironmentEndIndex(lines: string[], index: number): nu
 
 /** A raw command block starts in column zero and contains complete commands. */
 export function getRawTexCommandBlockEndIndex(lines: string[], index: number): number | null {
-    let content = getPandocContainerContent(lines[index] ?? '');
+    let content = lines[index];
     let line = index;
     let cursor = 0;
     while (cursor < content.length) {
@@ -32,13 +31,13 @@ export function getRawTexCommandBlockEndIndex(lines: string[], index: number): n
         const start = skipCommandParameters(content, cursor + command[0].length, command[1]);
         const end = start === null
             ? null
-            : readArguments(lines, { line, offset: start }, content, command[1]);
+            : readArguments(lines, { line, offset: start }, command[1]);
         if (!end) {
             return null;
         }
         if (end.line !== line) {
             line = end.line;
-            content = getPandocContainerContent(lines[line]);
+            content = lines[line];
         }
         cursor = end.offset;
         if (cursor === content.length) {
@@ -77,12 +76,11 @@ function skipCommandParameters(content: string, start: number, name: string): nu
 function readArguments(
     lines: string[],
     start: LinePosition,
-    startContent: string,
     name: string
 ): LinePosition | null {
     const search = LineSearch.of(lines);
     let position = start;
-    let content = startContent;
+    let content = lines[start.line];
     let hasBracedArgument = false;
     while (position.offset < content.length && content[position.offset] in ARGUMENT_SYNTAX) {
         const opening = content[position.offset];
@@ -90,12 +88,12 @@ function readArguments(
             return null;
         }
         hasBracedArgument ||= opening === '{';
-        const end = search.findBracketEnd(position, content, ARGUMENT_SYNTAX[opening]);
+        const end = search.findBracketEnd(position, ARGUMENT_SYNTAX[opening]);
         if (!end) {
             return null;
         }
         if (end.line !== position.line) {
-            content = search.content(end.line);
+            content = lines[end.line];
         } else if (opening === '<' &&
             isUnknownOverlay(content.slice(position.offset + 1, end.offset - 1))) {
             return null;

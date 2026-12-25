@@ -107,6 +107,10 @@ describe('walkPandocBlocks', () => {
         expect(terms).toEqual(expected);
     });
 
+    it('finds the quote below a link definition whose text looks like the title', () => {
+        expect(describeBlocks('[a]: /url\n> "b"')).toBe('>"b"');
+    });
+
     it.each(['\\foo{x}', '<?x?>', '<section>'])('finds a paragraph in an indented line after %s', start => {
         expect(describeBlocks(`${start}\n    a\n- b`)).toBe('a | - | >b');
         expect(describeBlocks(`${start}\n\n    a`)).toBe('');

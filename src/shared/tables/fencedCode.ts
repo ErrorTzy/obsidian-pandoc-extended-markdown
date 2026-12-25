@@ -14,7 +14,7 @@ export function getFencedCodeEnd(lines: readonly string[], index: number): numbe
     if (!opening) {
         return null;
     }
-    const closing = LineSearch.of(lines).find(`fenced code ${opening}`, index + 1, (_, line) =>
-        lines[line].match(FENCE_CLOSING)?.[1].startsWith(opening) === true);
+    const closing = LineSearch.of(lines).find(`fenced code ${opening}`, index + 1, line =>
+        line.match(FENCE_CLOSING)?.[1].startsWith(opening) === true);
     return closing < 0 ? null : closing;
 }

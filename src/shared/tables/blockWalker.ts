@@ -300,8 +300,8 @@ class PandocBlockWalker {
         if (!isHtmlBlockBoundary(line)) {
             return null;
         }
-        const end = LineSearch.of(texts).find('tag end', index, (_, tagLine) =>
-            isBlankLine(texts[tagLine]) || texts[tagLine].includes('>'));
+        const end = LineSearch.of(texts).find('tag end', index, text =>
+            isBlankLine(text) || text.includes('>'));
         // A tag followed by text on its own line continues as a paragraph.
         if (end < 0 || !/>\s*$/.test(texts[end])) {
             return null;

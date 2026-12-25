@@ -1,5 +1,4 @@
 import { BracketSyntax, LinePosition, LineSearch } from './lineSearch';
-import { getPandocContainerContent } from './pandocListMarkers';
 
 const LABEL: BracketSyntax = { opening: '[', closing: ']' };
 const DESTINATION: BracketSyntax = { opening: '<', closing: '>' };
@@ -15,12 +14,12 @@ export function getReferenceDefinitionEndIndex(
     lines: string[],
     startIndex: number
 ): number | null {
-    const firstLine = getPandocContainerContent(lines[startIndex] ?? '');
+    const firstLine = lines[startIndex];
     const labelStart = firstLine.match(/^ {0,3}(?=\[)/)?.[0].length;
     if (labelStart === undefined || firstLine[labelStart + 1] === '^') {
         return null;
     }
-    const reader = new ReferenceReader(lines, startIndex, firstLine);
+    const reader = new ReferenceReader(lines, startIndex);
     const label = reader.readBrackets({ line: startIndex, offset: labelStart }, LABEL);
     if (label?.line !== startIndex || reader.read(label) !== ':') {
         return null;
@@ -48,25 +47,21 @@ class ReferenceReader {
     /** The blank line, or end of the text, after the paragraph. */
     private readonly end: number;
 
-    constructor(
-        lines: string[],
-        private readonly startIndex: number,
-        private readonly firstLine: string
-    ) {
+    constructor(private readonly lines: string[], startIndex: number) {
         this.search = LineSearch.of(lines);
         this.end = this.search.findBlank(startIndex + 1);
     }
 
     read({ line, offset }: LinePosition): string | undefined {
-        return this.getContent(line)[offset];
+        return this.lines[line][offset];
     }
 
     isLineEnd({ line, offset }: LinePosition): boolean {
-        return offset >= this.getContent(line).length;
+        return offset >= this.lines[line].length;
     }
 
     readBrackets(start: LinePosition, syntax: BracketSyntax): LinePosition | null {
-        return this.search.findBracketEnd(start, this.getContent(start.line), syntax, this.end);
+        return this.search.findBracketEnd(start, syntax, this.end);
     }
 
     readDestination(start: LinePosition): LinePosition | null {
@@ -93,7 +88,7 @@ class ReferenceReader {
         if (opening !== '"' && opening !== "'") {
             return null;
         }
-        const end = findClosingQuote(this.getContent(start.line), start.offset + 1, opening);
+        const end = findClosingQuote(this.lines[start.line], start.offset + 1, opening);
         if (end >= 0) {
             return { line: start.line, offset: end };
         }
@@ -101,11 +96,11 @@ class ReferenceReader {
             findClosingQuote(content, 0, opening) >= 0);
         return line < 0 || line >= this.end
             ? null
-            : { line, offset: findClosingQuote(this.getContent(line), 0, opening) };
+            : { line, offset: findClosingQuote(this.lines[line], 0, opening) };
     }
 
     skipHorizontalSpace({ line, offset }: LinePosition): LinePosition {
-        const content = this.getContent(line);
+        const content = this.lines[line];
         while (content[offset] === ' ' || content[offset] === '\t') {
             offset++;
         }
@@ -120,7 +115,7 @@ class ReferenceReader {
     }
 
     private skipToken({ line, offset }: LinePosition): LinePosition {
-        let content = this.getContent(line);
+        let content = this.lines[line];
         while (offset < content.length && content[offset] !== ' ' && content[offset] !== '\t') {
             offset += content[offset] === '\\' ? 2 : 1;
             if (offset > content.length) {
@@ -130,14 +125,10 @@ class ReferenceReader {
                 }
                 line++;
                 offset = 0;
-                content = this.getContent(line);
+                content = this.lines[line];
             }
         }
         return { line, offset };
-    }
-
-    private getContent(line: number): string {
-        return line === this.startIndex ? this.firstLine : this.search.content(line);
     }
 }
 

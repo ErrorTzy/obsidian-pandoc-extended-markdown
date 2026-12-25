@@ -3,7 +3,6 @@
  * every line, and a corrupted or long document can have thousands of openings without
  * an end, so everything that a search has learned is kept for the next one.
  */
-import { getPandocContainerContent } from './pandocListMarkers';
 import { getEnvironmentEnd, getEnvironmentEnds } from './texEnvironments';
 
 export interface LinePosition {
@@ -23,13 +22,12 @@ interface FoundLine {
     found: number;
 }
 
-const BLANK_CONTENT = /^[ \t]*$/;
+const BLANK_LINE = /^[ \t]*$/;
 const searches = new WeakMap<readonly string[], LineSearch>();
 
 export class LineSearch {
     private readonly foundLines = new Map<string, FoundLine>();
     private readonly bracketDepths = new Map<string, BracketDepths>();
-    private readonly tagEnds = new Map<string, number>();
     private lastEnvironmentEnds: Map<string, number> | null = null;
 
     private constructor(private readonly lines: readonly string[]) {}
@@ -47,18 +45,14 @@ export class LineSearch {
         return search;
     }
 
-    content(line: number): string {
-        return getPandocContainerContent(this.lines[line] ?? '');
-    }
-
     /**
-     * Find the first line at or after `from` whose content matches, or -1.
+     * Find the first line at or after `from` which matches, or -1.
      * @param key Identifies the condition, which must be the same for every call with it
      */
     find(
         key: string,
         from: number,
-        matches: (content: string, line: number) => boolean
+        matches: (text: string, line: number) => boolean
     ): number {
         const known = this.foundLines.get(key);
         if (known && from >= known.from && (known.found < 0 || from <= known.found)) {
@@ -67,7 +61,7 @@ export class LineSearch {
         const knownFrom = known && from < known.from ? known.from : this.lines.length;
         let found = known && from < known.from ? known.found : -1;
         for (let line = from; line < knownFrom; line++) {
-            if (matches(this.content(line), line)) {
+            if (matches(this.lines[line], line)) {
                 found = line;
                 break;
             }
@@ -78,13 +72,13 @@ export class LineSearch {
 
     findText(text: string, from: number, ignoreCase = false): number {
         const expected = ignoreCase ? text.toLowerCase() : text;
-        return this.find(`text ${ignoreCase} ${expected}`, from, content =>
-            (ignoreCase ? content.toLowerCase() : content).includes(expected));
+        return this.find(`text ${ignoreCase} ${expected}`, from, line =>
+            (ignoreCase ? line.toLowerCase() : line).includes(expected));
     }
 
     /** Find the first blank line at or after `from`, or the end of the lines. */
     findBlank(from: number): number {
-        const found = this.find('blank', from, content => BLANK_CONTENT.test(content));
+        const found = this.find('blank', from, line => BLANK_LINE.test(line));
         return found < 0 ? this.lines.length : found;
     }
 
@@ -105,16 +99,14 @@ export class LineSearch {
 
     /**
      * Find the position after the bracket which closes the one at `start`.
-     * @param content The content of the line of `start`
      * @param end The line which ends the search
      */
     findBracketEnd(
         start: LinePosition,
-        content: string,
         syntax: BracketSyntax,
         end = this.lines.length
     ): LinePosition | null {
-        const first = readBrackets(content, start.offset, 0, syntax);
+        const first = readBrackets(this.lines[start.line], start.offset, 0, syntax);
         if (first.end !== null) {
             return { line: start.line, offset: first.end };
         }
@@ -124,28 +116,8 @@ export class LineSearch {
             return null;
         }
         const depth = first.depth + depths.getChange(start.line + 1, line);
-        const offset = readBrackets(this.content(line), 0, depth, syntax).end;
+        const offset = readBrackets(this.lines[line], 0, depth, syntax).end;
         return offset === null ? null : { line, offset };
-    }
-
-    /** Find the line where an HTML tag ends whose name is on an earlier line, or -1. */
-    findTagEnd(line: number, quote: string): number {
-        const passed: string[] = [];
-        let end = this.tagEnds.get(quote + line);
-        while (end === undefined && line < this.lines.length) {
-            passed.push(quote + line);
-            const tag = readTag(this.content(line), quote);
-            if (tag.isWholeLine !== null) {
-                end = tag.isWholeLine ? line : -1;
-            } else {
-                quote = tag.quote;
-                line++;
-                end = this.tagEnds.get(quote + line);
-            }
-        }
-        const found = end ?? -1;
-        passed.forEach(key => this.tagEnds.set(key, found));
-        return found;
     }
 
     private getLastEnvironmentEnds(): Map<string, number> {
@@ -159,7 +131,7 @@ export class LineSearch {
         const key = `${syntax.opening}${syntax.hasComments ? '%' : ''}`;
         let depths = this.bracketDepths.get(key);
         if (!depths) {
-            depths = new BracketDepths(this.lines.map((_, line) => this.content(line)), syntax);
+            depths = new BracketDepths(this.lines, syntax);
             this.bracketDepths.set(key, depths);
         }
         return depths;
@@ -175,9 +147,9 @@ class BracketDepths {
     private readonly lowest: number[] = [];
     private readonly lowestOfGroup: number[] = [];
 
-    constructor(contents: string[], syntax: BracketSyntax) {
-        contents.forEach((content, line) => {
-            const brackets = readBrackets(content, 0, 0, syntax, true);
+    constructor(lines: readonly string[], syntax: BracketSyntax) {
+        lines.forEach((text, line) => {
+            const brackets = readBrackets(text, 0, 0, syntax, true);
             const lowest = this.depths[line] + brackets.lowest;
             const group = Math.floor(line / BracketDepths.GROUP_SIZE);
             this.depths.push(this.depths[line] + brackets.depth);
@@ -233,22 +205,4 @@ function readBrackets(
         }
     }
     return { end: null, depth, lowest };
-}
-
-/** Read on in an HTML tag. When it ends, `isWholeLine` tells whether no text follows it. */
-export function readTag(
-    content: string,
-    quote: string
-): { isWholeLine: boolean | null; quote: string } {
-    for (let offset = 0; offset < content.length; offset++) {
-        const character = content[offset];
-        if (quote) {
-            quote = character === quote ? '' : quote;
-        } else if (character === '"' || character === "'") {
-            quote = character;
-        } else if (character === '>') {
-            return { isWholeLine: content.slice(offset + 1).trim() === '', quote };
-        }
-    }
-    return { isWholeLine: null, quote };
 }

@@ -19,7 +19,7 @@ export function getParagraphEndLine(
         const next = LineSearch.of(lines).find(
             `paragraph end ${inFencedDiv} ${listsInterruptParagraphs}`,
             from,
-            (_, line) => isBlankLine(lines[line]) || interruptsParagraph(lines, line, context)
+            (text, line) => isBlankLine(text) || interruptsParagraph(lines, line, context)
         );
         return next < 0 ? lines.length : next;
     };
