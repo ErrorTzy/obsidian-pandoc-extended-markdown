@@ -111,26 +111,22 @@ uses a normal preview DOM block.
 
 All five sidebar modules share semantic panel hooks:
 
-- `.pem-panel-collection`: active collection section and size-container child
+- `.pem-panel-collection`: active collection section
 - `.pem-panel-collection-header`: heading, item count, and bulk actions
 - `.pem-panel-item-list`: ordered list of items
 - `.pem-panel-item`: one article-style item
 - `.pem-panel-item-identity`: title, term, label, number, or index group
 - `.pem-panel-identity-title`: semibold identity metadata
 - `.pem-panel-identity-token`: monospace accent metadata
-- `.pem-panel-item-body`: flexible body column
+- `.pem-panel-item-body`: the content below it, with its button
 - `.pem-panel-item-preview`: complete rendered Markdown body
 - `.pem-panel-item-toggle`: per-item expansion button
 - `.pem-panel-bulk-actions`: `Expand all` and `Collapse all` buttons
 
-The content container is an inline-size container named
-`pem-panel-content`. Its built-in breakpoint is `32rem`: items stack below the
-breakpoint and use bounded identity plus flexible body columns above it.
-
 The default collapsed density is controlled by:
 
 ```css
-.pem-list-panel-content-container {
+.pem-panel-collection {
     --pem-panel-preview-lines: 3;
     --pem-panel-preview-fade-height: 1.6em;
 }

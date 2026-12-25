@@ -315,7 +315,7 @@ This has a note.[^a]
 [^a]: Footnote text.
 ```
 
-The plugin does not replace Obsidian's footnote renderer. It extracts footnote definitions for the list panel so they can be browsed alongside examples, definitions, and fenced divs.
+The plugin does not change how Obsidian renders them, but lists them in the [list panel](list-panel.md).
 
 ## Very Long And Corrupted Notes
 
@@ -335,32 +335,60 @@ The plugin adds these commands:
 - `Toggle definition list bold style`: toggles explicit `**Term**` markup on definition terms.
 - `Toggle definition list underline style`: toggles explicit `<span class="underline">Term</span>` markup on definition terms.
 - `Edit table source`: shows the source of the table at the cursor in Live Preview. It is not available for pipe tables which stay in Obsidian's own table editor.
-- `Open list panel`: opens the sidebar panel.
+- `Open list panel`: opens the [list panel](list-panel.md) in the sidebar.
+- `Export with pandoc` and `Export with previous pandoc settings`: see [Pandoc export](pandoc-export.md).
 
 ## Settings
 
-| Setting | Default | Purpose |
-| --- | --- | --- |
-| Pandoc list lenient spacing | On | Enables Pandoc's `lists_without_preceding_blankline`: lists may interrupt paragraphs, including within containers. Turning it off keeps such markers in the paragraph. It does not require a trailing blank line. |
-| Readable fenced div shorthand | On | Enables plugin-specific readable fenced div opener forms in addition to native Pandoc attributes. |
-| Hash auto-number lists | On | Enables rendering and continuation of `#.`, `#)`, and `(#)`. |
-| Fancy lists | On | Enables alphabetic and Roman numeral lists. |
-| Example lists | On | Enables `(@label)` examples and references. |
-| Definition lists | On | Enables Pandoc definition lists. |
-| Fenced divs | On | Enables fenced div rendering and scanning. |
-| Pipe tables | On | Enables Pandoc's `pipe_tables`. Obsidian keeps displaying its own pipe tables when this is off. |
-| Simple tables | On | Enables `simple_tables`. |
-| Multiline tables | On | Enables `multiline_tables`. |
-| Grid tables | On | Enables `grid_tables`. |
-| Table captions | On | Enables `table_captions`. |
-| Table attributes | On | Enables `table_attributes`. |
-| Distinct unordered list markers | On | Gives `+` and `*` separate rendered marker styles. |
-| Superscript | On | Enables `^text^`. |
-| Subscript | On | Enables `~text~`. |
-| Underline | On | Enables `[text]{.underline}` and `[text]{.ul}` in Live Preview and Reading mode. |
-| Small caps | On | Enables `[text]{.smallcaps}` in Live Preview and Reading mode. |
-| Custom label lists | On | Enables plugin-specific `{::LABEL}` lists and references. |
-| Auto-renumber lists | On | Renumbers affected ordered/fancy list items after insertion. |
-| Cycle unordered list markers | On | Chooses `-`, `+`, or `*` by depth on indent/outdent. |
-| Cycle ordered list markers | On | Chooses ordered marker styles by surrounding list context and configured order on indent/outdent. |
-| List panel | On | Enables the sidebar panel and ribbon icon. |
+Everything is on by default, except for the Pandoc export. Syntax which is turned off stays as
+Obsidian shows it.
+
+### Syntax Features
+
+| Setting | Purpose |
+| --- | --- |
+| Hash auto-number lists | `#.`, `#)`, and `(#)` lists, and their continuation. |
+| Fancy lists | Lists with letters and Roman numerals. |
+| Example lists | `(@label)` examples and their references. |
+| Definition lists | Pandoc's definition lists. |
+| Fenced divs | Pandoc's fenced divs. |
+| Distinct unordered list markers | Shows `+` markers as squares and `*` markers as hollow circles. |
+| Superscript | `^text^`. |
+| Subscript | `~text~`. |
+| Underline | `[text]{.underline}` and `[text]{.ul}`. |
+| Small caps | `[text]{.smallcaps}`. |
+| Smart dashes | Shows `--` as an en dash and `---` as an em dash. |
+| Pipe tables | Pandoc's `pipe_tables`. Obsidian keeps displaying its own pipe tables when this is off. |
+| Simple tables | Pandoc's `simple_tables`. |
+| Multiline tables | Pandoc's `multiline_tables`. |
+| Grid tables | Pandoc's `grid_tables`. |
+| Table captions | Pandoc's `table_captions`. |
+| Table attributes | Pandoc's `table_attributes`. |
+
+### Non-Native Pandoc Syntax
+
+| Setting | Purpose |
+| --- | --- |
+| Pandoc list lenient spacing | Pandoc's `lists_without_preceding_blankline`: a list may interrupt a paragraph, also within containers. When this is off, such markers stay in the paragraph. A blank line after a list is not required either way. |
+| Readable fenced div shorthand | The openers of fenced divs which only this plugin reads, in addition to Pandoc's own. |
+| Fenced div titles and references | Titles and numbers of fenced divs, and `@id` references to them. |
+| Custom label lists | `{::LABEL}` lists and their references. |
+
+### List Auto-Completion
+
+| Setting | Purpose |
+| --- | --- |
+| Auto-renumber lists | Numbers the items of a list again when one is added or moved. |
+| Cycle unordered list markers | Gives an item which is indented or outdented the marker of its new depth. |
+| Cycle ordered list markers | Gives an item which is indented or outdented a marker style which fits the lists around it. |
+| Unordered list marker order | The markers for each depth: `-`, `+`, `*` by default. |
+| Ordered list marker order | The marker styles which nested lists take in turn. |
+
+### Panel Features
+
+| Setting | Purpose |
+| --- | --- |
+| List panel | The [list panel](list-panel.md) in the sidebar, and its ribbon icon. |
+| Panel Order | The order of its tabs. |
+
+The settings of the Pandoc export are described in [Pandoc export](pandoc-export.md).
