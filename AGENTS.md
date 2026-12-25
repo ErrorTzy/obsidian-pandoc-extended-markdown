@@ -3,7 +3,7 @@
 ## Project Structure & Module Organization
 - `src/` contains the plugin source (TypeScript). Core entry points live in `src/core/`, with feature pipelines in `src/live-preview/` and `src/reading-mode/`, and shared utilities in `src/shared/`.
 - `views/` and `editor-extensions/` (inside `src/`) hold UI panels and editor behaviors.
-- `tests/` is split into `unit/`, `integration/`, and `e2e/` suites; shared Jest mocks live in `__mocks__/`.
+- `tests/` is split into `unit/`, `integration/`, and `e2e/` suites (see `tests/README.md`); shared Jest mocks live in `__mocks__/`.
 - `lua_filter/` contains the Pandoc Lua filters for custom label lists and fenced divs.
 - Root assets/config include `styles.css`, `manifest.json`, `esbuild.config.mjs`, and `tsconfig.json`.
 
@@ -12,6 +12,7 @@
 - `npm run dev` runs the esbuild dev workflow for local development.
 - `npm run build` produces the production build.
 - `npm run lint` runs ESLint across the configured repository lint target.
+- `npm run typecheck` checks the types of `src/`, which neither the build nor Jest does.
 - `npm test` runs Jest unit/integration tests.
 - `npm run test:e2e` runs WebdriverIO E2E tests; `npm run test:e2e:dev` increases WDIO logging, and `npm run test:e2e:hidden` runs them in an invisible desktop.
 - `npm run test:all` runs unit/integration + E2E.
@@ -35,7 +36,7 @@
 - Live Preview and Reading mode resolve known fenced-div citations such as `@id` and `[see @a; @b, p. 3]` into generated reference text; citations with any unknown key remain raw/preserved for other citation processors.
 - Fenced-div block titles render when a `title` attribute is present or when at least one class is present. If neither `title` nor class is present, the block has no visible title, though an id-only reference still uses `Div` as its reference type.
 - `lua_filter/FencedDivExtendedSyntax.lua` normalizes readable fenced-div shorthand for Pandoc export, and wires fenced-div titles and cross-references in exported output.
-- Keep fenced-div citation/autocomplete support aligned across `FencedDivReferenceSuggest`, `FencedDivReferenceProcessor`, `FencedDivReferenceInlineProcessor`, `FencedDivReferenceWidget`, and `replaceReferences()`.
+- Fenced-div titles and numbers come from `DocumentDivs` for all views. Keep what shows references to them aligned: `live-preview/decorations/inline/fencedDivReferences.ts`, `reading-mode/features/fenced-divs/divReferences.ts`, `shared/rendering/references.ts` (panels and hover previews), and `FencedDivReferenceSuggest`.
 
 ## Optional Pandoc Integration Notes
 - Pandoc export/rendering support belongs in an isolated optional module under `src/pandoc/`.
@@ -47,11 +48,11 @@
 - UI should be task-oriented around export profiles, output paths, bundled Lua filters, extra args, and output preview rather than exposing raw command templates as the primary workflow.
 
 ## Bug Fixing Guidelines
-- read /docs/architecture.md before fixing the bug, and keep this doc up to date
+- read `docs/architecture.md` before fixing the bug ("Find a bug" tells where to look), and keep this doc up to date
 - Reproduce the bug in failing test first, and then fix the bug, and then refactor the fix to make the code look more organized if needed
 
 ## Commit & Pull Request Guidelines
 - Recent commits are short, imperative, one-line summaries (e.g., “Fix…”, “Add…”, “Address…”); follow that style and avoid scopes unless needed.
-- Before every commit, run `npm run lint` and resolve all reported errors.
+- Before every commit, run `npm run lint` and `npm run typecheck`, and resolve all reported errors.
 - PRs should include: a concise summary, testing notes (commands + results), linked issues when applicable, and screenshots/GIFs for UI or CSS changes.
 - Update `README.md` and docs in `docs/` when behavior or structure changes.

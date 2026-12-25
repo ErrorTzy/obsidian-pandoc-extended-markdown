@@ -2,7 +2,7 @@
 
 | Folder | What it tests | Runs with |
 | --- | --- | --- |
-| `unit/` | One module. The folders are those of `src/`, and `docs/` runs the examples of the documents | `npm test` |
+| `unit/` | One module. The folders are those of `src/`, and `docs/` runs the examples of the documents and checks the names in them | `npm test` |
 | `integration/` | A whole feature, and `*Oracle` and `*Parity` specs compare it with the installed Pandoc | `npm test` |
 | `e2e/specs/` | The plugin in a real Obsidian, with the vault in `e2e/vaults/` | `npm run test:e2e:hidden` |
 | `fixtures/` | Documents and recordings which several specs read | |
@@ -16,8 +16,17 @@ npm run test:e2e:hidden -- --spec tests/e2e/specs/fencedDivPanel.e2e.ts
 ```
 
 Jest specs end with `.spec.ts`, and those of WebdriverIO with `.e2e.ts`. Without Pandoc, the specs which
-need it are skipped. `hidden-desktop.sh` runs E2E tests in an invisible desktop, so that they neither
+need it are skipped. `e2e/hidden-desktop.sh` runs E2E tests in an invisible desktop, so that they neither
 take the focus nor receive keys.
+
+Several of these desktops can run at the same time, one for each spec. On a graphics card they make your own
+desktop stutter, even if the card has little to do. Let the CPU render them, and only when it is idle:
+
+```bash
+E2E_GPU=cpu LP_NUM_THREADS=2 chrt -i 0 npm run test:e2e:hidden -- --spec <file>
+```
+
+Specs whose name has `Performance` in it measure times, so run them alone and on a graphics card.
 
 ## Helpers
 
