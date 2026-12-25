@@ -38,6 +38,17 @@ export {
     isSyntaxFeatureEnabled
 };
 
+interface SettingText {
+    readonly NAME: string;
+    readonly DESCRIPTION: string;
+}
+
+type ToggleKey = SyntaxFeatureSettingKey |
+    'enableListsWithoutPrecedingBlankline' |
+    'enableReadableFencedDivSyntax' |
+    'autoRenumberLists' |
+    'enableListPanel';
+
 interface PanelOrderButtons {
     moveUp: HTMLButtonElement;
     moveDown: HTMLButtonElement;
@@ -81,215 +92,95 @@ export class PandocExtendedMarkdownSettingTab extends PluginSettingTab {
     }
 
     private renderSyntaxFeatureSettings(containerEl: HTMLElement): void {
-        new Setting(containerEl)
-            .setName(SETTINGS_UI.SYNTAX_FEATURES.NAME)
-            .setDesc(SETTINGS_UI.SYNTAX_FEATURES.DESCRIPTION)
-            .setHeading();
-
-        this.createFeatureToggle(
-            containerEl,
-            SETTINGS_UI.HASH_AUTO_NUMBER.NAME,
-            SETTINGS_UI.HASH_AUTO_NUMBER.DESCRIPTION,
-            'enableHashAutoNumber'
-        );
-        this.createFeatureToggle(
-            containerEl,
-            SETTINGS_UI.FANCY_LISTS.NAME,
-            SETTINGS_UI.FANCY_LISTS.DESCRIPTION,
-            'enableFancyLists'
-        );
-        this.createFeatureToggle(
-            containerEl,
-            SETTINGS_UI.EXAMPLE_LISTS.NAME,
-            SETTINGS_UI.EXAMPLE_LISTS.DESCRIPTION,
-            'enableExampleLists'
-        );
-        this.createFeatureToggle(
-            containerEl,
-            SETTINGS_UI.DEFINITION_LISTS.NAME,
-            SETTINGS_UI.DEFINITION_LISTS.DESCRIPTION,
-            'enableDefinitionLists'
-        );
-        this.createFeatureToggle(
-            containerEl,
-            SETTINGS_UI.FENCED_DIVS.NAME,
-            SETTINGS_UI.FENCED_DIVS.DESCRIPTION,
-            'enableFencedDivs'
-        );
-        this.createFeatureToggle(
-            containerEl,
-            SETTINGS_UI.UNORDERED_LIST_MARKER_STYLES.NAME,
-            SETTINGS_UI.UNORDERED_LIST_MARKER_STYLES.DESCRIPTION,
-            'enableUnorderedListMarkerStyles'
-        );
-        this.createFeatureToggle(
-            containerEl,
-            SETTINGS_UI.SUPERSCRIPT.NAME,
-            SETTINGS_UI.SUPERSCRIPT.DESCRIPTION,
-            'enableSuperscript'
-        );
-        this.createFeatureToggle(
-            containerEl,
-            SETTINGS_UI.SUBSCRIPT.NAME,
-            SETTINGS_UI.SUBSCRIPT.DESCRIPTION,
-            'enableSubscript'
-        );
-        this.createFeatureToggle(
-            containerEl,
-            SETTINGS_UI.UNDERLINE.NAME,
-            SETTINGS_UI.UNDERLINE.DESCRIPTION,
-            'enableUnderline'
-        );
-        this.createFeatureToggle(
-            containerEl,
-            SETTINGS_UI.SMALL_CAPS.NAME,
-            SETTINGS_UI.SMALL_CAPS.DESCRIPTION,
-            'enableSmallCaps'
-        );
-        this.createFeatureToggle(
-            containerEl,
-            SETTINGS_UI.SMART_DASHES.NAME,
-            SETTINGS_UI.SMART_DASHES.DESCRIPTION,
-            'enableSmartDashes'
-        );
-        this.renderTableSettings(containerEl);
-    }
-
-    private renderTableSettings(containerEl: HTMLElement): void {
-        const features = [
-            [SETTINGS_UI.PIPE_TABLES, 'enablePipeTables'],
-            [SETTINGS_UI.SIMPLE_TABLES, 'enableSimpleTables'],
-            [SETTINGS_UI.MULTILINE_TABLES, 'enableMultilineTables'],
-            [SETTINGS_UI.GRID_TABLES, 'enableGridTables'],
-            [SETTINGS_UI.TABLE_CAPTIONS, 'enableTableCaptions'],
-            [SETTINGS_UI.TABLE_ATTRIBUTES, 'enableTableAttributes']
-        ] as const;
-        features.forEach(([text, key]) =>
-            this.createFeatureToggle(containerEl, text.NAME, text.DESCRIPTION, key)
-        );
+        this.addHeading(containerEl, SETTINGS_UI.SYNTAX_FEATURES);
+        this.addToggle(containerEl, SETTINGS_UI.HASH_AUTO_NUMBER, 'enableHashAutoNumber');
+        this.addToggle(containerEl, SETTINGS_UI.FANCY_LISTS, 'enableFancyLists');
+        this.addToggle(containerEl, SETTINGS_UI.EXAMPLE_LISTS, 'enableExampleLists');
+        this.addToggle(containerEl, SETTINGS_UI.DEFINITION_LISTS, 'enableDefinitionLists');
+        this.addToggle(containerEl, SETTINGS_UI.FENCED_DIVS, 'enableFencedDivs');
+        this.addToggle(
+            containerEl, SETTINGS_UI.UNORDERED_LIST_MARKER_STYLES, 'enableUnorderedListMarkerStyles');
+        this.addToggle(containerEl, SETTINGS_UI.SUPERSCRIPT, 'enableSuperscript');
+        this.addToggle(containerEl, SETTINGS_UI.SUBSCRIPT, 'enableSubscript');
+        this.addToggle(containerEl, SETTINGS_UI.UNDERLINE, 'enableUnderline');
+        this.addToggle(containerEl, SETTINGS_UI.SMALL_CAPS, 'enableSmallCaps');
+        this.addToggle(containerEl, SETTINGS_UI.SMART_DASHES, 'enableSmartDashes');
+        this.addToggle(containerEl, SETTINGS_UI.PIPE_TABLES, 'enablePipeTables');
+        this.addToggle(containerEl, SETTINGS_UI.SIMPLE_TABLES, 'enableSimpleTables');
+        this.addToggle(containerEl, SETTINGS_UI.MULTILINE_TABLES, 'enableMultilineTables');
+        this.addToggle(containerEl, SETTINGS_UI.GRID_TABLES, 'enableGridTables');
+        this.addToggle(containerEl, SETTINGS_UI.TABLE_CAPTIONS, 'enableTableCaptions');
+        this.addToggle(containerEl, SETTINGS_UI.TABLE_ATTRIBUTES, 'enableTableAttributes');
     }
 
     private renderNonNativeSyntaxSettings(containerEl: HTMLElement): void {
-        new Setting(containerEl)
-            .setName(SETTINGS_UI.NON_NATIVE_SYNTAX.NAME)
-            .setDesc(SETTINGS_UI.NON_NATIVE_SYNTAX.DESCRIPTION)
-            .setHeading();
-
-        this.renderPandocListSpacingSetting(containerEl);
-        this.renderReadableFencedDivSyntaxSetting(containerEl);
-
-        this.createFeatureToggle(
-            containerEl,
-            SETTINGS_UI.FENCED_DIV_EXTRAS.NAME,
-            SETTINGS_UI.FENCED_DIV_EXTRAS.DESCRIPTION,
-            'enableFencedDivExtras'
-        );
-
-        new Setting(containerEl)
-            .setName(SETTINGS_UI.CUSTOM_LABEL.NAME)
-            .setDesc(SETTINGS_UI.CUSTOM_LABEL.DESCRIPTION)
-            .addToggle(toggle => toggle
-                .setValue(isSyntaxFeatureEnabled(this.plugin.settings, 'enableCustomLabelLists'))
-                .onChange(async (value) => {
-                    this.plugin.settings.enableCustomLabelLists = value;
-                    await this.plugin.saveSettings();
-                    this.app.workspace.updateOptions();
-                    this.refreshListPanels();
-                    this.refreshPanelOrderList();
-                }));
-    }
-
-    private renderPandocListSpacingSetting(containerEl: HTMLElement): void {
-        new Setting(containerEl)
-            .setName(SETTINGS_UI.PANDOC_LIST_SPACING.NAME)
-            .setDesc(SETTINGS_UI.PANDOC_LIST_SPACING.DESCRIPTION)
-            .addToggle(toggle => toggle
-                .setValue(this.plugin.settings.enableListsWithoutPrecedingBlankline)
-                .onChange(async (value) => {
-                    this.plugin.settings.enableListsWithoutPrecedingBlankline = value;
-                    await this.plugin.saveSettings();
-                    this.refreshMarkdownRendering();
-                    this.refreshListPanels();
-                    this.refreshPanelOrderList();
-                }));
-    }
-
-    private refreshMarkdownRendering(): void {
-        this.app.workspace.updateOptions();
-        this.app.workspace.getLeavesOfType('markdown').forEach(leaf => {
-            const view = leaf.view as typeof leaf.view & {
-                previewMode?: { rerender?: (full: boolean) => void };
-            };
-            view.previewMode?.rerender?.(true);
-        });
-    }
-
-    private renderReadableFencedDivSyntaxSetting(containerEl: HTMLElement): void {
-        new Setting(containerEl)
-            .setName(SETTINGS_UI.READABLE_FENCED_DIV_SYNTAX.NAME)
-            .setDesc(SETTINGS_UI.READABLE_FENCED_DIV_SYNTAX.DESCRIPTION)
-            .addToggle(toggle => toggle
-                .setValue(this.plugin.settings.enableReadableFencedDivSyntax)
-                .onChange(async (value) => {
-                    this.plugin.settings.enableReadableFencedDivSyntax = value;
-                    await this.plugin.saveSettings();
-                    this.app.workspace.updateOptions();
-                    this.refreshListPanels();
-                    this.refreshPanelOrderList();
-                }));
+        this.addHeading(containerEl, SETTINGS_UI.NON_NATIVE_SYNTAX);
+        this.addToggle(
+            containerEl, SETTINGS_UI.PANDOC_LIST_SPACING, 'enableListsWithoutPrecedingBlankline');
+        this.addToggle(
+            containerEl, SETTINGS_UI.READABLE_FENCED_DIV_SYNTAX, 'enableReadableFencedDivSyntax');
+        this.addToggle(containerEl, SETTINGS_UI.FENCED_DIV_EXTRAS, 'enableFencedDivExtras');
+        this.addToggle(containerEl, SETTINGS_UI.CUSTOM_LABEL, 'enableCustomLabelLists');
     }
 
     private renderListAutocompletionSettings(containerEl: HTMLElement): void {
-        new Setting(containerEl)
-            .setName(SETTINGS_UI.LIST_AUTOCOMPLETION.NAME)
-            .setDesc(SETTINGS_UI.LIST_AUTOCOMPLETION.DESCRIPTION)
-            .setHeading();
-
-        new Setting(containerEl)
-            .setName(SETTINGS_UI.AUTO_RENUMBER.NAME)
-            .setDesc(SETTINGS_UI.AUTO_RENUMBER.DESCRIPTION)
-            .addToggle(toggle => toggle
-                .setValue(this.plugin.settings.autoRenumberLists)
-                .onChange(async (value) => {
-                    this.plugin.settings.autoRenumberLists = value;
-                    await this.plugin.saveSettings();
-                }));
-
-        this.createFeatureToggle(
-            containerEl,
-            SETTINGS_UI.UNORDERED_LIST_MARKER_CYCLING.NAME,
-            SETTINGS_UI.UNORDERED_LIST_MARKER_CYCLING.DESCRIPTION,
-            'enableUnorderedListMarkerCycling'
-        );
-        this.createFeatureToggle(
-            containerEl,
-            SETTINGS_UI.ORDERED_LIST_MARKER_CYCLING.NAME,
-            SETTINGS_UI.ORDERED_LIST_MARKER_CYCLING.DESCRIPTION,
-            'enableOrderedListMarkerCycling'
-        );
+        // These only change what the next edit does.
+        const refresh = (): void => undefined;
+        this.addHeading(containerEl, SETTINGS_UI.LIST_AUTOCOMPLETION);
+        this.addToggle(containerEl, SETTINGS_UI.AUTO_RENUMBER, 'autoRenumberLists', refresh);
+        this.addToggle(
+            containerEl, SETTINGS_UI.UNORDERED_LIST_MARKER_CYCLING, 'enableUnorderedListMarkerCycling', refresh);
+        this.addToggle(
+            containerEl, SETTINGS_UI.ORDERED_LIST_MARKER_CYCLING, 'enableOrderedListMarkerCycling', refresh);
 
         this.renderUnorderedListMarkerOrderSettings(containerEl);
         this.renderOrderedListMarkerOrderSettings(containerEl);
     }
 
     private renderPanelFeatureSettings(containerEl: HTMLElement): void {
-        new Setting(containerEl)
-            .setName(SETTINGS_UI.PANEL_FEATURES.NAME)
-            .setDesc(SETTINGS_UI.PANEL_FEATURES.DESCRIPTION)
-            .setHeading();
-
-        new Setting(containerEl)
-            .setName(SETTINGS_UI.LIST_PANEL.NAME)
-            .setDesc(SETTINGS_UI.LIST_PANEL.DESCRIPTION)
-            .addToggle(toggle => toggle
-                .setValue(this.plugin.settings.enableListPanel)
-                .onChange(async (value) => {
-                    this.plugin.settings.enableListPanel = value;
-                    await this.plugin.saveSettings();
-                    this.plugin.updateListPanelAvailability();
-                }));
-
+        this.addHeading(containerEl, SETTINGS_UI.PANEL_FEATURES);
+        this.addToggle(containerEl, SETTINGS_UI.LIST_PANEL, 'enableListPanel',
+            () => this.plugin.updateListPanelAvailability());
         this.renderPanelOrderSettings(containerEl);
+    }
+
+    private addHeading(containerEl: HTMLElement, { NAME, DESCRIPTION }: SettingText): void {
+        new Setting(containerEl)
+            .setName(NAME)
+            .setDesc(DESCRIPTION)
+            .setHeading();
+    }
+
+    /** @param refresh Shows the new value, which concerns everything for switches of syntax */
+    private addToggle(
+        containerEl: HTMLElement,
+        { NAME, DESCRIPTION }: SettingText,
+        key: ToggleKey,
+        refresh = () => this.refreshSyntax()
+    ): void {
+        new Setting(containerEl)
+            .setName(NAME)
+            .setDesc(DESCRIPTION)
+            .addToggle(toggle => toggle
+                .setValue(this.plugin.settings[key] ?? false)
+                .onChange(async (value) => {
+                    this.plugin.settings[key] = value;
+                    await this.plugin.saveSettings();
+                    refresh();
+                }));
+    }
+
+    private refreshSyntax(): void {
+        this.app.workspace.updateOptions();
+        // Obsidian only does this for editors.
+        this.app.workspace.getLeavesOfType('markdown').forEach(leaf => {
+            const view = leaf.view as typeof leaf.view & {
+                previewMode?: { rerender?: (full: boolean) => void };
+            };
+            view.previewMode?.rerender?.(true);
+        });
+        this.refreshListPanels();
+        this.refreshPanelOrderList();
     }
 
     private renderUnorderedListMarkerOrderSettings(containerEl: HTMLElement): void {
@@ -314,26 +205,6 @@ export class PandocExtendedMarkdownSettingTab extends PluginSettingTab {
                 this.selectedOrderedListStyleId = styleId;
             }
         }).render();
-    }
-
-    private createFeatureToggle(
-        containerEl: HTMLElement,
-        name: string,
-        description: string,
-        settingKey: SyntaxFeatureSettingKey
-    ): void {
-        new Setting(containerEl)
-            .setName(name)
-            .setDesc(description)
-            .addToggle(toggle => toggle
-                .setValue(isSyntaxFeatureEnabled(this.plugin.settings, settingKey))
-                .onChange(async (value) => {
-                    this.plugin.settings[settingKey] = value;
-                    await this.plugin.saveSettings();
-                    this.refreshMarkdownRendering();
-                    this.refreshListPanels();
-                    this.refreshPanelOrderList();
-                }));
     }
 
     private renderPanelOrderSettings(containerEl: HTMLElement): void {

@@ -1,0 +1,49 @@
+import type { PandocExtendedMarkdownSettings } from '../../../src/shared/types/settingsTypes';
+
+import { openSettingTab } from './settingTabHarness';
+
+type Toggle = [name: string, key: keyof PandocExtendedMarkdownSettings];
+
+const SYNTAX_TOGGLES: Toggle[] = [
+    ['Hash auto-number lists', 'enableHashAutoNumber'],
+    ['Pandoc list lenient spacing', 'enableListsWithoutPrecedingBlankline'],
+    ['Readable fenced div shorthand', 'enableReadableFencedDivSyntax'],
+    ['Fenced div titles and references', 'enableFencedDivExtras'],
+    ['Custom label lists', 'enableCustomLabelLists']
+];
+const OTHER_TOGGLES: Toggle[] = [
+    ['Auto-renumber lists', 'autoRenumberLists'],
+    ['Cycle ordered list markers', 'enableOrderedListMarkerCycling'],
+    ['List panel', 'enableListPanel']
+];
+
+describe('toggles in the settings tab', () => {
+    function openWithNote() {
+        const rerender = jest.fn();
+        const result = openSettingTab();
+        result.app.workspace.getLeavesOfType = jest.fn(type =>
+            type === 'markdown' ? [{ view: { previewMode: { rerender } } }] : []) as never;
+        return { ...result, rerender };
+    }
+
+    it.each(SYNTAX_TOGGLES)('renders open notes again after a change of %s', async (name, key) => {
+        const { app, plugin, rerender, toggle } = openWithNote();
+        const value = !plugin.settings[key];
+        await toggle(name, value);
+
+        expect(plugin.settings[key]).toBe(value);
+        expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+        expect(app.workspace.updateOptions).toHaveBeenCalled();
+        expect(rerender).toHaveBeenCalledWith(true);
+    });
+
+    it.each(OTHER_TOGGLES)('does not render notes again after a change of %s', async (name, key) => {
+        const { plugin, rerender, toggle } = openWithNote();
+        const value = !plugin.settings[key];
+        await toggle(name, value);
+
+        expect(plugin.settings[key]).toBe(value);
+        expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+        expect(rerender).not.toHaveBeenCalled();
+    });
+});
