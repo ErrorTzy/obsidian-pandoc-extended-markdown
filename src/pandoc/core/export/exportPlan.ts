@@ -6,7 +6,7 @@ import type {
 } from './types';
 import { outputPathTemplate } from '../args/profileArgs';
 import { getExportTemplateVariableNames } from '../templates/template';
-import { dirname, joinPath } from '../utils/pathUtils';
+import { dirname, joinPath, toAbsolutePath } from '../utils/pathUtils';
 
 export interface ResolveDefaultOutputFolderRequest {
     settings: PandocExportSettings;
@@ -51,10 +51,10 @@ export function outputFolderToRemember(
 export function resolveDefaultOutputFolder(request: ResolveDefaultOutputFolderRequest): string {
     const { settings } = request;
     if (settings.defaultOutputFolderMode === 'custom' && settings.customOutputFolder) {
-        return settings.customOutputFolder;
+        return toAbsolutePath(settings.customOutputFolder, request.vaultDir);
     }
     if (settings.defaultOutputFolderMode === 'last' && settings.lastOutputFolder) {
-        return settings.lastOutputFolder;
+        return toAbsolutePath(settings.lastOutputFolder, request.vaultDir);
     }
     if (settings.defaultOutputFolderMode === 'vault') {
         return request.vaultDir;

@@ -35,6 +35,20 @@ describe('pandoc export planning core', () => {
         })).toBe('/last');
     });
 
+    it.each([
+        ['custom' as const, { customOutputFolder: 'exports' }],
+        ['last' as const, { lastOutputFolder: 'exports' }]
+    ])('resolves a relative %s folder against the vault', (mode, folder) => {
+        const settings = normalizePandocExportSettings({ defaultOutputFolderMode: mode, ...folder });
+
+        expect(resolveDefaultOutputFolder({
+            settings,
+            currentFilePath: 'folder/note.md',
+            vaultDir: '/vault',
+            fullCurrentPath: '/vault/folder/note.md'
+        })).toBe('/vault/exports');
+    });
+
     it('models disabled custom shell profiles as failed process results', () => {
         expect(createCustomShellDisabledResult('echo ${outputPath}')).toMatchObject({
             executable: 'echo ${outputPath}',
