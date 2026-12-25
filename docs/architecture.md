@@ -326,7 +326,7 @@ Reading mode uses a small processor pipeline around rendered preview DOM. The pu
 | **registry.ts** | Builds the default processor set and shared context |
 | **shownSource.ts** | Reads the source of embeds and printed notes, which have no section info |
 
-`ReadingModeContext` contains the rendered root element, Obsidian post-processor context, preview section and section info, source path, optional full source, processor config, render context, document counters, app adapter, and source lines used for Pandoc list validation.
+`ReadingModeContext` contains the rendered root element, Obsidian post-processor context, preview section and section info, source path, optional full source, processor config, document counters, and app adapter.
 
 #### Tables (`/reading-mode/features/tables/`)
 
@@ -339,7 +339,7 @@ section of its own. These sections must not reach the other processors.
 |--------|---------|
 | **processor** | Entry point: chooses between sections, whole notes, and elements without a source |
 | **tableSource** | Parses and caches a text as `SourceBlock`s: its tables, and the blocks of `sourceBlocks` |
-| **sourceBlocks** | Finds the definition lists, and the fenced divs and ordered lists which only their source can show: those in quotes, list items, and footnotes, ordered lists with further blocks in their items, and all lists of a note without sections |
+| **sourceBlocks** | Finds the blocks which Obsidian does not know: definition lists, extended ordered lists, and fenced divs in quotes, list items, and footnotes, or all of them in a note without sections |
 | **tableRegions** | Maps blocks to the sections which cover their lines, and joins blocks which share a section |
 | **tablePreview** | `TablePreview` tracks the sections of one preview, and decides which regions to show |
 | **previewSection** | `PreviewSection` keeps what Obsidian rendered while a table takes its place, and restores it |
@@ -448,34 +448,10 @@ Obsidian removes the backslash from `\^a^` or `\--`, so that rendered text looks
 | **UnorderedListMarkerProcessor** | 20 | Adds or clears source-marker classes on rendered unordered list items |
 | **FencedDivBlockProcessor** | 60 | Tells the preview of a section that its fenced divs may have changed, or schedules the DOM-based rendering if there is none |
 | **NativeListSpacingProcessor** | 70 | Schedules the correction of lists which Obsidian reads in another way than Pandoc, see [Native Lists](#native-lists) |
-| **ExtendedListBlockProcessor** | 120 | Preserves existing rendered behavior for hash, fancy, example, and source-backed definition list paragraphs. It leaves lines alone which Pandoc does not take for list items (`getTextMarkerLines()`), and notes without sections, whose lists are rendered from their source. Cells and captions with inline content only have no lists either: their paragraphs start with an empty span (`isInlineParagraph()`) |
+| **ExtendedListBlockProcessor** | Shows the lists of elements without a source, see [Extended Lists](#extended-lists) |
 | **CustomLabelListProcessor** | 130 | Shows the markers of custom label items, and gives each item in a paragraph its own one. Any label which is left is a reference for the inline processors |
 | **InlineTextEngineProcessor** | 300 | Runs registered inline processors through the shared text-node replacement engine |
 | **TextStyleProcessor** | 450 | Shows underlined text and small caps, after all processors which match their syntax in single text nodes |
-
-Extended ordered-list rendering emits Pandoc-compatible task item content and
-Obsidian task classes. Checkbox inputs carry section-relative source line
-metadata so Reading Mode clicks use Obsidian's existing source-toggle handler.
-Rendered extended markers are assigned to source lines by their section bounds
-and document order before any DOM mutation. The shared validator exposes only
-marker candidates reached outside opaque blocks, so duplicate text in fenced
-code cannot capture a later rendered list. If a source-backed marker cannot be
-located unambiguously, it remains untouched. Validation retains absolute source
-indices; only final checkbox metadata is converted to the host block's relative
-coordinate. `semanticBlockRenderer.ts` can split a validated trailing hash,
-fancy, or example-list suffix from either a paragraph or an existing native
-list item. It preserves the paragraph prefix or native item and inserts the
-semantic list as a sibling or child, respectively, so extended children are not
-flattened into native-parent text.
-Before changing either container, `renderedLineProjection.ts` maps every rendered
-list line to DOM boundaries and verifies the source marker prefix. It then moves
-the existing rendered content into each new list item, preserving images, links, emphasis,
-code, and host-rendered math. Unmappable lines leave the original DOM in place.
-Task content moves inside the checkbox label, and raw math still uses the math
-renderer. The inline pipeline processes moved example-list text while skipping
-only generated marker spans. Parenthesized ordered lists use native list-item
-markers with the list type and `start` value, keeping markers in the normal
-list layout.
 
 `ListBlockValidator` is the shared source-state analyzer for Live Preview and
 Reading Mode. `enableListsWithoutPrecedingBlankline` is the direct, positive
@@ -563,6 +539,25 @@ preflights the entire text suffix before mutating live DOM.
 Captured prefixes are matched against renderer-derived source signatures when
 the application renderer is available, preserving inline-extension semantics.
 
+##### Extended Lists
+
+Obsidian makes text of the ordered lists which it does not know. They are
+[blocks which are rendered from their source](#tables-reading-modefeaturestables), like definition
+lists: `ListFinder` in `sourceLists.ts` collects them from the blocks of `walkPandocBlocks()`, and
+`ReadingTableRenderer.renderList()` renders the Markdown of each item. The items of a long list
+with blank lines between them are in several lists, whose numbers go on.
+
+Some elements have no known source, such as callouts in Live Preview and what other plugins
+render. `showRenderedLists()` reads the lines of their paragraphs like a source, with the same
+`walkPandocBlocks()`, and moves the rendered content into the lists.
+
+- Obsidian removes the indentation of these lines. An item only has the lines directly after it.
+- Cells and captions with inline content only have no lists (`isInlineParagraph()`).
+- An element such as an image, or an escaped character, is never part of a marker.
+
+The checkbox of a task has the line of its item in the section, like those of Obsidian, whose own
+handler toggles it.
+
 ##### Definition Lists
 
 Obsidian makes paragraphs, code, and lists of a definition list. Definition lists are therefore
@@ -599,8 +594,8 @@ Pipeline processors should orchestrate work only. Feature-specific parsing, rend
 | Feature Folder | Purpose |
 |----------------|---------|
 | **example-lists/** | Numbers examples and their references, and updates them after edits, see [Example Numbers](#example-numbers) |
-| **extended-lists/** | Parses and renders hash, fancy, example, and parsed-line definition-list content. `sourceLists` finds the lists which need their source, and `listElement` creates the elements of all |
-| **definition-lists/** | Keeps the line breaks of definitions, and shows the definitions of elements without a known source. See [Definition Lists](#definition-lists) for all others |
+| **extended-lists/** | Shows ordered lists which Obsidian does not know, see [Extended Lists](#extended-lists) |
+| **definition-lists/** | Keeps the line breaks of definitions, see [Definition Lists](#definition-lists) |
 | **fenced-divs/** | Owns fenced-div scheduling, source-opening validation, DOM candidate splitting, block rendering, label hydration, and reference hydration |
 | **custom-labels/** | Owns custom-label list parsing, marker rendering, definition paragraph rendering, and reference replacement |
 | **native-lists/** | Corrects lists which Obsidian reads in another way than Pandoc, see [Native Lists](#native-lists) |
@@ -608,14 +603,6 @@ Pipeline processors should orchestrate work only. Feature-specific parsing, rend
 | **super-sub/** | Provides the legacy whole-element superscript/subscript processor used by focused tests and compatibility paths |
 | **text-styles/** | Shows underlined text and small caps in place of their brackets, see [Text Styles](#text-styles-reading-modefeaturestext-styles) |
 | **unordered-lists/** | Styles unordered list items by their source markers, see [List Markers](#list-markers) |
-
-Extended-list source/DOM responsibilities are similarly separated:
-
-| File | Purpose |
-|------|---------|
-| **sourceDataLineResolver.ts** | Maps rendered list lines to validator-approved source coordinates without DOM mutation |
-| **sourceBackedCandidate.ts** | Applies source ownership and definition-list boundaries to rendered candidates |
-| **semanticBlockRenderer.ts** | Parses and renders semantic list paragraphs after source ownership is resolved |
 
 Fenced-div file names describe their ownership:
 
@@ -625,7 +612,7 @@ Fenced-div file names describe their ownership:
 | **shownDiv.ts** | `ShownDiv` adds sections to a div one after the other, and can give each one its content back |
 | **sourceDivs.ts** | Gets the `DocumentDivs` of a note, which its sections share |
 | **sectionSplitter.ts** | Takes the content of a section apart where its fences are |
-| **sectionLines.ts**, **renderedLines.ts** | Find the source lines of rendered text, and split text into its lines |
+| **sectionLines.ts** | Finds the source lines of rendered text |
 | **staticDivs.ts** | Shows the divs of a note which Obsidian rendered at once, as in a PDF or an embed in one |
 | **processor.ts** | Finds divs in rendered text, for elements which are not known to be in a note |
 | **candidateDom.ts** | Splits and replaces rendered paragraph/list-item DOM candidates |
@@ -922,7 +909,8 @@ contains. `tests/unit/shared/textStyles/longDocuments.spec.ts` checks that this 
 | **domUtils** | DOM traversal helpers | Reading mode processors and feature implementations |
 | **fragmentRenderer** | Renders source fragments through Obsidian, with the link definitions of their document. `readRenderedText()` keeps their text | Native lists, fenced divs |
 | **documentCache** | Keeps what was parsed from the last few documents | All parsers of whole notes |
-| **documentAnalysis** | Lines, list blocks, definition lists, and footnotes of a document, for all of its sections | Block processors |
+| **documentAnalysis** | Lines and list blocks of a document, for all of its sections | Native lists |
+| **renderedLines** | Splits rendered text into its lines, and joins them again | Extended lists, fenced divs |
 | **previewSections** | Finds the renderer of a note in a tab, an embed, or a card of a canvas, reads the positions of all its sections at once, and has changed ones measured again | Tables, fenced divs |
 | **sectionContent** | Moves the content of a section into another one, and finds, replaces, or returns it | Fenced divs, tables |
 | **movedContentScroll** | Wraps the methods of a preview for scrolling, so that links to headings, search results, and switches of the mode find the lines whose section is empty | Fenced divs |
@@ -1018,9 +1006,8 @@ For each content region from Phase 1:
 2. createReadingModeContext() builds one shared context:
    - rendered root element and preview section
    - source path and section info
-   - ProcessorConfig and RenderContext
+   - ProcessorConfig
    - document counters and label maps from PluginStateManager
-   - source lines for Pandoc list validation
 3. readShownSource() reads the file of an embedded or printed note, which has no section
    info, if its text may contain underlined text or small caps
 4. processWithTables() replaces the tables, and decides what the pipeline processes:
@@ -1033,7 +1020,7 @@ For each content region from Phase 1:
    - source-aware marker classes
    - section-scoped fenced div rendering
    - native list correction after fenced-div assembly
-   - extended list paragraph rendering
+   - extended lists of elements without a source
    - custom label items
    - shared inline text replacement
    - underlined text and small caps, whose brackets can be in different text nodes

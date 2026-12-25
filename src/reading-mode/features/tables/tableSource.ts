@@ -1,7 +1,6 @@
 import type { ProcessorConfig } from '../../../shared/types/processorConfig';
 import type { PandocBlockOptions, PandocNote } from '../../../shared/tables/blockWalker';
 import type { TableDocument } from '../../../shared/tables/documentTables';
-import type { SourceKind } from '../extended-lists/sourceLists';
 import type { SourceBlock, SourcePart } from './sourceBlocks';
 
 import { createNoteCounter, parseTableDocument } from '../../../shared/tables/documentTables';
@@ -37,14 +36,7 @@ export function hasBlockSyntax(config: ProcessorConfig): boolean {
 
 /** Parse a source text, which the sections of a document share. */
 export const getTableSource = createDocumentCache((text: string, config: ProcessorConfig) =>
-    createTableSource({ text, firstLine: 0, inList: false }, config, 'sections'));
-
-/**
- * Parse the source of a note without sections, where only the source tells which text is a list.
- */
-export function getStaticSource(text: string, config: ProcessorConfig): TableSource {
-    return createTableSource({ text, firstLine: 0, inList: false }, config, 'static');
-}
+    createTableSource({ text, firstLine: 0, inList: false }, config, true));
 
 /** Parse a part of a document, whose content can refer to the rest of it. */
 export function createFragmentSource(
@@ -52,7 +44,7 @@ export function createFragmentSource(
     { document: { linkDefinitions, noteLabels }, documentText }: TableSource,
     config: ProcessorConfig
 ): TableSource {
-    const source = createTableSource(part, config, 'part', documentText);
+    const source = createTableSource(part, config, false, documentText);
     const document = { ...source.document, linkDefinitions, noteLabels };
     return {
         ...source,
@@ -64,7 +56,7 @@ export function createFragmentSource(
 function createTableSource(
     part: SourcePart,
     config: ProcessorConfig,
-    kind: SourceKind,
+    isNote: boolean,
     documentText = part.text
 ): TableSource {
     const { text, firstLine, inList } = part;
@@ -80,7 +72,7 @@ function createTableSource(
             offset: table.contained.offsets[0],
             content: { table }
         }));
-    const { blocks, notes } = findSourceBlocks(part, options, config, kind, {
+    const { blocks, notes } = findSourceBlocks(part, options, config, isNote, {
         inList,
         firstExample: readDocumentExamples(documentText, config).getFirstBefore(lines, firstLine)
     });

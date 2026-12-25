@@ -3,8 +3,6 @@ import type { App } from 'obsidian';
 import type { ExtendedPreviewRenderer } from '../../../shared/types/obsidian-extended';
 import type { ReadingModeContext } from '../../pipeline/types';
 import type { Loading, SectionProcessor } from './regionRenderer';
-import type { TableRegion } from './tableRegions';
-import type { TableSource } from './tableSource';
 
 import { withErrorBoundary } from '../../../shared/utils/errorHandler';
 import { getElementNodes } from '../../utils/domUtils';

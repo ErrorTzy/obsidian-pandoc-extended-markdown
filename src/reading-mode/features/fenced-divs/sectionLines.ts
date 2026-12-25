@@ -1,5 +1,3 @@
-import { isClosingFenceText, isFenceText } from './renderedLines';
-
 interface VisibleLine {
     index: number;
     /** The text after the markers of quotes and list items. */
@@ -8,8 +6,15 @@ interface VisibleLine {
     isAfterHiddenFence: boolean;
 }
 
+const FENCE = /^\s*:{3,}/;
+const CLOSING_FENCE = /^\s*:{3,}\s*$/;
 const WORDS = /[\p{L}\p{N}]+/gu;
 const CONTAINER_MARKERS = /^(?:\s|>|[-+*]\s|(?:\d+|[A-Za-z#@])[.)]\s)*(?=:{3})/;
+
+/** Whether a text looks like a fence, which it may not be to Pandoc. */
+export function isFenceText(text: string): boolean {
+    return FENCE.test(text);
+}
 
 /**
  * The lines of a section in the source, to find those of rendered text. Obsidian shows most of
@@ -94,4 +99,8 @@ function getVisibleLines(
         }
     }
     return lines;
+}
+
+function isClosingFenceText(text: string): boolean {
+    return CLOSING_FENCE.test(text);
 }

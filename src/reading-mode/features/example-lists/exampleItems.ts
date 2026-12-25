@@ -32,9 +32,6 @@ export function getShownExample(element: Element): ExampleItem | null {
 }
 
 export function showExampleNumber(element: HTMLElement, number: number): void {
+    element.classList.add(CSS_CLASSES.EXAMPLE_ITEM);
     element.dataset.exampleNumber = String(number);
-    // An item with other text after it is no list, and shows the number as text.
-    if (element.matches(`span.${CSS_CLASSES.EXAMPLE_LIST}`)) {
-        element.textContent = `(${number}) `;
-    }
 }

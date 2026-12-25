@@ -1,11 +1,10 @@
-import { execFileSync } from 'child_process';
 import { MarkdownRenderer } from 'obsidian';
 
 import { pluginStateManager } from '../../../src/core/state/pluginStateManager';
 import { createSections, renderMarkdown } from '../../unit/reading-mode/fakeMarkdown';
+import { convertNotes, describeWithPandoc } from '../../helpers/pandocOracle';
 import { FakePreview } from '../../unit/reading-mode/tables/fakePreview';
 
-const CONVERTER = 'tests/fixtures/convertNotes.lua';
 const FORMAT = 'markdown-smart-auto_identifiers-implicit_figures-citations+task_lists';
 
 /** Each line is a note, whose lines are separated by `|`. */
@@ -72,28 +71,49 @@ Term|:   a||    ::: tip|    b|    :::||c
 (@a) x||Term (@a)|:   see (@a)
 `;
 
+const ORDERED_LISTS = `
+A.  a|B.  b
+A. a|B. b
+A) a|B) b||C) c
+(a) a|(b) b|1) c|2) d
+ii. a|iii. b
+i. a|j. b
+#. a|#. b||c||#. d
+#. a|1. b|#. c
+(1) a|(2) b
+1. a|(a) b
+1. a||(a) b
+Text|(a) b|(b) c
+Text|A.  b||C.  c
+# H|(a) b
+(a) b|text|(b) c
+(a) b||text||(b) c
+(a) b||    c|(b) d
+(a) b||        code|(b) d
+(a) b|    (i) c|    (ii) d|(b) e
+(a) b|    - c|    - d|(b) e
+(a) - b
+- (a) b|- (b) c
+- a|  (a) b|  (b) c|- d
+- a||  (a) b||  (b) c|- d
+1. a|   A.  b|   B.  c|2. d
+> (a) b|> (b) c|text
+(a) > b|(b) c
+(a) \`\`\`|    c|    \`\`\`|(b) d
+\`\`\`|(a) b|\`\`\`||(a) b
+(a) *b|(b) c*
+(a) [x] b|(b) [ ] c
+(@) a|(@x) b||see (@x)||(@) c
+- (@) a|- (@) b
+(@x) a||- (@x) b
+(@x) a|(a) b
+::: note|(a) b|(b) c|:::
+::: note||(a) b||    ::: tip|    c|    :::||:::
+(a) b||(b) c||<!-- -->||(a) d
+`;
+
 function readNotes(lines: string): string[] {
     return lines.trim().split('\n').map(line => line.replace(/\|/g, '\n'));
-}
-
-function convertWithPandoc(notes: readonly string[], format: string): string[] {
-    return JSON.parse(execFileSync('pandoc', ['lua', CONVERTER, format], {
-        input: JSON.stringify(notes),
-        encoding: 'utf8',
-        timeout: 20000
-    })) as string[];
-}
-
-function hasPandoc(): boolean {
-    try {
-        execFileSync('pandoc', ['--version'], { timeout: 3000 });
-        return true;
-    } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-            return false;
-        }
-        throw error;
-    }
 }
 
 /** Leave out what does not tell how the note was read. */
@@ -102,21 +122,35 @@ function normalize(html: string): string {
     root.innerHTML = html;
     root.querySelectorAll('.pem-fenced-div-title').forEach(title => title.remove());
     // Obsidian adds paragraphs to all items of a list with a blank line somewhere.
-    root.querySelectorAll('span, .pem-fenced-div-content, li > p').forEach(element =>
-        element.replaceWith(...Array.from(element.childNodes)));
+    root.querySelectorAll('span, .pem-fenced-div-content, li > p, p:empty').forEach(element =>
+        element.replaceWith(...Array.from(element.childNodes), element.tagName === 'P' ? ' ' : ''));
     root.querySelectorAll('*').forEach(element => {
-        const start = element.getAttribute('start') ?? '1';
         const type = element.getAttribute('type') ?? '1';
+        const start = element.querySelector<HTMLElement>('.pem-example-item')?.dataset.exampleNumber ??
+            element.getAttribute('start') ?? '1';
         Array.from(element.attributes).forEach(({ name }) => element.removeAttribute(name));
-        if (start !== '1' || type !== '1') {
+        if (element.tagName === 'OL') {
             element.setAttribute('style', `${type} from ${start}`);
         }
     });
+    joinLists(root);
     return root.innerHTML.replace(/(?:<br>|<!--.*?-->|\s)+/g, ' ').replace(/ ?(<[^>]*>) ?/g, '$1').trim();
 }
 
-// Pandoc is an optional development oracle, never a runtime dependency.
-(hasPandoc() ? describe : describe.skip)('Reading mode against installed Pandoc', () => {
+/** The items of a long list are in several lists, whose numbers go on. */
+function joinLists(root: HTMLElement): void {
+    root.querySelectorAll('ol').forEach(list => {
+        const next = list.nextElementSibling;
+        const [type, start] = (list.getAttribute('style') ?? '').split(' from ');
+        if (next?.getAttribute('style') === `${type} from ${Number(start) + list.children.length}`) {
+            next.prepend(...Array.from(list.children));
+            next.setAttribute('style', `${type} from ${start}`);
+            list.remove();
+        }
+    });
+}
+
+describeWithPandoc('Reading mode against installed Pandoc', () => {
     const renderMock = MarkdownRenderer.render as jest.Mock;
     const originalRender = renderMock.getMockImplementation();
 
@@ -124,13 +158,13 @@ function normalize(html: string): string {
         ['with a blank line before lists', false],
         ['without a blank line before lists', true]
     ])('%s', (_name, enableListsWithoutPrecedingBlankline) => {
-        const notes = readNotes(DEFINITION_LISTS);
+        const notes = readNotes(DEFINITION_LISTS + ORDERED_LISTS);
         let previews: FakePreview[];
         let expected: string[];
 
         beforeAll(async () => {
             renderMock.mockImplementation(renderMarkdown);
-            expected = convertWithPandoc(notes, enableListsWithoutPrecedingBlankline
+            expected = convertNotes(notes, enableListsWithoutPrecedingBlankline
                 ? `${FORMAT}+lists_without_preceding_blankline`
                 : FORMAT);
             previews = notes.map((note, index) => {

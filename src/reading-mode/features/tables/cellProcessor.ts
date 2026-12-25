@@ -6,12 +6,7 @@ import { createInlineProcessors } from '../../pipeline/inline/createInlineProces
 import { CustomLabelListProcessor } from '../../pipeline/processors/customLabelListProcessor';
 import { ExtendedListBlockProcessor } from '../../pipeline/processors/extendedListBlockProcessor';
 import { InlineTextEngineProcessor } from '../../pipeline/processors/inlineTextProcessor';
-import { readDocumentLabels } from '../custom-labels/documentLabels';
-import {
-    SourceNumbering,
-    createExampleContext,
-    readDocumentExamples
-} from '../example-lists/exampleNumbering';
+import { SourceNumbering } from '../example-lists/exampleNumbering';
 
 /** Processes the list and inline syntax of this plugin in a rendered cell. */
 export type CellProcessor = (element: HTMLElement) => void;

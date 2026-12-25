@@ -1,6 +1,5 @@
 import type { ProcessorConfig } from '../../../shared/types/processorConfig';
 import type { FragmentExamples } from '../../../shared/rendering/fragmentExamples';
-import type { ReadingModeContext } from '../../pipeline/types';
 
 import { pluginStateManager } from '../../../core/state/pluginStateManager';
 
@@ -114,21 +113,6 @@ export class RenderedNumbering implements ExampleNumbering {
     getContent(label: string): string | undefined {
         return pluginStateManager.getLabeledExampleContent(this.sourcePath, label);
     }
-}
-
-/** Get the parts of a context which tell the numbers of examples. */
-export function createExampleContext(
-    examples: ExampleNumbering,
-    config: ProcessorConfig
-): Pick<ReadingModeContext, 'examples' | 'renderContext'> {
-    return {
-        examples,
-        renderContext: {
-            strictLineBreaks: config.strictLineBreaks,
-            getExampleNumber: label => examples.getNumber(label),
-            getExampleContent: label => examples.getContent(label)
-        }
-    };
 }
 
 /** Get what the source of a text and its rendered content have in common. */

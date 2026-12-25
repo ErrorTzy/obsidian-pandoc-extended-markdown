@@ -1,8 +1,9 @@
-import type { RenderedLine } from './renderedLines';
+import type { RenderedLine } from '../../utils/renderedLines';
 import type { SectionLines } from './sectionLines';
 
+import { isBlank, joinRenderedLines, readRenderedLines } from '../../utils/renderedLines';
 import { splitListPrefix } from './capturedListClosing';
-import { isBlank, isFenceText, joinRenderedLines, readRenderedLines } from './renderedLines';
+import { isFenceText } from './sectionLines';
 
 const LIST = 'ul, ol';
 const TEXT_CONTAINER = 'p, li';

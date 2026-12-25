@@ -1,6 +1,6 @@
 import { setTooltip } from 'obsidian';
 
-import type { RenderContext } from '../extended-lists/lineRenderer';
+import type { ExampleNumbering } from './exampleNumbering';
 
 import { CSS_CLASSES, DECORATION_STYLES } from '../../../core/constants';
 import { formatExampleNumber } from '../../../shared/utils/citations';
@@ -9,9 +9,9 @@ import { formatExampleNumber } from '../../../shared/utils/citations';
 export function createExampleReference(
     label: string,
     source: string,
-    context: RenderContext
+    examples: ExampleNumbering
 ): HTMLElement | null {
-    const number = context.getExampleNumber?.(label);
+    const number = examples.getNumber(label);
     if (number === undefined) {
         return null;
     }
@@ -19,22 +19,22 @@ export function createExampleReference(
     span.className = CSS_CLASSES.EXAMPLE_REF;
     span.dataset.exampleRef = label;
     span.dataset.source = source;
-    showExample(span, number, context.getExampleContent?.(label));
+    showExample(span, number, examples.getContent(label));
     return span;
 }
 
 /** Update references whose examples have changed, or show their source if there is none anymore. */
 export function updateExampleReferences(
     references: readonly HTMLElement[],
-    context: RenderContext
+    examples: ExampleNumbering
 ): void {
     references.forEach(span => {
         const label = span.dataset.exampleRef ?? '';
-        const number = context.getExampleNumber?.(label);
+        const number = examples.getNumber(label);
         if (number === undefined) {
             span.replaceWith(span.dataset.source ?? `(@${label})`);
         } else {
-            showExample(span, number, context.getExampleContent?.(label));
+            showExample(span, number, examples.getContent(label));
         }
     });
 }

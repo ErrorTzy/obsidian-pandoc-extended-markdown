@@ -4,6 +4,7 @@ import { CSS_CLASSES, DECORATION_STYLES } from '../../../core/constants';
 import { pluginStateManager } from '../../../core/state/pluginStateManager';
 import { FencedDivReference } from '../../../shared/types/fencedDivTypes';
 import { ProcessorConfig } from '../../../shared/types/processorConfig';
+import { DocumentLabels } from '../../../shared/utils/documentLabels';
 import { processInlineTextNodes } from '../../pipeline/inline/textReplacementEngine';
 import {
     FencedDivReferenceInlineProcessor,
@@ -102,8 +103,8 @@ export function processHydratedFencedDivReferences(
             sectionInfo: null,
             sourcePath: docPath,
             config,
-            renderContext: {},
             examples: new RenderedNumbering(docPath),
+            labels: DocumentLabels.ofItems([]),
             counters,
             validationLines: []
         },

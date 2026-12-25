@@ -9,7 +9,7 @@ import type {
 } from '../../../shared/tables/blockWalker';
 import type { DocumentTable } from '../../../shared/tables/documentTables';
 import type { DefinitionList } from '../../../shared/utils/documentDefinitions';
-import type { SourceKind, SourceList, SourceListItem } from '../extended-lists/sourceLists';
+import type { SourceList, SourceListItem } from '../extended-lists/sourceLists';
 import type { ExtendedListStyle } from '../extended-lists/listElement';
 
 import { walkPandocBlocks } from '../../../shared/tables/blockWalker';
@@ -87,21 +87,20 @@ export function mayContainBlocks(text: string): boolean {
 }
 
 /**
- * Find the definition lists, and the fenced divs and ordered lists which nothing else can show.
- * Obsidian does not know them, and neither splits quotes and lists where they start nor tells what
- * it made of them.
+ * Find the lists and fenced divs which Obsidian does not know. It neither splits quotes and lists
+ * where they start, nor tells what it made of them.
  */
 export function findSourceBlocks(
     { text, firstLine }: SourcePart,
     options: PandocBlockOptions,
     config: ProcessorConfig,
-    kind: SourceKind,
+    isNote: boolean,
     context: Partial<PandocContainerContext>
 ): { blocks: SourceBlock[]; notes: PandocNote[] } {
     if (!mayContainBlocks(text)) {
         return { blocks: [], notes: [] };
     }
-    const finder = new BlockFinder(config, kind, firstLine);
+    const finder = new BlockFinder(config, isNote, firstLine);
     walkPandocBlocks(createDocumentLines(text.split('\n')), options, finder, context);
     const found = finder.finish();
     return {
@@ -132,11 +131,12 @@ class BlockFinder implements PandocBlockVisitor {
 
     constructor(
         private readonly config: ProcessorConfig,
-        private readonly kind: SourceKind,
+        /** Whether the blocks are those of a whole note, and not of a part of one. */
+        private readonly isNote: boolean,
         /** The line in the document which the first one is. */
         private readonly firstLine: number
     ) {
-        this.lists = new ListFinder(config, kind);
+        this.lists = new ListFinder(config, isNote);
     }
 
     readonly onListItem = (
@@ -154,7 +154,7 @@ class BlockFinder implements PandocBlockVisitor {
 
     readonly onFencedDiv = (container: PandocBlockContainer, index: number, isOpening: boolean): void => {
         // Others show the divs of a note, whose sections they move.
-        const isShown = container.depth === 0 && this.kind !== 'part';
+        const isShown = container.depth === 0 && this.isNote;
         if (isShown || container.inDefinition || !this.config.enableFencedDivs) {
             return;
         }
@@ -222,7 +222,7 @@ class BlockFinder implements PandocBlockVisitor {
     });
 
     private addDefinitions({ container, items }: DefinitionList): void {
-        const canBeSplit = this.kind !== 'part' && container.depth === 0;
+        const canBeSplit = this.isNote && container.depth === 0;
         let part: DefinitionList['items'] = [];
         items.forEach((item, index) => {
             part.push(item);

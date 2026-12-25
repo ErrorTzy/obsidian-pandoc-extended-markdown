@@ -4,17 +4,13 @@ import type { OrderedListMarker } from '../../../shared/utils/pandocOrderedLists
 import type { ExtendedListStyle, ExtendedListType } from './listElement';
 
 import { ListPatterns } from '../../../shared/patterns';
-import { walkPandocBlocks } from '../../../shared/tables/blockWalker';
-import { createDocumentLines } from '../../../shared/tables/documentTables';
-import { endsParagraph, isBlankLine, isFencedDivEnd } from '../../../shared/tables/sourceLines';
+import { endsParagraph, isBlankLine } from '../../../shared/tables/sourceLines';
 import { splitOrderedMarker } from '../../../shared/utils/orderedListMarkers';
 import { isNativeOrderedMarker, readOrderedListMarker } from '../../../shared/utils/pandocOrderedLists';
-import { createTableOptions } from '../../../shared/utils/tableOptions';
-import { getDocumentLines, getDocumentListAnalysis } from '../../utils/documentAnalysis';
-import { createDocumentCache } from '../../utils/documentCache';
 
 /** An item of a list, with the container which has its content. */
 export interface SourceListItem {
+    marker: OrderedListMarker;
     content: PandocBlockContainer;
     /** The lines of the item in the container of the list. */
     start: number;
@@ -23,16 +19,12 @@ export interface SourceListItem {
     plainParagraphs: boolean[];
 }
 
-/** Consecutive items of a list which only its source can show. */
+/** Consecutive items of a list. */
 export interface SourceList extends ExtendedListStyle {
     items: SourceListItem[];
 }
 
-/** What a text is: a note with or without sections, or a part of one. */
-export type SourceKind = 'sections' | 'static' | 'part';
-
 interface FoundItem extends SourceListItem {
-    marker: OrderedListMarker;
     /** Whether the item is one line of text. */
     isLine: boolean;
     /** Whether its last block is a paragraph which is not just text. */
@@ -44,16 +36,17 @@ interface FoundList {
     items: FoundItem[];
 }
 
-/**
- * Finds the ordered lists which Obsidian does not know, and whose text does not tell how they
- * were meant: their items have further blocks, or are apart from each other.
- */
+/** Collects the ordered lists which Obsidian does not know from what `walkPandocBlocks()` finds. */
 export class ListFinder {
     private readonly lists: FoundList[] = [];
     private readonly lastLists = new Map<PandocBlockContainer, FoundList>();
     private readonly items = new Map<PandocBlockContainer, FoundItem>();
 
-    constructor(private readonly config: ProcessorConfig, private readonly kind: SourceKind) {}
+    constructor(
+        private readonly config: ProcessorConfig,
+        /** Whether the blocks are those of a whole note, whose lists can be long. */
+        private readonly isNote: boolean
+    ) {}
 
     addItem(
         container: PandocBlockContainer,
@@ -94,7 +87,7 @@ export class ListFinder {
         item.endsWithParagraph = isParagraph && endsParagraph(container, end + 1);
     }
 
-    /** Return the lists which have to be rendered from their source, by their containers. */
+    /** Return the lists with their containers. */
     finish(): { container: PandocBlockContainer; list: SourceList }[] {
         return this.lists.flatMap(({ container, items }) => {
             const type = getListType(items[0].marker);
@@ -104,23 +97,18 @@ export class ListFinder {
             }
             makeLastParagraphPlain(items);
             const { marker: { number, text } } = items[0];
+            let start = number;
             // The items of a long list should not all be rendered along with one of them.
-            const parts = this.kind !== 'part' && container.depth === 0
+            const parts = this.isNote && container.depth === 0
                 ? splitAtBlankLines(container, items)
                 : [items];
             parts.filter(part => part.length < items.length && part.every(({ isLine }) => isLine))
                 .forEach(part => part.forEach(({ plainParagraphs }) => plainParagraphs.fill(true)));
-            return parts
-                .filter(part => this.needsSource(container, type, items, part))
-                .map(part => ({
-                    container,
-                    list: {
-                        type,
-                        start: number + items.indexOf(part[0]),
-                        delimiter: splitOrderedMarker(text).delimiter,
-                        items: part
-                    }
-                }));
+            return parts.map(part => {
+                const list = { type, start, delimiter: splitOrderedMarker(text).delimiter, items: part };
+                start += part.length;
+                return { container, list };
+            });
         });
     }
 
@@ -135,44 +123,7 @@ export class ListFinder {
         }
         return text.includes('@') ? enableExampleLists : enableFancyLists;
     }
-
-    /** Whether the text which Obsidian renders for some items of a list is not enough. */
-    private needsSource(
-        container: PandocBlockContainer,
-        type: ExtendedListType,
-        items: readonly FoundItem[],
-        part: readonly FoundItem[]
-    ): boolean {
-        // Without sections, the text does not tell which lines are indented too far for a list.
-        // Obsidian makes the items around a list loose for reasons which Pandoc does not have.
-        const isUnknown = this.kind !== 'sections' || container.inList;
-        const continues = part[0] !== items[0] && type !== 'example';
-        // Obsidian has the end of a div in the same paragraph.
-        const endsDiv = isFencedDivEnd(container.texts[part[part.length - 1].end + 1] ?? '');
-        return isUnknown || continues || endsDiv || !part.every(({ isLine }) => isLine) ||
-            splitAtBlankLines(container, part).length > 1 ||
-            part.some(({ marker }) => marker.group !== items[0].marker.group);
-    }
 }
-
-/** Find the lines which start with the marker of an ordered list, but are just text to Pandoc. */
-export const getTextMarkerLines = createDocumentCache((text: string, config: ProcessorConfig) => {
-    const { candidateListLines = [], invalidLines } = getDocumentListAnalysis(text, config);
-    const lines = new Set(invalidLines);
-    if (mayContainExtendedLists(text)) {
-        const documentLines = getDocumentLines(text);
-        const itemLines = new Set<number>();
-        walkPandocBlocks(createDocumentLines(documentLines), createTableOptions(config), {
-            onListItem: (container, start) => void itemLines.add(container.lines[start].line)
-        });
-        for (const line of candidateListLines) {
-            if (!itemLines.has(line)) {
-                lines.add(line);
-            }
-        }
-    }
-    return lines;
-});
 
 /** A quick check of whether a text can have lists which Obsidian does not know. */
 export function mayContainExtendedLists(text: string): boolean {

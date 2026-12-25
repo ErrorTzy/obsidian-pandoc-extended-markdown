@@ -9,7 +9,7 @@ import { createDocumentRenderer } from './documentRenderer';
 import { renderNoteTables } from './noteTables';
 import { RenderedNotes, getNoteReferences } from './renderedNotes';
 import { mayContainBlocks } from './sourceBlocks';
-import { getStaticSource } from './tableSource';
+import { getTableSource } from './tableSource';
 
 const DOCUMENT_SELECTOR = '.markdown-preview-view';
 /** Every table has dashes or pipes, unless Obsidian made rules or tables of them. */
@@ -37,7 +37,7 @@ export async function processStaticDocument(
     const text = unreadContext.shownSource ?? await readShownSource(unreadContext);
     const context = { ...unreadContext, shownSource: text };
     const { element, postProcessorContext } = context;
-    const source = text === undefined ? null : getStaticSource(text, context.config);
+    const source = text === undefined ? null : getTableSource(text, context.config);
     if (!source || (source.blocks.length === 0 && source.notes.length === 0)) {
         runPipeline(context);
         return;

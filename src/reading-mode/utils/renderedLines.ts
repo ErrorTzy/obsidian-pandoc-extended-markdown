@@ -1,4 +1,4 @@
-import { getTextWithLineBreaks } from './candidateDom';
+import { getTextWithLineBreaks } from '../features/fenced-divs/candidateDom';
 
 /** A line of a paragraph or list item, as Obsidian rendered it. */
 export interface RenderedLine {
@@ -6,18 +6,6 @@ export interface RenderedLine {
     nodes: Node[];
     /** What separates the line from the next one. */
     lineBreak: Node[];
-}
-
-const FENCE = /^\s*:{3,}/;
-const CLOSING_FENCE = /^\s*:{3,}\s*$/;
-
-/** Whether a text looks like a fence, which it may not be to Pandoc. */
-export function isFenceText(text: string): boolean {
-    return FENCE.test(text);
-}
-
-export function isClosingFenceText(text: string): boolean {
-    return CLOSING_FENCE.test(text);
 }
 
 /** Split inline content into its lines. Elements are kept, even if they have several lines. */

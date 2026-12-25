@@ -7,7 +7,6 @@ import { readShownLabels } from '../features/custom-labels/labelItems';
 import {
     RenderedNumbering,
     SourceNumbering,
-    createExampleContext,
     readDocumentExamples
 } from '../features/example-lists/exampleNumbering';
 import { readSourceDivs } from '../features/fenced-divs/sourceDivs';
@@ -74,7 +73,7 @@ export function createReadingModeContext(
         app,
         counters,
         validationLines: sectionInfo?.text ? getDocumentLines(sectionInfo.text) : [],
-        ...createExampleContext(examples, config),
+        examples,
         labels: counters.labels ?? readShownLabels(element)
     };
 }

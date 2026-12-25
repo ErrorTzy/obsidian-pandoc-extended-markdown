@@ -6,11 +6,7 @@ import { getEnabledTextStyles, mayContainStyledAttributes } from '../shared/text
 
 import { readDocumentLabels } from './features/custom-labels/documentLabels';
 import { processLabelSection, refreshLabelPreviews } from './features/custom-labels/labelPreviews';
-import {
-    SourceNumbering,
-    createExampleContext,
-    readDocumentExamples
-} from './features/example-lists/exampleNumbering';
+import { SourceNumbering, readDocumentExamples } from './features/example-lists/exampleNumbering';
 import { processExampleSection, refreshExamplePreviews } from './features/example-lists/examplePreviews';
 import { refreshFencedDivPreviews } from './features/fenced-divs/divPreviews';
 import { refreshNativeListPreviews } from './features/native-lists/nativeListPreviews';
@@ -73,8 +69,7 @@ function withShownSource(context: ReadingModeContext, shownSource?: string): Rea
     return shownSource === undefined ? context : {
         ...context,
         shownSource,
-        ...createExampleContext(
-            SourceNumbering.ofDocument(readDocumentExamples(shownSource, config)), config),
+        examples: SourceNumbering.ofDocument(readDocumentExamples(shownSource, config)),
         labels: readDocumentLabels(shownSource, config)
     };
 }

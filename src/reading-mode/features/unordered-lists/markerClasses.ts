@@ -61,7 +61,7 @@ export function applyUnorderedListMarkerClasses(
     if (!element.querySelector('ul')) {
         return;
     }
-    const section = element.closest('.markdown-preview-section');
+    const section = element.closest<HTMLElement>('.markdown-preview-section');
     const sectionInfo = context.getSectionInfo(element) ??
         (section ? context.getSectionInfo(section) : null);
     if (!sectionInfo?.text) {

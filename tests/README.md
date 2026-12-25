@@ -58,7 +58,7 @@ npm test -- tests/integration
 npm run test:e2e
 
 # Run specific test file
-npm test -- tests/unit/parsers/definitionListParser.spec.ts
+npm test -- tests/unit/reading-mode/listsWithoutSource.spec.ts
 
 ```
 

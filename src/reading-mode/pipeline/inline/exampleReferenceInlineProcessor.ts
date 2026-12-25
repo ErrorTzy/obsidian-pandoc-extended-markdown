@@ -23,7 +23,7 @@ export class ExampleReferenceInlineProcessor implements InlineTextProcessor {
             findExampleReferences(run.text, key => fencedDivLabels.has(key), run);
         this.references.set(run, references);
         return getRangesInPiece(references, start, text.length)
-            .filter(({ label }) => context.renderContext.getExampleNumber?.(label) !== undefined)
+            .filter(({ label }) => context.examples.getNumber(label) !== undefined)
             .map(({ label, ...range }) => ({
                 start: range.start,
                 end: range.end,
@@ -34,7 +34,7 @@ export class ExampleReferenceInlineProcessor implements InlineTextProcessor {
 
     createReplacement(match: InlineTextMatch, context: ReadingModeContext): Node {
         const source = getStringData(match, 'source');
-        return createExampleReference(getStringData(match, 'label'), source, context.renderContext) ??
+        return createExampleReference(getStringData(match, 'label'), source, context.examples) ??
             document.createTextNode(source);
     }
 

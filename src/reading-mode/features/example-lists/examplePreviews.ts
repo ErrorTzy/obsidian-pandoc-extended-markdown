@@ -12,7 +12,7 @@ import { ExampleReferenceInlineProcessor } from '../../pipeline/inline/exampleRe
 import { processInlineTextNodes } from '../../pipeline/inline/textReplacementEngine';
 import { NumberedPreviews, queryOwn } from '../../utils/numberedPreview';
 import { getShownExample, showExampleNumber } from './exampleItems';
-import { SourceNumbering, createExampleContext, readDocumentExamples } from './exampleNumbering';
+import { SourceNumbering, readDocumentExamples } from './exampleNumbering';
 import { updateExampleReferences } from './exampleReferences';
 
 const previews = new NumberedPreviews<DocumentExamples>({
@@ -39,17 +39,16 @@ function updateSection(
     section: HTMLElement,
     examples: DocumentExamples,
     preview: PreviewSections,
-    { config, ...context }: ReadingModeContext
+    context: ReadingModeContext
 ): void {
-    const exampleContext = createExampleContext(SourceNumbering.ofDocument(examples), config);
+    const numbering = SourceNumbering.ofDocument(examples);
     updateNumbers(section, examples, preview);
-    updateExampleReferences(
-        queryOwn(section, `.${CSS_CLASSES.EXAMPLE_REF}`), exampleContext.renderContext);
+    updateExampleReferences(queryOwn(section, `.${CSS_CLASSES.EXAMPLE_REF}`), numbering);
     // References to new labels are still text.
     if (section.textContent?.includes('@')) {
         processInlineTextNodes(
             section,
-            { ...context, config, ...exampleContext, element: section },
+            { ...context, examples: numbering, element: section },
             [new ExampleReferenceInlineProcessor()]
         );
     }

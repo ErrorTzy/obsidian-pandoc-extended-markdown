@@ -7,7 +7,6 @@ import type { RenderedText } from '../../shared/utils/citationReader';
 import type { DocumentLabels } from '../../shared/utils/documentLabels';
 
 import type { ExampleNumbering } from '../features/example-lists/exampleNumbering';
-import { RenderContext } from '../features/extended-lists/lineRenderer';
 
 export type ReadingModePhase = 'setup' | 'block' | 'inline' | 'cleanup';
 
@@ -21,7 +20,6 @@ export interface ReadingModeContext {
     /** The source of an element which shows a note at once, and has no section. */
     shownSource?: string;
     config: ProcessorConfig;
-    renderContext: RenderContext;
     examples: ExampleNumbering;
     labels: DocumentLabels;
     counters: DocumentCounters;

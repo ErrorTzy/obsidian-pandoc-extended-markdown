@@ -101,7 +101,6 @@ export class ReadingTableRenderer {
             list.append(item);
             const example = style.type === 'example' ? examples.getAt(body.firstLine) : null;
             if (example) {
-                item.classList.add(CSS_CLASSES.EXAMPLE_ITEM);
                 showExampleNumber(item, example.number);
                 rememberExample(
                     item,

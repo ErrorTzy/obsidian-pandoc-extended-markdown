@@ -5,11 +5,7 @@ import type { RenderedNotes } from './renderedNotes';
 import type { TableSource } from './tableSource';
 
 import { readDocumentLabels } from '../custom-labels/documentLabels';
-import {
-    SourceNumbering,
-    createExampleContext,
-    readDocumentExamples
-} from '../example-lists/exampleNumbering';
+import { SourceNumbering, readDocumentExamples } from '../example-lists/exampleNumbering';
 import { ReadingTableRenderer } from './readingTableRenderer';
 
 /** Create a renderer for the blocks of a document, or of a part of it. */
@@ -27,8 +23,7 @@ export function createDocumentRenderer(
     const currentContext = {
         ...context,
         fullSource: documentText,
-        ...createExampleContext(
-            SourceNumbering.ofDocument(readDocumentExamples(documentText, config)), config),
+        examples: SourceNumbering.ofDocument(readDocumentExamples(documentText, config)),
         labels: readDocumentLabels(documentText, config)
     };
     return new ReadingTableRenderer(
