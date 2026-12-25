@@ -18,6 +18,7 @@ import type {
     CustomExportProfile,
     ExportVariables,
     PandocExportProfile,
+    PandocPreviewConversion,
     PandocRunResult
 } from './types';
 
@@ -44,15 +45,6 @@ export interface ExecuteCustomProfileRequest {
     env?: Record<string, string>;
 }
 
-export interface ConvertPreviewFileRequest {
-    inputPath: string;
-    outputPath: string;
-    to: string;
-    cwd?: string;
-    env?: Record<string, string>;
-    extraArgs?: string[];
-}
-
 export class PandocExportExecutionService {
     private readonly config: PandocExportExecutionServiceConfig;
 
@@ -68,7 +60,10 @@ export class PandocExportExecutionService {
         );
     }
 
-    convertPreviewFile(request: ConvertPreviewFileRequest): Promise<PandocRunResult> {
+    convertPreviewFile(
+        request: PandocPreviewConversion,
+        env?: Record<string, string>
+    ): Promise<PandocRunResult> {
         return this.runPandoc(
             [
                 request.inputPath,
@@ -78,8 +73,8 @@ export class PandocExportExecutionService {
                 request.outputPath,
                 ...(request.extraArgs ?? [])
             ],
-            request.cwd,
-            request.env
+            undefined,
+            env
         );
     }
 

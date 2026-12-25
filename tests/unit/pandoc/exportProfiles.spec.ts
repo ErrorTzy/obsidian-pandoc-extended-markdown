@@ -302,6 +302,16 @@ describe('export profiles', () => {
         expect(env.PATH).toBe('/opt/homebrew/bin:/usr/bin');
     });
 
+    it('finds the search path of Windows, which names it Path', () => {
+        const env = buildPandocEnv({ PATH: 'C:\\tools;${PATH}' }, variables, {}, {
+            Path: 'C:\\Windows',
+            USERPROFILE: 'C:\\Users\\me'
+        });
+
+        expect(env.PATH).toBe('C:\\tools;C:\\Windows');
+        expect(env.HOME).toBe('C:\\Users\\me');
+    });
+
     it('resolves opted-in runtime env variables in profile arguments', () => {
         const profile: PandocExportProfile = {
             id: 'html',

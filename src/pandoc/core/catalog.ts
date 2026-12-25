@@ -40,7 +40,7 @@ export interface PandocCatalogProcess {
 }
 
 export type PandocCatalogShellRunner = (
-    request: { command: string }
+    request: { command: string; env?: Record<string, string> }
 ) => Promise<PandocRunResult>;
 
 export interface PandocCatalogServiceConfig {
@@ -84,7 +84,7 @@ export class PandocCatalogService {
 
         const [help, man, inputFormats, outputFormats, markdownExtensionsText, styles] = await Promise.all([
             this.runPandocList(['--help'], options),
-            this.runManPandoc(),
+            this.runManPandoc(options),
             this.runPandocList(['--list-input-formats'], options),
             this.runPandocList(['--list-output-formats'], options),
             this.runPandocList(['--list-extensions=markdown'], options),
@@ -125,12 +125,12 @@ export class PandocCatalogService {
         return result.ok ? result.stdout : '';
     }
 
-    private async runManPandoc(): Promise<string> {
+    private async runManPandoc(options: PandocCommandOptions): Promise<string> {
         if (!this.shellRunner) {
             return '';
         }
 
-        const result = await this.shellRunner({ command: 'man pandoc | col -b' });
+        const result = await this.shellRunner({ command: 'man pandoc | col -b', env: options.env });
         return result.ok ? result.stdout : '';
     }
 

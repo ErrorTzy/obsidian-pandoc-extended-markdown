@@ -45,6 +45,27 @@ describe('Pandoc export settings section', () => {
         expect(findSettingRow(container, 'Custom output folder')).toBeUndefined();
     });
 
+    it('checks for Pandoc in the environment of an export', async () => {
+        const getVersion = jest.fn(async () => ({ available: true, version: '3.11', result: createRunResult() }));
+        const container = document.createElement('div');
+
+        renderPandocExportSettingsSection({
+            app: createApp(),
+            manifest: { id: 'pandoc-extended-markdown' } as never,
+            settings: { pandocExport: normalizePandocExportSettings() } as never,
+            saveSettings: async () => undefined
+        }, container, createDependencies({
+            catalogProcess: { run: async () => createRunResult(), getVersion },
+            platformEnvDefaults: { PATH: '/opt/homebrew/bin:${PATH}' },
+            runtimeEnv: { PATH: '/usr/bin' }
+        }));
+        await clickButton(container, 'Check');
+
+        expect(getVersion).toHaveBeenCalledWith(expect.objectContaining({
+            env: expect.objectContaining({ PATH: '/opt/homebrew/bin:/usr/bin' })
+        }));
+    });
+
     it('selects the custom output folder through the folder browser', async () => {
         const settings = normalizePandocExportSettings({
             defaultOutputFolderMode: 'custom',

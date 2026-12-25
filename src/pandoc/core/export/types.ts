@@ -158,6 +158,14 @@ export interface PandocExportRequest {
     overwrite?: boolean;
 }
 
+/** Turns the output of a preview into a format which can be shown. */
+export interface PandocPreviewConversion {
+    inputPath: string;
+    outputPath: string;
+    to: string;
+    extraArgs?: string[];
+}
+
 export interface PandocExportResult {
     ok: boolean;
     outputPath?: string;

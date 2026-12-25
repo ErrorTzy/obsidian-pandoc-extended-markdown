@@ -9,16 +9,22 @@ import {
     type PandocExportVariableContext
 } from '../../../core';
 import type {
+    ExportVariables,
     PandocSystemPort,
     PandocExportRequest,
     PandocExportResult,
     PandocExportSettings,
-    PandocExportSystemPort
+    PandocExportSystemPort,
+    PandocPreviewConversion
 } from '../../../core';
 import {
     ObsidianPandocUserInteractionPort
 } from '../notices/userInteractionPort';
-import { buildFileVariables, getDefaultOutputFolder } from '../workspace/exportVariables';
+import {
+    buildFileVariables,
+    getDefaultOutputFolder,
+    getPluginVariables
+} from '../workspace/exportVariables';
 import {
     createObsidianPandocOsDependencies
 } from '../../../obsidianDependencies';
@@ -74,20 +80,11 @@ export class PandocExportManager {
         });
     }
 
-    async convertPreviewFile(
-        inputPath: string,
-        outputPath: string,
-        to: string,
-        cwd?: string,
-        extraArgs?: string[]
-    ): Promise<PandocExportResult> {
-        return this.workflow.convertPreviewFile({
-            inputPath,
-            outputPath,
-            to,
-            cwd,
-            extraArgs
-        });
+    async convertPreviewFile(request: PandocPreviewConversion): Promise<PandocExportResult> {
+        return this.workflow.convertPreviewFile(
+            request,
+            this.createEnv(getPluginVariables(this.config))
+        );
     }
 
     private createVariableContext(
@@ -105,13 +102,17 @@ export class PandocExportManager {
                 includeRuntimeEnv: this.config.settings.suggestRuntimeEnvVariables,
                 runtimeEnv: this.config.runtimeEnv
             }).variables,
-            env: buildPandocEnv(
-                this.config.settings.env,
-                variables,
-                this.config.platformEnvDefaults ?? {},
-                this.config.runtimeEnv
-            )
+            env: this.createEnv(variables)
         };
+    }
+
+    private createEnv(variables: Partial<ExportVariables>): Record<string, string> {
+        return buildPandocEnv(
+            this.config.settings.env,
+            variables,
+            this.config.platformEnvDefaults,
+            this.config.runtimeEnv
+        );
     }
 
     private createExecutionService(): PandocExportExecutionService {

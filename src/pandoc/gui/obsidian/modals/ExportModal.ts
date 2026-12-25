@@ -10,6 +10,7 @@ import type {
 } from '../dependencies';
 import { createPandocExportManager } from '../export';
 import type { PandocExportPlugin } from '../exportPlugin';
+import { loadPandocCatalog } from '../pandocCalls';
 import { buildFileVariables, getDefaultOutputFolder } from '../workspace/exportVariables';
 import {
     renderCommandPreview,
@@ -27,7 +28,6 @@ import { renderPandocRows } from './PandocCommandRows';
 import {
     buildTemplateVariableContext,
     joinPath,
-    PandocCatalogService,
     PandocCoreExportController,
     selectExportProfile,
     validateProfileDraftNames
@@ -99,12 +99,7 @@ export class PandocExportModal extends Modal {
 
     private async loadCatalog(): Promise<void> {
         const settings = this.plugin.settings.pandocExport!;
-        this.catalog = await new PandocCatalogService({
-            service: this.dependencies.catalogProcess,
-            shellRunner: this.dependencies.catalogShellRunner
-        }).loadCatalog({
-            pandocPath: settings.pandocPath
-        });
+        this.catalog = await loadPandocCatalog(this.plugin, this.dependencies);
         this.controller = new PandocCoreExportController({
             profiles: settings.profiles,
             catalog: this.catalog,

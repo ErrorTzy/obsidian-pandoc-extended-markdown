@@ -1,11 +1,12 @@
 import { describe, expect, it, jest } from '@jest/globals';
 
-import {
-    normalizePandocExportSettings,
+import { normalizePandocExportSettings } from '../../../src/pandoc/core';
+import type {
     PandocExportRequest,
+    PandocPreviewConversion,
     PandocPreviewRendererPort,
     PandocRunResult
-} from '../../../src/pandoc';
+} from '../../../src/pandoc/core';
 import { PandocPreviewManager } from '../../../src/pandoc/gui/obsidian/previewManager';
 
 function resultFor(args: string[] = []): PandocRunResult {
@@ -121,7 +122,7 @@ describe('PandocPreviewManager', () => {
     });
 
     it('falls back to Pandoc HTML preview when the ODT add-on render fails', async () => {
-        const convertPreviewFile = jest.fn(async (_input, outputPath) => ({
+        const convertPreviewFile = jest.fn(async ({ outputPath }: PandocPreviewConversion) => ({
             ok: true,
             outputPath,
             result: resultFor()

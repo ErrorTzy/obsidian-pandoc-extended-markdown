@@ -7,6 +7,7 @@ import type {
     PandocExportRequest,
     PandocExportResult,
     PandocExportSettings,
+    PandocPreviewConversion,
     PandocRunResult
 } from './types';
 import {
@@ -51,14 +52,6 @@ export interface RunPandocPreviewWorkflowRequest {
     defaultOutputFolder: string;
     previewOutputPath: string;
     createVariableContext: (outputPath: string) => PandocExportVariableContext;
-}
-
-export interface ConvertPandocPreviewWorkflowRequest {
-    inputPath: string;
-    outputPath: string;
-    to: string;
-    cwd?: string;
-    extraArgs?: string[];
 }
 
 export class PandocExportWorkflowService {
@@ -136,13 +129,11 @@ export class PandocExportWorkflowService {
     }
 
     async convertPreviewFile(
-        request: ConvertPandocPreviewWorkflowRequest
+        request: PandocPreviewConversion,
+        env: Record<string, string>
     ): Promise<PandocExportResult> {
         await this.config.execution.ensureOutputDir(request.outputPath);
-        const result = await this.config.execution.convertPreviewFile({
-            ...request,
-            env: this.config.settings.env
-        });
+        const result = await this.config.execution.convertPreviewFile(request, env);
 
         if (!result.ok) {
             return {

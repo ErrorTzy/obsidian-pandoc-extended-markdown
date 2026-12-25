@@ -3,6 +3,7 @@ import {
     getPandocVersionLine,
     parsePandocVersion
 } from '../../core';
+import { getProcessEnv } from './environment';
 import { importDesktopModule } from './nodeModule';
 import {
     PandocCommandOptions,
@@ -19,9 +20,6 @@ import {
 } from './pandocExecutable';
 
 type ChildProcessModule = typeof import('child_process');
-type ProcessLike = {
-    env?: Record<string, string | undefined>;
-};
 
 export class PandocService {
     private readonly config: PandocServiceConfig;
@@ -165,19 +163,6 @@ function getSpawnEnv(env?: Record<string, string>): Record<string, string> | und
         ...getProcessEnv(),
         ...env
     };
-}
-
-function getProcessEnv(): Record<string, string> {
-    const processLike = globalThis as typeof globalThis & { process?: ProcessLike };
-    const result: Record<string, string> = {};
-
-    for (const [key, value] of Object.entries(processLike.process?.env ?? {})) {
-        if (value !== undefined) {
-            result[key] = value;
-        }
-    }
-
-    return result;
 }
 
 function settle(

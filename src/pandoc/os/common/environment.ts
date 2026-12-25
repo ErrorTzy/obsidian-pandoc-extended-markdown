@@ -28,24 +28,16 @@ export function getPandocPlatformEnvDefaults(
     return {};
 }
 
-export function getPandocRuntimeEnv(): Record<string, string> {
+export function getProcessEnv(): Record<string, string> {
     const processLike = globalThis as typeof globalThis & {
         process?: { env?: Record<string, string | undefined> };
     };
-
-    return normalizeRuntimeEnv(processLike.process?.env);
-}
-
-function normalizeRuntimeEnv(env?: Record<string, string | undefined>): Record<string, string> {
     const result: Record<string, string> = {};
 
-    for (const [key, value] of Object.entries(env ?? {})) {
+    for (const [key, value] of Object.entries(processLike.process?.env ?? {})) {
         if (value !== undefined) {
             result[key] = value;
         }
-    }
-    if (!result.HOME && result.USERPROFILE) {
-        result.HOME = result.USERPROFILE;
     }
 
     return result;

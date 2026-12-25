@@ -8,6 +8,7 @@ import {
 import type {
     PandocExportRequest,
     OdtPreviewAddonSettings,
+    PandocPreviewConversion,
     PandocPreviewRendererPort,
     PandocRunResult
 } from '../../../src/pandoc/core';
@@ -87,16 +88,11 @@ describe('PandocPreviewWorkflowService', () => {
     });
 
     it('runs an ODT fallback stage that converts to embedded-resource HTML', async () => {
-        const conversions: Array<{
-            inputPath: string;
-            outputPath: string;
-            to?: string;
-            extraArgs?: string[];
-        }> = [];
+        const conversions: PandocPreviewConversion[] = [];
         const service = createWorkflow({
-            convertPreviewFile: async (inputPath, outputPath, to, _cwd, extraArgs) => {
-                conversions.push({ inputPath, outputPath, to, extraArgs });
-                return { ok: true, outputPath, result: resultFor(outputPath) };
+            convertPreviewFile: async conversion => {
+                conversions.push(conversion);
+                return { ok: true, outputPath: conversion.outputPath, result: resultFor(conversion.outputPath) };
             }
         });
 
@@ -261,11 +257,7 @@ function createWorkflow(overrides: {
         outputPath: string
     ) => Promise<{ ok: boolean; outputPath?: string; result?: PandocRunResult }>;
     convertPreviewFile?: (
-        inputPath: string,
-        outputPath: string,
-        to: string,
-        cwd?: string,
-        extraArgs?: string[]
+        conversion: PandocPreviewConversion
     ) => Promise<{ ok: boolean; outputPath?: string; result?: PandocRunResult }>;
 } = {}): PandocPreviewWorkflowService {
     return new PandocPreviewWorkflowService({
@@ -275,7 +267,7 @@ function createWorkflow(overrides: {
                 outputPath,
                 result: resultFor(outputPath)
             })),
-            convertPreviewFile: overrides.convertPreviewFile ?? (async (_inputPath, outputPath) => ({
+            convertPreviewFile: overrides.convertPreviewFile ?? (async ({ outputPath }) => ({
                 ok: true,
                 outputPath,
                 result: resultFor(outputPath)

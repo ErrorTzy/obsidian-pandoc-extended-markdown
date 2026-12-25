@@ -8,13 +8,13 @@ import type {
     ObsidianPandocGuiDependencies
 } from '../dependencies';
 import type { PandocExportPlugin } from '../exportPlugin';
+import { loadPandocCatalog } from '../pandocCalls';
 import { buildExampleVariables } from '../workspace/exportVariables';
 import {
     buildProfileDraftPreview,
     buildTemplateVariableContext,
     compileProfileDraft,
     PandocPresetManager,
-    PandocCatalogService,
     validateProfileDraft,
     validateProfileDraftNames
 } from '../../../core';
@@ -58,11 +58,7 @@ export class PandocProfileEditorModal extends Modal {
     }
 
     private async loadCatalog(): Promise<void> {
-        const pandocPath = this.plugin.settings.pandocExport?.pandocPath;
-        this.catalog = await new PandocCatalogService({
-            service: this.dependencies.catalogProcess,
-            shellRunner: this.dependencies.catalogShellRunner
-        }).loadCatalog({ pandocPath });
+        this.catalog = await loadPandocCatalog(this.plugin, this.dependencies);
         this.render();
     }
 

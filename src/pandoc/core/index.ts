@@ -41,6 +41,7 @@ export type {
     PandocExportProfile,
     PandocExportRequest,
     PandocExportResult,
+    PandocPreviewConversion,
     PandocExportSettings,
     PandocPreviewSettings,
     PandocProcessRunner,
@@ -64,7 +65,6 @@ export {
     PandocExportExecutionService
 } from './export/exportService';
 export type {
-    ConvertPreviewFileRequest,
     ExecuteCustomProfileRequest,
     ExecutePandocProfileRequest,
     PandocExportExecutionServiceConfig,
@@ -91,7 +91,6 @@ export {
     PandocExportWorkflowService
 } from './export/exportWorkflow';
 export type {
-    ConvertPandocPreviewWorkflowRequest,
     PandocExportVariableContext,
     PandocExportWorkflowConfig,
     PandocExportWorkflowUserPort,

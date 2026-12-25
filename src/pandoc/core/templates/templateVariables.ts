@@ -20,7 +20,7 @@ export function buildTemplateVariableContext(
     const builtInNames = validVariableNames(variables);
     const builtInNameSet = new Set(builtInNames);
     const runtimeEnv = options.includeRuntimeEnv ?
-        normalizeRuntimeEnv(options.runtimeEnv) :
+        runtimeEnvVariables(options.runtimeEnv) :
         {};
     const runtimeEnvNames = validVariableNames(runtimeEnv)
         .filter(name => !builtInNameSet.has(name))
@@ -36,7 +36,8 @@ export function buildTemplateVariableContext(
     };
 }
 
-function normalizeRuntimeEnv(env?: Record<string, string | undefined>): Record<string, string> {
+/** The process environment as template variables, with `HOME` and `PATH` on Windows too. */
+export function runtimeEnvVariables(env?: Record<string, string | undefined>): Record<string, string> {
     const result: Record<string, string> = {};
 
     for (const [key, value] of Object.entries(env ?? {})) {
@@ -46,6 +47,9 @@ function normalizeRuntimeEnv(env?: Record<string, string | undefined>): Record<s
     }
     if (!result.HOME && result.USERPROFILE) {
         result.HOME = result.USERPROFILE;
+    }
+    if (!result.PATH && result.Path) {
+        result.PATH = result.Path;
     }
 
     return result;

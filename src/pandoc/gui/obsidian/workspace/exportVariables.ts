@@ -49,6 +49,18 @@ export function buildFileVariables(
     });
 }
 
+/** The variables which do not depend on a file. */
+export function getPluginVariables(
+    host: ExportVariableHost
+): Pick<ExportVariables, 'vaultDir' | 'pluginDir' | 'luaFilterDir'> {
+    const pluginDir = getPluginDir(host);
+    return {
+        vaultDir: getVaultDir(host.app),
+        pluginDir,
+        luaFilterDir: joinPath(pluginDir, 'lua_filter')
+    };
+}
+
 /** Example values for editors which are not about one export: of the active file, if there is one. */
 export function buildExampleVariables(request: ExampleVariablesRequest): ExportVariables {
     const file: ExportVariableFile = request.app.workspace.getActiveFile() ?? EXAMPLE_FILE;
@@ -79,7 +91,7 @@ export function getVaultDir(app: App): string {
     return exportVault(app).adapter?.getBasePath?.() ?? '';
 }
 
-export function getPluginDir(host: ExportVariableHost): string {
+function getPluginDir(host: ExportVariableHost): string {
     return joinPath(
         getVaultDir(host.app),
         host.manifest.dir ?? joinPath(host.app.vault.configDir, 'plugins', host.manifest.id)

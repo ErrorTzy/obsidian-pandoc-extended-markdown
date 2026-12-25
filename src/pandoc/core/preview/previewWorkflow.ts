@@ -1,6 +1,7 @@
 import type {
     PandocExportRequest,
     PandocExportResult,
+    PandocPreviewConversion,
     OdtPreviewAddonSettings
 } from '../export/types';
 import {
@@ -26,13 +27,7 @@ import {
 
 export interface PandocPreviewExportPort {
     previewFile(request: PandocExportRequest, outputPath: string): Promise<PandocExportResult>;
-    convertPreviewFile(
-        inputPath: string,
-        outputPath: string,
-        to: string,
-        cwd?: string,
-        extraArgs?: string[]
-    ): Promise<PandocExportResult>;
+    convertPreviewFile(request: PandocPreviewConversion): Promise<PandocExportResult>;
 }
 
 export interface PandocPreviewWorkflowConfig {

@@ -7,6 +7,7 @@ import type {
     ObsidianPandocGuiDependencies
 } from '../dependencies';
 import type { PandocExportPlugin } from '../exportPlugin';
+import { getPandocCallOptions } from '../pandocCalls';
 import { getVaultDir } from '../workspace/exportVariables';
 import {
     WEBODF_ADDON_VERSION
@@ -81,10 +82,9 @@ function renderPandocPathSetting(
         .addButton(button => button
             .setButtonText('Check')
             .onClick(async () => {
-                const settings = plugin.settings.pandocExport;
-                const version = await dependencies.catalogProcess?.getVersion({
-                    pandocPath: settings?.pandocPath ?? ''
-                });
+                const version = await dependencies.catalogProcess?.getVersion(
+                    getPandocCallOptions(plugin, dependencies)
+                );
                 new Notice(version?.available ?
                     `Pandoc ${version.version} found` :
                     'Pandoc was not found');

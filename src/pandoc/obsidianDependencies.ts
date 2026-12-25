@@ -2,7 +2,7 @@ import {
     CommonPandocSystemPort,
     ElectronPandocDesktopAdapter,
     getPandocPlatformEnvDefaults,
-    getPandocRuntimeEnv,
+    getProcessEnv,
     NodePandocExportFileSystem,
     PandocService,
     createPandocPreviewTempPath,
@@ -57,7 +57,7 @@ export function createObsidianPandocOsDependencies(
     const userPort = new ObsidianPandocUserInteractionPort({ desktop });
 
     const platformEnvDefaults = getPandocPlatformEnvDefaults(system.platform());
-    const runtimeEnv = config.runtimeEnv ?? getPandocRuntimeEnv();
+    const runtimeEnv = config.runtimeEnv ?? getProcessEnv();
     const user: PandocExportWorkflowUserPort = {
         confirmOverwrite: path => userPort.confirmOverwrite(path),
         openOutput: path => userPort.openOutput(path),

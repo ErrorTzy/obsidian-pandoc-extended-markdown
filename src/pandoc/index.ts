@@ -29,7 +29,6 @@ export {
     parsePandocVersion
 } from './core/args/pandocPath';
 export {
-    getPandocRuntimeEnv as getRuntimeEnv,
     PandocService,
     runPandocProcess
 } from './os/common';

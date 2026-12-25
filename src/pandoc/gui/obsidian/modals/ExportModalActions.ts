@@ -120,9 +120,9 @@ export class PandocExportModalActions {
                     previewFile: (request, outputPath) =>
                         createPandocExportManager(this.config.plugin, this.config.dependencies)
                             .previewFile(request, outputPath),
-                    convertPreviewFile: (inputPath, outputPath, to, cwd, extraArgs) =>
+                    convertPreviewFile: request =>
                         createPandocExportManager(this.config.plugin, this.config.dependencies)
-                            .convertPreviewFile(inputPath, outputPath, to, cwd, extraArgs)
+                            .convertPreviewFile(request)
                 },
                 settings: this.settings(),
                 makeTempPath: (extension, runId) =>

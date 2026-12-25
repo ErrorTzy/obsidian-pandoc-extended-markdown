@@ -32,13 +32,12 @@ export function createOdtPreviewFormatModule(): PandocPreviewFormatModule {
                     id: 'odt:pandoc-html-fallback',
                     createArtifact: async ({ run, outputPath, exportManager, session }) => {
                         const fallbackPath = await session.createTempFile(run, '.html');
-                        const result = await exportManager.convertPreviewFile(
-                            outputPath,
-                            fallbackPath,
-                            'html',
-                            undefined,
-                            ['--standalone', '--embed-resources']
-                        );
+                        const result = await exportManager.convertPreviewFile({
+                            inputPath: outputPath,
+                            outputPath: fallbackPath,
+                            to: 'html',
+                            extraArgs: ['--standalone', '--embed-resources']
+                        });
                         if (!result.ok) {
                             throw new Error(result.error ?? 'ODT fallback preview failed.');
                         }

@@ -9,8 +9,8 @@ export type {
     PandocDesktopAdapter
 } from './desktopAdapter';
 export {
-    getPandocRuntimeEnv,
-    getPandocPlatformEnvDefaults
+    getPandocPlatformEnvDefaults,
+    getProcessEnv
 } from './environment';
 export {
     resolvePandocExecutable

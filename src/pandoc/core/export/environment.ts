@@ -1,6 +1,6 @@
 import { renderExportTemplate } from '../templates/template';
-import { buildTemplateVariableContext } from '../templates/templateVariables';
-import { ExportVariables } from './types';
+import { runtimeEnvVariables } from '../templates/templateVariables';
+import type { ExportVariables } from './types';
 
 const DEFAULT_ENV: Record<string, string> = {
     HOME: '${HOME}',
@@ -10,14 +10,11 @@ const DEFAULT_ENV: Record<string, string> = {
 
 export function buildPandocEnv(
     userEnv: Record<string, string> | undefined,
-    variables: ExportVariables,
+    variables: Partial<ExportVariables>,
     platformEnv: Record<string, string> = {},
     runtimeEnv?: Record<string, string | undefined>
 ): Record<string, string> {
-    const templateVariables = buildTemplateVariableContext(variables, {
-        includeRuntimeEnv: true,
-        runtimeEnv
-    }).variables;
+    const templateVariables = { ...runtimeEnvVariables(runtimeEnv), ...variables };
     const merged = {
         ...DEFAULT_ENV,
         ...platformEnv,

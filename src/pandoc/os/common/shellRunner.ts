@@ -1,4 +1,5 @@
 import type { PandocRunResult } from '../../core';
+import { getProcessEnv } from './environment';
 import { importDesktopModule } from './nodeModule';
 
 type ChildProcessModule = typeof import('child_process');
@@ -39,19 +40,4 @@ export async function runShellCommand(request: ShellRunRequest): Promise<PandocR
 
 async function importChildProcess(): Promise<ChildProcessModule> {
     return importDesktopModule<ChildProcessModule>('child_process');
-}
-
-function getProcessEnv(): Record<string, string> {
-    const processLike = globalThis as typeof globalThis & {
-        process?: { env?: Record<string, string | undefined> };
-    };
-    const result: Record<string, string> = {};
-
-    for (const [key, value] of Object.entries(processLike.process?.env ?? {})) {
-        if (value !== undefined) {
-            result[key] = value;
-        }
-    }
-
-    return result;
 }

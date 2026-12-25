@@ -104,6 +104,39 @@ describe('PandocExportManager', () => {
         });
     });
 
+    it('converts previews in the same environment as exports', async () => {
+        const requests: PandocRunRequest[] = [];
+        const manager = new PandocExportManager({
+            app: createApp(),
+            manifest: { id: 'pandoc-extended-markdown' } as any,
+            settings: normalizePandocExportSettings({ env: { TEXINPUTS: '${pluginDir}/tex:' } }),
+            platformEnvDefaults: { PATH: '/opt/homebrew/bin:${PATH}' },
+            runtimeEnv: { HOME: '/home/test', PATH: '/usr/bin' },
+            service: {
+                run: async (args: string[], options: { env?: Record<string, string> }) => {
+                    requests.push({ executable: 'pandoc', args, env: options.env });
+                    return createResult(requests[0]);
+                }
+            } as any,
+            fileSystem: {
+                exists: async () => false,
+                ensureDir: async () => undefined
+            }
+        });
+
+        await manager.convertPreviewFile({
+            inputPath: '/tmp/preview.odt',
+            outputPath: '/tmp/preview.html',
+            to: 'html'
+        });
+
+        expect(requests[0].env).toEqual({
+            HOME: '/home/test',
+            PATH: '/opt/homebrew/bin:/usr/bin',
+            TEXINPUTS: '/vault/.obsidian/plugins/pandoc-extended-markdown/tex:'
+        });
+    });
+
     it('gates advanced custom profiles behind explicit shell opt-in', async () => {
         const settings = normalizePandocExportSettings({
             openOutputFile: false,
