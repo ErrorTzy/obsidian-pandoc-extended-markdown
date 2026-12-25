@@ -20,6 +20,7 @@ interface WorkspaceMock {
 interface CreateElOptions {
   text?: string;
   cls?: string;
+  type?: string;
   attr?: Record<string, string>;
 }
 
@@ -89,6 +90,7 @@ function enhanceElement(element: HTMLElement): ExtendedElement {
     const newEl = enhanceElement(document.createElement(tag));
     if (opts?.text) newEl.textContent = opts.text;
     if (opts?.cls) newEl.className = opts.cls;
+    if (opts?.type) newEl.setAttribute('type', opts.type);
     if (opts?.attr) {
       Object.entries(opts.attr).forEach(([key, value]) => {
         newEl.setAttribute(key, value);

@@ -30,9 +30,16 @@ export class PandocExportModalActions {
     private refreshTimer?: number;
     private previewInFlight = false;
     private previewQueued = false;
+    private disposed = false;
 
     constructor(config: ExportModalActionsConfig) {
         this.config = config;
+    }
+
+    /** Unlike `cleanup`, which also runs before an export, this ends the preview for good. */
+    dispose(): void {
+        this.disposed = true;
+        void this.cleanup();
     }
 
     cleanup(): Promise<void> | undefined {
@@ -42,6 +49,7 @@ export class PandocExportModalActions {
 
     refreshPreviewDebounced(delay = this.previewDelayMs()): void {
         window.clearTimeout(this.refreshTimer);
+        if (this.disposed) return;
         this.refreshTimer = window.setTimeout(() => {
             void this.refreshPreview();
         }, delay);

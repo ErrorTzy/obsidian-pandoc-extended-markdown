@@ -73,14 +73,22 @@ function renderOptionRow(
     actions: PandocCommandRowActions,
     protectedRowIds: Set<string>
 ): void {
-    const spec = findOptionSpec(catalog, row.key);
     const slots = createPandocCommandRowSlots(container);
-    renderKeyCell(slots.key, row, draft, catalog, actions, protectedRowIds.has(row.id), spec);
-    if (row.role === 'input' || optionHasValueControl(spec)) {
-        slots.separator.textContent = ':';
-    }
-    renderValueControl(slots.value, draft, row, spec, actions);
-    slots.type.textContent = typeText(row, spec);
+    let spec = findOptionSpec(catalog, row.key);
+    const renderValueCells = () => {
+        slots.separator.textContent = row.role === 'input' || optionHasValueControl(spec) ? ':' : '';
+        slots.value.empty();
+        renderValueControl(slots.value, draft, row, spec, actions);
+        slots.type.textContent = typeText(row, spec);
+    };
+
+    renderKeyCell(slots.key, row, draft, catalog, actions, protectedRowIds.has(row.id), spec, () => {
+        const nextSpec = findOptionSpec(catalog, row.key);
+        if (nextSpec === spec) return;
+        spec = nextSpec;
+        renderValueCells();
+    });
+    renderValueCells();
     if (isProtectedRow(row, protectedRowIds)) return;
 
     createButton(slots.actions, 'x', () => {
@@ -96,7 +104,8 @@ function renderKeyCell(
     catalog: PandocOptionCatalog,
     actions: PandocCommandRowActions,
     protectedCoreRow: boolean,
-    spec?: OptionSpec
+    spec: OptionSpec | undefined,
+    onKeyChange: () => void
 ): void {
     if (row.role === 'input') {
         // eslint-disable-next-line obsidianmd/ui/sentence-case
@@ -125,13 +134,11 @@ function renderKeyCell(
     input.oninput = () => {
         row.key = input.value;
         renderKeySuggestions(suggestions, row, input.value, catalog, actions);
+        onKeyChange();
         actions.updatePreview(draft);
     };
     input.onblur = () => {
-        window.setTimeout(() => {
-            suggestions.empty();
-            actions.render();
-        }, 120);
+        window.setTimeout(() => suggestions.empty(), 120);
     };
 }
 

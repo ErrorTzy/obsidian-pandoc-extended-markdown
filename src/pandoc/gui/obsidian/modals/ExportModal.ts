@@ -52,6 +52,7 @@ export class PandocExportModal extends Modal {
     private catalog?: PandocOptionCatalog;
     private controller?: PandocCoreExportController;
     private previewEl?: HTMLElement;
+    private validationEl?: HTMLElement;
     private previewStatusEl?: HTMLElement;
     private previewRefreshButtonEl?: HTMLButtonElement;
     private previewBodyEl?: HTMLElement;
@@ -92,7 +93,7 @@ export class PandocExportModal extends Modal {
     }
 
     onClose(): void {
-        void this.actions.cleanup();
+        this.actions.dispose();
         this.modalEl.removeClass('pem-pandoc-export-preview-modal');
         this.contentEl.empty();
     }
@@ -164,7 +165,8 @@ export class PandocExportModal extends Modal {
         if (draft.type === 'pandoc') {
             this.renderCommandRows(builder, draft);
         }
-        renderValidation(builder, this.currentValidationIssues());
+        this.validationEl = builder.createDiv();
+        this.updateValidation();
         renderFooter(
             content,
             () => this.close(),
@@ -235,8 +237,10 @@ export class PandocExportModal extends Modal {
         this.actions.refreshPreviewDebounced(0);
     }
 
+    /** Updates what is derived from the draft. It keeps the input fields, so that they keep the focus. */
     private updateAfterDraftChange(): void {
         this.updateCommandPreview();
+        this.updateValidation();
         this.refreshPresetActionStates();
         refreshTemplateDisplays(this.contentEl);
         this.actions.refreshPreviewDebounced();
@@ -245,6 +249,10 @@ export class PandocExportModal extends Modal {
     private updateCommandPreview(): void {
         if (!this.previewEl || !this.controller || !this.catalog) return;
         this.previewEl.setText(this.commandPreviewDisplay());
+    }
+
+    private updateValidation(): void {
+        if (this.validationEl) renderValidation(this.validationEl, this.currentValidationIssues());
     }
 
     private commandPreviewDisplay(): string {

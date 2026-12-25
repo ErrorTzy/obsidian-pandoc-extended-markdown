@@ -1,5 +1,6 @@
 import { Modal, Notice, Setting } from 'obsidian';
 
+import { renderValidation } from './ExportModalRenderers';
 import { renderPandocRows } from './PandocCommandRows';
 import { PandocFormatEditorModal } from './PandocFormatEditor';
 import { PandocOptionSearchModal } from './PandocOptionSearchModal';
@@ -32,6 +33,7 @@ export class PandocProfileEditorModal extends Modal {
     private catalog?: PandocOptionCatalog;
     private optionIndex = 0;
     private previewEl?: HTMLElement;
+    private validationEl?: HTMLElement;
     private resetCurrentButton?: HTMLButtonElement;
     private restorePresetButton?: HTMLButtonElement;
 
@@ -109,7 +111,8 @@ export class PandocProfileEditorModal extends Modal {
         } else {
             this.renderCustomFields(content, draft);
         }
-        this.renderValidation(content, this.currentValidationIssues(draft));
+        this.validationEl = content.createDiv();
+        renderValidation(this.validationEl, this.currentValidationIssues(draft));
         this.renderFooter(content);
     }
 
@@ -195,17 +198,6 @@ export class PandocProfileEditorModal extends Modal {
             }));
     }
 
-    private renderValidation(container: HTMLElement, issues: ValidationIssue[]): void {
-        if (issues.length === 0) return;
-        const list = container.createEl('ul', { cls: 'pem-pandoc-validation' });
-        for (const issue of issues) {
-            list.createEl('li', {
-                cls: `is-${issue.severity}`,
-                text: issue.message
-            });
-        }
-    }
-
     private renderFooter(container: HTMLElement): void {
         new Setting(container.createDiv({ cls: 'pem-pandoc-command-footer' }))
             .addButton(button => button
@@ -272,6 +264,7 @@ export class PandocProfileEditorModal extends Modal {
             this.templateContext(draft).variables,
             this.commandPreviewPlatform()
         ).display);
+        if (this.validationEl) renderValidation(this.validationEl, this.currentValidationIssues(draft));
         this.refreshPresetActionStates();
     }
 

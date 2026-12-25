@@ -136,7 +136,9 @@ export function renderOutputActionOptions(
             .onChange(value => actions.onRevealOutputFileChange(value)));
 }
 
+/** Fills `container` with the list of problems, and leaves it empty if there are none. */
 export function renderValidation(container: HTMLElement, issues: ValidationIssue[]): void {
+    container.empty();
     if (issues.length === 0) return;
     const list = container.createEl('ul', { cls: 'pem-pandoc-validation' });
     for (const issue of issues) {

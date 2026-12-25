@@ -9,9 +9,7 @@ import {
 import {
     PandocExportAdvancedSettingsModal
 } from '../../../src/pandoc/gui/obsidian/settings/PandocExportAdvancedSettingsModal';
-import type {
-    ObsidianPandocGuiDependencies
-} from '../../../src/pandoc/gui/obsidian/dependencies';
+import { createApp, createDependencies, createRunResult } from './guiFixture';
 
 describe('Pandoc export settings section', () => {
     it('shows the custom output folder setting only when custom output is selected', async () => {
@@ -362,86 +360,6 @@ describe('Pandoc export settings section', () => {
         expect(envSuggestionNames(modal)).toContain('${HOME}');
     });
 });
-
-function createDependencies(
-    overrides: Partial<ObsidianPandocGuiDependencies> = {}
-): ObsidianPandocGuiDependencies {
-    return {
-        catalogProcess: {
-            run: async () => createRunResult(),
-            getVersion: async () => ({
-                available: true,
-                version: '3.1',
-                result: createRunResult()
-            })
-        },
-        catalogShellRunner: async () => createRunResult(),
-        exportSystem: {
-            runProcess: async () => createRunResult(),
-            runShell: async () => createRunResult(),
-            exists: async () => false,
-            ensureDir: async () => undefined,
-            readText: async () => '',
-            readBinary: async () => new Uint8Array(),
-            writeFile: async () => undefined,
-            removeFile: async () => undefined,
-            makeTempPath: async extension => `/tmp/preview${extension}`,
-            platform: () => ({ os: 'linux', isDesktop: true }),
-            pathDelimiter: () => ':'
-        },
-        exportUser: {
-            confirmOverwrite: async path => path,
-            openOutput: async () => undefined,
-            revealOutput: async () => undefined
-        },
-        installOdtPreviewAddon: jest.fn(async () => ({
-            enabled: true,
-            status: 'installed',
-            version: 'test',
-            installPath: '/addons/webodf-test'
-        })),
-        makePreviewTempPath: async (extension, runId) => `/tmp/preview-${runId}${extension}`,
-        removeOdtPreviewAddon: jest.fn(async () => ({
-            enabled: false,
-            status: 'not-installed'
-        })),
-        ...overrides
-    };
-}
-
-function createApp() {
-    return {
-        workspace: {
-            getActiveFile: () => null
-        },
-        vault: {
-            adapter: {
-                getBasePath: () => '/vault',
-                getFullPath: (path: string) => `/vault/${path}`
-            },
-            config: {},
-            configDir: '.obsidian'
-        },
-        metadataCache: {
-            getCache: () => null,
-            getFirstLinkpathDest: () => null
-        }
-    } as never;
-}
-
-function createRunResult() {
-    return {
-        executable: 'pandoc',
-        args: [],
-        exitCode: 0,
-        signal: null,
-        stdout: '',
-        stderr: '',
-        timedOut: false,
-        durationMs: 1,
-        ok: true
-    };
-}
 
 async function clickButton(container: HTMLElement, label: string): Promise<void> {
     clickButtonSync(container, label);
