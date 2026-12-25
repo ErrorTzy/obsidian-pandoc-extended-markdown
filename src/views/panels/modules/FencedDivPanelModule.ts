@@ -55,11 +55,7 @@ export class FencedDivPanelModule extends BasePanelModule {
                 identityParts: this.createIdentityParts(item),
                 ...this.renderMarkdown(item.content),
                 navigationLabel: `Go to ${item.blockTitleText || 'fenced div'} content in source`,
-                onContentActivate: () => this.navigateToSource(
-                    activeView,
-                    item.contentPosition,
-                    item.contentLineNumber
-                )
+                onContentActivate: () => this.navigateToSource(activeView, item.contentPosition)
             };
         });
     }

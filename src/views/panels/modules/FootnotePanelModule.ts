@@ -52,11 +52,7 @@ export class FootnotePanelModule extends BasePanelModule {
                 }],
                 ...this.renderMarkdown(footnote.content),
                 navigationLabel: `Go to footnote ${footnote.label} definition`,
-                onContentActivate: () => this.navigateToSource(
-                    activeView,
-                    footnote.definitionPosition,
-                    footnote.definitionLine
-                )
+                onContentActivate: () => this.navigateToSource(activeView, footnote.definitionPosition)
             };
         });
     }
@@ -70,6 +66,6 @@ export class FootnotePanelModule extends BasePanelModule {
             line: footnote.referencePosition.line,
             ch: footnote.referencePosition.ch + (footnote.referenceLength ?? 0)
         };
-        this.navigateToSource(activeView, position, footnote.referencePosition.line);
+        this.navigateToSource(activeView, position);
     }
 }

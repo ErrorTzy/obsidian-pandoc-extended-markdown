@@ -64,7 +64,7 @@ export class DefinitionListPanelModule extends BasePanelModule {
                 }],
                 ...this.renderMarkdown(...item.definitions),
                 navigationLabel: `Go to definition term ${item.term} in source`,
-                onContentActivate: () => this.navigateToSource(activeView, item.position, item.lineNumber)
+                onContentActivate: () => this.navigateToSource(activeView, item.position)
             };
         });
     }

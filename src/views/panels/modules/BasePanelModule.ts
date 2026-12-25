@@ -9,7 +9,7 @@ import { extractCustomLabels } from '../../../shared/extractors/customLabelExtra
 import { isCustomLabelListsEnabled, isSyntaxFeatureEnabled } from '../../../shared/types/settingsTypes';
 import { DocumentDivs } from '../../../shared/utils/documentDivs';
 import { handleError } from '../../../shared/utils/errorHandler';
-import { highlightLine } from '../../editor/highlightUtils';
+import { highlightCursorLine } from '../../editor/highlightUtils';
 import { StructuredPanelCollection } from '../StructuredPanelCollection';
 import { renderContentWithMath } from '../utils/viewInteractions';
 
@@ -233,25 +233,16 @@ export abstract class BasePanelModule implements PanelModule {
         };
     }
 
-    protected navigateToSource(
-        activeView: MarkdownView | null,
-        position: EditorPosition | null,
-        lineNumber?: number
-    ): void {
-        if (!activeView?.editor) {
-            return;
-        }
-
+    protected navigateToSource(activeView: MarkdownView, position: EditorPosition): void {
         const leaves = this.plugin.app.workspace.getLeavesOfType('markdown');
         const targetLeaf = leaves.find(leaf => leaf.view === activeView);
         if (targetLeaf) {
             this.plugin.app.workspace.setActiveLeaf(targetLeaf, { focus: true });
         }
 
-        const target = position ?? { line: lineNumber ?? 0, ch: 0 };
-        activeView.editor.setCursor(target);
-        activeView.editor.scrollIntoView({ from: target, to: target }, true);
-        highlightLine(activeView, lineNumber ?? target.line);
+        activeView.editor.setCursor(position);
+        activeView.editor.scrollIntoView({ from: position, to: position }, true);
+        highlightCursorLine(activeView);
     }
 
     protected copyText(text: string): void {

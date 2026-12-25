@@ -1,12 +1,6 @@
 import { FootnotePanelModule } from '../../../src/views/panels/modules/FootnotePanelModule';
 import { App, Component, MarkdownView, Plugin } from 'obsidian';
 
-const highlightLineMock = jest.fn();
-
-jest.mock('../../../src/views/editor/highlightUtils', () => ({
-    highlightLine: (...args: any[]) => highlightLineMock(...args)
-}));
-
 jest.mock('obsidian', () => ({
     ...jest.requireActual('../../__mocks__/obsidian'),
     MarkdownRenderer: {
@@ -110,6 +104,24 @@ describe('FootnotePanelModule', () => {
         expect(identity?.nextElementSibling?.contains(definition ?? null)).toBe(true);
     });
 
+    it('highlights the line which it goes to', () => {
+        jest.useFakeTimers();
+        const line = document.createElement('div');
+        line.className = 'cm-line cm-active';
+        const dom = document.createElement('div');
+        dom.appendChild(line);
+        Object.assign(mockMarkdownView.editor, { cm: { dom } });
+        module.onActivate(containerEl, mockMarkdownView);
+
+        containerEl.querySelector<HTMLElement>('.pem-footnote-panel-content')?.click();
+        jest.advanceTimersByTime(100);
+        expect(line.classList.contains('custom-label-highlight')).toBe(true);
+
+        jest.advanceTimersByTime(2000);
+        expect(line.classList.contains('custom-label-highlight')).toBe(false);
+        jest.useRealTimers();
+    });
+
     it('moves cursor after the footnote marker when clicking the index', () => {
         module.onActivate(containerEl, mockMarkdownView);
 
@@ -122,7 +134,6 @@ describe('FootnotePanelModule', () => {
 
         indexCell?.dispatchEvent(new MouseEvent('click'));
 
-        expect(editorSetCursor).toHaveBeenCalledWith({ line: 0, ch: expectedCh });
-        expect(highlightLineMock).toHaveBeenCalledWith(expect.any(MarkdownView), 0);
+        expect(editorSetCursor).toHaveBeenLastCalledWith({ line: 0, ch: expectedCh });
     });
 });

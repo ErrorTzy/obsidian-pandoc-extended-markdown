@@ -89,7 +89,7 @@ export class ExampleListPanelModule extends BasePanelModule {
                 ],
                 ...this.renderMarkdown(item.content),
                 navigationLabel: `Go to example ${item.renderedNumber} in source`,
-                onContentActivate: () => this.navigateToSource(activeView, item.position, item.lineNumber)
+                onContentActivate: () => this.navigateToSource(activeView, item.position)
             };
         });
     }

@@ -75,7 +75,7 @@ export class CustomLabelPanelModule extends BasePanelModule {
                 }],
                 ...this.renderMarkdown(label.renderedContent || label.content),
                 navigationLabel: `Go to custom label ${label.label} in source`,
-                onContentActivate: () => this.navigateToSource(activeView, label.position, label.lineNumber)
+                onContentActivate: () => this.navigateToSource(activeView, label.position)
             };
         });
     }
