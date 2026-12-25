@@ -10,7 +10,8 @@
     "test:e2e:hidden": "bash tests/e2e/hidden-desktop.sh wdio run ./wdio.conf.mts",
     "test:e2e:dev": "wdio run ./wdio.conf.mts --logLevel=info",
     "test:all": "npm test && npm run test:e2e",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "typecheck": "tsc -p src"
   },
   "keywords": [
     "obsidian",

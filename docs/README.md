@@ -1,20 +1,17 @@
 # Documentation
 
-This folder holds the detailed documentation for Pandoc Extended Markdown. The root README is intentionally short so new users can understand the plugin quickly.
+## For Users
 
-## Start Here
+- [Syntax reference](syntax-reference.md): all supported syntax, settings, and commands
+- [Fenced divs](fenced-divs.md): titles, shorthand, numbers, and references
+- [List editing](list-editing.md): what Enter, Shift+Enter, Tab, and Shift+Tab do in lists
+- [List panel](list-panel.md): the sidebar panel
+- [Customizing CSS](customizing-css.md): classes and variables for CSS snippets
+- [Pandoc export](pandoc-export.md): the export dialog, presets and their variables, and the Lua filters on the command line
 
-- [Syntax reference](syntax-reference.md): all supported Markdown syntax, settings, and commands.
-- [Customizing CSS](customizing-css.md): CSS snippet hooks and examples for rendered plugin syntax.
-- [Fenced divs](fenced-divs.md): detailed guide for fenced div titles, shorthand, numbering, and references.
-- [List panel](list-panel.md): how the sidebar panel works and what each panel shows.
-- [Pandoc export](pandoc-export.md): how to use the bundled Lua filters with Pandoc.
-- [Pandoc variables and Lua filters](pandoc-variables-and-filters.md): export template variables, resource paths, and bundled filter deployment.
-- [Pandoc module architecture](pandoc-architecture.md): current Pandoc export module layers, workflows, extension points, and testing guide.
-- [List editing](list-editing.md): what Enter, Shift+Enter, Tab, and Shift+Tab do in lists, with examples which the tests run.
+## For Developers
 
-## Development
-
-- [Development](development.md): repository layout, commands, and testing workflow.
-- [Architecture](architecture.md): broader code architecture and module boundaries.
-- [Tests](../tests/README.md): test structure and examples.
+- [Development](development.md): commands, and what to follow when changing the plugin
+- [Architecture](architecture.md): how the code is organized, and where to add things
+- [Pandoc module architecture](pandoc-architecture.md): the same for the Pandoc export
+- [Tests](../tests/README.md)

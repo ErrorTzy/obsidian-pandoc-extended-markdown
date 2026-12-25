@@ -1,48 +1,41 @@
 # Development
 
-## Repository Layout
-
-- `src/`: plugin source.
-- `src/core/`: plugin entry points, settings, constants, and state.
-- `src/live-preview/`: CodeMirror rendering pipeline and widgets.
-- `src/reading-mode/`: Reading mode post-processors, inline processors, and feature implementations.
-- `src/editor-extensions/`: editor commands, validation, suggestions, and list editing behavior.
-- `src/views/`: sidebar panel UI.
-- `src/shared/`: shared patterns, extractors, rendering utilities, types, and helpers.
-- `lua_filter/`: Pandoc Lua filters for export support.
-- `tests/unit/`: unit tests.
-- `tests/integration/`: integration tests.
-- `tests/e2e/`: WebdriverIO end-to-end tests.
-
-## Commands
+[Architecture](architecture.md) explains how the code is organized, and
+[tests/README.md](../tests/README.md) how it is tested.
 
 ```bash
 npm install
-npm run dev
-npm run build
+npm run dev               # Build main.js, and again after each change
+npm run build             # Build main.js for a release
 npm run lint
-npm test
-npm run test:e2e
-npm run test:all
+npm run typecheck         # Check the types of src/, which neither the build nor Jest does
+npm test                  # Unit and integration tests
+npm run test:e2e          # Tests in a real Obsidian. They load main.js, so build it first
+npm run test:e2e:hidden   # The same without visible windows. Needs KWin and Bubblewrap
 ```
 
-Use `npm run dev` for local esbuild development and `npm run build` for production output.
+To try a build, link the repository into the plugin folder of a vault, and reload the plugin after each change:
 
-## Testing
+```bash
+ln -s "$PWD" /path/to/vault/.obsidian/plugins/pandoc-extended-markdown
+```
 
-- Jest runs unit and integration tests through `npm test`.
-- WebdriverIO runs Obsidian E2E tests through `npm run test:e2e`, or without visible
-  windows through `npm run test:e2e:hidden` (`tests/e2e/hidden-desktop.sh`, needs KWin and Bubblewrap).
-- See [tests/README.md](../tests/README.md) for the test directory structure.
+## What The Plugin Follows
 
-Run `npm run lint` before committing. The repository uses short imperative commit summaries, such as `Fix fenced div reference rendering`.
+1. **Pandoc 3.14.** What it reads in a note is what the views show. Try an example before changing a rule:
 
-## Architecture
+   ```bash
+   printf 'text\n: x\n' | pandoc -f markdown+lists_without_preceding_blankline -t native
+   ```
 
-The rendering flow is split by Obsidian mode:
+2. **The documents in this folder.** They say where the plugin differs from Pandoc on purpose, such as in
+   custom labels and the shorthand of fenced divs. [Syntax reference](syntax-reference.md) has all of the syntax.
+3. **The code.** If it differs from both, it is a bug.
 
-- Live Preview uses CodeMirror extensions and widgets.
-- Reading mode uses Markdown post-processing over rendered HTML.
-- Source mode is left as plain Markdown.
+## Changes
 
-For detailed architecture and module boundaries, see [architecture.md](architecture.md).
+- Write a failing test before fixing a bug.
+- Run `npm run lint`, `npm run typecheck`, and `npm test` before a commit. GitHub runs them for each push.
+- Update the documents if they say something else than the code. Tests run the examples in
+  [List editing](list-editing.md) and the tables in [Fenced divs](fenced-divs.md).
+- Commit messages have one short line which starts with a verb, like `Fix fenced div reference rendering`.
