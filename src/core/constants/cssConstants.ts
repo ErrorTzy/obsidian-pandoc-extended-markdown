@@ -68,10 +68,6 @@ export const CSS_CLASSES = {
 
     // CodeMirror Classes
     LIST_LINE: 'HyperMD-list-line',
-    LIST_LINE_1: 'HyperMD-list-line-1',
-    LIST_LINE_2: 'HyperMD-list-line-2',
-    LIST_LINE_3: 'HyperMD-list-line-3',
-    LIST_LINE_4: 'HyperMD-list-line-4',
     LIST_LINE_NOBULLET: 'HyperMD-list-line-nobullet',
     CM_LIST_1: 'cm-list-1',
     CM_LIST_2: 'cm-list-2',
@@ -99,10 +95,8 @@ export const CSS_CLASSES = {
     // Custom Label Classes
     CUSTOM_LABEL_ITEM: 'pem-custom-label-item',
     CUSTOM_LABEL_REFERENCE_PROCESSED: 'pem-custom-label-reference-processed',
-    CUSTOM_LABEL_REF_CLICKABLE: 'pem-custom-label-ref-clickable',
     CUSTOM_LABEL_PLACEHOLDER: 'pem-custom-label-placeholder',
     INLINE_PLACEHOLDER_NUMBER: 'pem-inline-placeholder-number',
-    CUSTOM_LABEL_TEXT: 'pem-custom-label-text',
 
     // Custom Label View Classes
     CUSTOM_LABEL_VIEW_CONTAINER: 'custom-label-view-container',
@@ -149,15 +143,7 @@ export const CSS_CLASSES = {
     FOOTNOTE_PANEL_EMPTY: 'pem-footnote-panel-empty',
 } as const;
 
-// Composite CSS Classes - commonly used combinations
-export const COMPOSITE_CSS = {
-    // Standard formatting for list markers in widgets
-    STANDARD_LIST_MARKER_CLASSES: `${CSS_CLASSES.CM_FORMATTING} ${CSS_CLASSES.CM_FORMATTING_LIST} ${CSS_CLASSES.CM_FORMATTING_LIST_OL} ${CSS_CLASSES.CM_LIST_1} ${CSS_CLASSES.PANDOC_LIST_MARKER}`,
-} as const;
-
 export const DECORATION_STYLES = {
-    CONTINUATION_INDENT_UNIT_PX: 6,
     LINE_TRUNCATION_LIMIT: 100,
     TOOLTIP_DELAY_MS: 300,
-    CUSTOM_LABEL_PREFIX_LENGTH: 3, // Length of "{::" prefix
 } as const;

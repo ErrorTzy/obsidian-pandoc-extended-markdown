@@ -9,9 +9,6 @@ export const LIST_MARKERS = {
 
 export const INDENTATION = {
     TAB_SIZE: 4,
-    SINGLE_SPACE: 1,
-    DOUBLE_SPACE: 2,
     TAB: '\t',
     FOUR_SPACES: '    ',
-    CONTINUATION_MIN_VISUAL: 3,
 } as const;

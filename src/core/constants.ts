@@ -1,5 +1,5 @@
 export { LIST_MARKERS, INDENTATION } from './constants/listConstants';
-export { CSS_CLASSES, COMPOSITE_CSS, DECORATION_STYLES } from './constants/cssConstants';
+export { CSS_CLASSES, DECORATION_STYLES } from './constants/cssConstants';
 
 // Messages and user-facing strings
 export const MESSAGES = {

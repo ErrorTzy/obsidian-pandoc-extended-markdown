@@ -1580,15 +1580,6 @@
     opacity: 1;
 }
 
-/* In live preview mode */
-.cm-line .pem-definition-term {
-    color: var(--pem-definition-term-color);
-    font-size: var(--pem-definition-term-font-size);
-    font-style: var(--pem-definition-term-font-style);
-    font-weight: var(--pem-definition-term-font-weight);
-    text-decoration: var(--pem-definition-term-text-decoration);
-}
-
 :where(.pem-fenced-div),
 :where(.cm-pem-fenced-div-line),
 :where(.cm-content > .cm-pem-fenced-div-line + .math.math-block.cm-embed-block:has(+ .cm-pem-fenced-div-line)) {
@@ -1923,10 +1914,6 @@
     text-decoration: underline;
 }
 
-.cm-line .pem-definition-marker {
-    display: none;
-}
-
 /* Example Lists Styles */
 .markdown-preview-view ol.pem-example-list {
     list-style-position: outside;
@@ -1975,43 +1962,6 @@
     cursor: help;
 }
 
-/* Live Preview Mode Specific */
-.cm-formatting-list-ol.pem-list-upper-alpha::before {
-    content: attr(data-marker);
-}
-
-.cm-formatting-list-ol.pem-list-lower-alpha::before {
-    content: attr(data-marker);
-}
-
-.cm-formatting-list-ol.pem-list-upper-roman::before {
-    content: attr(data-marker);
-}
-
-.cm-formatting-list-ol.pem-list-lower-roman::before {
-    content: attr(data-marker);
-}
-
-.cm-formatting-list-ol.pem-example-list::before {
-    content: attr(data-original);
-}
-
-/* Source Mode - preserve original text */
-.is-live-preview:not(.is-readable-line-width) .cm-s-obsidian {
-    .pem-list-upper-alpha,
-    .pem-list-lower-alpha,
-    .pem-list-upper-roman,
-    .pem-list-lower-roman,
-    .pem-example-list,
-    .pem-definition-term,
-    .pem-definition-marker {
-        all: initial;
-        color: inherit;
-        font-family: inherit;
-        font-size: inherit;
-    }
-}
-
 /* List Line Indentation - Matching Obsidian's default list behavior */
 /* Obsidian already handles text-indent for HyperMD-list-line */
 /* We only need to ensure proper padding for alignment */
@@ -2031,11 +1981,6 @@
     white-space: pre;
     width: 0; /* width is set inline by widget */
     flex-shrink: 0;
-}
-
-/* Custom Label Reference Clickable */
-.pem-custom-label-ref-clickable {
-    cursor: pointer;
 }
 
 /* Custom Label Lists */
