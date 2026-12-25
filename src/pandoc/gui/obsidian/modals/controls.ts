@@ -1,0 +1,38 @@
+export function createButton(
+    container: HTMLElement,
+    text: string,
+    onClick: () => void,
+    label = text
+): HTMLButtonElement {
+    const button = container.createEl('button', { text, attr: { 'aria-label': label } });
+    button.onclick = onClick;
+    return button;
+}
+
+export function createInput(
+    container: HTMLElement,
+    value: string,
+    onInput: (value: string) => void,
+    type = 'text',
+    placeholder = ''
+): HTMLInputElement {
+    const input = container.createEl('input', { type, attr: { placeholder } });
+    input.value = value;
+    input.oninput = () => onInput(input.value);
+    return input;
+}
+
+export function createSelect(
+    container: HTMLElement,
+    options: Array<{ value: string; text: string }>,
+    settings: { label?: string; frameClass?: string } = {}
+): HTMLSelectElement {
+    const frame = container.createDiv({
+        cls: ['pem-pandoc-select-frame', settings.frameClass].filter(Boolean).join(' ')
+    });
+    const select = frame.createEl('select', {
+        attr: settings.label ? { 'aria-label': settings.label } : {}
+    });
+    for (const { value, text } of options) select.createEl('option', { value, text });
+    return select;
+}

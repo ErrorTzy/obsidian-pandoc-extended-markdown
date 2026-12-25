@@ -1,10 +1,10 @@
 import { Modal, Notice, Setting } from 'obsidian';
 
+import { createButton, createInput, createSelect } from './controls';
 import { renderValidation } from './ExportModalRenderers';
 import { renderPandocRows } from './PandocCommandRows';
 import { PandocFormatEditorModal } from './PandocFormatEditor';
 import { PandocOptionSearchModal } from './PandocOptionSearchModal';
-import { createPandocSelect } from './PandocSelect';
 import type {
     ObsidianPandocGuiDependencies
 } from '../dependencies';
@@ -101,12 +101,11 @@ export class PandocProfileEditorModal extends Modal {
                     new PandocOptionSearchModal(
                         this.app,
                         this.catalog!,
-                        onChoose,
-                        option => !['from', 'to', 'output'].includes(option.mapsTo ?? '')
+                        onChoose
                     ).open();
                 },
                 render: () => this.render(),
-                updatePreview: current => this.updatePreview(current)
+                onChange: () => this.updatePreview(draft)
             });
         } else {
             this.renderCustomFields(content, draft);
@@ -131,15 +130,11 @@ export class PandocProfileEditorModal extends Modal {
         const fields = section.createDiv({ cls: 'pem-pandoc-preset-fields' });
         const selectField = fields.createDiv({ cls: 'pem-pandoc-preset-field' });
         selectField.createEl('label', { text: 'Preset' });
-        const select = createPandocSelect(
+        const select = createSelect(
             selectField,
-            [],
-            { 'aria-label': 'Load preset' },
-            'pem-pandoc-preset-select-frame'
+            this.presets.visibleDrafts().map(item => ({ value: item.id, text: item.name })),
+            { label: 'Load preset', frameClass: 'pem-pandoc-preset-select-frame' }
         );
-        for (const item of this.presets.visibleDrafts()) {
-            select.createEl('option', { value: item.id, text: item.name });
-        }
         select.value = draft.id;
         select.onchange = () => {
             this.presets.select(select.value);
@@ -150,24 +145,24 @@ export class PandocProfileEditorModal extends Modal {
         this.renderTextField(actions, 'Name', draft.name, value => {
             draft.name = value;
         });
-        this.createButton(actions, 'New preset', () => {
+        createButton(actions, 'New preset', () => {
             this.presets.addPreset();
             this.render();
         });
-        this.createButton(actions, 'Save current', () => {
+        createButton(actions, 'Save current', () => {
             void this.saveCurrent();
         });
-        this.resetCurrentButton = this.createButton(actions, 'Reset current', () => {
+        this.resetCurrentButton = createButton(actions, 'Reset current', () => {
             this.presets.resetSelected();
             this.render();
         });
-        this.createButton(actions, 'Delete current', () => {
+        createButton(actions, 'Delete current', () => {
             if (!this.presets.deleteSelected()) {
                 new Notice('At least one export preset is required.');
             }
             this.render();
         }).disabled = !this.presets.canDeleteSelected();
-        this.restorePresetButton = this.createButton(actions, 'Restore preset', () => {
+        this.restorePresetButton = createButton(actions, 'Restore preset', () => {
             this.presets.restoreSelected();
             this.render();
         });
@@ -332,34 +327,9 @@ export class PandocProfileEditorModal extends Modal {
     ): void {
         const field = container.createDiv({ cls: 'pem-pandoc-preset-field' });
         field.createEl('label', { text: label });
-        this.createInput(field, value, next => {
+        createInput(field, value, next => {
             onChange(next);
             this.updatePreview(this.selectedDraft()!);
         });
     }
-
-    private createInput(
-        container: HTMLElement,
-        value: string,
-        onInput: (value: string) => void,
-        type = 'text',
-        placeholder = ''
-    ): HTMLInputElement {
-        const input = container.createEl('input', { type, attr: { placeholder } });
-        input.value = value;
-        input.oninput = () => onInput(input.value);
-        return input;
-    }
-
-    private createButton(
-        container: HTMLElement,
-        text: string,
-        onClick: () => void,
-        label = text
-    ): HTMLButtonElement {
-        const button = container.createEl('button', { text, attr: { 'aria-label': label } });
-        button.onclick = onClick;
-        return button;
-    }
-
 }

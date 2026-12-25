@@ -2,7 +2,7 @@ import { Notice, Platform, Setting } from 'obsidian';
 
 import { PandocExportAdvancedSettingsModal } from './PandocExportAdvancedSettingsModal';
 import { PandocProfileEditorModal } from '../modals/PandocProfileEditorModal';
-import { addFolderBrowseButton } from '../modals/PandocPathBrowse';
+import { addBrowseButton } from '../modals/PandocPathBrowse';
 import type {
     ObsidianPandocGuiDependencies
 } from '../dependencies';
@@ -150,8 +150,9 @@ function renderCustomOutputFolderSetting(
                     });
                     await saveSettings();
                 });
-            addFolderBrowseButton(
+            addBrowseButton(
                 text.inputEl.parentElement ?? containerEl,
+                'folder',
                 text.inputEl,
                 value => {
                     updatePandocExportSettings(plugin, currentSettings => {
@@ -159,7 +160,7 @@ function renderCustomOutputFolderSetting(
                     });
                     void saveSettings();
                 },
-                { browser: dependencies.pathBrowser }
+                dependencies.pathBrowser
             );
         });
 }

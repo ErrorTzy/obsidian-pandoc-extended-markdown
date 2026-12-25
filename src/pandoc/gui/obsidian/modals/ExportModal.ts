@@ -205,15 +205,14 @@ export class PandocExportModal extends Modal {
                         option => {
                             onChoose(option);
                             this.updateAfterDraftChange();
-                        },
-                        option => !['from', 'to', 'output'].includes(option.mapsTo ?? '')
+                        }
                     ).open();
                 },
                 render: () => {
                     this.render();
                     this.actions.refreshPreviewDebounced();
                 },
-                updatePreview: () => this.updateAfterDraftChange()
+                onChange: () => this.updateAfterDraftChange()
             },
             {
                 open: this.commandOptionsOpen,

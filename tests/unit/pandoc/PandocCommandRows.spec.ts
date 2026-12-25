@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 import { describe, expect, it, jest } from '@jest/globals';
-import { App } from 'obsidian';
+import { App, Modal } from 'obsidian';
 
 import { PandocFormatEditorModal } from '../../../src/pandoc/gui/obsidian/modals/PandocFormatEditor';
 import { renderPandocRows } from '../../../src/pandoc/gui/obsidian/modals/PandocCommandRows';
@@ -50,7 +50,7 @@ describe('Pandoc command rows', () => {
             callback(0);
             return 0;
         });
-        const container = enhanceElement(document.createElement('div'));
+        const container = createContainer();
         const draft = createDraft();
 
         renderPandocRows(container, draft, FALLBACK_PANDOC_CATALOG, {
@@ -59,7 +59,7 @@ describe('Pandoc command rows', () => {
             openFormatEditor: () => undefined,
             openOptionSearch: () => undefined,
             render: () => undefined,
-            updatePreview: () => undefined
+            onChange: () => undefined
         });
 
         const rows = Array.from(container.querySelectorAll('.pem-pandoc-builder-row'));
@@ -89,13 +89,13 @@ describe('Pandoc command rows', () => {
     });
 
     it('can fold command options by default for compact panels', () => {
-        const openContainer = enhanceElement(document.createElement('div'));
+        const openContainer = createContainer();
         renderPandocRows(openContainer, createDraft(), FALLBACK_PANDOC_CATALOG, commandActions());
 
         expect(openContainer.querySelector<HTMLDetailsElement>('.pem-pandoc-option-section')?.open)
             .toBe(true);
 
-        const foldedContainer = enhanceElement(document.createElement('div'));
+        const foldedContainer = createContainer();
         const onToggle = jest.fn();
         renderPandocRows(
             foldedContainer,
@@ -118,7 +118,7 @@ describe('Pandoc command rows', () => {
             callback(0);
             return 0;
         });
-        const presetContainer = enhanceElement(document.createElement('div'));
+        const presetContainer = createContainer();
         const presetDraft = createDraft();
         presetDraft.optionRows = [
             { id: 'highlight', key: '--syntax-highlighting', value: 'default', enabled: true }
@@ -133,7 +133,7 @@ describe('Pandoc command rows', () => {
         expect(presetSelects.every(select => Boolean(select.closest('.pem-pandoc-select-frame')))).toBe(true);
         expect(presetRow.querySelector('.pem-pandoc-value-cell input')).toBeNull();
 
-        const fileContainer = enhanceElement(document.createElement('div'));
+        const fileContainer = createContainer();
         const fileDraft = createDraft();
         fileDraft.optionRows = [
             {
@@ -155,9 +155,9 @@ describe('Pandoc command rows', () => {
     });
 
     it('routes KEY:VAL and KEY=VAL options to paired key and value inputs', () => {
-        const container = enhanceElement(document.createElement('div'));
+        const container = createContainer();
         const draft = createDraft();
-        const updatePreview = jest.fn();
+        const onChange = jest.fn();
         draft.optionRows = [
             { id: 'metadata-long', key: '--metadata', value: 'title:My note', enabled: true },
             { id: 'metadata-short', key: '-M', value: 'author=Jane Doe', enabled: true }
@@ -165,7 +165,7 @@ describe('Pandoc command rows', () => {
 
         renderPandocRows(container, draft, FALLBACK_PANDOC_CATALOG, {
             ...commandActions(),
-            updatePreview
+            onChange
         });
 
         const row = findRow(container, '--metadata');
@@ -189,9 +189,9 @@ describe('Pandoc command rows', () => {
         inputs[1].dispatchEvent(new InputEvent('input', { bubbles: true }));
 
         expect(draft.optionRows[0].value).toBe('author:Jane Doe');
-        expect(updatePreview).toHaveBeenCalledTimes(2);
+        expect(onChange).toHaveBeenCalledTimes(2);
 
-        const keyOnlyContainer = enhanceElement(document.createElement('div'));
+        const keyOnlyContainer = createContainer();
         const keyOnlyDraft = createDraft();
         keyOnlyDraft.optionRows = [
             { id: 'metadata', key: '--metadata', value: 'title', enabled: true }
@@ -205,12 +205,27 @@ describe('Pandoc command rows', () => {
         expect(keyOnlyDraft.optionRows[0].value).toBe('title');
     });
 
+    it('reports one change for each edit of a number', () => {
+        const container = createContainer();
+        const draft = createDraft();
+        const onChange = jest.fn();
+        renderPandocRows(container, draft, FALLBACK_PANDOC_CATALOG, { ...commandActions(), onChange });
+
+        const input = findValueInput(container, '--columns');
+        input.value = '72';
+        input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+
+        expect(draft.optionRows.find(row => row.key === '--columns')?.value).toBe('72');
+        expect(onChange).toHaveBeenCalledTimes(1);
+    });
+
     it('renders template variable suggestions with resolved preview values', () => {
         window.requestAnimationFrame = jest.fn(callback => {
             callback(0);
             return 0;
         });
-        const container = enhanceElement(document.createElement('div'));
+        const container = createContainer();
         const draft = createDraft();
         const availableVariables: ExportVariables = {
             ...variables,
@@ -223,7 +238,7 @@ describe('Pandoc command rows', () => {
             openFormatEditor: () => undefined,
             openOptionSearch: () => undefined,
             render: () => undefined,
-            updatePreview: () => undefined
+            onChange: () => undefined
         });
 
         const input = findValueInput(container, '--resource-path');
@@ -262,7 +277,7 @@ describe('Pandoc command rows', () => {
             callback(0);
             return 0;
         });
-        const container = enhanceElement(document.createElement('div'));
+        const container = createContainer();
         const draft = createDraft();
 
         renderPandocRows(container, draft, FALLBACK_PANDOC_CATALOG, {
@@ -277,7 +292,7 @@ describe('Pandoc command rows', () => {
             openFormatEditor: () => undefined,
             openOptionSearch: () => undefined,
             render: () => undefined,
-            updatePreview: () => undefined
+            onChange: () => undefined
         });
 
         const input = findValueInput(container, '--resource-path');
@@ -296,7 +311,7 @@ describe('Pandoc command rows', () => {
             callback(0);
             return 0;
         });
-        const container = enhanceElement(document.createElement('div'));
+        const container = createContainer();
         const draft = createDraft();
 
         renderPandocRows(container, draft, FALLBACK_PANDOC_CATALOG, {
@@ -306,7 +321,7 @@ describe('Pandoc command rows', () => {
             openFormatEditor: () => undefined,
             openOptionSearch: () => undefined,
             render: () => undefined,
-            updatePreview: () => undefined
+            onChange: () => undefined
         });
 
         expect(findValueInput(container, 'input file').value).toBe('/vault/folder/note.md');
@@ -337,13 +352,13 @@ describe('Pandoc command rows', () => {
     });
 
     it('renders output files as folder and file-name controls', () => {
-        const container = enhanceElement(document.createElement('div'));
+        const container = createContainer();
         const draft = createDraft();
-        const updatePreview = jest.fn();
+        const onChange = jest.fn();
 
         renderPandocRows(container, draft, FALLBACK_PANDOC_CATALOG, {
             ...commandActions(),
-            updatePreview
+            onChange
         });
 
         const [folderInput, fileInput] = outputFileInputs(container);
@@ -363,7 +378,7 @@ describe('Pandoc command rows', () => {
         fileInput.dispatchEvent(new InputEvent('input', { bubbles: true }));
 
         expect(draft.optionRows.find(row => row.key === '-o')?.value).toBe('/exports/custom.docx');
-        expect(updatePreview).toHaveBeenCalledTimes(2);
+        expect(onChange).toHaveBeenCalledTimes(2);
     });
 
     it('suggests variables from output file folder and name controls', () => {
@@ -371,7 +386,7 @@ describe('Pandoc command rows', () => {
             callback(0);
             return 0;
         });
-        const container = enhanceElement(document.createElement('div'));
+        const container = createContainer();
         const draft = createDraft();
 
         renderPandocRows(container, draft, FALLBACK_PANDOC_CATALOG, commandActions());
@@ -393,7 +408,7 @@ describe('Pandoc command rows', () => {
             callback(0);
             return 0;
         });
-        const container = enhanceElement(document.createElement('div'));
+        const container = createContainer();
         const draft = createDraft();
 
         renderPandocRows(container, draft, FALLBACK_PANDOC_CATALOG, {
@@ -403,7 +418,7 @@ describe('Pandoc command rows', () => {
             openFormatEditor: () => undefined,
             openOptionSearch: () => undefined,
             render: () => undefined,
-            updatePreview: () => undefined
+            onChange: () => undefined
         });
 
         expect(valueDisplayParts(container, '--resource-path')).toEqual([
@@ -416,7 +431,7 @@ describe('Pandoc command rows', () => {
             callback(0);
             return 0;
         });
-        const container = enhanceElement(document.createElement('div'));
+        const container = createContainer();
         const draft = createDraft();
         const openFormatEditor = jest.fn();
         draft.optionRows.find(row => row.key === '-f')!.value = '${fromFormat}';
@@ -428,7 +443,7 @@ describe('Pandoc command rows', () => {
             openFormatEditor,
             openOptionSearch: () => undefined,
             render: () => undefined,
-            updatePreview: () => undefined
+            onChange: () => undefined
         });
 
         const rows = Array.from(container.querySelectorAll('.pem-pandoc-builder-row'));
@@ -442,13 +457,12 @@ describe('Pandoc command rows', () => {
         rowButton(rows, 'from format', 'Edit pandoc format').click();
         expect(openFormatEditor).toHaveBeenCalledWith(
             draft.optionRows.find(row => row.key === '-f'),
-            expect.objectContaining({ valueKind: 'format' }),
-            draft
+            expect.objectContaining({ valueKind: 'format' })
         );
     });
 
     it('does not suggest core format and output options for custom rows', () => {
-        const container = enhanceElement(document.createElement('div'));
+        const container = createContainer();
         const draft = createDraft();
         draft.optionRows.push({ id: 'custom', key: '', value: '', enabled: true });
 
@@ -458,7 +472,7 @@ describe('Pandoc command rows', () => {
             openFormatEditor: () => undefined,
             openOptionSearch: () => undefined,
             render: () => undefined,
-            updatePreview: () => undefined
+            onChange: () => undefined
         });
 
         const inputs = Array.from(container.querySelectorAll('.pem-pandoc-key-input'));
@@ -543,6 +557,10 @@ describe('Pandoc command rows', () => {
     });
 });
 
+function createContainer(): HTMLElement {
+    return new Modal(new App()).contentEl;
+}
+
 function createDraft(): ProfileDraft {
     return {
         id: 'html',
@@ -579,7 +597,7 @@ function commandActions() {
         openFormatEditor: () => undefined,
         openOptionSearch: () => undefined,
         render: () => undefined,
-        updatePreview: () => undefined
+        onChange: () => undefined
     };
 }
 
@@ -733,40 +751,4 @@ function getRowKey(row: Element): string {
     return (row.querySelector('.pem-pandoc-key-input') as HTMLInputElement | null)?.value ??
         row.querySelector('.pem-pandoc-key-label')?.textContent ??
         '';
-}
-
-function enhanceElement(element: HTMLElement): HTMLElement {
-    const extended = element as HTMLElement & {
-        createEl: typeof createElement;
-        createDiv: typeof createDiv;
-        addClass: (className: string) => void;
-        empty: () => void;
-    };
-    extended.createEl = createElement;
-    extended.createDiv = createDiv;
-    extended.addClass = className => extended.classList.add(className);
-    extended.empty = () => { extended.textContent = ''; };
-    return extended;
-}
-
-function createElement(
-    this: HTMLElement,
-    tag: string,
-    options?: { text?: string; cls?: string; attr?: Record<string, string> }
-): HTMLElement {
-    const element = enhanceElement(document.createElement(tag));
-    if (options?.text) element.textContent = options.text;
-    if (options?.cls) element.className = options.cls;
-    for (const [key, value] of Object.entries(options?.attr ?? {})) {
-        element.setAttribute(key, value);
-    }
-    this.appendChild(element);
-    return element;
-}
-
-function createDiv(
-    this: HTMLElement,
-    options?: { text?: string; cls?: string; attr?: Record<string, string> }
-): HTMLElement {
-    return createElement.call(this, 'div', options);
 }

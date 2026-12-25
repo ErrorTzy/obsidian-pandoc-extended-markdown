@@ -95,6 +95,14 @@ export function pandocValueWidgetTypeMap(): Record<string, PandocValueWidgetType
     return { ...PANDOC_VALUE_WIDGET_TYPES };
 }
 
+export function looksLikePathValue(value: string): boolean {
+    return /[\\/]/.test(value) || value.includes('.') || value.includes('${');
+}
+
+export function looksLikeUrlValue(value: string): boolean {
+    return /^[a-z][a-z0-9+.-]*:/i.test(value);
+}
+
 function routeForPandocValueType(pandocValueType: string): PandocValueWidgetRoute | undefined {
     const separator = keyValueSeparator(pandocValueType);
     if (separator) {

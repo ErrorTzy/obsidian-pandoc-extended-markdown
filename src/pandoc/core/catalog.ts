@@ -173,6 +173,11 @@ export function mergeOptionSpecs(...groups: OptionSpec[][]): OptionSpec[] {
     return Array.from(merged.values()).sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** Whether every Pandoc preset has a fixed row for the option: `-f`, `-t` and `-o`. */
+export function isCoreOption(spec: OptionSpec): boolean {
+    return spec.mapsTo === 'from' || spec.mapsTo === 'to' || spec.mapsTo === 'output';
+}
+
 export function findOptionSpec(
     catalog: PandocOptionCatalog,
     key: string

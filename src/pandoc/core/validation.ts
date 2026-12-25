@@ -1,6 +1,7 @@
-import { findOptionSpec } from './catalog';
+import { findOptionSpec, isCoreOption } from './catalog';
 import { readDraftCommandRows } from './profileDraft';
 import { getExportTemplateVariableNames } from './templates/template';
+import { looksLikePathValue, looksLikeUrlValue } from './valueWidgets';
 import type {
     OptionField,
     OptionSpec,
@@ -236,7 +237,7 @@ function validateDuplicate(
     coreFields: Set<OptionField>,
     issues: ValidationIssue[]
 ): void {
-    if (spec.mapsTo && ['from', 'to', 'output'].includes(spec.mapsTo)) {
+    if (isCoreOption(spec)) {
         validateCoreDuplicate(row, spec, coreFields, issues);
         return;
     }
@@ -342,14 +343,6 @@ function selectedAlternative(
 
 function isPathAlternative(alternative: OptionValueAlternative): boolean {
     return ['file', 'directory', 'path', 'pathList'].includes(alternative.valueKind);
-}
-
-function looksLikePathValue(value: string): boolean {
-    return /[\\/]/.test(value) || value.includes('.') || value.includes('${');
-}
-
-function looksLikeUrlValue(value: string): boolean {
-    return /^[a-z][a-z0-9+.-]*:/i.test(value);
 }
 
 function addError(

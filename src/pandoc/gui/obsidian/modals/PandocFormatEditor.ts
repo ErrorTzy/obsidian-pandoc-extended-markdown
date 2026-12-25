@@ -6,7 +6,7 @@ import {
     renderExportTemplate,
     selectedCompatibleExtensions
 } from '../../../core';
-import { createPandocSelect } from './PandocSelect';
+import { createSelect } from './controls';
 import type {
     ExportVariables,
     FormatExtensionSpec,
@@ -77,13 +77,13 @@ export class PandocFormatEditorModal extends Modal {
         const column = container.createDiv({ cls: 'pem-pandoc-format-column' });
         const field = column.createDiv({ cls: 'pem-pandoc-format-field' });
         field.createEl('label', { text: 'Format' });
-        const select = createPandocSelect(field, [], { 'aria-label': 'Base pandoc format' });
-        for (const format of this.availableFormats()) {
-            select.createEl('option', { value: format, text: format });
-        }
-        if (this.baseFormat && !this.availableFormats().includes(this.baseFormat)) {
-            select.createEl('option', { value: this.baseFormat, text: this.baseFormat });
-        }
+        const formats = this.availableFormats();
+        const unknownFormats = this.baseFormat && !formats.includes(this.baseFormat) ? [this.baseFormat] : [];
+        const select = createSelect(
+            field,
+            [...formats, ...unknownFormats].map(format => ({ value: format, text: format })),
+            { label: 'Base pandoc format' }
+        );
         select.value = this.baseFormat;
         select.onchange = () => {
             this.baseFormat = select.value;

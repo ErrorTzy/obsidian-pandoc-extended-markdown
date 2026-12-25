@@ -1,6 +1,6 @@
 import { Setting } from 'obsidian';
 
-import { createPandocSelect } from './PandocSelect';
+import { createButton, createSelect } from './controls';
 import type {
     PandocExportSettings,
     ProfileDraft,
@@ -81,16 +81,11 @@ export function renderPresetOptions(
     const fields = section.createDiv({ cls: 'pem-pandoc-preset-fields' });
     const selectField = fields.createDiv({ cls: 'pem-pandoc-preset-field' });
     selectField.createEl('label', { text: 'Preset' });
-    const select = createPandocSelect(
+    const select = createSelect(
         selectField,
-        [],
-        { 'aria-label': 'Load preset' },
-        'pem-pandoc-preset-select-frame'
+        state.drafts.map(draft => ({ value: draft.id, text: draft.name })),
+        { label: 'Load preset', frameClass: 'pem-pandoc-preset-select-frame' }
     );
-
-    for (const draft of state.drafts) {
-        select.createEl('option', { value: draft.id, text: draft.name });
-    }
     select.value = state.selectedId;
     select.onchange = () => actions.onSelect(select.value);
 
@@ -162,10 +157,4 @@ export function renderFooter(
             .setButtonText('Export')
             .setCta()
             .onClick(onExport));
-}
-
-function createButton(container: HTMLElement, text: string, onClick: () => void): HTMLButtonElement {
-    const button = container.createEl('button', { text, attr: { 'aria-label': text } });
-    button.onclick = onClick;
-    return button;
 }

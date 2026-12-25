@@ -1,6 +1,6 @@
+import { createButton } from './controls';
+import { refreshTemplateDisplay } from './PandocTemplateValueInput';
 import type { OptionValueKind } from '../../../core';
-
-type ValueInput = HTMLInputElement | HTMLSelectElement;
 
 type BrowseKind = 'file' | 'folder';
 
@@ -9,64 +9,34 @@ export interface PandocPathBrowser {
     chooseFolder(defaultPath?: string): Promise<string | undefined>;
 }
 
-export interface PandocBrowseButtonOptions {
-    browser?: PandocPathBrowser;
-}
-
-export function addBrowseButton(
-    container: HTMLElement,
-    valueKind: OptionValueKind | undefined,
-    input: ValueInput,
-    onChoose: (value: string) => void,
-    options: PandocBrowseButtonOptions = {}
-): void {
-    const browseKind = browseKindForValue(valueKind);
-    if (!browseKind) return;
-
-    createButton(container, 'Browse', () => {
-        void choosePath(browseKind, input, onChoose, options.browser);
-    });
-}
-
-export function addFolderBrowseButton(
-    container: HTMLElement,
-    input: ValueInput,
-    onChoose: (value: string) => void,
-    options: PandocBrowseButtonOptions = {}
-): void {
-    createButton(container, 'Browse', () => {
-        void choosePath('folder', input, onChoose, options.browser);
-    });
-}
-
-function browseKindForValue(valueKind: OptionValueKind | undefined): BrowseKind | undefined {
+export function browseKindForValue(valueKind: OptionValueKind | undefined): BrowseKind | undefined {
     if (valueKind === 'file') return 'file';
     if (valueKind === 'directory' || valueKind === 'pathList') return 'folder';
     return undefined;
 }
 
-async function choosePath(
-    browseKind: BrowseKind,
-    input: ValueInput,
-    onChoose: (value: string) => void,
+/** Adds a button which asks for a path and puts it into `input`, a template value field. */
+export function addBrowseButton(
+    container: HTMLElement,
+    kind: BrowseKind,
+    input: HTMLInputElement,
+    onChoose: (path: string) => void,
     browser: PandocPathBrowser | undefined
-): Promise<void> {
-    if (!browser) return;
-    const selected = browseKind === 'file'
-        ? await browser.chooseFile(input.value)
-        : await browser.chooseFolder(input.value);
-    if (!selected) return;
-    input.value = selected;
-    onChoose(selected);
+): void {
+    createButton(container, 'Browse', () => {
+        void choosePath(kind, input.value, browser).then(path => {
+            if (!path) return;
+            input.value = path;
+            onChoose(path);
+            refreshTemplateDisplay(input);
+        });
+    });
 }
 
-function createButton(
-    container: HTMLElement,
-    text: string,
-    onClick: () => void,
-    label = text
-): HTMLButtonElement {
-    const button = container.createEl('button', { text, attr: { 'aria-label': label } });
-    button.onclick = onClick;
-    return button;
+async function choosePath(
+    kind: BrowseKind,
+    defaultPath: string,
+    browser: PandocPathBrowser | undefined
+): Promise<string | undefined> {
+    return kind === 'file' ? browser?.chooseFile(defaultPath) : browser?.chooseFolder(defaultPath);
 }

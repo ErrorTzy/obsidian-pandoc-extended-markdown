@@ -1,3 +1,4 @@
+import { createButton } from './controls';
 import { createPandocCommandRowSlots } from './PandocCommandRowSlots';
 import {
     optionHasValueControl,
@@ -6,6 +7,7 @@ import {
 import {
     createEmptyOptionRow,
     findOptionSpec,
+    isCoreOption,
     optionLabel,
     optionValueTypeText,
     searchOptionKeys
@@ -22,17 +24,23 @@ import type {
     PandocPathBrowser
 } from './PandocPathBrowse';
 
-const PROTECTED_CORE_FIELDS: OptionField[] = ['from', 'to', 'output'];
+const CORE_OPTION_LABELS: Partial<Record<OptionField, string>> = {
+    from: 'from format',
+    to: 'to format',
+    output: 'output file'
+};
 
 export interface PandocCommandRowActions {
     nextOptionIndex(): number;
     getTemplateContext(): TemplateVariableContext;
     fadeVaultDir?: boolean;
-    openFormatEditor(row: ProfileOptionRow, spec: OptionSpec, draft: ProfileDraft): void;
+    openFormatEditor(row: ProfileOptionRow, spec: OptionSpec): void;
     openOptionSearch(onChoose: (option: OptionSpec) => void): void;
     pathBrowser?: PandocPathBrowser;
+    /** Draws all rows anew, after a change which moves or replaces some of them. */
     render(): void;
-    updatePreview(draft: ProfileDraft): void;
+    /** Updates everything outside of the rows, after a change of one value. */
+    onChange(): void;
 }
 
 export interface PandocCommandRowsOptions {
@@ -53,10 +61,10 @@ export function renderPandocRows(
     const summary = section.createEl('summary', { cls: 'pem-pandoc-option-summary' });
     // eslint-disable-next-line obsidianmd/ui/sentence-case
     summary.createEl('h3', { text: 'Command Options' });
-    const protectedRowIds = protectedCoreRowIds(draft.optionRows, catalog);
+    const fixedLabels = fixedRowLabels(draft.optionRows, catalog);
 
     for (const row of draft.optionRows) {
-        renderOptionRow(section, draft, row, catalog, actions, protectedRowIds);
+        renderOptionRow(section, draft, row, catalog, actions, fixedLabels.get(row.id));
     }
 
     createButton(section, '+', () => {
@@ -71,53 +79,42 @@ function renderOptionRow(
     row: ProfileOptionRow,
     catalog: PandocOptionCatalog,
     actions: PandocCommandRowActions,
-    protectedRowIds: Set<string>
+    fixedLabel: string | undefined
 ): void {
     const slots = createPandocCommandRowSlots(container);
     let spec = findOptionSpec(catalog, row.key);
     const renderValueCells = () => {
         slots.separator.textContent = row.role === 'input' || optionHasValueControl(spec) ? ':' : '';
         slots.value.empty();
-        renderValueControl(slots.value, draft, row, spec, actions);
-        slots.type.textContent = typeText(row, spec);
+        renderValueControl(slots.value, row, spec, actions);
+        slots.type.textContent = row.role === 'input' ? 'FILE' : optionValueTypeText(spec);
     };
+    renderValueCells();
 
-    renderKeyCell(slots.key, row, draft, catalog, actions, protectedRowIds.has(row.id), spec, () => {
+    if (fixedLabel) {
+        slots.key.createEl('span', { cls: 'pem-pandoc-key-label', text: fixedLabel });
+        return;
+    }
+
+    renderKeyInput(slots.key, row, catalog, actions, () => {
         const nextSpec = findOptionSpec(catalog, row.key);
         if (nextSpec === spec) return;
         spec = nextSpec;
         renderValueCells();
     });
-    renderValueCells();
-    if (isProtectedRow(row, protectedRowIds)) return;
-
     createButton(slots.actions, 'x', () => {
         draft.optionRows = draft.optionRows.filter(item => item.id !== row.id);
         actions.render();
     }, 'Remove option');
 }
 
-function renderKeyCell(
+function renderKeyInput(
     cell: HTMLElement,
     row: ProfileOptionRow,
-    draft: ProfileDraft,
     catalog: PandocOptionCatalog,
     actions: PandocCommandRowActions,
-    protectedCoreRow: boolean,
-    spec: OptionSpec | undefined,
     onKeyChange: () => void
 ): void {
-    if (row.role === 'input') {
-        // eslint-disable-next-line obsidianmd/ui/sentence-case
-        cell.createEl('span', { cls: 'pem-pandoc-key-label', text: 'input file' });
-        return;
-    }
-
-    if (protectedCoreRow) {
-        cell.createEl('span', { cls: 'pem-pandoc-key-label', text: coreOptionLabel(spec) });
-        return;
-    }
-
     const input = cell.createEl('input', {
         type: 'text',
         cls: 'pem-pandoc-key-input',
@@ -135,9 +132,10 @@ function renderKeyCell(
         row.key = input.value;
         renderKeySuggestions(suggestions, row, input.value, catalog, actions);
         onKeyChange();
-        actions.updatePreview(draft);
+        actions.onChange();
     };
     input.onblur = () => {
+        // The click on a suggestion comes after the blur.
         window.setTimeout(() => suggestions.empty(), 120);
     };
 }
@@ -151,7 +149,7 @@ function renderKeySuggestions(
 ): void {
     container.empty();
     for (const { option } of searchOptionKeys(catalog, query, 6)
-        .filter(result => !isProtectedCoreOption(result.option))) {
+        .filter(result => !isCoreOption(result.option))) {
         const button = container.createEl('button', { text: optionLabel(option) });
         button.onmousedown = event => event.preventDefault();
         button.onclick = () => {
@@ -161,61 +159,22 @@ function renderKeySuggestions(
     }
 }
 
-function createButton(
-    container: HTMLElement,
-    text: string,
-    onClick: () => void,
-    label = text
-): HTMLButtonElement {
-    const button = container.createEl('button', { text, attr: { 'aria-label': label } });
-    button.onclick = onClick;
-    return button;
-}
-
-function coreOptionLabel(spec?: OptionSpec): string {
-    if (spec?.mapsTo === 'from') {
-        return 'from format';
-    }
-    if (spec?.mapsTo === 'to') {
-        return 'to format';
-    }
-    if (spec?.mapsTo === 'output') {
-        return 'output file';
-    }
-    return 'built-in option';
-}
-
-function typeText(row: ProfileOptionRow, spec?: OptionSpec): string {
-    if (row.role === 'input') return 'FILE';
-    return optionValueTypeText(spec);
-}
-
-function isProtectedRow(row: ProfileOptionRow, protectedRowIds: Set<string>): boolean {
-    return row.role === 'input' || protectedRowIds.has(row.id);
-}
-
-function protectedCoreRowIds(
-    rows: ProfileOptionRow[],
-    catalog: PandocOptionCatalog
-): Set<string> {
-    const ids = new Set<string>();
+/** The names of the rows which every preset has. They cannot be renamed or removed. */
+function fixedRowLabels(rows: ProfileOptionRow[], catalog: PandocOptionCatalog): Map<string, string> {
+    const labels = new Map<string, string>();
     const seen = new Set<OptionField>();
 
     for (const row of rows) {
-        const spec = findOptionSpec(catalog, row.key);
-        const field = spec?.mapsTo;
-        if (!field || !isProtectedCoreField(field) || seen.has(field)) continue;
-        ids.add(row.id);
+        if (row.role === 'input') {
+            labels.set(row.id, 'input file');
+            continue;
+        }
+        const field = findOptionSpec(catalog, row.key)?.mapsTo;
+        const label = field && CORE_OPTION_LABELS[field];
+        if (!label || seen.has(field)) continue;
+        labels.set(row.id, label);
         seen.add(field);
     }
 
-    return ids;
-}
-
-function isProtectedCoreOption(option: OptionSpec): boolean {
-    return Boolean(option.mapsTo && isProtectedCoreField(option.mapsTo));
-}
-
-function isProtectedCoreField(field: OptionField): boolean {
-    return PROTECTED_CORE_FIELDS.includes(field);
+    return labels;
 }

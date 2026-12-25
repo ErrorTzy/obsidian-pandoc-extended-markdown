@@ -1,6 +1,7 @@
 export {
     PandocCatalogService,
     findOptionSpec,
+    isCoreOption,
     mergeOptionSpecs,
     parseListOutput,
     parsePandocHelp,
@@ -189,6 +190,8 @@ export {
     optionValueTypeText
 } from './optionValueTypes';
 export {
+    looksLikePathValue,
+    looksLikeUrlValue,
     pandocValueWidgetTypeMap,
     resolvePandocValueWidget
 } from './valueWidgets';
