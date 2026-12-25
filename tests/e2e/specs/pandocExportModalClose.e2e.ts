@@ -1,10 +1,6 @@
 import { browser, expect } from '@wdio/globals';
 import { execFileSync } from 'child_process';
-import {
-    mkdir,
-    readFile,
-    rm
-} from 'fs/promises';
+import { mkdir, rm } from 'fs/promises';
 import { resolve } from 'path';
 
 import {
@@ -13,8 +9,6 @@ import {
     openFileInActiveLeaf
 } from '../helpers/pandocSyntaxParity';
 
-const fixtureDir = resolve('tests/e2e/fixtures/pandoc-export');
-const inputFixturePath = resolve(fixtureDir, 'extended-syntax.md');
 const outputDir = resolve('tests/e2e/.tmp/pandoc-export-modal-close');
 const vaultNotePath = 'pandoc-export-modal-close.md';
 const outputExtensionNotePath = 'pandoc-export-output-extension.md';
@@ -44,7 +38,7 @@ describe('Pandoc export modal', () => {
 
         await rm(outputDir, { recursive: true, force: true });
         await mkdir(outputDir, { recursive: true });
-        await createOrReplaceFile(vaultNotePath, await readFile(inputFixturePath, 'utf8'));
+        await createOrReplaceFile(vaultNotePath, '# Export\n\nText\n');
         await openFileInActiveLeaf(vaultNotePath);
         await waitForActiveFile(vaultNotePath);
         await configurePandocExport(pandocPath);

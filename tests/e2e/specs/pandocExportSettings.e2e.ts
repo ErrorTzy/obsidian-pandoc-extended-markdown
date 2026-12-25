@@ -131,7 +131,6 @@ async function installSettingsSaveHarness(): Promise<void> {
 
         plugin.saveSettings = () => {
             const snapshot = JSON.parse(JSON.stringify(plugin.settings));
-            plugin.settings = JSON.parse(JSON.stringify(plugin.settings));
 
             return new Promise<void>(resolve => {
                 calls.push({
