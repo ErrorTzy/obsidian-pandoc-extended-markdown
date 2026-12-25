@@ -120,11 +120,11 @@ describe('FancyListProcessor', () => {
             expect(processor.canProcess(line, context)).toBe(true);
         });
         
-        it('should handle multiple letter markers', () => {
-            createView('ABC. Multiple letters');
-            const line = view.state.doc.line(1);
-            expect(processor.canProcess(line, context)).toBe(true);
-        });
+        it.each([['ABC. x', false], ['Dr. Smith', false], ['XIV. x', true]])(
+            'only takes %s for a marker if Pandoc does', (text, expected) => {
+                createView(text);
+                expect(processor.canProcess(view.state.doc.line(1), context)).toBe(expected);
+            });
     });
     
     describe('process', () => {

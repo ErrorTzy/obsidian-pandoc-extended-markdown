@@ -440,14 +440,9 @@ describe('Pandoc list spacing validation', () => {
         it('uses Pandoc fancy-list marker grammar in both spacing modes', () => {
             const enabled = { enableListsWithoutPrecedingBlankline: true };
 
-            expect(ListBlockValidator.validateListBlocks(['AB.  not a marker'], settings))
-                .toEqual(new Set([0]));
-            expect(ListBlockValidator.validateListBlocks(['AB.  not a marker'], enabled))
-                .toEqual(new Set([0]));
-            expect(ListBlockValidator.validateListBlocks(['aa. not a marker'], settings))
-                .toEqual(new Set([0]));
-            expect(ListBlockValidator.validateListBlocks(['aa. not a marker'], enabled))
-                .toEqual(new Set([0]));
+            for (const text of ['AB.  not a marker', 'aa. not a marker', 'Dr. Smith']) {
+                expect(ListBlockValidator.isListItemForValidation(text)).toBe(false);
+            }
             expect(ListBlockValidator.validateListBlocks(['Paragraph', 'IIII. item'], settings))
                 .toEqual(new Set([1]));
             expect(ListBlockValidator.validateListBlocks(['Paragraph', 'IIII. item'], enabled))

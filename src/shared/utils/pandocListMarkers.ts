@@ -1,4 +1,5 @@
-import { EXAMPLE_LABEL } from '../patterns';
+import { EXAMPLE_LABEL, ORDERED_NUMERAL, PAGE_NUMBER } from '../patterns';
+import { letterToNumber, romanToInt } from './listHelpers';
 import { getIndentColumns } from './orderedListMarkers';
 
 export type PandocListMarkerKind = 'bullet' | 'ordered' | 'definition';
@@ -9,6 +10,7 @@ export interface ParsedPandocListMarker {
     contentIndentColumns: number;
     markerStart: number;
     markerEnd: number;
+    /** False for markers such as `A. x`, which need another space, as they could be initials. */
     hasValidMarkerSpacing: boolean;
     orderedStartNumber?: number;
     orderedGroup?: string;
@@ -22,13 +24,11 @@ interface ParsedOrderedMarker {
 }
 
 const UNORDERED_LIST_MARKER = /^([ \t]*)([-+*])(?:([ \t]+)|$)/;
-const NUMERAL = `(?:@(?:${EXAMPLE_LABEL})?|#|[A-Za-z0-9]+)`;
-const EXAMPLE_NUMERAL = new RegExp(`^@(?:${EXAMPLE_LABEL})?$`, 'u');
+const NUMERAL = `(?:@(?:${EXAMPLE_LABEL})?|#|${ORDERED_NUMERAL})`;
 const ORDERED_LIST_MARKER = new RegExp(
-    String.raw`^([ \t]*)(\(${NUMERAL}\)|${NUMERAL}[.)])([ \t]+|$)`, 'u');
+    String.raw`^([ \t]*)(\(${NUMERAL}\)|(?!${PAGE_NUMBER})${NUMERAL}[.)])([ \t]+|$)`, 'u');
 const THEMATIC_BREAK = /^[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const DEFINITION_LIST_MARKER = /^([ \t]*)[:~]([ \t]+|$)/;
-const PANDOC_ROMAN_NUMERAL = /^(M*)(CM)?(D)?(CD)?(C*)(XC)?(L)?(XL)?(X*)(IX)?(V)?(IV)?(I*)$/;
 const AMBIGUOUS_UPPER_ROMAN_VALUES = new Set([1, 5, 10, 50, 100, 500, 1000]);
 
 export function parsePandocListMarker(
@@ -106,23 +106,25 @@ function parseOrderedMarker(
     }
 
     const indentColumns = getIndentColumns(match[1]);
-    const result = allowNested || indentColumns <= 3
-        ? createMarker(
+    if (!allowNested && indentColumns > 3) {
+        return null;
+    }
+
+    const spacing = match[3];
+    const ordered = parsePandocOrderedMarker(match[2]);
+    return {
+        ...createMarker(
             'ordered',
             indentColumns,
             offset,
             match[1].length,
             match[2].length,
-            match[3] ?? '',
-            hasValidOrderedMarkerSpacing(match[2], match[3] ?? '')
-        )
-        : null;
-    if (result) {
-        const ordered = parsePandocOrderedMarker(match[2]);
-        result.orderedStartNumber = ordered?.number;
-        result.orderedGroup = ordered ? `${ordered.style}:${ordered.delimiter}` : undefined;
-    }
-    return result;
+            spacing,
+            !isAmbiguousUppercasePeriodMarker(ordered) || isWideMarkerSpacing(spacing)
+        ),
+        orderedStartNumber: ordered.number,
+        orderedGroup: `${ordered.style}:${ordered.delimiter}`
+    };
 }
 
 function parseDefinitionMarker(
@@ -189,15 +191,6 @@ export function getQuoteMarkerEnd(line: string, start: number): number {
     return line[offset] === ' ' || line[offset] === '\t' ? offset + 1 : offset;
 }
 
-function hasValidOrderedMarkerSpacing(marker: string, spacing: string): boolean {
-    const parsed = parsePandocOrderedMarker(marker);
-    if (!parsed) {
-        return false;
-    }
-
-    return !isAmbiguousUppercasePeriodMarker(parsed) || isWideMarkerSpacing(spacing);
-}
-
 /** Whether Pandoc accepts the space after a marker which could also be an initial. */
 export function isWideMarkerSpacing(spacing: string): boolean {
     return spacing.length >= 2 || spacing.includes('\t') || spacing.length === 0;
@@ -205,8 +198,7 @@ export function isWideMarkerSpacing(spacing: string): boolean {
 
 /** Return the minimum ASCII padding Pandoc needs before ordered-list item content. */
 export function getPandocOrderedMarkerSpacing(marker: string): ' ' | '  ' {
-    const parsed = parsePandocOrderedMarker(marker);
-    return parsed && isAmbiguousUppercasePeriodMarker(parsed) ? '  ' : ' ';
+    return isAmbiguousUppercasePeriodMarker(parsePandocOrderedMarker(marker)) ? '  ' : ' ';
 }
 
 function isAmbiguousUppercasePeriodMarker(marker: ParsedOrderedMarker): boolean {
@@ -229,72 +221,29 @@ function getContentIndentColumns(
     return column - markerEndColumn <= 4 ? column : markerEndColumn + 1;
 }
 
-function parsePandocOrderedMarker(marker: string): ParsedOrderedMarker | null {
-    const twoParens = marker.startsWith('(') && marker.endsWith(')');
-    const delimiter = twoParens
-        ? 'two-parens'
-        : marker.endsWith('.') ? 'period' : 'one-paren';
-    const numeral = twoParens ? marker.slice(1, -1) : marker.slice(0, -1);
-    const simple = parseSimpleOrderedNumeral(numeral, delimiter);
-    if (simple) {
-        return simple;
-    }
-
-    const romanNumber = parsePandocRomanNumeral(numeral);
-    return romanNumber === null
-        ? null
-        : {
-            delimiter,
-            style: numeral === numeral.toUpperCase() ? 'upper-roman' : 'lower-roman',
-            number: romanNumber
-        };
+/** Read a marker with a valid numeral. */
+function parsePandocOrderedMarker(marker: string): ParsedOrderedMarker {
+    const twoParens = marker.startsWith('(');
+    const numeral = marker.slice(twoParens ? 1 : 0, -1);
+    return {
+        ...parseNumeral(numeral),
+        delimiter: twoParens ? 'two-parens' : marker.endsWith('.') ? 'period' : 'one-paren'
+    };
 }
 
-function parseSimpleOrderedNumeral(
-    numeral: string,
-    delimiter: ParsedOrderedMarker['delimiter']
-): ParsedOrderedMarker | null {
+function parseNumeral(numeral: string): Omit<ParsedOrderedMarker, 'delimiter'> {
     if (/^\d+$/.test(numeral)) {
-        return { delimiter, style: 'decimal', number: Number(numeral) };
+        return { style: 'decimal', number: Number(numeral) };
     }
     if (numeral === '#') {
-        return { delimiter, style: 'default', number: 1 };
+        return { style: 'default', number: 1 };
     }
-    if (EXAMPLE_NUMERAL.test(numeral)) {
-        return { delimiter, style: 'example', number: 1 };
-    }
-    if (numeral === 'i' || numeral === 'I') {
-        return {
-            delimiter,
-            style: numeral === 'i' ? 'lower-roman' : 'upper-roman',
-            number: 1
-        };
-    }
-    if (/^[a-z]$/.test(numeral)) {
-        return { delimiter, style: 'lower-alpha', number: numeral.charCodeAt(0) - 96 };
-    }
-    if (/^[A-Z]$/.test(numeral)) {
-        return { delimiter, style: 'upper-alpha', number: numeral.charCodeAt(0) - 64 };
-    }
-    return null;
-}
-
-function parsePandocRomanNumeral(numeral: string): number | null {
-    if (!numeral || (numeral !== numeral.toUpperCase() && numeral !== numeral.toLowerCase())) {
-        return null;
+    if (numeral.startsWith('@')) {
+        return { style: 'example', number: 1 };
     }
 
-    const upper = numeral.toUpperCase();
-    if (!PANDOC_ROMAN_NUMERAL.test(upper)) {
-        return null;
-    }
-
-    const values: Record<string, number> = {
-        I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000
-    };
-    return Array.from(upper).reduce((total, character, index) => {
-        const value = values[character];
-        const nextValue = values[upper[index + 1]] ?? 0;
-        return total + (value < nextValue ? -value : value);
-    }, 0);
+    const letterCase = numeral === numeral.toUpperCase() ? 'upper' : 'lower';
+    return numeral.length > 1 || numeral.toLowerCase() === 'i'
+        ? { style: `${letterCase}-roman`, number: romanToInt(numeral) }
+        : { style: `${letterCase}-alpha`, number: letterToNumber(numeral) };
 }

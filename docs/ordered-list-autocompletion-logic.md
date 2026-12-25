@@ -336,8 +336,9 @@ When `autoRenumberLists` is disabled:
 - A moved ordered item preserves its current ordinal value when possible, even if
   its ordered style changes.
 - Preserving an ordinal means preserving the numeric value and formatting that
-  value in the target ordered style. For example, decimal ordinal `27` becomes
-  `aa.` in lower-alpha style, and upper-alpha `D.` becomes `4.` in decimal style.
+  value in the target ordered style. For example, upper-alpha `D.` becomes `4.` in
+  decimal style. Letters stop at `z.`, which every later item repeats: Pandoc takes
+  `aa.` for text, and numbers items by their position.
 - Inserted or moved items can create duplicate ordered markers, such as
   `a.`, `a.`, `b.`.
 

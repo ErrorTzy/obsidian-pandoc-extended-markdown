@@ -91,6 +91,8 @@ Supported ordered markers include:
 - Uppercase Roman numerals: `I.`, `I)`, `(I)`
 - Hash auto-numbering: `#.`, `#)`, `(#)`
 
+Letter markers have one letter. Words such as `Dr.` and `Done.`, two letters which are not a Roman numeral, such as `aa.`, and page numbers such as `p. 3` are text.
+
 Items with `#` get the next number of their list, and continue the style of its first marker: `#.` shows `B.` after `A.`, and each new list starts at one again.
 
 Items with other delimiters start another list, as `b)` does after `a.`. A paragraph which starts with a marker such as `(1)` or `(a)` and a space is a list as well. To keep it as text, write `\(1)`.

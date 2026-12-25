@@ -115,7 +115,8 @@ export function findPandocDefinitionListBlocks(
             parseMarker
         );
         const sourceMarker = parseMarker(index);
-        if (sourceMarker && sourceMarker.kind !== 'definition' && !nativeProjection) {
+        const isListItem = sourceMarker?.hasValidMarkerSpacing && sourceMarker.kind !== 'definition';
+        if (isListItem && !nativeProjection) {
             index++;
             continue;
         }

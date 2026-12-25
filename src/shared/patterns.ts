@@ -6,14 +6,23 @@
 /** Letters and numbers of any script, where `_` and `-` have to be followed by one. */
 export const EXAMPLE_LABEL = String.raw`(?:[_-]?[\p{L}\p{N}])+`;
 
-/** The marker of an ordered list with two parentheses, in which a word is just text. */
-export const PARENTHESIZED_MARKER = String.raw`\((?:\d+|[A-Za-z]|[IVXLCDM]+|[ivxlcdm]+)\)`;
+const ROMAN_NUMERAL = 'M*(?:CM)?D?(?:CD)?C*(?:XC)?L?(?:XL)?X*(?:IX)?V?(?:IV)?I*';
+
+/** The number of an item in an ordered list. Pandoc only reads single letters and Roman numerals. */
+export const ORDERED_NUMERAL = String.raw`(?:\d+|[A-Za-z]|(?=[IVXLCDM])${ROMAN_NUMERAL}|` +
+    `(?=[ivxlcdm])${ROMAN_NUMERAL.toLowerCase()})`;
+
+/** Text such as `p. 3`, which Pandoc takes for a page number. */
+export const PAGE_NUMBER = String.raw`p\.[ \t]\d`;
+
+/** The marker of an ordered list, so that words such as `Dr.` and `(see)` are just text. */
+export const ORDERED_MARKER = String.raw`(?:\(${ORDERED_NUMERAL}\)|(?!${PAGE_NUMBER})${ORDERED_NUMERAL}[.)])`;
 
 export class ListPatterns {
     // Base patterns as static readonly properties
     static readonly HASH_LIST = /^(\s*)(\(#\)|#[.)])(\s+)/;
     static readonly FANCY_LIST = new RegExp(
-        String.raw`^(\s*)(${PARENTHESIZED_MARKER}|(?:[A-Z]+|[a-z]+)[.)])(\s+)`);
+        String.raw`^(\s*)(${ORDERED_MARKER})(\s+)`);
     static readonly EXAMPLE_LIST = new RegExp(
         String.raw`^(\s*)(\(@((?:${EXAMPLE_LABEL})?)\))(\s+)`, 'u');
     static readonly EXAMPLE_LIST_WITH_CONTENT = new RegExp(
@@ -37,7 +46,7 @@ export class ListPatterns {
     
     // Combined fancy list pattern for validation (includes numbers)
     static readonly FANCY_LIST_WITH_NUMBERS = new RegExp(
-        String.raw`^(\s*)(${PARENTHESIZED_MARKER}|\(#\)|(?:[A-Z]+|[a-z]+|[0-9]+|#)[.)])(\s+)`);
+        String.raw`^(\s*)(${ORDERED_MARKER}|\(#\)|#[.)])(\s+)`);
     static readonly ROMAN_NUMERALS = /^[IVXLCDM]+$/;
     static readonly LOWER_ROMAN_NUMERALS = /^[ivxlcdm]+$/;
     
@@ -66,7 +75,7 @@ export class ListPatterns {
     static readonly EMPTY_HASH_LIST = /^(\s*)(\(#\)|#[.)])(\s*)$/;
     static readonly EMPTY_DECIMAL_ORDERED_LIST = /^(\s*)\d+[.)](\s*)$/;
     static readonly EMPTY_FANCY_LIST = new RegExp(
-        String.raw`^(\s*)(${PARENTHESIZED_MARKER}|[A-Za-z]+[.)])(\s*)$`);
+        String.raw`^(\s*)(${ORDERED_MARKER})(\s*)$`);
     static readonly EMPTY_UNORDERED_LIST = /^(\s*)([-+*])(\s*)$/;
     static readonly EMPTY_EXAMPLE_LIST = new RegExp(
         String.raw`^(\s*)\(@((?:${EXAMPLE_LABEL})?)\)(\s*)$`, 'u');

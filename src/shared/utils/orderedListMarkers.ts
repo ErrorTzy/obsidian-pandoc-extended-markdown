@@ -6,7 +6,7 @@ import {
     PandocExtendedMarkdownSettings,
     isSyntaxFeatureEnabled
 } from '../types/settingsTypes';
-import { PARENTHESIZED_MARKER } from '../patterns';
+import { ORDERED_MARKER } from '../patterns';
 import { getListIndentColumns, parseStandardListItem } from './listContext';
 import { intToRoman, letterToNumber, romanToInt } from './listHelpers';
 
@@ -40,8 +40,7 @@ interface ListAncestor {
     ownership: OrderedListOwnership;
 }
 
-const ORDERED_LINE = new RegExp(
-    String.raw`^(\s*)(${PARENTHESIZED_MARKER}|(?:\d+|[A-Za-z]+)[.)])(\s*)(.*)$`);
+const ORDERED_LINE = new RegExp(String.raw`^(\s*)(${ORDERED_MARKER})(\s*)(.*)$`);
 const DELIMITER_NAMES: Record<OrderedListMarkerDelimiter, string> = {
     '.': 'period',
     ')': 'one-paren',
@@ -51,7 +50,6 @@ const DECIMAL_STYLES = new Set<OrderedListMarkerStyle>([
     'decimal-period',
     'decimal-one-paren'
 ]);
-const ROMAN_NUMERAL = /^M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/i;
 const ROMAN_CHARS = /^[ivxlcdm]+$/i;
 
 export function getIndentColumns(indent: string): number {
@@ -300,26 +298,16 @@ function getOrdinalForToken(token: string, style: OrderedListMarkerStyle): numbe
         return Number.parseInt(token, 10);
     }
 
-    if (style.includes('roman')) {
-        return romanToInt(token);
-    }
-
-    return token.split('').reduce((value, character) => {
-        return value * 26 + letterToNumber(character);
-    }, 0);
+    return style.includes('roman') ? romanToInt(token) : letterToNumber(token);
 }
 
+/**
+ * Get the letter of an item. After `z`, it stays the same, as Pandoc takes `aa.` for text, but
+ * numbers the items of a list by their position.
+ */
 function numberToAlpha(ordinal: number, isUpperCase: boolean): string {
-    let value = ordinal;
-    let result = '';
-
-    while (value > 0) {
-        value -= 1;
-        result = String.fromCharCode('A'.charCodeAt(0) + (value % 26)) + result;
-        value = Math.floor(value / 26);
-    }
-
-    return isUpperCase ? result : result.toLowerCase();
+    const letter = String.fromCharCode('a'.charCodeAt(0) + Math.min(ordinal, 26) - 1);
+    return isUpperCase ? letter.toUpperCase() : letter;
 }
 
 function isRomanToken(
@@ -330,17 +318,17 @@ function isRomanToken(
     lineIndex: number | undefined,
     cache: ParsedMarkerCache
 ): boolean {
-    const previousStyle = findPreviousOrderedStyleAtIndent(indent, delimiter, lines, lineIndex, cache);
-    if (previousStyle) {
-        return previousStyle.includes('roman');
-    }
-
     if (!ROMAN_CHARS.test(token)) {
         return false;
     }
 
     if (token.length > 1) {
-        return ROMAN_NUMERAL.test(token);
+        return true;
+    }
+
+    const previousStyle = findPreviousOrderedStyleAtIndent(indent, delimiter, lines, lineIndex, cache);
+    if (previousStyle) {
+        return previousStyle.includes('roman');
     }
 
     if (/^[Ii]$/.test(token)) {
@@ -427,12 +415,7 @@ function hasFollowingRomanEvidenceAtIndent(
             continue;
         }
 
-        const token = marker.numeral;
-        if (!ROMAN_CHARS.test(token)) {
-            return false;
-        }
-
-        return token.length > 1 && ROMAN_NUMERAL.test(token);
+        return marker.numeral.length > 1 && ROMAN_CHARS.test(marker.numeral);
     }
 
     return false;

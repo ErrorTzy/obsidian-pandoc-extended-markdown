@@ -2,6 +2,10 @@ import { parseDefinitionListMarker } from '../../../src/reading-mode/features/ex
 import { findPandocDefinitionListBlocks } from '../../../src/shared/utils/definitionListParser';
 
 describe('DefinitionListParser', () => {
+  it.each(['Dr. Smith', 'etc. and so on', 'p. 3', 'A. x'])('takes %s for a term, as it is no list item', term => {
+    expect(findPandocDefinitionListBlocks(`${term}\n: A definition`)).toHaveLength(1);
+  });
+
   describe('parseDefinitionListMarker', () => {
     it('should parse definition term', () => {
       const result = parseDefinitionListMarker('Term 1');

@@ -95,10 +95,23 @@ describe('orderedListMarkers', () => {
         });
     });
 
-    it('preserves previous roman context for non-roman same-indent markers', () => {
-        const lines = ['i. first roman', 'h. previous behavior treats this as invalid roman'];
+    it('starts another list at a letter below Roman numerals which is none', () => {
+        const lines = ['i. first roman', 'h. eighth'];
 
-        expect(parseOrderedListMarker(lines[1], lines, 1)).toBeNull();
+        expect(parseOrderedListMarker(lines[1], lines, 1)).toMatchObject({
+            style: 'lower-alpha-period',
+            ordinal: 8
+        });
+    });
+
+    it.each(['Dr. Smith', 'etc. and so on', 'Done.', 'did. it', 'aa. x', 'Iv. x', 'p. 3'])(
+        'takes %s for text, like Pandoc', line => {
+            expect(parseOrderedListMarker(line)).toBeNull();
+        });
+
+    it('repeats the last letter, as Pandoc has no markers with two', () => {
+        expect(formatOrderedListMarker('lower-alpha-period', 26)).toBe('z.');
+        expect(formatOrderedListMarker('upper-alpha-one-paren', 27)).toBe('Z)');
     });
 
     it('treats first same-group i markers as roman even when unrelated previous children are alphabetic', () => {

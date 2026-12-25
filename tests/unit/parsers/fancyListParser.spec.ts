@@ -67,24 +67,8 @@ describe('FancyListParser', () => {
       expect(result).toBeNull();
     });
 
-    it('should handle mixed case letters correctly', () => {
-      const result1 = parseFancyListMarker('ABC. Multiple letters');
-      expect(result1).toEqual({
-        indent: '',
-        marker: 'ABC.',
-        type: 'upper-alpha',
-        delimiter: '.',
-        value: 'ABC'
-      });
-
-      const result2 = parseFancyListMarker('xyz) Lower multiple');
-      expect(result2).toEqual({
-        indent: '',
-        marker: 'xyz)',
-        type: 'lower-alpha',
-        delimiter: ')',
-        value: 'xyz'
-      });
+    it.each(['ABC. x', 'xyz) x', 'aa. x', 'Ii. x', 'Dr. x', 'p. 3'])('takes %s for text, like Pandoc', line => {
+      expect(parseFancyListMarker(line)).toBeNull();
     });
   });
 });

@@ -1,5 +1,5 @@
 import { INDENTATION } from '../../core/constants';
-import { PARENTHESIZED_MARKER } from '../patterns';
+import { ORDERED_MARKER } from '../patterns';
 
 export type StandardListMarkerKind = 'ordered' | 'unordered';
 export type TaskState = 'unchecked' | 'checked' | null;
@@ -27,7 +27,7 @@ export interface ParsedStandardListItem {
 }
 
 const STANDARD_LIST_ITEM = new RegExp(
-    String.raw`^(\s*)(${PARENTHESIZED_MARKER}|(?:\d+|[A-Za-z]+)[.)]|[-+*])(\s*)(.*)$`);
+    String.raw`^(\s*)(${ORDERED_MARKER}|[-+*])(\s*)(.*)$`);
 const UNORDERED_MARKER = /^[-+*]$/;
 const TASK_CHECKBOX_PREFIX = /^(\s+)\[([ xX])\](?:(\s+)(.*))?$/;
 

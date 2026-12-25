@@ -208,6 +208,28 @@ describe('List Autocompletion', () => {
         return offset;
     }
     
+    describe('Enter after prose which looks like a marker', () => {
+        it.each([
+            'Dr. Smith', 'Yes. I agree', 'etc. and so on', 'He came with\nMr. Smith', 'p. 3',
+            'Done.', 'OK.', 'First line\nDone.', 'did. it', 'mild) it', 'aa. x', '    Dr. Smith'
+        ])('leaves %j to Obsidian', doc => {
+            const view = createMockView(doc, doc.length);
+
+            expect(keybindings.find(binding => binding.key === 'Enter').run(view)).toBe(false);
+            expect(view.dispatch).not.toHaveBeenCalled();
+        });
+
+        it.each([['y. x', 'z. '], ['Y.  x', 'Z.  '], ['z. x', 'z. '], ['ix. x', 'x. '], ['MM. x', 'MMI. ']])(
+            'continues %j with a marker which Pandoc reads', (doc, marker) => {
+                mockSettings.autoRenumberLists = true;
+                const view = createMockView(doc, doc.length);
+
+                expect(keybindings.find(binding => binding.key === 'Enter').run(view)).toBe(true);
+                expect((view as any).lastTransaction.__newDoc
+                    ?? (view as any).lastTransaction.newDoc.toString()).toBe(`${doc}\n${marker}`);
+            });
+    });
+
     describe('Enter key handling for example lists', () => {
         it('should delete empty example list marker when cursor is between @ and )', () => {
             const doc = '(@eg1) Example\n(@)';
