@@ -1,5 +1,5 @@
 // External libraries
-import { App, Plugin, PluginSettingTab, Setting } from 'obsidian';
+import { App, PluginSettingTab, Setting } from 'obsidian';
 
 // Types
 import {
@@ -13,18 +13,16 @@ import {
     StoredPandocExtendedMarkdownSettings,
     SyntaxFeatureSettingKey
 } from '../shared/types/settingsTypes';
-import { OrderedListMarkerStyle } from '../shared/types/orderedListTypes';
-import { UnorderedListMarker } from '../shared/types/unorderedListTypes';
 import type { PanelId } from '../shared/types/panelTypes';
-import type { ListPanelView } from '../views/panels/ListPanelView';
+import type { PandocExtendedMarkdownPlugin } from './main';
 
 // Constants
-import { PANEL_SETTINGS, SETTINGS_UI } from './constants';
+import { SETTINGS_UI } from './constants';
+import { ORDERED_LIST_MARKER_STYLES } from '../shared/types/orderedListTypes';
+import { UNORDERED_LIST_MARKERS } from '../shared/types/unorderedListTypes';
 
 // Internal modules
-import { VIEW_TYPE_LIST_PANEL } from '../views/panels/ListPanelView';
-import { OrderedListOrderControl } from './settingsOrderedListOrder';
-import { UnorderedListOrderControl } from './settingsUnorderedListOrder';
+import { OrderList, OrderListOptions } from './settingsOrderList';
 import { renderPandocExportSettingsSection } from '../pandoc/gui/obsidian/settings/pandocExportSettingsSection';
 import { createObsidianPandocOsDependencies } from '../pandoc/obsidianDependencies';
 
@@ -51,31 +49,11 @@ type ToggleKey = SyntaxFeatureSettingKey |
     'autoRenumberLists' |
     'enableListPanel';
 
-interface PanelOrderButtons {
-    moveUp: HTMLButtonElement;
-    moveDown: HTMLButtonElement;
-    moveTop: HTMLButtonElement;
-    moveBottom: HTMLButtonElement;
-    reset: HTMLButtonElement;
-}
-
 export class PandocExtendedMarkdownSettingTab extends PluginSettingTab {
-    plugin: Plugin & {
-        settings: PandocExtendedMarkdownSettings;
-        saveSettings: () => Promise<void>;
-        updateListPanelAvailability: () => void;
-    };
-    private selectedPanelId?: PanelId;
-    private selectedUnorderedListMarkerId?: UnorderedListMarker;
-    private selectedOrderedListStyleId?: OrderedListMarkerStyle;
+    private panelOrderList: OrderList<PanelId> | null = null;
 
-    constructor(app: App, plugin: Plugin & {
-        settings: PandocExtendedMarkdownSettings;
-        saveSettings: () => Promise<void>;
-        updateListPanelAvailability: () => void;
-    }) {
+    constructor(app: App, private readonly plugin: PandocExtendedMarkdownPlugin) {
         super(app, plugin);
-        this.plugin = plugin;
     }
 
     display(): void {
@@ -135,15 +113,15 @@ export class PandocExtendedMarkdownSettingTab extends PluginSettingTab {
         this.addToggle(
             containerEl, SETTINGS_UI.ORDERED_LIST_MARKER_CYCLING, 'enableOrderedListMarkerCycling', refresh);
 
-        this.renderUnorderedListMarkerOrderSettings(containerEl);
-        this.renderOrderedListMarkerOrderSettings(containerEl);
+        this.renderUnorderedListMarkerOrder(containerEl);
+        this.renderOrderedListMarkerOrder(containerEl);
     }
 
     private renderPanelFeatureSettings(containerEl: HTMLElement): void {
         this.addHeading(containerEl, SETTINGS_UI.PANEL_FEATURES);
         this.addToggle(containerEl, SETTINGS_UI.LIST_PANEL, 'enableListPanel',
             () => this.plugin.updateListPanelAvailability());
-        this.renderPanelOrderSettings(containerEl);
+        this.renderPanelOrder(containerEl);
     }
 
     private addHeading(containerEl: HTMLElement, { NAME, DESCRIPTION }: SettingText): void {
@@ -181,272 +159,60 @@ export class PandocExtendedMarkdownSettingTab extends PluginSettingTab {
             };
             view.previewMode?.rerender?.(true);
         });
-        this.refreshListPanels();
-        this.refreshPanelOrderList();
+        this.plugin.refreshListPanels();
+        this.panelOrderList?.refresh();
     }
 
-    private renderUnorderedListMarkerOrderSettings(containerEl: HTMLElement): void {
-        new UnorderedListOrderControl({
-            containerEl,
-            settings: this.plugin.settings,
-            saveSettings: () => this.plugin.saveSettings(),
-            selectedMarkerId: this.selectedUnorderedListMarkerId,
-            setSelectedMarkerId: (markerId) => {
-                this.selectedUnorderedListMarkerId = markerId;
-            }
-        }).render();
+    private renderUnorderedListMarkerOrder(containerEl: HTMLElement): void {
+        this.addOrderList(containerEl, SETTINGS_UI.UNORDERED_LIST_MARKER_ORDER, {
+            name: 'unordered-list',
+            getItems: () => this.plugin.settings.unorderedListMarkerOrder
+                .flatMap(id => UNORDERED_LIST_MARKERS.filter(marker => marker.id === id)),
+            getOrder: () => this.plugin.settings.unorderedListMarkerOrder,
+            saveOrder: order => {
+                this.plugin.settings.unorderedListMarkerOrder = order;
+                return this.plugin.saveSettings();
+            },
+            defaultOrder: DEFAULT_SETTINGS.unorderedListMarkerOrder
+        });
     }
 
-    private renderOrderedListMarkerOrderSettings(containerEl: HTMLElement): void {
-        new OrderedListOrderControl({
-            containerEl,
-            settings: this.plugin.settings,
-            saveSettings: () => this.plugin.saveSettings(),
-            selectedStyleId: this.selectedOrderedListStyleId,
-            setSelectedStyleId: (styleId) => {
-                this.selectedOrderedListStyleId = styleId;
-            }
-        }).render();
+    private renderOrderedListMarkerOrder(containerEl: HTMLElement): void {
+        this.addOrderList(containerEl, SETTINGS_UI.ORDERED_LIST_MARKER_ORDER, {
+            name: 'ordered-list',
+            getItems: () => this.plugin.settings.orderedListMarkerOrder
+                .flatMap(id => ORDERED_LIST_MARKER_STYLES.filter(style => style.id === id)),
+            getOrder: () => this.plugin.settings.orderedListMarkerOrder,
+            saveOrder: order => {
+                this.plugin.settings.orderedListMarkerOrder = order;
+                return this.plugin.saveSettings();
+            },
+            defaultOrder: DEFAULT_SETTINGS.orderedListMarkerOrder
+        });
     }
 
-    private renderPanelOrderSettings(containerEl: HTMLElement): void {
+    private renderPanelOrder(containerEl: HTMLElement): void {
+        this.panelOrderList = this.addOrderList(containerEl, SETTINGS_UI.PANEL_ORDER, {
+            name: 'list-panel',
+            getItems: () => getEnabledPanels(this.plugin.settings),
+            getOrder: () => this.plugin.settings.panelOrder,
+            saveOrder: async order => {
+                this.plugin.settings.panelOrder = order;
+                await this.plugin.saveSettings();
+                this.plugin.refreshListPanels();
+            },
+            defaultOrder: DEFAULT_SETTINGS.panelOrder
+        });
+    }
+
+    private addOrderList<Id extends string>(
+        containerEl: HTMLElement,
+        { NAME, DESCRIPTION }: SettingText,
+        options: OrderListOptions<Id>
+    ): OrderList<Id> {
         new Setting(containerEl)
-            .setName(PANEL_SETTINGS.UI_TEXT.PANEL_ORDER_HEADING)
+            .setName(NAME)
             .setHeading();
-
-        const panelOrderSetting = new Setting(containerEl)
-            .setDesc(PANEL_SETTINGS.UI_TEXT.PANEL_ORDER_DESC);
-        
-        // Make the description column narrower
-        const infoEl = panelOrderSetting.infoEl;
-        if (infoEl) {
-            infoEl.addClass('pem-panel-order-info');
-        }
-
-        // Create flex container for list and buttons
-        const flexContainer = panelOrderSetting.controlEl.createDiv({
-            cls: 'pem-panel-order-container pem-list-panel-order-container'
-        });
-
-        // Create container for the list (left side)
-        const listEl = flexContainer.createDiv({
-            cls: 'pem-panel-order-list pem-list-panel-order-list'
-        });
-        listEl.setAttribute('role', 'listbox');
-        listEl.tabIndex = 0;
-
-        // Render panel list
-        this.renderPanelList(listEl);
-
-        // Create buttons
-        const buttons = this.createPanelOrderButtons(flexContainer);
-
-        // Setup button states and event handlers
-        this.updateButtonStates(buttons);
-        this.setupPanelOrderEventHandlers(listEl, buttons);
-    }
-
-    private renderPanelList(listEl: HTMLElement): void {
-        for (const { id: panelId, displayName, marker } of getEnabledPanels(this.plugin.settings)) {
-            const itemEl = listEl.createDiv({
-                cls: 'pem-panel-order-item'
-            });
-            itemEl.setAttribute('role', 'option');
-            itemEl.dataset.id = panelId;
-            itemEl.tabIndex = 0;
-
-            itemEl.createSpan({ text: marker, cls: 'pem-panel-order-icon' });
-            itemEl.createSpan({ text: displayName });
-
-            // Visual selection
-            if (panelId === this.selectedPanelId) {
-                itemEl.classList.add('is-selected');
-                itemEl.setAttribute('aria-selected', 'true');
-            } else {
-                itemEl.setAttribute('aria-selected', 'false');
-            }
-
-            // Click selects the item
-            itemEl.addEventListener('click', () => {
-                this.selectedPanelId = panelId;
-                this.display();
-            });
-
-            // Keyboard: Enter / Space selects
-            itemEl.addEventListener('keydown', (evt) => {
-                if (evt.key === 'Enter' || evt.key === ' ') {
-                    evt.preventDefault();
-                    this.selectedPanelId = panelId;
-                    this.display();
-                }
-            });
-        }
-    }
-
-    private createPanelOrderButtons(container: HTMLElement): PanelOrderButtons {
-        const btnWrap = container.createDiv({
-            cls: 'pem-panel-order-buttons'
-        });
-
-        const btnMoveUp = btnWrap.createEl('button', { 
-            text: PANEL_SETTINGS.UI_TEXT.BTN_MOVE_UP,
-            cls: 'pem-panel-order-button'
-        });
-        const btnMoveDown = btnWrap.createEl('button', { 
-            text: PANEL_SETTINGS.UI_TEXT.BTN_MOVE_DOWN,
-            cls: 'pem-panel-order-button'
-        });
-        const btnTop = btnWrap.createEl('button', { 
-            text: PANEL_SETTINGS.UI_TEXT.BTN_MOVE_TOP,
-            cls: 'pem-panel-order-button'
-        });
-        const btnBottom = btnWrap.createEl('button', { 
-            text: PANEL_SETTINGS.UI_TEXT.BTN_MOVE_BOTTOM,
-            cls: 'pem-panel-order-button'
-        });
-        const btnReset = btnWrap.createEl('button', { 
-            text: PANEL_SETTINGS.UI_TEXT.BTN_RESTORE_DEFAULT,
-            cls: 'pem-panel-order-button'
-        });
-
-        return {
-            moveUp: btnMoveUp,
-            moveDown: btnMoveDown,
-            moveTop: btnTop,
-            moveBottom: btnBottom,
-            reset: btnReset
-        };
-    }
-
-    private getPanelOrderButtons(container: HTMLElement): PanelOrderButtons | null {
-        const buttons = Array.from(
-            container.querySelectorAll<HTMLButtonElement>('.pem-panel-order-buttons button')
-        );
-
-        if (buttons.length < 5) {
-            return null;
-        }
-
-        return {
-            moveUp: buttons[0],
-            moveDown: buttons[1],
-            moveTop: buttons[2],
-            moveBottom: buttons[3],
-            reset: buttons[4]
-        };
-    }
-
-    private refreshPanelOrderList(): void {
-        const listEl = this.containerEl.querySelector<HTMLElement>('.pem-list-panel-order-list');
-        const container = this.containerEl.querySelector<HTMLElement>('.pem-list-panel-order-container');
-        if (!listEl || !container) {
-            return;
-        }
-
-        if (this.getCurrentPanelIndex() < 0) {
-            this.selectedPanelId = undefined;
-        }
-
-        listEl.empty();
-        this.renderPanelList(listEl);
-
-        const buttons = this.getPanelOrderButtons(container);
-        if (buttons) {
-            this.updateButtonStates(buttons);
-        }
-    }
-
-    private updateButtonStates(buttons: PanelOrderButtons): void {
-        const visiblePanels = this.getVisiblePanels();
-        const idx = this.getCurrentPanelIndex();
-        
-        buttons.moveUp.disabled = idx <= 0;
-        buttons.moveDown.disabled = idx < 0 || idx >= visiblePanels.length - 1;
-        buttons.moveTop.disabled = idx <= 0;
-        buttons.moveBottom.disabled = idx < 0 || idx >= visiblePanels.length - 1;
-    }
-
-    private setupPanelOrderEventHandlers(listEl: HTMLElement, buttons: PanelOrderButtons): void {
-        // Move up
-        buttons.moveUp.addEventListener('click', () => {
-            void this.movePanel(this.getCurrentPanelIndex() - 1);
-        });
-
-        // Move down
-        buttons.moveDown.addEventListener('click', () => {
-            void this.movePanel(this.getCurrentPanelIndex() + 1);
-        });
-
-        // Move to top
-        buttons.moveTop.addEventListener('click', () => {
-            void this.movePanel(0);
-        });
-
-        // Move to bottom
-        buttons.moveBottom.addEventListener('click', () => {
-            void this.movePanel(this.getVisiblePanels().length - 1);
-        });
-
-        // Reset default
-        buttons.reset.addEventListener('click', () => {
-            void this.resetPanelOrder();
-        });
-
-        // Keyboard shortcuts while list is focused
-        listEl.addEventListener('keydown', (evt) => {
-            if (!this.selectedPanelId) return;
-            if (evt.key === 'ArrowUp') {
-                evt.preventDefault();
-                buttons.moveUp.click();
-            } else if (evt.key === 'ArrowDown') {
-                evt.preventDefault();
-                buttons.moveDown.click();
-            }
-        });
-    }
-
-    /** Move the selected panel to the place of another shown one, past any hidden ones. */
-    private async movePanel(targetIndex: number): Promise<void> {
-        const visiblePanels = this.getVisiblePanels();
-        const index = this.getCurrentPanelIndex();
-        const target = visiblePanels[targetIndex];
-        if (index < 0 || target === undefined || targetIndex === index) {
-            return;
-        }
-        const panelId = visiblePanels[index];
-        const order = this.plugin.settings.panelOrder.filter(id => id !== panelId);
-        order.splice(order.indexOf(target) + (targetIndex > index ? 1 : 0), 0, panelId);
-        this.plugin.settings.panelOrder = order;
-        await this.plugin.saveSettings();
-        this.refreshListPanels();
-        this.display();
-    }
-
-    private async resetPanelOrder(): Promise<void> {
-        this.plugin.settings.panelOrder = [...DEFAULT_SETTINGS.panelOrder];
-        await this.plugin.saveSettings();
-        this.selectedPanelId = undefined;
-        this.refreshListPanels();
-        this.display();
-    }
-
-    private getVisiblePanels(): PanelId[] {
-        return getEnabledPanels(this.plugin.settings).map(({ id }) => id);
-    }
-
-    private getCurrentPanelIndex(): number {
-        if (!this.selectedPanelId) return -1;
-        const visiblePanels = this.getVisiblePanels();
-        return visiblePanels.indexOf(this.selectedPanelId);
-    }
-
-    private refreshListPanels(): void {
-        const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_LIST_PANEL);
-        for (const leaf of leaves) {
-            const view = leaf.view as ListPanelView;
-            if (view && view.refreshPanels) {
-                view.refreshPanels();
-            }
-        }
+        return new OrderList(new Setting(containerEl).setDesc(DESCRIPTION), options);
     }
 }

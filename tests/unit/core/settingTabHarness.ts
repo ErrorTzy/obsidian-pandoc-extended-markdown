@@ -12,7 +12,8 @@ export function openSettingTab(settings: Partial<PandocExtendedMarkdownSettings>
         app,
         settings: normalizeSettings(settings),
         saveSettings: jest.fn().mockResolvedValue(undefined),
-        updateListPanelAvailability: jest.fn()
+        updateListPanelAvailability: jest.fn(),
+        refreshListPanels: jest.fn()
     };
     const tab = new PandocExtendedMarkdownSettingTab(app, plugin as never);
     tab.display();

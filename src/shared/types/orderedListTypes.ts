@@ -23,69 +23,58 @@ export interface OrderedListMarkerStyleInfo {
     id: OrderedListMarkerStyle;
     displayName: string;
     marker: string;
-    description: string;
 }
 
 export const ORDERED_LIST_MARKER_STYLES: OrderedListMarkerStyleInfo[] = [
     {
         id: 'decimal-period',
         displayName: 'Decimal period',
-        marker: '1.',
-        description: 'Arabic numerals such as 1., 2., 3.'
+        marker: '1.'
     },
     {
         id: 'lower-alpha-period',
         displayName: 'Lowercase letters period',
-        marker: 'a.',
-        description: 'Lowercase alphabetic markers such as a., b., c.'
+        marker: 'a.'
     },
     {
         id: 'lower-roman-period',
         displayName: 'Lowercase roman numerals period',
-        marker: 'i.',
-        description: 'Lowercase roman numerals such as i., ii., iii.'
+        marker: 'i.'
     },
     {
         id: 'upper-alpha-period',
         displayName: 'Uppercase letters period',
-        marker: 'A.',
-        description: 'Uppercase alphabetic markers such as A., B., C.'
+        marker: 'A.'
     },
     {
         id: 'upper-roman-period',
         displayName: 'Uppercase roman numerals period',
-        marker: 'I.',
-        description: 'Uppercase roman numerals such as I., II., III.'
+        marker: 'I.'
     },
     {
         id: 'decimal-one-paren',
         displayName: 'Decimal parenthesis',
-        marker: '1)',
-        description: 'Arabic numerals followed by a right parenthesis.'
+        marker: '1)'
     },
     {
         id: 'lower-alpha-one-paren',
         displayName: 'Lowercase letters parenthesis',
-        marker: 'a)',
-        description: 'Lowercase alphabetic markers followed by a right parenthesis.'
+        marker: 'a)'
     },
     {
         id: 'lower-roman-one-paren',
         displayName: 'Lowercase roman numerals parenthesis',
-        marker: 'i)',
-        description: 'Lowercase roman numerals followed by a right parenthesis.'
+        marker: 'i)'
     },
     {
         id: 'upper-alpha-one-paren',
         displayName: 'Uppercase letters parenthesis',
-        marker: 'A)',
-        description: 'Uppercase alphabetic markers followed by a right parenthesis.'
+        marker: 'A)'
     },
     {
         id: 'upper-roman-one-paren',
         displayName: 'Uppercase roman numerals parenthesis',
-        marker: 'I)',
-        description: 'Uppercase roman numerals followed by a right parenthesis.'
+        marker: 'I)'
     }
 ];
 

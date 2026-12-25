@@ -35,6 +35,7 @@ describe('toggles in the settings tab', () => {
         expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
         expect(app.workspace.updateOptions).toHaveBeenCalled();
         expect(rerender).toHaveBeenCalledWith(true);
+        expect(plugin.refreshListPanels).toHaveBeenCalled();
     });
 
     it.each(OTHER_TOGGLES)('does not render notes again after a change of %s', async (name, key) => {

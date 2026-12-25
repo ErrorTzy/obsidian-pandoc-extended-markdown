@@ -208,6 +208,18 @@ export const SETTINGS_UI = {
         NAME: 'Cycle ordered list markers',
         DESCRIPTION: 'When indenting or outdenting ordered list items, choose the marker style from the surrounding list context and configured order.'
     },
+    UNORDERED_LIST_MARKER_ORDER: {
+        NAME: 'Unordered list marker order',
+        DESCRIPTION: 'Select an unordered list marker and use the buttons to change its nesting-depth order'
+    },
+    ORDERED_LIST_MARKER_ORDER: {
+        NAME: 'Ordered list marker order',
+        DESCRIPTION: 'Select an ordered list marker style and use the buttons to change its context-cycling order'
+    },
+    PANEL_ORDER: {
+        NAME: 'Panel Order',
+        DESCRIPTION: 'Select a panel and use the buttons to change its order in the sidebar'
+    },
     LIST_PANEL: {
         NAME: 'List panel',
         DESCRIPTION: 'Enable the list panel view and its ribbon icon in the sidebar.'
@@ -323,23 +335,6 @@ export const ICONS = {
         </g>
     </svg>`,
     LIST_PANEL_ID: 'list-panel-view'
-} as const;
-
-// Panel settings configuration
-export const PANEL_SETTINGS = {
-    UI_TEXT: {
-        PANEL_ORDER_HEADING: 'Panel Order',
-        PANEL_ORDER_DESC: 'Select a panel and use the buttons to change its order in the sidebar',
-        UNORDERED_LIST_ORDER_HEADING: 'Unordered list marker order',
-        UNORDERED_LIST_ORDER_DESC: 'Select an unordered list marker and use the buttons to change its nesting-depth order',
-        ORDERED_LIST_ORDER_HEADING: 'Ordered list marker order',
-        ORDERED_LIST_ORDER_DESC: 'Select an ordered list marker style and use the buttons to change its context-cycling order',
-        BTN_MOVE_UP: 'Move up',
-        BTN_MOVE_DOWN: 'Move down',
-        BTN_MOVE_TOP: 'Move to top',
-        BTN_MOVE_BOTTOM: 'Move to bottom',
-        BTN_RESTORE_DEFAULT: 'Restore to Default'
-    }
 } as const;
 
 // Error codes

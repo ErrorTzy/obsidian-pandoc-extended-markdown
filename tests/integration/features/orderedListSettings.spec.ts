@@ -13,7 +13,8 @@ describe('Ordered list marker settings', () => {
             app,
             settings: normalizeSettings({}),
             saveSettings: jest.fn().mockResolvedValue(undefined),
-            updateListPanelAvailability: jest.fn()
+            updateListPanelAvailability: jest.fn(),
+            refreshListPanels: jest.fn()
         };
         const tab = new PandocExtendedMarkdownSettingTab(app, plugin as any);
 

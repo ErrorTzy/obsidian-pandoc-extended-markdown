@@ -4,27 +4,23 @@ export interface UnorderedListMarkerInfo {
     id: UnorderedListMarker;
     displayName: string;
     marker: UnorderedListMarker;
-    description: string;
 }
 
 export const UNORDERED_LIST_MARKERS: UnorderedListMarkerInfo[] = [
     {
         id: '-',
         displayName: 'Dash',
-        marker: '-',
-        description: 'Dash unordered list marker.'
+        marker: '-'
     },
     {
         id: '+',
         displayName: 'Plus',
-        marker: '+',
-        description: 'Plus unordered list marker.'
+        marker: '+'
     },
     {
         id: '*',
         displayName: 'Asterisk',
-        marker: '*',
-        description: 'Asterisk unordered list marker.'
+        marker: '*'
     }
 ];
 

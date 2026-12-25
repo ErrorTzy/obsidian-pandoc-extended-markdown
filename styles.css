@@ -2242,7 +2242,7 @@ button.pem-list-panel-icon-button.is-active {
 
 /* The marker of its syntax stands for a panel */
 .pem-panel-icon,
-.pem-panel-order-icon {
+.pem-list-panel-order-marker {
     font-family: var(--font-monospace);
     font-weight: bold;
     font-size: 10px;
@@ -2314,7 +2314,7 @@ button.pem-list-panel-icon-button.is-active {
     color: var(--text-on-accent);
 }
 
-.pem-panel-order-icon {
+.pem-list-panel-order-marker {
     width: 24px;
     flex-shrink: 0;
     text-align: center;

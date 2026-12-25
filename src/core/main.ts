@@ -314,12 +314,21 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
     }
 
     private closeListPanelViews(): void {
-        const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_LIST_PANEL);
-        for (const leaf of leaves) {
+        for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_LIST_PANEL)) {
             leaf.detach();
         }
     }
-    
+
+    /** Show the panels for the current settings. */
+    refreshListPanels(): void {
+        for (const { view } of this.app.workspace.getLeavesOfType(VIEW_TYPE_LIST_PANEL)) {
+            // Obsidian opens a view in the background only once it is needed.
+            if (view instanceof ListPanelView) {
+                view.refreshPanels();
+            }
+        }
+    }
+
     async loadSettings() {
         const loadedSettings = await this.loadData() as
             StoredPandocExtendedMarkdownSettings | null;
