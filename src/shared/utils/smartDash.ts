@@ -7,22 +7,26 @@ export interface SmartDashMatch {
     renderedText: string;
 }
 
-export function findSmartDashMatches(text: string): SmartDashMatch[] {
+/**
+ * Find the runs of dashes which Pandoc replaces. In a source, a backslash takes the first dash
+ * off a run. Text without backslashes for escapes has its own ones.
+ */
+export function findSmartDashMatches(text: string, isSource = true): SmartDashMatch[] {
     const matches: SmartDashMatch[] = [];
     let match: RegExpExecArray | null;
 
     DASH_RUN_PATTERN.lastIndex = 0;
     while ((match = DASH_RUN_PATTERN.exec(text)) !== null) {
-        if (isEscaped(text, match.index)) {
-            continue;
+        const skipped = isSource && isEscaped(text, match.index) ? 1 : 0;
+        const rawText = match[0].slice(skipped);
+        if (rawText.length > 1) {
+            matches.push({
+                start: match.index + skipped,
+                end: match.index + match[0].length,
+                rawText,
+                renderedText: renderPandocDashRun(rawText)
+            });
         }
-
-        matches.push({
-            start: match.index,
-            end: match.index + match[0].length,
-            rawText: match[0],
-            renderedText: renderPandocDashRun(match[0])
-        });
     }
 
     return matches;

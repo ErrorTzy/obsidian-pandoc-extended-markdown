@@ -421,10 +421,30 @@ Obsidian renders `[*a* b]{.smallcaps}` as text with brackets around other elemen
   the text, as Pandoc joins inner spans before outer ones, and never does so again.
 - Fenced div openings keep brackets in their attributes, as Pandoc does.
 
+##### Escaped Text
+
+Obsidian removes the backslash from `\^a^` or `\--`, so that rendered text looks like syntax.
+`EscapedTextProcessor` runs before all other processors. It puts each such character in a
+`<span class="pem-escaped-text">`, whose content the inline processors skip.
+
+- `markEscapedText()` (`/shared/textStyles/escapedText.ts`) finds the character by the source.
+  Each rendered line belongs to the first line of the source with the same letters and digits
+  which is left. A character is marked if it occurs as often between the same two words in
+  both. Otherwise the text stays as it is.
+- Only the source of the section is read, and only if it has a backslash before a character
+  which the plugin can take for syntax. The section of footnotes uses `createDocumentCache()`.
+- `.`, `#`, and `)` only matter in the marker of a list. `startsWithEscapedMarker()` keeps
+  `\(a) x` in cells and definitions, whose lists are found by their text, from becoming a list.
+- Cells, definitions, and fragments which are rendered again are marked by the code which
+  renders them, as it knows their source.
+- Live Preview reads the source itself, so its processors check for backslashes with
+  `isEscaped()`. The cells of tables which Obsidian shows in Live Preview have no known source.
+
 #### Block/DOM Processors (`/reading-mode/pipeline/processors/`)
 
 | Processor | Priority | Purpose |
 |-----------|----------|---------|
+| **EscapedTextProcessor** | 10 | Marks characters after a backslash, which are no syntax |
 | **UnorderedListMarkerProcessor** | 20 | Adds or clears source-marker classes on rendered unordered list items |
 | **DefinitionListNormalizationProcessor** | 40 | Schedules delayed normalization/rebuild of rendered definition lists, using full source when available |
 | **FencedDivBlockProcessor** | 60 | Tells the preview of a section that its fenced divs may have changed, or schedules the DOM-based rendering if there is none |

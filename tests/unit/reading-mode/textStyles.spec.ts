@@ -16,6 +16,12 @@ interface RenderOptions {
     settings?: Partial<PandocExtendedMarkdownSettings>;
 }
 
+/** Get the content without the marks of characters after a backslash. */
+function getHtml(element: HTMLElement): string {
+    element.querySelectorAll('.pem-escaped-text').forEach(mark => mark.replaceWith(...Array.from(mark.childNodes)));
+    return element.innerHTML;
+}
+
 /** Process what Obsidian would make of a section of the source. */
 function render(source: string, html: string, { lines, settings = {} }: RenderOptions = {}): string {
     const element = document.createElement('div');
@@ -28,7 +34,7 @@ function render(source: string, html: string, { lines, settings = {} }: RenderOp
         addChild: jest.fn(),
         getSectionInfo: () => ({ text: source, lineStart, lineEnd })
     } as unknown as MarkdownPostProcessorContext, createProcessorConfig({}, settings));
-    return element.innerHTML;
+    return getHtml(element);
 }
 
 describe('text styles in reading mode', () => {
@@ -214,7 +220,7 @@ describe('text styles in reading mode', () => {
         } as unknown as MarkdownPostProcessorContext;
 
         await processReadingMode(element, context, createProcessorConfig({}, { enableDefinitionLists: false }), app);
-        expect(element.innerHTML).toBe(`<p>[a]{.smallcaps}</p><p>${S}a</span></p>`);
+        expect(getHtml(element)).toBe(`<p>[a]{.smallcaps}</p><p>${S}a</span></p>`);
     });
 
     it('styles text of an unknown source by its look', () => {

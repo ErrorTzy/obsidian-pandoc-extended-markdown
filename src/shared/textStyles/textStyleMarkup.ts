@@ -7,6 +7,8 @@ import { findStyledSpans } from './inlineSpans';
 import { createStyleElements, getStyleTags } from './styleElements';
 import { mayContainStyledText } from './textStyles';
 
+const ESCAPED_CHARACTER = /\\([^\p{L}\p{N}])/gu;
+
 interface Replacement {
     from: number;
     to: number;
@@ -61,7 +63,7 @@ function applyReplacements(source: string, replacements: Replacement[]): string 
     return result + source.slice(position);
 }
 
-/** Add plain text to an element, with its styled parts in their own elements. */
+/** Add the text of a source to an element, with its styled parts in their own elements. */
 export function appendStyledText(
     element: HTMLElement,
     source: string,
@@ -74,11 +76,15 @@ export function appendStyledText(
         if (from < position) {
             continue;
         }
-        element.append(source.slice(position, from));
+        element.append(unescapeText(source.slice(position, from)));
         const { outer, inner } = createStyleElements(span);
         appendStyledText(inner, source.slice(contentFrom, contentTo), styles);
         element.append(outer);
         position = to;
     }
-    element.append(source.slice(position));
+    element.append(unescapeText(source.slice(position)));
+}
+
+function unescapeText(source: string): string {
+    return source.replace(ESCAPED_CHARACTER, '$1');
 }

@@ -23,15 +23,13 @@ export class SuperscriptProcessor implements InlineProcessor {
             return matches;
         }
         
-        // Pattern for superscript: ^text^ but not ~text~
-        // Uses negative character classes for compatibility with older browsers
         const pattern = ListPatterns.SUPERSCRIPT_INLINE;
         
         // Get cursor position relative to region
         const regionCursorPos = getRegionCursorPosition(context, region);
         
         const styles = getEnabledTextStyles(context.settings);
-        for (const match of findScriptMatches(text, pattern, findStyledSpans(text, styles))) {
+        for (const match of findScriptMatches(text, pattern, findStyledSpans(text, styles), true)) {
             const { from: supStart, to: supEnd } = match;
             const cursorInSup = regionCursorPos >= supStart && regionCursorPos <= supEnd;
             

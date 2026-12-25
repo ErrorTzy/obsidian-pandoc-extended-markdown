@@ -2,6 +2,7 @@ import { CSS_CLASSES } from '../../../core/constants';
 import { pluginStateManager } from '../../../core/state/pluginStateManager';
 import { ListPatterns } from '../../../shared/patterns';
 import { isInlineParagraph } from '../../../shared/rendering/inlineParagraphs';
+import { startsWithEscapedMarker } from '../../../shared/textStyles/escapedText';
 import { ProcessorConfig } from '../../../shared/types/processorConfig';
 import { findPandocDefinitionListBlocks } from '../../../shared/utils/definitionListParser';
 import { renderPandocDefinitionSource } from '../../features/definition-lists/sourceRenderer';
@@ -39,7 +40,11 @@ export class ExtendedListBlockProcessor implements BlockDomProcessor {
             // The lists of a note without sections are rendered from its source.
             return;
         }
-        const elementsToProcess = getCandidateTextContainers(context.element);
+        const candidates = getCandidateTextContainers(context.element);
+        // The source of a section tells which lines are lists.
+        const elementsToProcess = context.sectionInfo
+            ? candidates
+            : candidates.filter(candidate => !startsWithEscapedMarker(candidate));
         const sourceText = context.sectionInfo?.text ?? '';
         const { candidateListLines } = getDocumentListAnalysis(sourceText, context.config);
         const textMarkerLines = getTextMarkerLines(sourceText, context.config);

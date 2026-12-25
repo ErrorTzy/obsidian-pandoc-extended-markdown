@@ -62,6 +62,28 @@ describe('inline syntax in Reading mode', () => {
         expect(shown?.querySelector('ol > li')?.textContent?.trim()).toBe(expected);
     });
 
+    it.each([
+        ['a \\-- b \\--- c -\\-- d \\\\-- e -- f', 'a -- b --- c --- d \\-- e -- f',
+            'a -- b -– c --- d \\– e – f'],
+        ['\\^a^ b^2^ \\~a~ c~2~ x\\^2^', '^a^ b^2^ ~a~ c~2~ x^2^', '^a^ b2 ~a~ c2 x^2^'],
+        ['\\@a (\\@a) \\(@a) @a', '@a (@a) (@a) @a', '@a (@a) (1) 1'],
+        ['\\@thm \\[@thm] [@thm]', '@thm [@thm] [@thm]', '@thm [T] T'],
+        ['x \\{::P(#p)} {::P(#p)}', 'x {::P(#p)} {::P(#p)}', 'x {::P(#p)} (P1)'],
+        ['`\\--` \\-- *b -- \\-- c*', '<code>\\--</code> -- <em>b -- -- c</em>', '\\-- -- b – -- c'],
+        ['a \\-- b\na -- b', 'a -- b<br>\na -- b', 'a -- b\na – b'],
+        ['漢字\\--漢字--𝒳', '漢字--漢字--𝒳', '漢字--漢字–𝒳']
+    ])('takes no character after a backslash for syntax in %s', async (source, html, expected) => {
+        expect((await show(html, source)).replace(/\u200b/g, '')).toBe(expected);
+    });
+
+    it.each([
+        ['\\(1) x', '(1) x'], ['a\\. x', 'a. x'], ['\\#. x', '#. x'], ['\\(@) x', '(@) x'], ['\\{::P} x', '{::P} x']
+    ])('shows no list for %s', async (source, html) => {
+        const shown = await render(html, source);
+        expect(shown?.querySelector('ol, .pem-custom-label-list')).toBeNull();
+        expect(shown?.textContent?.trim()).toBe(html);
+    });
+
     it('keeps the text of wikilinks, which is no Markdown', async () => {
         const link = (target: string, text: string, isWikilink = false): string =>
             `<a class="internal-link" data-href="${target}"${isWikilink ? ` aria-label="${target}"` : ''}>${text}</a>`;

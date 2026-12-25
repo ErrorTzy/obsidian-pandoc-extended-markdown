@@ -14,7 +14,7 @@ longer ---- ----- ------ runs
 
 In Live Preview and Reading mode, Pandoc smart dash syntax renders `--` as an en dash and `---` as an em dash. Longer runs follow Pandoc's greedy rule: consume triples first, then doubles, and preserve a final single hyphen. That means `----` renders as em dash plus `-`, `-----` renders as em dash plus en dash, and `------` renders as two em dashes.
 
-Escaped dash runs such as `\--` stay as source text. Inline code, fenced code blocks, and LaTeX inline or block math are not rewritten.
+A backslash takes the first dash off a run: `\--` is shown as two hyphens, and `\---` as a hyphen and an en dash. Inline code, fenced code blocks, and LaTeX inline or block math are not rewritten.
 
 ## Superscript And Subscript
 
@@ -26,7 +26,8 @@ P~a\ cat~
 
 - `^text^` renders as superscript.
 - `~text~` renders as subscript.
-- Escape spaces inside the expression with `\ `.
+- Escape spaces inside the expression with `\ `. With other spaces, as in `2^n and 3^n`, it is text.
+- After a backslash, `^` and `~` are text, as in `\^text^`.
 - Inline code, footnotes, and LaTeX math are avoided where possible so the plugin does not rewrite unrelated syntax.
 
 ## Underline and Small Caps

@@ -3,12 +3,11 @@
  * text has neither the backslashes of the source nor all attributes as written.
  */
 import type { ProcessorConfig } from '../../../shared/types/processorConfig';
-import type { PandocBlockContainer } from '../../../shared/tables/blockWalker';
+import type { InlineSource } from '../../../shared/textStyles/inlineSources';
 import type { RenderedSpan } from '../../../shared/textStyles/renderedTextStyles';
 import type { SpanStyle, TextStyle } from '../../../shared/textStyles/textStyles';
 
-import { walkPandocBlocks } from '../../../shared/tables/blockWalker';
-import { createDocumentLines } from '../../../shared/tables/documentTables';
+import { findInlineSources } from '../../../shared/textStyles/inlineSources';
 import { findRenderedStyledSpans, findStyledSpans } from '../../../shared/textStyles/inlineSpans';
 import { getRenderedTexts } from '../../../shared/textStyles/renderedText';
 import { getEnabledTextStyles, mayContainStyledAttributes } from '../../../shared/textStyles/textStyles';
@@ -29,13 +28,6 @@ export interface SourceSpan extends RenderedSpan {
     style: SpanStyle | null;
 }
 
-interface InlineSource {
-    text: string;
-    /** The document line of each line of the text. */
-    lines: number[];
-    isNote: boolean;
-}
-
 /**
  * Find the spans of a text in their order. If that fails, brackets stay as they are, as
  * Obsidian does not show any section of a note after an error.
@@ -43,7 +35,8 @@ interface InlineSource {
 export function findSourceSpans(text: string, config: ProcessorConfig): SourceSpan[] {
     const styles = getEnabledTextStyles(config);
     return withErrorBoundary(
-        () => findInlineSources(text, config).flatMap(source => findInlineSpans(source, styles)),
+        () => findInlineSources(text, createTableOptions(config), mayContainStyledAttributes)
+            .flatMap(source => findInlineSpans(source, styles)),
         [],
         'Styled text'
     );
@@ -51,29 +44,6 @@ export function findSourceSpans(text: string, config: ProcessorConfig): SourceSp
 
 /** Find the spans of a document, for each of its sections. */
 export const getSourceSpans = createDocumentCache(findSourceSpans);
-
-function findInlineSources(text: string, config: ProcessorConfig): InlineSource[] {
-    const sources: InlineSource[] = [];
-    const addSource = (
-        { texts, lines, note }: PandocBlockContainer,
-        start: number,
-        end: number
-    ): void => {
-        const source = texts.slice(start, end + 1).join('\n');
-        if (mayContainStyledAttributes(source)) {
-            sources.push({
-                text: source,
-                lines: lines.slice(start, end + 1).map(({ line }) => line),
-                isNote: note !== null
-            });
-        }
-    };
-    walkPandocBlocks(createDocumentLines(text.split('\n')), createTableOptions(config), {
-        onInlines: addSource,
-        onHtml: addSource
-    });
-    return sources.sort((left, right) => left.lines[0] - right.lines[0]);
-}
 
 function findInlineSpans(
     { text, lines, isNote }: InlineSource,

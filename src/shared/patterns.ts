@@ -108,21 +108,15 @@ export class ListPatterns {
     static readonly SUBSCRIPT = /(?<!~)~([^\s~\x60]|\\[ ])+?~(?!~)/g;
     
     /**
-     * Inline superscript pattern for inline processors.
-     * Excludes $ character to prevent matching across LaTeX math boundaries,
-     * ensuring math expressions like $R^{+}_{xy}$ remain intact.
-     * Excludes [ and ] to prevent matching footnote syntax like [^1].
+     * Superscripts and subscripts in the source, where a backslash keeps any character from being
+     * syntax. Dollars and backticks are excluded, so that math like $R^{+}_{xy}$ and code stay as
+     * they are, and brackets because of footnotes like [^1].
      */
-    static readonly SUPERSCRIPT_INLINE = /\^([^^~\s$\x5B\x5D\x60]+(?:\s+[^^~\s$\x5B\x5D\x60]+)*)\^/g;
-    
-    /**
-     * Inline subscript pattern for inline processors.
-     * Excludes $ character to prevent matching across LaTeX math boundaries,
-     * ensuring math expressions remain properly formatted.
-     * Excludes [ and ] to prevent matching patterns that might conflict with brackets.
-     */
-    static readonly SUBSCRIPT_INLINE = /(?<!~)~([^~^\s$\x5B\x5D\x60]+(?:\s+[^~^\s$\x5B\x5D\x60]+)*)~(?!~)/g;
-    
+    static readonly SUPERSCRIPT_INLINE =
+        /\^(?:\\[^\p{L}\p{N}\n]|\\(?=[\p{L}\p{N}])|[^^\s$\x5B\x5D\x60\\])+?\^/gu;
+    static readonly SUBSCRIPT_INLINE =
+        /(?<!~)~(?:\\[^\p{L}\p{N}\n]|\\(?=[\p{L}\p{N}])|[^~\s$\x5B\x5D\x60\\])+?~(?!~)/gu;
+
     // Custom label list patterns for More Extended Syntax
     // Matches {::LABEL} at start of line with required space after
     // Now supports placeholders like {::P(#first)} or pure placeholders like {::(#name)}

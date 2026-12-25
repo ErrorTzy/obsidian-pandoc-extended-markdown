@@ -117,6 +117,19 @@ describe('SmartDashProcessor', () => {
         expect(matches[0].data.renderedText).toBe('\u2013');
     });
 
+    it.each([
+        ['a \\--- b', '\u2013'],
+        ['a \\---- b', '\u2014'],
+        ['a -\\--- b', '\u2013']
+    ])('replaces the dashes after an escaped one in %s', (text, expected) => {
+        createView(text);
+
+        const matches = processor.findMatches(text, createRegion(text), createContext());
+
+        expect(matches.map(({ from, data }) => [from, data.renderedText]))
+            .toEqual([[text.lastIndexOf('\\') + 2, expected]]);
+    });
+
     it('does not create a match while the cursor is inside the source dash run', () => {
         const text = 'expand -- here';
         createView(text, text.indexOf('--') + 1);

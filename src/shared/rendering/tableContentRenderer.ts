@@ -12,6 +12,7 @@ import { CSS_CLASSES } from '../../core/constants';
 
 import { joinInlineLines, prepareBlockContent } from '../tables/cellSource';
 import { replaceNoteReferences } from '../tables/noteReferences';
+import { markEscapedBlocks, markEscapedText } from '../textStyles/escapedText';
 import { renderBlockTextStyles, renderInlineTextStyles } from '../textStyles/textStyleMarkup';
 import { trimOuterBlankLines } from '../utils/definitionListParser';
 import { handleError } from '../utils/errorHandler';
@@ -163,6 +164,7 @@ export class TableContentRenderer {
             }
             cells.forEach(({ element, source }, index) => {
                 element.replaceChildren(...getInlineNodes(paragraphs[index]));
+                markEscapedText(element, [source]);
                 this.hooks.finishContent?.(element, source);
             });
         });
@@ -183,6 +185,11 @@ export class TableContentRenderer {
             nestedElements.forEach((nested, index) =>
                 target.querySelector(`.${CSS_CLASSES.TABLE_NESTED}-${index}`)?.replaceWith(nested));
             element.replaceChildren(...getContentNodes(target, content.inline));
+            if (content.inline) {
+                markEscapedText(element, [source]);
+            } else {
+                markEscapedBlocks(element, source, this.context.options);
+            }
             // A paragraph can become a list here.
             this.hooks.finishContent?.(element, source);
             if (startsPlain && element.firstElementChild?.nodeName === 'P') {

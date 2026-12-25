@@ -45,6 +45,7 @@ export const CSS_CLASSES = {
     SUPERSCRIPT: 'pem-superscript',
     SUBSCRIPT: 'pem-subscript',
     SMART_DASH: 'pem-smart-dash',
+    ESCAPED_TEXT: 'pem-escaped-text',
 
     // Text Style Classes
     UNDERLINE: 'pem-underline',

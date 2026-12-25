@@ -12,7 +12,7 @@ export class SmartDashInlineProcessor implements InlineTextProcessor {
     }
 
     findMatches(text: string): InlineTextMatch[] {
-        return findSmartDashMatches(text).map(match => ({
+        return findSmartDashMatches(text, false).map(match => ({
             start: match.start,
             end: match.end,
             type: 'smart-dash',

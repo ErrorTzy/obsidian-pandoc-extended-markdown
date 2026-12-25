@@ -3,6 +3,7 @@ import { App, MarkdownRenderChild, MarkdownRenderer } from 'obsidian';
 import { getPandocContainerContent } from '../../shared/utils/pandocListMarkers';
 import { getUsedLinkDefinitions } from '../../shared/tables/documentTables';
 import { createTableOptions } from '../../shared/utils/tableOptions';
+import { markEscapedBlocks } from '../../shared/textStyles/escapedText';
 import { renderBlockTextStyles } from '../../shared/textStyles/textStyleMarkup';
 import { getEnabledTextStyles } from '../../shared/textStyles/textStyles';
 import { finishStyledFragment } from '../features/text-styles/textStyles';
@@ -70,12 +71,13 @@ export async function renderMarkdownFragment(
     const definitions = used.length > 0
         ? await joinAcceptedDefinitions(used, isAccepted, context)
         : '';
-    const styled = renderBlockTextStyles(
-        source, createTableOptions(context.config), getEnabledTextStyles(context.config));
+    const options = createTableOptions(context.config);
+    const styled = renderBlockTextStyles(source, options, getEnabledTextStyles(context.config));
     // Document definitions come first, retaining normal first-definition wins
     // behavior even when the fragment contains a later duplicate definition.
     const sourceWithContext = definitions ? `${definitions}\n\n${styled}` : styled;
     await MarkdownRenderer.render(context.app as App, sourceWithContext, target, context.sourcePath, child);
+    markEscapedBlocks(target, source, options);
     finishStyledFragment(target, context.config);
 }
 

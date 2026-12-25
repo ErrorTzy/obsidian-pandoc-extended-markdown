@@ -63,6 +63,26 @@ describe('TableContentRenderer', () => {
             .toContain('<u class="pem-underline">a **b**</u> `[c]{.ul}`');
     });
 
+    it.each([
+        [false, 'a \\-- *b* -- c', '<p>a -- <em>b</em> -- c</p>', 'a ‹-›- b -- c'],
+        [true, 'a \\-- b\n\n- \\^c^', '<p>a -- b</p><ul><li>^c^</li></ul>', 'a ‹-›- b‹^›c^']
+    ])('marks characters after a backslash, before it is processed (blocks: %s)', async (blocks, source, html, text) => {
+        render.mockImplementation(async (_app, _markdown: string, element: HTMLElement) => {
+            element.innerHTML = html;
+        });
+        const cell = document.createElement('td');
+        const shown: string[] = [];
+        new TableContentRenderer(createContext(), new Component(), jest.fn(), () => true, {
+            finishContent: element => {
+                shown.push(element.innerHTML.replace(/<span class="pem-escaped-text">(.)<\/span>/g, '‹$1›')
+                    .replace(/<[^>]*>/g, ''));
+            }
+        }).render(cell, { source, blocks });
+        await new Promise(resolve => setTimeout(resolve));
+
+        expect(shown).toEqual([text]);
+    });
+
     it.each(['- item', '# heading', '1. one', '> quote', 'A. fancy'])(
         'keeps %s literal in an inline cell',
         async source => {

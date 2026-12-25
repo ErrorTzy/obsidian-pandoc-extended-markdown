@@ -23,14 +23,13 @@ export class SubscriptProcessor implements InlineProcessor {
             return matches;
         }
         
-        // Pattern for subscript: ~text~ but not ^text^
         const pattern = ListPatterns.SUBSCRIPT_INLINE;
         
         // Get cursor position relative to region
         const regionCursorPos = getRegionCursorPosition(context, region);
         
         const styles = getEnabledTextStyles(context.settings);
-        for (const match of findScriptMatches(text, pattern, findStyledSpans(text, styles))) {
+        for (const match of findScriptMatches(text, pattern, findStyledSpans(text, styles), true)) {
             const { from: subStart, to: subEnd } = match;
             const cursorInSub = regionCursorPos >= subStart && regionCursorPos <= subEnd;
             const isPartOfDoubleTilde = this.isTouchingTilde(text, region, context, subStart, subEnd);

@@ -16,6 +16,7 @@ import { createFencedDivElement } from '../../../shared/rendering/fencedDivEleme
 import { TableContentRenderer } from '../../../shared/rendering/tableContentRenderer';
 import { getUsedLinkDefinitions } from '../../../shared/tables/documentTables';
 import { replaceNoteReferences } from '../../../shared/tables/noteReferences';
+import { markEscapedBlocks } from '../../../shared/textStyles/escapedText';
 import { parseTaskCheckboxPrefix } from '../../../shared/utils/listContext';
 import { createInternalFragmentTarget } from '../../utils/internalFragment';
 import { rememberExample, showExampleNumber } from '../example-lists/exampleItems';
@@ -119,6 +120,7 @@ export class ReadingTableRenderer {
         const { content, loaded } = renderer.renderSurroundings(
             { lineStart: 0, lineEnd: lines.length - 1 }, blocks);
         const showContent = (): void => {
+            markEscapedBlocks(content, text, source.options);
             completeListItems(content, readSourceItems(source), this.sectionStart);
             createTextProcessor({ ...this.context, ...createExampleContext(examples, config) })(content);
             processFragmentMarkers(content, text, config);

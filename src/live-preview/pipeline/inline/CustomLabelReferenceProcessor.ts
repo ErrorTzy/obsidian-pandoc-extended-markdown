@@ -5,6 +5,7 @@ import { CustomLabelReferenceWidget, DuplicateCustomLabelWidget } from '../../wi
 import { ListPatterns } from '../../../shared/patterns';
 import { getRegionCursorPosition } from '../../../shared/utils/cursorUtils';
 import { buildReferenceContext } from '../../../shared/utils/contextUtils';
+import { isEscaped } from '../../../shared/utils/smartDash';
 import { PlaceholderContext } from '../../../shared/utils/placeholderProcessor';
 
 /**
@@ -25,7 +26,8 @@ export class CustomLabelReferenceProcessor implements InlineProcessor {
         // Get cursor position relative to region
         const regionCursorPos = getRegionCursorPosition(context, region);
         
-        const pattern = ListPatterns.findCustomLabelReferences(text);
+        const pattern = ListPatterns.findCustomLabelReferences(text)
+            .filter(({ index }) => !isEscaped(text, index ?? 0));
         
         pattern.forEach(match => {
             const fullMatch = match[0];

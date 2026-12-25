@@ -100,8 +100,8 @@ describe('SubscriptProcessor', () => {
             expect(matches[1].data.content).toBe('second');
         });
         
-        it('should handle subscript with spaces', () => {
-            const text = 'Text with ~multi word~ subscript';
+        it('should only handle subscript with escaped spaces', () => {
+            const text = '2~n and 3~n, text with ~multi\\ word~ subscript';
             const region: ContentRegion = {
                 from: 0,
                 to: text.length,
@@ -111,7 +111,7 @@ describe('SubscriptProcessor', () => {
             const matches = processor.findMatches(text, region, context);
             
             expect(matches).toHaveLength(1);
-            expect(matches[0].data.content).toBe('multi word');
+            expect(matches[0].data.content).toBe('multi\\ word');
         });
         
         it('should not match superscripts', () => {
@@ -127,7 +127,7 @@ describe('SubscriptProcessor', () => {
             expect(matches).toHaveLength(0);
         });
         
-        it('should not match incomplete subscripts', () => {
+        it('should not match subscripts with spaces', () => {
             const text = 'Text with ~incomplete or unclosed~';
             const region: ContentRegion = {
                 from: 0,
@@ -137,8 +137,16 @@ describe('SubscriptProcessor', () => {
             
             const matches = processor.findMatches(text, region, context);
             
-            expect(matches).toHaveLength(1);
-            expect(matches[0].data.content).toBe('incomplete or unclosed');
+            expect(matches).toHaveLength(0);
+        });
+
+        it('should read backslashes like Pandoc', () => {
+            const text = 'a\\~b~ c~d\\~e~';
+            const region: ContentRegion = { from: 0, to: text.length, type: 'normal' };
+
+            const matches = processor.findMatches(text, region, context);
+
+            expect(matches.map(({ data }) => data.content)).toEqual(['d\\~e']);
         });
         
         it('should not match nested markers', () => {

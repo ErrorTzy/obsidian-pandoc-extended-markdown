@@ -16,6 +16,7 @@ import { ReadingModePipeline } from './ReadingModePipeline';
 import { createInlineProcessors } from './inline/createInlineProcessors';
 import { CustomLabelListProcessor } from './processors/customLabelListProcessor';
 import { DefinitionListNormalizationProcessor } from './processors/definitionListNormalizationProcessor';
+import { EscapedTextProcessor } from './processors/escapedTextProcessor';
 import { ExtendedListBlockProcessor } from './processors/extendedListBlockProcessor';
 import { FencedDivBlockProcessor } from './processors/fencedDivBlockProcessor';
 import { InlineTextEngineProcessor } from './processors/inlineTextProcessor';
@@ -27,6 +28,7 @@ import { ReadingModeContext } from './types';
 export function createDefaultReadingModePipeline(): ReadingModePipeline {
     const pipeline = new ReadingModePipeline();
 
+    pipeline.registerProcessor(new EscapedTextProcessor());
     pipeline.registerProcessor(new UnorderedListMarkerProcessor());
     pipeline.registerProcessor(new NativeListSpacingProcessor());
     pipeline.registerProcessor(new DefinitionListNormalizationProcessor());

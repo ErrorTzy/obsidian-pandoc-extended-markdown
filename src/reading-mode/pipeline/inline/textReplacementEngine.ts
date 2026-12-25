@@ -26,7 +26,8 @@ const SKIP_SELECTOR = [
     `.${CSS_CLASSES.PANDOC_INVALID_NATIVE_LIST}`,
     `.${CSS_CLASSES.SUPERSCRIPT}`,
     `.${CSS_CLASSES.SUBSCRIPT}`,
-    `.${CSS_CLASSES.SMART_DASH}`
+    `.${CSS_CLASSES.SMART_DASH}`,
+    `.${CSS_CLASSES.ESCAPED_TEXT}`
 ].join(', ');
 
 export function processInlineTextNodes(

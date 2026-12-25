@@ -3,6 +3,7 @@ import { MarkdownRenderChild } from 'obsidian';
 import type { ReadingModeContext } from '../../pipeline/types';
 import type { TableSource } from './tableSource';
 
+import { markEscapedBlocks } from '../../../shared/textStyles/escapedText';
 import { styleContentOfSource } from '../text-styles/textStyles';
 import { createDocumentRenderer } from './documentRenderer';
 import { RenderedNotes } from './renderedNotes';
@@ -58,6 +59,7 @@ function renderNote(
     );
     const backReferences = Array.from(item.querySelectorAll(BACK_REFERENCE));
     item.replaceChildren(...Array.from(content.childNodes));
+    markEscapedBlocks(item, source.text, source.options);
     renderer.processContent(item);
     styleContentOfSource(item, source.text, context.config);
     renderer.insertBlocks(item, blocks);

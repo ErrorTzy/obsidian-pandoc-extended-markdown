@@ -1,5 +1,7 @@
 import type { InlineSpan } from './inlineSpans';
 
+import { isEscaped } from '../utils/smartDash';
+
 export interface ScriptMatch {
     from: number;
     to: number;
@@ -18,7 +20,9 @@ const UNESCAPED_SPACE = /(?<!\\)\s/;
 export function findScriptMatches(
     text: string,
     pattern: RegExp,
-    spans: InlineSpan[]
+    spans: InlineSpan[],
+    /** Whether a backslash before the script makes it text. */
+    isSource = false
 ): ScriptMatch[] {
     const masked = maskDelimiters(text, spans);
     const matches: ScriptMatch[] = [];
@@ -27,7 +31,8 @@ export function findScriptMatches(
         const from = match.index;
         const to = from + match[0].length;
         const rawText = text.slice(from, to);
-        if (masked.slice(from, to) !== rawText && !isScriptAround(spans, from, to, rawText)) {
+        if ((isSource && isEscaped(text, from)) ||
+            (masked.slice(from, to) !== rawText && !isScriptAround(spans, from, to, rawText))) {
             matcher.lastIndex = from + 1;
             continue;
         }
