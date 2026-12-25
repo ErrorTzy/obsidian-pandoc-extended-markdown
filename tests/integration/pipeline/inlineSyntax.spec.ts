@@ -8,7 +8,9 @@ import { FencedDivReferenceProcessor } from '../../../src/live-preview/pipeline/
 import { SmartDashProcessor } from '../../../src/live-preview/pipeline/inline/SmartDashProcessor';
 import { SubscriptProcessor } from '../../../src/live-preview/pipeline/inline/SubscriptProcessor';
 import { SuperscriptProcessor } from '../../../src/live-preview/pipeline/inline/SuperscriptProcessor';
+import { DefinitionProcessor } from '../../../src/live-preview/pipeline/structural/DefinitionProcessor';
 import { ProcessingPipeline } from '../../../src/live-preview/pipeline/ProcessingPipeline';
+import { DefinitionBulletWidget } from '../../../src/live-preview/widgets';
 import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
 
 const DEFINITIONS = '\n\n::: {.theorem #thm title="T"}\nx\n:::\n\n(@a) x\n\n(@b-c) y\n\n{::P(#p)} z\n';
@@ -26,6 +28,7 @@ function show(text: string): string {
         new CustomLabelReferenceProcessor(), new ExampleReferenceProcessor(), new FencedDivReferenceProcessor(),
         new SmartDashProcessor(), new SubscriptProcessor(), new SuperscriptProcessor()
     ].forEach(processor => pipeline.registerInlineProcessor(processor));
+    pipeline.registerStructuralProcessor(new DefinitionProcessor());
     const doc = text + DEFINITIONS;
     const view = new EditorView({
         state: EditorState.create({ doc, selection: { anchor: doc.length } }),
@@ -34,7 +37,8 @@ function show(text: string): string {
     const { decorations } = pipeline.process(view, DEFAULT_SETTINGS) as unknown as { decorations: Shown[] };
     let shown = '';
     let end = 0;
-    decorations.filter(({ to, decoration }) => decoration.spec.widget && to <= text.length)
+    decorations.filter(({ to, decoration }) => decoration.spec.widget && to <= text.length &&
+        !(decoration.spec.widget instanceof DefinitionBulletWidget))
         .forEach(({ from, to, decoration }) => {
             shown += `${text.slice(end, from)}«${decoration.spec.widget?.toDOM().textContent}»`;
             end = to;
@@ -56,6 +60,11 @@ describe('inline syntax in Live Preview', () => {
         ['[(@a)] [see @a] [a; (@a)] @a.b \\@a (@zz)', '[(@a)] [see @a] [a; «(1)»] @a.b \\@a (@zz)']
     ])('reads the references to examples in %s like Pandoc', (text, expected) => {
         expect(show(text)).toBe(expected);
+    });
+
+    it('renders the terms of definition lists like their definitions', () => {
+        expect(show('H~2~ (@a) @thm {::P(#p)} -- x\n:   H~2~ (@a) @thm {::P(#p)} -- x'))
+            .toBe('H«2» «(1)» «T» «(P1)» «\u2013» x\n:   H«2» «(1)» «T» «(P1)» «\u2013» x');
     });
 
     it('keeps the text of wikilinks, which is no Markdown', () => {

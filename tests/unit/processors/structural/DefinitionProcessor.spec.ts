@@ -277,12 +277,12 @@ describe('DefinitionProcessor', () => {
                 expect(processor.process(line, context).decorations).toHaveLength(0);
             });
             
-            it('should not mark as content region', () => {
+            it('should mark the term as content, as it can have inline syntax', () => {
                 context = createContext('Term\n: Definition');
                 const line = context.document.line(1);
                 const result = processor.process(line, context);
                 
-                expect(result.contentRegion).toBeUndefined();
+                expect(result.contentRegion).toMatchObject({ from: 0, to: 4, type: 'definition-content' });
             });
             
             it('should set skipFurtherProcessing', () => {

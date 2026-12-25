@@ -147,17 +147,9 @@ export class DefinitionProcessor implements StructuralProcessor {
         context.definitionState.lastWasItem = true;
         context.definitionState.pendingBlankLine = false;
         
-        // Mark content region for inline processing
-        const contentRegion: ContentRegion = {
-            from: markerEnd,
-            to: line.to,
-            type: 'definition-content',
-            parentStructure: 'definition'
-        };
-        
         return {
             decorations,
-            contentRegion,
+            contentRegion: this.createDefinitionContent(line, markerEnd),
             skipFurtherProcessing: true
         };
     }
@@ -201,9 +193,9 @@ export class DefinitionProcessor implements StructuralProcessor {
             })
         });
         
-        // Don't mark as content region - terms are purely structural
         return {
             decorations,
+            contentRegion: this.createDefinitionContent(line, line.from),
             skipFurtherProcessing: true
         };
     }
@@ -220,19 +212,16 @@ export class DefinitionProcessor implements StructuralProcessor {
             })
         });
         
-        // Mark content region for inline processing
-        const contentRegion: ContentRegion = {
-            from: line.from,
-            to: line.to,
-            type: 'definition-content',
-            parentStructure: 'definition'
-        };
-        
         return {
             decorations,
-            contentRegion,
+            contentRegion: this.createDefinitionContent(line, line.from),
             skipFurtherProcessing: true
         };
+    }
+
+    /** The rest of a line, whose inline syntax is rendered too. */
+    private createDefinitionContent(line: Line, from: number): ContentRegion {
+        return { from, to: line.to, type: 'definition-content', parentStructure: 'definition' };
     }
     
     private isPotentialDefinitionTerm(line: Line, context: ProcessingContext): boolean {
