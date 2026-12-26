@@ -104,6 +104,29 @@ On desktop, the plugin can also export notes to DOCX, PDF, HTML, LaTeX, and all 
 
 Titles, references, and labels look like in Obsidian, because the export adds the Lua filters of the plugin. You can also use them on the command line. See [Pandoc export](docs/pandoc-export.md).
 
+## Network Use And Files Outside The Vault
+
+The plugin has no telemetry, needs no account, and costs nothing. Only Pandoc export, which is off by default and works only on desktop, uses the network, files outside of the vault, or other programs. **Check** and **Install** in its settings also work while it is off.
+
+**Network**
+
+- **webodf.org**: **Install** at **ODT preview support** downloads [WebODF](https://webodf.org) 0.5.9, which draws the pages of ODT files in the preview. The plugin asks before, and checks the SHA-256 checksum of the download. WebODF has its own license, the AGPL. **Remove** deletes it.
+- **Addresses in your notes**: for most formats, Pandoc downloads the images which a note links to, as it puts them into the exported file. The preview of HTML can also load what the page links to.
+- **cdn.jsdelivr.net**: with the HTML preset, Pandoc downloads [MathJax](https://www.mathjax.org) if the note has math, and puts it into the exported file, which then shows the math without a connection. To avoid this, remove the option `--mathjax` from the preset.
+
+The preview runs the same command as the export, so these downloads also happen when the export dialog is open. The plugin does not upload your notes.
+
+**Files outside of the vault**
+
+- Exports are written where you choose, which can be any folder. Pandoc also reads the files which the options of a preset name, such as templates and bibliographies.
+- Previews are written to the folder `obsidian-pandoc-extended-markdown` in the temporary folder of your system, and deleted afterwards.
+
+**Other programs**
+
+- The plugin runs Pandoc, which can start others such as LaTeX for PDF files. It also runs `man pandoc` to describe the options, and `where.exe` to find Pandoc on Windows. They get the environment variables of Obsidian, as Pandoc and LaTeX need some of them, such as `PATH`.
+- A finished export opens in the default app for its format, unless **Open output file after export** is off.
+- A preset can run a command of your own, but only if you add it to `data.json` [yourself](docs/pandoc-export.md#presets).
+
 ## Development
 
 ```bash

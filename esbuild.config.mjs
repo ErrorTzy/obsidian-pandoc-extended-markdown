@@ -1,5 +1,6 @@
 import esbuild from "esbuild";
 import process from "process";
+import { readFile } from "node:fs/promises";
 import { builtinModules } from "node:module";
 
 const banner = `/*
@@ -9,6 +10,24 @@ if you want to view the source, please visit the github repository of this plugi
 `;
 
 const prod = process.argv[2] === "production";
+
+/** Loads JSZip from cdnjs.cloudflare.com if it is missing. The bundle has it, and must not load remote code. */
+const JSZIP_DOWNLOAD =
+	/if \(typeof document !== 'undefined'\) \{\s*await new Promise\((?:(?!if \()[\s\S])*?cdnjs\.cloudflare\.com(?:(?!if \()[\s\S])*?if \(window\.JSZip\) \{return window\.JSZip;\}\s*\}/;
+
+const removeJsZipDownload = {
+	name: "remove-jszip-download",
+	setup(build) {
+		build.onLoad({ filter: /[\\/]pptxviewjs[\\/]dist[\\/][^\\/]+\.js$/ }, async ({ path }) => {
+			const source = await readFile(path, "utf8");
+			const contents = source.replace(JSZIP_DOWNLOAD, "");
+			if (contents === source || contents.includes("cdnjs.cloudflare.com")) {
+				throw new Error("The download of JSZip in pptxviewjs has changed. Update JSZIP_DOWNLOAD.");
+			}
+			return { contents, loader: "js" };
+		});
+	},
+};
 
 const context = await esbuild.context({
 	banner: {
@@ -38,6 +57,7 @@ const context = await esbuild.context({
 		".lua": "text",
 		".txt": "text",
 	},
+	plugins: [removeJsZipDownload],
 	logLevel: "info",
 	sourcemap: prod ? false : "inline",
 	treeShaking: true,

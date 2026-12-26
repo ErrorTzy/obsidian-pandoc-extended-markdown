@@ -53,5 +53,7 @@ Obsidian publishes for this. `npm run lint:obsidian:all` also shows the warnings
 - Regular expressions cannot have lookbehinds, such as `(?<!a)`, as iOS before 16.4 does not support them. The rule
   does not see those in template strings.
 - GitHub checks each week with the latest rules (`obsidian-review.yml`), as they can change between releases.
+- `esbuild.config.mjs` removes code of pptxviewjs which could load JSZip from a server. If an update changes this
+  code, the build fails until the pattern there is updated.
 - The review also reads the built `main.js`, and searches for malware. Before a release, run it on the branch with
   **Review branch** on the page of the plugin in the dashboard of the directory.
