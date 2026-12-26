@@ -4,6 +4,7 @@ import type { PandocTable, PandocTableCell, PandocTablePosition } from '../types
 
 import { escapePandocListMarker } from '../../lists/pandocListMarkers';
 import { walkPandocBlocks } from '../../blocks/blockWalker';
+import { isEscaped } from '../../inline/escapes';
 import { readInlineChunk } from '../../inline/inlineChunks';
 import { createFragmentLines, expandTabs } from '../../blocks/sourceLines';
 import { getTextWidth } from '../textWidth';
@@ -236,7 +237,7 @@ function escapeDelimiters(text: string): string {
         offset = end ?? offset + 1;
     }
     // A final backslash would escape whatever follows the text.
-    return /(?<!\\)(?:\\\\)*\\$/.test(escaped) ? `${escaped}\\` : escaped;
+    return isEscaped(escaped, escaped.length) ? `${escaped}\\` : escaped;
 }
 
 function wrapLines(lines: string[], width: number): string[] {

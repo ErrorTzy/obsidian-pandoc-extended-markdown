@@ -8,6 +8,7 @@ import {
     PandocExportAdvancedSettingsModal
 } from '../../../src/pandoc/gui/obsidian/settings/PandocExportAdvancedSettingsModal';
 import type { PandocRunRequest } from '../../../src/pandoc/core/export/types';
+import { ConfirmModal } from '../../../src/pandoc/gui/obsidian/modals/confirmModal';
 import { createApp, createDependencies, createDesktop, createRunResult, createSystem } from './guiFixture';
 
 describe('Pandoc export settings section', () => {
@@ -125,7 +126,7 @@ describe('Pandoc export settings section', () => {
         });
         const saveSettings = jest.fn(async () => undefined);
         const dependencies = createDependencies();
-        const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
+        const openDialog = jest.spyOn(ConfirmModal.prototype, 'open');
         const container = document.createElement('div');
 
         renderPandocExportSettingsSection({
@@ -142,6 +143,16 @@ describe('Pandoc export settings section', () => {
         expect(getButton(odtRow, 'Remove').disabled).toBe(true);
 
         await clickButton(container, 'Install');
+        const declined = openDialog.mock.contexts[0] as ConfirmModal;
+        expect(declined.contentEl.textContent).toContain('AGPL');
+        await clickButton(declined.contentEl, 'Cancel');
+
+        expect(dependencies.installOdtPreviewAddon).not.toHaveBeenCalled();
+        expect(settings.preview.odtAddon.status).toBe('not-installed');
+
+        await clickButton(container, 'Install');
+        await clickButton((openDialog.mock.contexts[1] as ConfirmModal).contentEl, 'Install');
+        await flushPromises();
 
         expect(dependencies.installOdtPreviewAddon).toHaveBeenCalledWith('/vault/.obsidian/pandoc-preview-addons');
         expect(settings.preview.odtAddon).toMatchObject({
@@ -170,7 +181,7 @@ describe('Pandoc export settings section', () => {
         expect(getButton(odtRow, 'Install').disabled).toBe(false);
         expect(getButton(odtRow, 'Remove').disabled).toBe(true);
 
-        confirmSpy.mockRestore();
+        openDialog.mockRestore();
     });
 
     it('saves and removes advanced environment rows from a local draft', async () => {

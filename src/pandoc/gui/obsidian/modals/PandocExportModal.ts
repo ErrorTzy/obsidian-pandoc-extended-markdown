@@ -193,7 +193,6 @@ export class PandocExportModal extends Modal {
 
     private renderOutputActions(container: HTMLElement): void {
         const section = container.createDiv({ cls: 'pem-pandoc-preset-section' });
-        // eslint-disable-next-line obsidianmd/ui/sentence-case
         section.createEl('h3', { text: 'Output Actions' });
 
         for (const { key, name } of OUTPUT_ACTIONS) {

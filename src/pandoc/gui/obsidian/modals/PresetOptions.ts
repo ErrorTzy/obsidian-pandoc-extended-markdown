@@ -26,7 +26,6 @@ export class PresetOptions {
         this.context = context;
         const { presets } = context;
         const section = container.createDiv({ cls: 'pem-pandoc-preset-section' });
-        // eslint-disable-next-line obsidianmd/ui/sentence-case
         section.createEl('h3', { text: 'Preset Options' });
         this.renderSelect(section.createDiv({ cls: 'pem-pandoc-preset-fields' }));
 

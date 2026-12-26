@@ -12,6 +12,7 @@
 - `npm run dev` runs the esbuild dev workflow for local development.
 - `npm run build` produces the production build.
 - `npm run lint` runs ESLint across the configured repository lint target.
+- `npm run lint:obsidian` runs the checks of the Obsidian community directory, which delists the plugin if they fail.
 - `npm run typecheck` checks the types of `src/`, which neither the build nor Jest does.
 - `npm test` runs Jest unit/integration tests.
 - `npm run test:e2e` runs WebdriverIO E2E tests; `npm run test:e2e:dev` increases WDIO logging, and `npm run test:e2e:hidden` runs them in an invisible desktop.
@@ -54,8 +55,19 @@
 - read `docs/architecture.md` before fixing the bug ("Find a bug" tells where to look), and keep this doc up to date
 - Reproduce the bug in failing test first, and then fix the bug, and then refactor the fix to make the code look more organized if needed
 
+## Staying In The Obsidian Community Directory
+- Obsidian reviews each release automatically, and delists the plugin if there are errors. Version 1.8.9 was delisted on 2026-11-30, most likely for its `eslint-disable` comments. Warnings do not delist a plugin.
+- `npm run lint:obsidian` must have no errors. Fix the code instead of relaxing `eslint.obsidian.config.mjs` or `stylelint.config.mjs`, which only follow what Obsidian publishes.
+- Do not add `eslint-disable` comments to `src/`. The review rejects them without a description, and for many rules even with one.
+- Do not use lookbehinds (`(?<!a)`, `(?<=a)`) in regular expressions, as iOS before 16.4 does not support them. The linter does not see those in template strings.
+- Do not use `window.alert`, `window.confirm`, or `window.prompt`. `askToConfirm` in `src/pandoc/gui/obsidian/modals/confirmModal.ts` asks in a dialog.
+- Do not use `eval` or `new Function`, assign to `innerHTML` anything but an empty string, or create `script` or `style` elements. CSS belongs in `styles.css`.
+- The review also reads the built `main.js`, so a new runtime dependency can fail it. Check what the dependency does with scripts, `eval`, WebAssembly, and the network before adding it.
+- Follow the [developer policies](https://docs.obsidian.md/Developer+policies): no telemetry, and nothing which updates the plugin or installs its dependencies. The README must disclose network use and access to files outside of the vault, and say why they are needed.
+- Before a release, ask the user to run **Review branch** in the dashboard of [community.obsidian.md](https://community.obsidian.md), which is the real review. After it, check that **Add to Obsidian** on the [page of the plugin](https://community.obsidian.md/plugins/pandoc-extended-markdown) is not greyed out.
+
 ## Commit & Pull Request Guidelines
 - Recent commits are short, imperative, one-line summaries (e.g., “Fix…”, “Add…”, “Address…”); follow that style and avoid scopes unless needed.
-- Before every commit, run `npm run lint` and `npm run typecheck`, and resolve all reported errors.
+- Before every commit, run `npm run lint`, `npm run lint:obsidian`, and `npm run typecheck`, and resolve all reported errors.
 - PRs should include: a concise summary, testing notes (commands + results), linked issues when applicable, and screenshots/GIFs for UI or CSS changes.
 - Update `README.md` and docs in `docs/` when behavior or structure changes.

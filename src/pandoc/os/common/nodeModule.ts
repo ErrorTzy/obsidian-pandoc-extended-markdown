@@ -23,21 +23,18 @@ function getNodeRequire(): NodeRequire | undefined {
     return host.require ?? host.window?.require;
 }
 
+/** Pandoc, checksums, exported files, and temporary previews need these, all of them only on desktop. */
 function importDesktopModuleFallback<T>(moduleName: DesktopModuleName): Promise<T> {
     switch (moduleName) {
         case 'child_process':
-            // eslint-disable-next-line import/no-nodejs-modules -- Optional desktop-only Pandoc execution.
             return import('child_process') as Promise<T>;
         case 'crypto':
-            // eslint-disable-next-line import/no-nodejs-modules -- Optional desktop-only checksum verification.
             return import('crypto') as Promise<T>;
         case 'electron':
             return import('electron') as Promise<T>;
         case 'fs':
-            // eslint-disable-next-line import/no-nodejs-modules -- Optional desktop-only export filesystem access.
             return import('fs') as Promise<T>;
         case 'os':
-            // eslint-disable-next-line import/no-nodejs-modules -- Optional desktop-only preview temp paths.
             return import('os') as Promise<T>;
     }
 }

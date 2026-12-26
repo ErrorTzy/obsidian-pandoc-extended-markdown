@@ -2,7 +2,6 @@ import type { DocumentTable } from '../../shared/document/documentTables';
 
 const NATIVE_ROW = /^\|(?:[^|]+\|)+\s*$/;
 const NATIVE_DELIMITER_CELL = /^\s*:?-+:?\s*$/;
-const UNESCAPED_PIPE = /(?<!\\)\|/;
 
 /**
  * Whether Obsidian's own table widget shows the same table as Pandoc. Leaving
@@ -33,5 +32,15 @@ export function isRenderedNatively(
 }
 
 function splitNativeRow(line: string): string[] {
-    return line.trim().split(UNESCAPED_PIPE).slice(1, -1);
+    const cells: string[] = [];
+    for (const part of line.trim().split('|')) {
+        const previous = cells[cells.length - 1];
+        // The pipe before this part is escaped, and so belongs to the cell.
+        if (previous?.endsWith('\\')) {
+            cells[cells.length - 1] = `${previous}|${part}`;
+        } else {
+            cells.push(part);
+        }
+    }
+    return cells.slice(1, -1);
 }

@@ -35,4 +35,27 @@ describe('findScriptMatches', () => {
         expect(findSuperscripts(text, ['smallcaps']))
             .toEqual(['^[b]{.smallcaps}^', '^[c]{.ul .smallcaps}^']);
     });
+
+    it.each([
+        ['H~2~O and x~i~', ['~2~', '~i~']],
+        ['~~struck~~ H~2~O', ['~2~']],
+        ['~~~a~ H~2~O', ['~2~']],
+        ['a~b~~ c~d~', ['~d~']],
+        ['~a~b~c~', ['~a~', '~c~']],
+        ['x\\~~a~ y~2~', ['~2~']],
+        ['x~a\\~~ y', ['~a\\~~']]
+    ])('finds the subscripts of %s, but no strikethrough', (text, expected) => {
+        const matches = findScriptMatches('sub', text, [], true);
+
+        expect(matches.map(({ from, to }) => text.slice(from, to))).toEqual(expected);
+    });
+
+    it('finds a superscript directly after a subscript', () => {
+        expect(findSuperscripts('x~1~^2^')).toEqual(['^2^']);
+        expect(findSuperscripts('x~^2^')).toEqual(['^2^']);
+    });
+
+    it('allows only escaped spaces around styled text in a script', () => {
+        expect(findSuperscripts('x^[a\\ b]{.underline}^')).toEqual(['^[a\\ b]{.underline}^']);
+    });
 });

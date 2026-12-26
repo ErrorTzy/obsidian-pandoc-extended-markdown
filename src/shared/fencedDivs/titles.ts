@@ -7,7 +7,7 @@ const NUMBERING_ESCAPE_CLASSES = new Set(['no-num', 'unnumbered']);
 /** ASCII, Latin-1, general, CJK, and fullwidth punctuation. The Lua filter has the same ranges. */
 const TITLE_PUNCTUATION =
     /[\s!-/:-@[-`{-\xBF\u2000-\u206F\u3000-\u303F\uFF00-\uFF0F\uFF1A-\uFF20\uFF3B-\uFF40\uFF5B-\uFF65]+/g;
-const WORD_START = /(?<![\p{L}\p{N}'])\p{L}/gu;
+const WORD_START = /(^|[^\p{L}\p{N}'])(\p{L})/gu;
 
 /** Where a number is in a title, and how many parts it has. */
 interface PlaceholderGroup {
@@ -90,7 +90,7 @@ function humanizeClassName(className: string): string {
         .replace(/\s+/g, ' ')
         .trim()
         .replace(new RegExp(PLACEHOLDER_DOT_TOKEN, 'g'), '.')
-        .replace(WORD_START, char => char.toUpperCase());
+        .replace(WORD_START, (_match, before: string, letter: string) => before + letter.toUpperCase());
 }
 
 function isNumberingEscapeClass(className: string): boolean {

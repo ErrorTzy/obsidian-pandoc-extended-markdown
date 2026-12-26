@@ -99,7 +99,6 @@ export class PandocProfileEditorModal extends Modal {
 
     private renderCustomFields(draft: ProfileDraft, onChange: () => void): void {
         const section = this.contentEl.createDiv({ cls: 'pem-pandoc-option-section' });
-        // eslint-disable-next-line obsidianmd/ui/sentence-case
         section.createEl('h3', { text: 'Command Options' });
         createTextField(section, 'Output extension', draft.extension, value => {
             draft.extension = value;

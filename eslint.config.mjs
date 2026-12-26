@@ -45,6 +45,7 @@ function restrictLayer(folder, otherFolders, ...patterns) {
 export default defineConfig([
     {
         ignores: [
+            '.claude/**',
             'main.js',
             'jest.config.js',
             'esbuild.config.mjs',
@@ -73,6 +74,8 @@ export default defineConfig([
         },
         rules: {
             'obsidianmd/prefer-active-doc': 'off',
+            // Only recommended by the review of Obsidian. `npm run lint:obsidian:all` lists it.
+            'obsidianmd/prefer-create-el': 'off',
         },
     },
     restrictLayer('shared', ['live-preview', 'reading-mode', 'editor-extensions', 'views'], {

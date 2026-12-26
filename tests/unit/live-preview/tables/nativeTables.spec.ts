@@ -15,6 +15,11 @@ describe('isRenderedNatively', () => {
         expect(isFirstTableNative(`Text\n\n${TABLE}\n\nText`)).toBe(true);
     });
 
+    it('does not split cells at escaped pipes', () => {
+        expect(isFirstTableNative('| a | b |\n|---|---|\n| x\\|y | 2 |')).toBe(true);
+        expect(isFirstTableNative('| a | b |\n|---|---|\n| \\| | \\|\\| |')).toBe(true);
+    });
+
     it.each([
         ['has a caption', `${TABLE}\n\n: Caption`],
         ['has relative column widths', `${TABLE}\n| ${'x'.repeat(80)} | y |`],

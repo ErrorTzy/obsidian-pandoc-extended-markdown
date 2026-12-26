@@ -54,7 +54,6 @@ export function renderPandocRows(
     section.open = options.open ?? true;
     section.ontoggle = () => options.onToggle?.(section.open);
     const summary = section.createEl('summary', { cls: 'pem-pandoc-option-summary' });
-    // eslint-disable-next-line obsidianmd/ui/sentence-case
     summary.createEl('h3', { text: 'Command Options' });
     const fixedLabels = fixedRowLabels(draft.optionRows, host.catalog);
 

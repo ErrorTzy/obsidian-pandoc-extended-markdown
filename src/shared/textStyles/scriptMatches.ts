@@ -15,7 +15,7 @@ export type ScriptTag = 'sup' | 'sub';
 /** Obsidian has taken the backslash off all escaped characters except for spaces. */
 const RENDERED_SCRIPTS: Record<ScriptTag, RegExp> = {
     sup: /\^([^\s^\x60]|\\[ ])+?\^/g,
-    sub: /(?<!~)~([^\s~\x60]|\\[ ])+?~(?!~)/g
+    sub: /~([^\s~\x60]|\\[ ])+?~(?!~)/g
 };
 /**
  * A backslash keeps any character from being syntax. Dollars and backticks are excluded, so that
@@ -23,11 +23,11 @@ const RENDERED_SCRIPTS: Record<ScriptTag, RegExp> = {
  */
 const SOURCE_SCRIPTS: Record<ScriptTag, RegExp> = {
     sup: /\^(?:\\[^\p{L}\p{N}\n]|\\(?=[\p{L}\p{N}])|[^^\s$\x5B\x5D\x60\\])+?\^/gu,
-    sub: /(?<!~)~(?:\\[^\p{L}\p{N}\n]|\\(?=[\p{L}\p{N}])|[^~\s$\x5B\x5D\x60\\])+?~(?!~)/gu
+    sub: /~(?:\\[^\p{L}\p{N}\n]|\\(?=[\p{L}\p{N}])|[^~\s$\x5B\x5D\x60\\])+?~(?!~)/gu
 };
 /** Stands for a delimiter, so that brackets do not end the script around them. */
 const DELIMITER_MASK = '\uFFFC';
-const UNESCAPED_SPACE = /(?<!\\)\s/;
+const UNESCAPED_SPACE = /(?:^|[^\\])\s/;
 
 /**
  * Find superscripts or subscripts in text with the given styled spans. A script may
@@ -48,7 +48,9 @@ export function findScriptMatches(
         const from = match.index;
         const to = from + match[0].length;
         const rawText = text.slice(from, to);
-        if ((isSource && isEscaped(text, from)) ||
+        // Two tildes delimit struck out text.
+        const isStrikethrough = tag === 'sub' && masked[from - 1] === '~';
+        if (isStrikethrough || (isSource && isEscaped(text, from)) ||
             (masked.slice(from, to) !== rawText && !isScriptAround(spans, from, to, rawText))) {
             matcher.lastIndex = from + 1;
             continue;

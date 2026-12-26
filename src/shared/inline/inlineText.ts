@@ -3,11 +3,14 @@ import { readInlineChunk } from './inlineChunks';
 import { renderPandocDashRun } from './smartDash';
 
 const LINK = /!?\[([^[\]]*)\](?:\([^()]*\)|\{[^{}]*\})/g;
-/** What delimits text, from the outside to the inside of what can be nested. */
+/**
+ * What delimits text, from the outside to the inside of what can be nested. The second group is the
+ * text. An underscore after a word is matched without groups, as it delimits nothing.
+ */
 const DELIMITED = [
     /(\*\*|~~)(?=\S)(.*?\S)\1/g,
     /(\*)(?=\S)(.*?\S)\1/g,
-    /(?<![\p{L}\p{N}])(__?)(?=\S)(.*?\S)\1(?![\p{L}\p{N}])/gu,
+    /[\p{L}\p{N}]_|(__?)(?=\S)(.*?\S)\1(?![\p{L}\p{N}])/gu,
     /(\^|~)(\S+?)\1/g
 ];
 const DASHES = /-{2,}/g;
@@ -27,12 +30,16 @@ export function getInlineText(source: string): string {
         offset = literal?.end ?? offset + 1;
     }
     return DELIMITED
-        .reduce((shown, pattern) => shown.replace(pattern, '$2'), text.replace(LINK, '$1'))
+        .reduce((shown, pattern) => shown.replace(pattern, takeDelimitedText), text.replace(LINK, '$1'))
         .replace(DASHES, renderPandocDashRun)
         .replace(/\.{3}/g, '\u2026')
         .split(LITERAL)
         .map((part, index) => part + (literals[index] ?? ''))
         .join('');
+}
+
+function takeDelimitedText(match: string, _delimiter?: string, text?: string): string {
+    return text ?? match;
 }
 
 function readLiteral(source: string, offset: number): { text: string; end: number } | null {

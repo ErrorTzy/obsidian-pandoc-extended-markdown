@@ -46,7 +46,6 @@ export class PandocExportAdvancedSettingsModal extends Modal {
 
     onOpen(): void {
         this.modalEl.addClass('pem-pandoc-advanced-settings-modal');
-        // eslint-disable-next-line obsidianmd/ui/sentence-case
         this.titleEl.setText('Advanced Pandoc settings');
         this.render();
     }

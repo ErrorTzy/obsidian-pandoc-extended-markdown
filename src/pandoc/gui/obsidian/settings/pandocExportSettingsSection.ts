@@ -1,5 +1,6 @@
 import { Notice, Platform, Setting } from 'obsidian';
 
+import { askToConfirm } from '../modals/confirmModal';
 import { PandocExportAdvancedSettingsModal } from './PandocExportAdvancedSettingsModal';
 import { PandocProfileEditorModal } from '../modals/PandocProfileEditorModal';
 import { addBrowseButton } from '../modals/PandocPathBrowse';
@@ -7,6 +8,7 @@ import { findPandocVersion, joinPath } from '../../../core';
 import { getPandocCallOptions } from '../pandocCalls';
 import { getVaultDir } from '../workspace/exportVariables';
 import { WEBODF_ADDON_VERSION } from '../workspace/odtPreviewAddon';
+import type { App } from 'obsidian';
 import type { OdtPreviewAddonSettings, PandocExportSettings } from '../../../core';
 import type { ObsidianPandocGuiDependencies } from '../dependencies';
 import type { PandocExportPlugin } from '../exportPlugin';
@@ -156,7 +158,6 @@ function renderOdtAddonSettings(
         const addon = settings.preview.odtAddon;
 
         new Setting(wrapper)
-            // eslint-disable-next-line obsidianmd/ui/sentence-case
             .setName('ODT preview support')
             .setDesc(odtAddonStatusText(addon))
             .addButton(button => button
@@ -164,7 +165,7 @@ function renderOdtAddonSettings(
                 .setDisabled(addon.status === 'installed')
                 .onClick(async () => {
                     if (settings.preview.odtAddon.status === 'installed') return;
-                    if (!confirmOdtAddonInstall()) return;
+                    if (!await confirmOdtAddonInstall(plugin.app)) return;
                     const result = await dependencies.installOdtPreviewAddon(getAddonInstallDir(plugin));
                     settings.preview.odtAddon = result;
                     await plugin.saveSettings();
@@ -182,7 +183,6 @@ function renderOdtAddonSettings(
                     settings.preview.odtAddon = await dependencies.removeOdtPreviewAddon(currentAddon);
                     await plugin.saveSettings();
                     render();
-                    // eslint-disable-next-line obsidianmd/ui/sentence-case
                     new Notice('ODT preview support removed.');
                 }));
     };
@@ -200,15 +200,16 @@ function odtAddonStatusText(addon: OdtPreviewAddonSettings): string {
     return 'Not installed. ODT preview falls back to Pandoc-generated HTML.';
 }
 
-function confirmOdtAddonInstall(): boolean {
-    // eslint-disable-next-line no-alert
-    return window.confirm([
-        `Install WebODF ${WEBODF_ADDON_VERSION} for enhanced ODT preview support?`,
-        '',
-        'WebODF is licensed under the AGPL. It is not bundled with this MIT-licensed plugin.',
-        'The plugin will download the pinned archive, verify its SHA-256 checksum, and store it as add-on data.',
-        'If you do not install it, ODT preview will continue to use the Pandoc fallback.'
-    ].join('\n'));
+function confirmOdtAddonInstall(app: App): Promise<boolean> {
+    return askToConfirm(app, {
+        title: `Install WebODF ${WEBODF_ADDON_VERSION} for enhanced ODT preview support?`,
+        paragraphs: [
+            'WebODF is licensed under the AGPL. It is not bundled with this MIT-licensed plugin.',
+            'The plugin will download the pinned archive, verify its SHA-256 checksum, and store it as add-on data.',
+            'If you do not install it, ODT preview will continue to use the Pandoc fallback.'
+        ],
+        confirmLabel: 'Install'
+    });
 }
 
 function getAddonInstallDir(plugin: PandocExportPlugin): string {
@@ -221,7 +222,6 @@ function renderAdvancedSettings(
     dependencies: ObsidianPandocGuiDependencies
 ): void {
     new Setting(containerEl)
-        // eslint-disable-next-line obsidianmd/ui/sentence-case
         .setName('Advanced Pandoc settings')
         .setDesc('Edit process environment variables and template suggestion privacy options.')
         .addButton(button => button

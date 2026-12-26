@@ -12,7 +12,7 @@ interface LiteralRanges {
 }
 
 /** Brackets can be those of a wikilink, or of a link before its target. */
-const LITERAL_START = new RegExp(`${CHUNK_START.source}|\\[|(?<=\\])\\(`);
+const LITERAL_START = new RegExp(`${CHUNK_START.source}|\\[|\\]\\(`);
 
 /** The lines of a paragraph or the like, in which code and math can go on in the next line. */
 export class InlineRun {
@@ -70,5 +70,9 @@ export class InlineRun {
 
 function findLiteralStart(text: string, from: number): number {
     const start = text.slice(from).search(LITERAL_START);
-    return start < 0 ? -1 : from + start;
+    if (start < 0) {
+        return -1;
+    }
+    // A target starts after the bracket which was found with it.
+    return from + start + (text[from + start] === ']' ? 1 : 0);
 }

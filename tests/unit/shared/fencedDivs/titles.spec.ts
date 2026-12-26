@@ -48,6 +48,12 @@ describe('createFencedDivTitles', () => {
         expect(createTitles('Case &.&', ['Case_&.&']).referenceText).toBe('Case 1.1');
     });
 
+    it('capitalizes each word of a class, but no letter within a word', () => {
+        expect(createTitles('', ['main-theorem']).referenceText).toBe('Main Theorem');
+        expect(createTitles('', ["euler's_2nd-élan"]).referenceText).toBe("Euler's 2nd Élan");
+        expect(createTitles('', ['a-b-c']).referenceText).toBe('A B C');
+    });
+
     it('keeps ampersands literal when no-num is present', () => {
         const result = createTitles('AT&T Warning', ['warning', 'no-num']);
 
