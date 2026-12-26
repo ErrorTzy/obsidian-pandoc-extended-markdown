@@ -1,3 +1,4 @@
+import type { CitationSettings } from '../citations/citationPlan';
 import type { RememberedFonts } from '../pdf/pdfFonts';
 import type { PandocProblem, PandocProblemAction } from '../problems/types';
 
@@ -26,6 +27,9 @@ export interface PandocRunResult {
     isMissing?: boolean;
 }
 
+/** What happens after an export: only a message, or the file is also opened, or shown in its folder. */
+export type AfterExport = 'message' | 'open' | 'folder';
+
 export type PandocOutputFolderMode = 'last' | 'current' | 'vault' | 'custom';
 
 export interface PandocExportSettings {
@@ -36,13 +40,15 @@ export interface PandocExportSettings {
     env: Record<string, string>;
     profiles: ExportProfile[];
     lastExportProfileId?: string;
+    /** The profile of the last export for each type of file, by the id of the type, or for all slides. */
+    lastProfileIds: Record<string, string>;
     lastOutputFolder?: string;
     showOverwriteConfirmation: boolean;
-    openOutputFile: boolean;
-    revealOutputFile: boolean;
+    afterExport: AfterExport;
     suggestRuntimeEnvVariables: boolean;
     /** The fonts which the user has chosen for PDF files. */
     pdfFonts: RememberedFonts;
+    citations: CitationSettings;
     /** Rises when built-in presets change, so that stored ones are only updated once. */
     presetsVersion: number;
     preview: PandocPreviewSettings;
@@ -88,8 +94,8 @@ export interface BaseExportProfile {
     name: string;
     extension: string;
     type: 'pandoc' | 'custom';
-    openOutputFile?: boolean;
-    revealOutputFile?: boolean;
+    /** Wins over the setting for all exports. */
+    afterExport?: AfterExport;
 }
 
 export interface PandocExportProfile extends BaseExportProfile {
@@ -103,6 +109,12 @@ export interface PandocExportProfile extends BaseExportProfile {
     luaFilters?: string[];
     metadata?: Record<string, string>;
     extraArgs?: string[];
+    /** Whether citations stay as they are written. Else they are formatted if their sources are known. */
+    keepsCitations?: true;
+    /** Whether only the filters in `luaFilters` are used. Else those for the syntax of the plugin are added. */
+    withoutPluginSyntax?: true;
+    /** What the plugin would add for a note, but the user has removed, such as `--mathml`. */
+    withoutArgs?: string[];
 }
 
 export interface CustomExportProfile extends BaseExportProfile {
@@ -124,6 +136,8 @@ export interface PandocExportRequest {
     currentFile: PandocCurrentFile;
     profile: ExportProfile;
     outputFolder: string;
+    /** The name which the user has typed for the file, without an extension. No other one is tried then. */
+    outputName?: string;
 }
 
 /** Turns the output of a preview into a format which can be shown. */

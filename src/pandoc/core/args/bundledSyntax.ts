@@ -41,10 +41,21 @@ export function resolveBundledSyntax(
         resolved.splice(next < 0 ? resolved.length : next, 0, filter);
     }
     return {
-        reader: joinPath(variables.luaFilterDir, 'CustomLabelReader.lua') + markdown[1],
+        reader: customLabelReader(variables) + markdown[1],
         filters: resolved,
         extraArgs: resolvedExtraArgs
     };
+}
+
+/** The reader for a preset which names all its filters. The one for custom labels needs the reader of the plugin. */
+export function readerForFilters(from: string, filters: string[], variables: ExportVariables): string {
+    const modifiers = /^markdown((?:[+-].*)?)$/.exec(from)?.[1];
+    const [, customLabels] = renderExportTemplates(BUNDLED_SYNTAX_FILTERS, variables);
+    return modifiers !== undefined && filters.includes(customLabels) ? customLabelReader(variables) + modifiers : from;
+}
+
+function customLabelReader({ luaFilterDir }: ExportVariables): string {
+    return joinPath(luaFilterDir, 'CustomLabelReader.lua');
 }
 
 function findUnusedFilters([fencedDivs, customLabels]: string[], source: string, from: string): string[] {

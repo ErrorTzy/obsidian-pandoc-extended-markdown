@@ -8,7 +8,7 @@ module.exports = {
     '\\.lua$': '<rootDir>/__mocks__/luaFilter.ts'
   },
   transform: {
-    '\\.txt$': '<rootDir>/__mocks__/textTransformer.js'
+    '\\.(csl|css|txt)$': '<rootDir>/__mocks__/textTransformer.js'
   },
   testMatch: ['**/*.spec.ts'],
   collectCoverageFrom: [

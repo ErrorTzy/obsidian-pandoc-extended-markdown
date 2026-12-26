@@ -1,11 +1,13 @@
 import { Modal } from 'obsidian';
 
 import { askQuestion } from './choiceModal';
+import { closeWithUnusedEscape } from './escapeKey';
 import type { PandocPresetManager } from '../../../core';
 
 /** A dialog which edits presets, and asks before it drops changes which are not saved. */
 export abstract class PresetModal extends Modal {
     private isAsking = false;
+    private releaseEscape?: () => void;
 
     /** Nothing while the dialog has no presets yet. */
     protected abstract editedPresets(): PandocPresetManager | undefined;
@@ -13,16 +15,26 @@ export abstract class PresetModal extends Modal {
     /** Returns whether the changes could be saved. Otherwise it has told the user why. */
     protected abstract saveChanges(): Promise<boolean>;
 
-    /** Obsidian also calls this for Escape, the X, and a click outside. */
+    open(): void {
+        super.open();
+        this.releaseEscape = closeWithUnusedEscape(this, () => this.close());
+    }
+
+    /** This is also called for Escape, the X, and a click outside. */
     close(): void {
         const names = this.editedPresets()?.unsavedNames() ?? [];
-        if (names.length === 0) super.close();
+        if (names.length === 0) this.closeNow();
         else void this.askThenClose(names);
     }
 
     protected closeWithoutAsking(): void {
         // An open question already decides about the changes.
-        if (!this.isAsking) super.close();
+        if (!this.isAsking) this.closeNow();
+    }
+
+    private closeNow(): void {
+        this.releaseEscape?.();
+        super.close();
     }
 
     private async askThenClose(names: string[]): Promise<void> {

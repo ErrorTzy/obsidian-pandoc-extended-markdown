@@ -37,7 +37,8 @@ export function renderProblem(
             if (action === 'get-pandoc' || action === 'get-latex') window.open(url);
             else onAction(action);
         });
-        if (index === 0) button.classList.add('mod-cta');
+        // What the plugin has chosen is better for most notes than the way back.
+        if (index === 0 && problem.id !== 'engine-chosen') button.classList.add('mod-cta');
     });
     if (details) createCopyButton(buttons, problemActionLabel(problem, 'copy-details'), details);
 

@@ -104,6 +104,20 @@ describe('Pandoc preset manager', () => {
         });
     });
 
+    it('knows whether a built-in preset is saved as it came, whatever its name is', () => {
+        const manager = new PandocPresetManager(DEFAULT_EXPORT_PROFILES);
+        manager.select('docx');
+        manager.selectedDraft().name = 'Word';
+        manager.selectedDraft().optionRows.push({ key: '--toc', value: '' });
+        expect(manager.selectedIsOriginal()).toBe(true);
+
+        manager.saveSelected(BUNDLED_CATALOG);
+        expect(manager.selectedIsOriginal()).toBe(false);
+
+        manager.addPreset();
+        expect(manager.selectedIsOriginal()).toBe(false);
+    });
+
     it('knows which presets have unsaved changes', () => {
         const manager = new PandocPresetManager([profile('a', 'A'), profile('b', 'B'), profile('c', 'C')]);
         expect(manager.unsavedNames()).toEqual([]);
@@ -138,6 +152,45 @@ describe('Pandoc preset manager', () => {
 
         expect(manager.saveUnsavedInto([profile('b', 'New B'), profile('a', 'A')], BUNDLED_CATALOG)
             .map(({ name }) => name)).toEqual(['New B', 'New A']);
+    });
+
+    it('copies a preset with its changes, which the original keeps or loses', () => {
+        const manager = new PandocPresetManager([profile('html', 'HTML')]);
+        manager.selectedDraft().optionRows.push({ key: '--toc', value: '' });
+
+        manager.copySelected('HTML');
+        expect(manager.selectedDraft()).toMatchObject({ id: 'html-2', name: 'HTML 2' });
+        expect(manager.unsavedNames()).toEqual(['HTML', 'HTML 2']);
+
+        manager.select('html');
+        manager.copySelected('论文', true);
+        const profiles = manager.saveSelected(BUNDLED_CATALOG);
+        expect(profiles.map(({ id, name }) => [id, name])).toEqual([['html', 'HTML'], ['preset', '论文']]);
+        expect(profiles.map(item => item.type === 'pandoc' && item.extraArgs)).toEqual([[], ['--toc']]);
+        expect(manager.unsavedNames()).toEqual(['HTML 2']);
+    });
+
+    it('renames a preset without saving its other changes', () => {
+        const manager = new PandocPresetManager([profile('html', 'HTML')]);
+        manager.selectedDraft().optionRows.push({ key: '--toc', value: '' });
+
+        manager.renameSelected(' Mine ');
+
+        expect(manager.savedProfiles(BUNDLED_CATALOG)).toEqual([expect.objectContaining({ name: 'Mine', extraArgs: [] })]);
+        expect(manager.unsavedNames()).toEqual(['Mine']);
+    });
+
+    it('only saves a deleted built-in preset which was changed', () => {
+        const manager = new PandocPresetManager([profile('mine', 'DOCX')]);
+        manager.borrowBuiltIn('docx');
+        expect(manager.selectedDraft()).toMatchObject({ id: 'docx', name: 'DOCX 2' });
+        expect(manager.unsavedNames()).toEqual([]);
+        expect(manager.saveAll(BUNDLED_CATALOG).map(({ id }) => id)).toEqual(['mine']);
+
+        manager.borrowBuiltIn('docx');
+        manager.selectedDraft().optionRows.push({ key: '--toc', value: '' });
+        expect(manager.unsavedNames()).toEqual(['DOCX 2']);
+        expect(manager.saveSelected(BUNDLED_CATALOG).map(({ id }) => id)).toEqual(['mine', 'docx']);
     });
 
     describe('missing built-in presets', () => {

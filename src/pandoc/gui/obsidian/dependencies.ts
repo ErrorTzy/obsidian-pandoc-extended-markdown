@@ -1,4 +1,10 @@
-import type { OdtPreviewAddonSettings, PandocDesktopPort, PandocSystemPort, PdfFontLibrary } from '../../core';
+import type {
+    CitationLibrary,
+    OdtPreviewAddonSettings,
+    PandocDesktopPort,
+    PandocSystemPort,
+    PdfFontLibrary
+} from '../../core';
 
 /** What the UI needs of the computer. `createPandocDependencies` provides it. */
 export interface ObsidianPandocGuiDependencies {
@@ -6,6 +12,8 @@ export interface ObsidianPandocGuiDependencies {
     desktop: PandocDesktopPort;
     /** The installed fonts. */
     fontLibrary: PdfFontLibrary;
+    /** Lists of sources, and citation styles. */
+    citationLibrary: CitationLibrary;
     /** Variables for the process of Pandoc which only this platform needs, as templates. */
     platformEnvDefaults: Record<string, string>;
     /** The environment of Obsidian. */

@@ -1,6 +1,7 @@
 import { parsePandocFormatValue } from '../catalog/formatExtensions';
 import { joinPath } from '../utils/pathUtils';
 import { ODT_PREVIEW } from './odtPreview';
+import { SLIDE_LIST_CSS, SLIDE_LIST_NOTICE } from './slideList';
 import type { PandocPreviewArtifact, PandocPreviewFormat, PandocPreviewRendererId } from './types';
 
 const PDF_PREVIEW = createFormat('pdf', ['pdf'], ['.pdf']);
@@ -11,9 +12,15 @@ const CHUNKED_HTML_PREVIEW = createFormat('html', ['chunkedhtml'], [], outputPat
     notice: 'Showing the generated index.html entry page.'
 }));
 
+const REVEAL_PREVIEW = createFormat('html', ['revealjs'], [], outputPath => ({
+    filePath: outputPath,
+    notice: SLIDE_LIST_NOTICE,
+    css: SLIDE_LIST_CSS
+}));
+
 const HTML_PREVIEW = createFormat(
     'html',
-    ['html', 'html4', 'html5', 'revealjs', 's5', 'slidy', 'slideous', 'dzslides'],
+    ['html', 'html4', 'html5', 's5', 'slidy', 'slideous', 'dzslides'],
     ['.html']
 );
 
@@ -37,6 +44,7 @@ const PREVIEW_FORMATS = [
     PDF_PREVIEW,
     ODT_PREVIEW,
     CHUNKED_HTML_PREVIEW,
+    REVEAL_PREVIEW,
     HTML_PREVIEW,
     TEXT_PREVIEW,
     createFormat('docx', ['docx'], ['.docx']),

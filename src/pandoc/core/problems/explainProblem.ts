@@ -1,5 +1,14 @@
+import {
+    explainInvalidSource,
+    explainInvalidStyle,
+    explainLostStyle,
+    explainUnknownSources
+} from '../citations/citationProblems';
 import { describeMissingLatex, describeMissingPandoc, findPackageCommand } from './installGuides';
+import { describeIncompatibleEngine, suggestOtherEngine } from './incompatibleEngine';
+import { MISSING_CHARACTER } from './missingCharacters';
 import type { PandocRunResult } from '../export/types';
+import type { LatexEngine } from '../pdf/pdfOptions';
 import type { PandocSystemPort } from '../ports';
 import type { PandocProblem, PandocProblemAction } from './types';
 
@@ -8,6 +17,8 @@ export interface ProblemContext {
     env?: Record<string, string>;
     /** Whether the preset names the engine for PDF files, so that “Use automatic” can help. */
     hasOwnEngine?: boolean;
+    /** The engine which has made the PDF, if it is known. */
+    engine?: LatexEngine;
     /** Whether the user can choose a font for the note. */
     canChooseFont?: boolean;
 }
@@ -44,7 +55,7 @@ const FAILURES: Array<[RegExp, Explain]> = [
         describeOldPandoc(`the format ${(format ?? name).split('/').pop()}`)],
     // Before the next one, as our filters can also be missing.
     [/cannot open ([^\n]+?):? \(?No such file/, explainMissingFile],
-    [/(CustomLabelReader|CustomLabelList|FencedDivExtendedSyntax)\.lua/, () => ({
+    [/(CitationOutput|CustomLabelReader|CustomLabelList|FencedDivExtendedSyntax)\.lua/, () => ({
         id: 'pandoc-old',
         title: 'This version of Pandoc is probably too old.',
         explanation: 'It could not run the filters of this plugin. Install the newest version, and try again.',
@@ -66,6 +77,10 @@ const FAILURES: Array<[RegExp, Explain]> = [
         actions: ['check-again']
     })],
     [/^(?:pandoc: )?(.+?): (?:withBinaryFile|openBinaryFile|openFile): does not exist/m, explainMissingFile],
+    [/File '?([^'\n]+?\.csl)'? not found in resource path/, ([, file]) => explainLostStyle(file)],
+    [/Citeproc(?:Parse|XML)Error/, explainInvalidStyle],
+    [/Error reading bibliography file '?([^'\n]+?)'?:\s*(?:\((line \d+))?/, ([, file, place]) =>
+        explainInvalidSource(file, place)],
     [/File '?([^'\n]+?)'? not found in resource path/, explainMissingFile],
     [/Could not find data file '?([^'\n]+)/, explainMissingFile],
     [/Could not find executable (\S+)/, explainMissingFile],
@@ -89,6 +104,9 @@ export async function explainFailure(result: PandocRunResult, context: ProblemCo
     const engine = /'?([^\s']+)'? not found\. Please select a different --pdf-engine/.exec(output)?.[1];
     if (engine) return explainMissingEngine(engine, details, context);
 
+    const incompatible = await describeIncompatibleEngine(output, context);
+    if (incompatible) return { ...incompatible, details };
+
     for (const [pattern, explain] of FAILURES) {
         const match = pattern.exec(output);
         if (!match) continue;
@@ -99,7 +117,8 @@ export async function explainFailure(result: PandocRunResult, context: ProblemCo
                 await findPackageCommand(system, match[1], env) :
                 undefined,
             actions: chooseActions(explanation.actions, context, hasOwnEngine && isAboutLatex(explanation)),
-            details
+            details,
+            ...(explanation.id === 'latex-failed' ? await suggestOtherEngine(explanation.actions, context) : {})
         };
     }
 
@@ -115,7 +134,7 @@ export async function explainFailure(result: PandocRunResult, context: ProblemCo
 /** Finds what a file lacks, although Pandoc has succeeded. */
 export function explainWarnings(stderr: string, context: Pick<ProblemContext, 'canChooseFont'>): PandocProblem | undefined {
     const details = stderr.trim();
-    const characters = listCharacters(stderr, /Missing character: There is no (\S+)/g);
+    const characters = listCharacters(stderr, MISSING_CHARACTER);
     if (characters) {
         return {
             id: 'characters-missing',
@@ -130,7 +149,7 @@ export function explainWarnings(stderr: string, context: Pick<ProblemContext, 'c
         stderr.matchAll(/Could not fetch resource ['"]?(.+?)['"]?(?:: replacing image.*)?$/gm),
         ([, file]) => file
     ));
-    if (files.length === 0) return undefined;
+    if (files.length === 0) return explainLostSources(details);
     return {
         id: 'file-missing',
         title: files.length === 1 ? 'An image was not found.' : 'Some images were not found.',
@@ -138,6 +157,11 @@ export function explainWarnings(stderr: string, context: Pick<ProblemContext, 'c
         actions: ['copy-details'],
         details
     };
+}
+
+function explainLostSources(details: string): PandocProblem | undefined {
+    const keys = unique(Array.from(details.matchAll(/Citeproc: citation (\S+) not found/g), ([, key]) => key));
+    return keys.length > 0 ? { ...explainUnknownSources(keys), details } : undefined;
 }
 
 async function explainMissingEngine(

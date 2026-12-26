@@ -1,5 +1,7 @@
+import { parseYaml } from 'obsidian';
+
 import { getPandocPlatformEnvDefaults, getProcessEnv } from './os/common/environment';
-import { PdfFontLibrary } from './core';
+import { CitationLibrary, PdfFontLibrary } from './core';
 import { localFonts } from './gui/obsidian/workspace/localFonts';
 import { DesktopPandocSystem } from './os/common/desktopSystem';
 import { ElectronPandocDesktop } from './os/common/electronDesktop';
@@ -13,6 +15,7 @@ export function createPandocDependencies(): ObsidianPandocGuiDependencies {
         system,
         desktop: new ElectronPandocDesktop(),
         fontLibrary: new PdfFontLibrary(system, localFonts),
+        citationLibrary: new CitationLibrary(system, parseYaml),
         platformEnvDefaults: getPandocPlatformEnvDefaults(system.platform()),
         runtimeEnv: getProcessEnv(),
         installOdtPreviewAddon: async installDir => {

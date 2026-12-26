@@ -8,6 +8,16 @@ import {
     deleteFileIfExists,
     openFileInActiveLeaf
 } from '../helpers/pandocSyntaxParity';
+import {
+    clickInExportDialog,
+    getExportDialogState,
+    getFileOption,
+    hasExportDialog,
+    runExportCommand,
+    typeFileOption,
+    waitForExportDialog,
+    waitForExportDialogState
+} from '../helpers/exportDialogUi';
 import { closeOpenModals } from '../helpers/pandocPresetUi';
 
 const outputDir = resolve('tests/e2e/.tmp/pandoc-export-modal-close');
@@ -42,18 +52,15 @@ describe('Pandoc export modal', () => {
         await createOrReplaceFile(vaultNotePath, '# Export\n\nText\n');
         await openFileInActiveLeaf(vaultNotePath);
         await waitForActiveFile(vaultNotePath);
-        await configurePandocExport(pandocPath);
+        // The stub comes first, so that nothing is ever opened.
         await makeElectronOpenPathHang();
+        await configurePandocExport(pandocPath, 'open');
 
-        await executeCommandBySuffix('pandoc-export');
-        await waitForExportModal(true);
-        await clickExportButton();
+        await runExportCommand();
+        await clickInExportDialog('Export');
 
-        await browser.waitUntil(async () => !await hasExportModal(), {
-            timeout: 10000,
-            timeoutMsg: 'Expected Pandoc export modal to close after successful export'
-        });
-        expect(await hasExportModal()).toBe(false);
+        await waitForExportDialog(false);
+        expect(await hasExportDialog()).toBe(false);
     });
 
     it('updates outputExtension in the output path when the output format changes', async () => {
@@ -62,20 +69,15 @@ describe('Pandoc export modal', () => {
         await waitForActiveFile(outputExtensionNotePath);
         await configurePandocExportForPreview();
 
-        await executeCommandBySuffix('pandoc-export');
-        await waitForExportModal(true);
+        await runExportCommand();
+        await typeFileOption('to', 'docx');
+        await waitForExportDialogState(({ command }) => command.includes('-t docx'), 'the command to write DOCX');
 
-        await setExportModalToFormat('docx');
-        await browser.waitUntil(async () =>
-            (await getExportModalCommandPreview()).includes('-t docx'), {
-            timeout: 5000,
-            timeoutMsg: 'Expected command preview to use docx output format'
-        });
-
-        const preview = await getExportModalCommandPreview();
-        expect(preview).toContain('pandoc-export-output-extension.docx');
-        expect(preview).not.toContain('pandoc-export-output-extension.html');
-        expect(await getExportModalOutputFileName()).toBe('pandoc-export-output-extension.docx');
+        const { command, extension, name } = await getExportDialogState();
+        expect(command).toContain('pandoc-export-output-extension.docx');
+        expect(command).not.toContain('pandoc-export-output-extension.html');
+        expect(`${name}${extension}`).toBe('pandoc-export-output-extension.docx');
+        expect(await getFileOption('output')).toBe('pandoc-export-output-extension.docx');
     });
 
     it('updates outputDir from the configured custom output folder', async () => {
@@ -88,21 +90,15 @@ describe('Pandoc export modal', () => {
         await waitForActiveFile(outputDirSettingsNotePath);
         await configurePandocExportWithCustomOutputDir(customFolder, staleLastFolder);
 
-        await executeCommandBySuffix('pandoc-export');
-        await waitForExportModal(true);
+        await runExportCommand();
+        await waitForExportDialogState(({ command }) => command.includes(customFolder), 'the custom output folder');
 
-        await browser.waitUntil(async () =>
-            (await getExportModalCommandPreview()).includes(customFolder), {
-            timeout: 5000,
-            timeoutMsg: 'Expected command preview to use custom output folder'
-        });
-
-        const preview = await getExportModalCommandPreview();
-        expect(preview).toContain(customFolder);
-        expect(preview).not.toContain(staleLastFolder);
+        const { command, folder } = await getExportDialogState();
+        expect(command).not.toContain(staleLastFolder);
+        expect(folder).toBe('custom-current');
     });
 
-    it('ends Pandoc with the button of the progress message', async () => {
+    it('ends Pandoc with the button of the progress bar', async () => {
         const slowPandoc = resolve(outputDir, 'slow-pandoc');
         const pidPath = resolve(outputDir, `pid-${Date.now()}`);
         await mkdir(outputDir, { recursive: true });
@@ -119,12 +115,11 @@ describe('Pandoc export modal', () => {
         await createOrReplaceFile(vaultNotePath, '# Export\n');
         await openFileInActiveLeaf(vaultNotePath);
         await waitForActiveFile(vaultNotePath);
-        await configurePandocExport(slowPandoc);
-        await executeCommandBySuffix('pandoc-export');
-        await waitForExportModal(true);
-        await clickExportButton();
+        await configurePandocExport(slowPandoc, 'message');
+        await runExportCommand();
+        await clickInExportDialog('Export');
 
-        const cancelButton = browser.$('.notice button');
+        const cancelButton = browser.$('.pem-export-strip.is-running button');
         await cancelButton.waitForClickable();
         const readPid = async () => Number(await readFile(pidPath, 'utf8').catch(() => ''));
         await browser.waitUntil(async () => await readPid() > 0);
@@ -134,9 +129,7 @@ describe('Pandoc export modal', () => {
         await cancelButton.click();
         await browser.waitUntil(() => !isRunning(pid), { timeout: 5000, timeoutMsg: 'Expected Pandoc to end' });
         await cancelButton.waitForExist({ reverse: true });
-        const notices = await browser.execute(() =>
-            Array.from(document.querySelectorAll('.notice'), notice => notice.textContent));
-        expect(notices.join('\n')).toMatch(/cancelled/i);
+        expect((await getExportDialogState()).strip).toMatch(/cancelled/i);
         await closeOpenModals();
     });
 });
@@ -159,11 +152,12 @@ function getPandocPath(): string | undefined {
     }
 }
 
-async function configurePandocExport(pandocPath: string): Promise<void> {
+async function configurePandocExport(pandocPath: string, afterExport: 'message' | 'open'): Promise<void> {
     await browser.execute(async (
         executable: string,
         folder: string,
-        profile: string
+        profile: string,
+        after: string
     ) => {
         // @ts-ignore
         const plugin = app.plugins.plugins['pandoc-extended-markdown'];
@@ -180,8 +174,7 @@ async function configurePandocExport(pandocPath: string): Promise<void> {
             lastOutputFolder: folder,
             lastExportProfileId: profile,
             showOverwriteConfirmation: false,
-            openOutputFile: true,
-            revealOutputFile: false,
+            afterExport: after,
             profiles: [{
                 id: profile,
                 name: 'E2E HTML fragment',
@@ -207,7 +200,7 @@ async function configurePandocExport(pandocPath: string): Promise<void> {
         };
 
         await plugin.saveSettings();
-    }, pandocPath, outputDir, profileId);
+    }, pandocPath, outputDir, profileId, afterExport);
 }
 
 async function configurePandocExportForPreview(): Promise<void> {
@@ -227,6 +220,7 @@ async function configurePandocExportForPreview(): Promise<void> {
             lastOutputFolder: folder,
             lastExportProfileId: profile,
             showOverwriteConfirmation: false,
+            afterExport: 'message',
             profiles: [{
                 id: profile,
                 name: 'E2E output extension',
@@ -267,6 +261,7 @@ async function configurePandocExportWithCustomOutputDir(
             lastOutputFolder: nextLastFolder,
             lastExportProfileId: profile,
             showOverwriteConfirmation: false,
+            afterExport: 'message',
             profiles: [{
                 id: profile,
                 name: 'E2E output dir settings',
@@ -321,28 +316,6 @@ async function restoreElectronOpenPath(): Promise<void> {
     });
 }
 
-async function executeCommandBySuffix(suffix: string): Promise<void> {
-    await browser.execute(async (commandSuffix: string) => {
-        // @ts-ignore
-        const commands = app.commands.commands ?? {};
-        const commandId = Object.keys(commands).find(id =>
-            id === commandSuffix || id.endsWith(`:${commandSuffix}`)
-        );
-        if (!commandId) {
-            throw new Error(`Command not registered: ${commandSuffix}`);
-        }
-
-        const command = commands[commandId];
-        if (typeof command.callback === 'function') {
-            await command.callback();
-            return;
-        }
-
-        // @ts-ignore
-        await app.commands.executeCommandById(commandId);
-    }, suffix);
-}
-
 async function waitForActiveFile(path: string): Promise<void> {
     await browser.waitUntil(async () => {
         return browser.execute((filePath: string) => {
@@ -352,101 +325,5 @@ async function waitForActiveFile(path: string): Promise<void> {
     }, {
         timeout: 5000,
         timeoutMsg: `Expected active file ${path}`
-    });
-}
-
-async function waitForExportModal(expected: boolean): Promise<void> {
-    await browser.waitUntil(async () => expected ? await hasExportModalReady() : !await hasExportModal(), {
-        timeout: 5000,
-        timeoutMsg: expected ? 'Expected Pandoc export modal to open' : 'Expected Pandoc export modal to close'
-    });
-}
-
-async function hasExportModal(): Promise<boolean> {
-    return browser.execute(() => {
-        return Array.from(document.querySelectorAll('.modal-title'))
-            .some(title => title.textContent === 'Export with pandoc');
-    });
-}
-
-async function hasExportModalReady(): Promise<boolean> {
-    return browser.execute(() => {
-        const modals = Array.from(document.querySelectorAll('.modal')) as HTMLElement[];
-        const modal = modals.find(item =>
-            item.querySelector('.modal-title')?.textContent === 'Export with pandoc');
-        if (!modal) return false;
-
-        const hasRows = modal.querySelectorAll('.pem-pandoc-builder-row').length > 0;
-        const hasExportButton = Array.from(modal.querySelectorAll('button'))
-            .some(button => button.textContent === 'Export');
-        return hasRows && hasExportButton;
-    });
-}
-
-async function setExportModalToFormat(format: string): Promise<void> {
-    await browser.execute((nextFormat: string) => {
-        const modals = Array.from(document.querySelectorAll('.modal')) as HTMLElement[];
-        const modal = modals.find(item =>
-            item.querySelector('.modal-title')?.textContent === 'Export with pandoc');
-        if (!modal) {
-            throw new Error('Export modal not found.');
-        }
-        const rows = Array.from(modal.querySelectorAll('.pem-pandoc-builder-row')) as HTMLElement[];
-        const row = rows.find(item =>
-            item.querySelector('.pem-pandoc-key-label')?.textContent === 'to format');
-        if (!row) {
-            throw new Error('To format row not found.');
-        }
-        const input = row.querySelector('.pem-pandoc-value-cell input') as HTMLInputElement | null;
-        if (!input) {
-            throw new Error('To format input not found.');
-        }
-        input.focus();
-        input.dispatchEvent(new FocusEvent('focus'));
-        input.value = nextFormat;
-        input.dispatchEvent(new InputEvent('input', { bubbles: true }));
-    }, format);
-}
-
-async function getExportModalCommandPreview(): Promise<string> {
-    return browser.execute(() => {
-        const modals = Array.from(document.querySelectorAll('.modal')) as HTMLElement[];
-        const modal = modals.find(item =>
-            item.querySelector('.modal-title')?.textContent === 'Export with pandoc');
-        if (!modal) {
-            throw new Error('Export modal not found.');
-        }
-        const preview = modal.querySelector('.pem-pandoc-command-preview');
-        return preview?.textContent ?? '';
-    });
-}
-
-async function getExportModalOutputFileName(): Promise<string> {
-    return browser.execute(() => {
-        const modals = Array.from(document.querySelectorAll('.modal')) as HTMLElement[];
-        const modal = modals.find(item =>
-            item.querySelector('.modal-title')?.textContent === 'Export with pandoc');
-        if (!modal) {
-            throw new Error('Export modal not found.');
-        }
-        const rows = Array.from(modal.querySelectorAll('.pem-pandoc-builder-row')) as HTMLElement[];
-        const row = rows.find(item =>
-            item.querySelector('.pem-pandoc-key-label')?.textContent === 'output file');
-        const input = row?.querySelector('.pem-pandoc-output-file-name-part input') as HTMLInputElement | null;
-        if (!input) {
-            throw new Error('Output file name input not found.');
-        }
-        return input.value;
-    });
-}
-
-async function clickExportButton(): Promise<void> {
-    await browser.execute(() => {
-        const buttons = Array.from(document.querySelectorAll('.modal button'));
-        const exportButton = buttons.find(button => button.textContent === 'Export') as HTMLButtonElement | undefined;
-        if (!exportButton) {
-            throw new Error('Export button not found.');
-        }
-        exportButton.click();
     });
 }

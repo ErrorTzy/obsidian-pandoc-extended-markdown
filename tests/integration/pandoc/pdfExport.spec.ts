@@ -40,7 +40,7 @@ describe('PDF files of the built-in preset', () => {
     }, LONG);
 
     itWithLatex('have Chinese text in the font which the user has chosen', async () => {
-        const result = await exportNote(CHINESE, { pdfFonts: { 'zh-Hans': 'Noto Sans CJK SC' } });
+        const result = await exportNote(CHINESE, { settings: { pdfFonts: { 'zh-Hans': 'Noto Sans CJK SC' } } });
 
         expect(result).toEqual({ ok: true, outputPath: join(dir, 'note.pdf') });
         for (const text of ['中文标题', '第一章', '重点', '代码']) expect(readPdf()).toContain(text);
@@ -49,7 +49,9 @@ describe('PDF files of the built-in preset', () => {
     }, LONG);
 
     itWithLatex('have Chinese text without XeLaTeX', async () => {
-        const result = await exportNote(CHINESE, { env: { PATH: createPath('pandoc', 'pdflatex', 'lualatex') } });
+        const result = await exportNote(CHINESE, {
+            settings: { env: { PATH: createPath('pandoc', 'pdflatex', 'lualatex') } }
+        });
 
         expect(result).toEqual({ ok: true, outputPath: join(dir, 'note.pdf') });
         for (const text of ['中文标题', '第一章', '重点', '代码']) expect(readPdf()).toContain(text);
@@ -75,7 +77,7 @@ describe('PDF files of the built-in preset', () => {
 
     itWithLatex('use the font which the properties of the note name', async () => {
         const result = await exportNote(`---\nCJKmainfont: Noto Sans CJK SC\n---\n\n中文\n`, {
-            pdfFonts: { 'zh-Hans': 'Noto Serif CJK SC' }
+            settings: { pdfFonts: { 'zh-Hans': 'Noto Serif CJK SC' } }
         });
 
         expect(result.ok).toBe(true);
@@ -86,7 +88,9 @@ describe('PDF files of the built-in preset', () => {
         const settings = normalizePandocExportSettings();
         const profiles = settings.profiles.map(profile =>
             profile.id === 'pdf' && profile.type === 'pandoc' ? { ...profile, extraArgs: ['--pdf-engine=pdflatex'] } : profile);
-        const result = await exportNote(CHINESE, { profiles, presetsVersion: settings.presetsVersion });
+        const result = await exportNote(CHINESE, {
+            settings: { profiles, presetsVersion: settings.presetsVersion }
+        });
 
         expect(result.ok).toBe(false);
         expect(result.problem).toMatchObject({ id: 'characters-missing', actions: ['use-automatic', 'copy-details'] });
@@ -97,15 +101,67 @@ describe('PDF files of the built-in preset', () => {
         expect(readPdf()).toContain('第一章');
     }, LONG);
 
-    itWithLatex('need LaTeX', async () => {
-        const result = await exportNote('Text\n', { env: { PATH: createPath('pandoc') } });
+    itWithLatex('take characters which the font of the user lacks from another font', async () => {
+        const text = '---\nmainfont: Noto Sans Thai\n---\n\nПривет ไทย\n';
 
-        expect(result).toMatchObject({ ok: false, problem: { id: 'latex-missing' } });
+        expect((await plan(text))?.warning).toBeUndefined();
+        expect(await exportNote(text)).toEqual({ ok: true, outputPath: join(dir, 'note.pdf') });
+        for (const word of ['Привет', 'ไทย']) expect(readPdf()).toContain(word);
     }, LONG);
 
-    async function exportNote(text: string, settings: Partial<PandocExportSettings> = {}): Promise<PandocExportResult> {
+    itWithLatex('can be made with the engine which a package needs, after LaTeX has said so', async () => {
+        const result = await exportNote(
+            '---\nheader-includes: |\n  \\usepackage{iftex}\n  \\RequireXeTeX\n---\n\nText and $速度 = 5$ 😀\n'
+        );
+        expect(result).toMatchObject({
+            ok: false,
+            problem: { id: 'engine-incompatible', actions: ['use-xelatex', 'copy-details'] }
+        });
+
+        const retry = await result.solve!('use-xelatex');
+        await expect(retry!(new AbortController().signal))
+            .resolves.toMatchObject({ ok: true, problem: { id: 'characters-missing' } });
+        expect(pdfInfo()).toContain('xdvipdfmx');
+    }, LONG);
+
+    itWithLatex('need LaTeX', async () => {
+        const settings = { env: { PATH: createPath('pandoc') } };
+
+        for (const presetId of ['pdf', 'pdf-slides']) {
+            expect(await exportNote('Text\n', { settings, presetId }))
+                .toMatchObject({ ok: false, problem: { id: 'latex-missing' } });
+        }
+    }, LONG);
+
+    itWithLatex('can be slides, also with Chinese text', async () => {
+        const result = await exportNote(`${CHINESE}\n# 第二章\n\n- 甲\n- 乙\n`, { presetId: 'pdf-slides' });
+
+        expect(result).toEqual({ ok: true, outputPath: join(dir, 'note.pdf') });
+        for (const text of ['中文标题', '第一章', '第二章', '乙']) expect(readPdf()).toContain(text);
+        expect(pdfFonts()).toContain('NotoSerifCJK');
+        // The title and two slides, which are wider than those of 4:3.
+        expect(pdfInfo()).toMatch(/Pages: +3\n/);
+        expect(pdfInfo()).toMatch(/Page size: +453\.\d+ x 255\.\d+ pts/);
+    }, LONG);
+
+    interface ExportOptions {
+        settings?: Partial<PandocExportSettings>;
+        presetId?: string;
+    }
+
+    function plan(text: string, options?: ExportOptions) {
+        const { manager, request } = createExport(text, options);
+        return manager.planPdf(request, text);
+    }
+
+    function exportNote(text: string, options?: ExportOptions): Promise<PandocExportResult> {
+        const { manager, request } = createExport(text, options);
+        return manager.exportFile(request);
+    }
+
+    function createExport(text: string, { settings = {}, presetId = 'pdf' }: ExportOptions = {}) {
         writeFileSync(join(dir, 'note.md'), text);
-        const pandocExport = normalizePandocExportSettings({ enabled: true, openOutputFile: false, ...settings });
+        const pandocExport = normalizePandocExportSettings({ enabled: true, afterExport: 'message', ...settings });
         const manager = new PandocExportManager({
             app: createApp(dir, text),
             manifest: { id: 'pem', dir: PLUGIN_DIR } as PluginManifest,
@@ -113,11 +169,14 @@ describe('PDF files of the built-in preset', () => {
             saveSettings: async () => undefined
         }, createPandocDependencies());
 
-        return manager.exportFile({
-            currentFile: { path: 'note.md', name: 'note.md', basename: 'note' },
-            outputFolder: dir,
-            profile: pandocExport.profiles.find(({ id }) => id === 'pdf')!
-        });
+        return {
+            manager,
+            request: {
+                currentFile: { path: 'note.md', name: 'note.md', basename: 'note' },
+                outputFolder: dir,
+                profile: pandocExport.profiles.find(({ id }) => id === presetId)!
+            }
+        };
     }
 
     /** A folder with only these programs. */
@@ -154,7 +213,7 @@ function hasFont(family: string): boolean {
 }
 
 function createApp(vaultDir: string, text: string): App {
-    const properties = Array.from(text.matchAll(/^(\w+): (.+)$/gm), ([, key, value]) => [key, value]);
+    const properties = Array.from(text.matchAll(/^([\w-]+): (.+)$/gm), ([, key, value]) => [key, value]);
     return {
         vault: {
             configDir: '.obsidian',

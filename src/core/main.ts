@@ -1,4 +1,4 @@
-import { Plugin, Notice, Editor, WorkspaceLeaf, addIcon } from 'obsidian';
+import { Plugin, Notice, Editor, WorkspaceLeaf, addIcon, Platform } from 'obsidian';
 import { Prec } from '@codemirror/state';
 import { keymap } from '@codemirror/view';
 
@@ -36,7 +36,7 @@ import { PandocExtendedMarkdownSettingTab } from './settings';
 import { pluginStateManager } from './state/pluginStateManager';
 import { ListPanelView, VIEW_TYPE_LIST_PANEL } from '../views/panels/ListPanelView';
 import { registerPandocExportCommands } from '../pandoc/gui/obsidian/commands/registerPandocCommands';
-import { releaseBundledPandocLuaFilters } from '../pandoc/gui/obsidian/workspace/resources';
+import { releaseBundledPandocLuaFilters, releaseBundledStyles } from '../pandoc/gui/obsidian/workspace/resources';
 import { createPandocDependencies } from '../pandoc/obsidianDependencies';
 
 export class PandocExtendedMarkdownPlugin extends Plugin {
@@ -53,6 +53,11 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
         await releaseBundledPandocLuaFilters(this).catch(error => {
             console.warn('Failed to release bundled Pandoc Lua filters.', error);
         });
+        if (Platform.isDesktop) {
+            await releaseBundledStyles(this).catch(error => {
+                console.warn('Failed to release bundled citation styles.', error);
+            });
+        }
 
         addIcon(ICONS.LIST_PANEL_ID, ICONS.LIST_PANEL_SVG);
 

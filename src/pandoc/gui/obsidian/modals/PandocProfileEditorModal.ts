@@ -88,8 +88,7 @@ export class PandocProfileEditorModal extends PresetModal {
             saveSelected: () => presets.saveSelected(catalog),
             writeSettings: profiles => this.writeSettings(profiles),
             render,
-            onNameChange: update,
-            offersBuiltIns: true
+            onNameChange: update
         });
         if (draft.type === 'pandoc') {
             renderPandocRows(contentEl, draft, {

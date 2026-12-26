@@ -11,7 +11,9 @@ const binDir = resolve(outputDir, 'bin');
 const pdfPath = resolve(outputDir, 'pandoc-pdf-guidance.pdf');
 const notePath = 'pandoc-pdf-guidance.md';
 const chineseNote = '---\ntitle: 中文标题\n---\n\n# 第一章\n\n这是**重点**，还有 `代码` 和公式 $x^2$。\n';
-const longTimeout = 90_000;
+// Less than the timeout of a test, so that its message is shown.
+const longTimeout = 50_000;
+const warningArea = '.pem-export-warnings';
 
 describe('Pandoc export for newcomers', () => {
     before(async () => {
@@ -59,7 +61,7 @@ describe('Pandoc export for newcomers', () => {
     it('makes a Chinese PDF in the font which the user chooses', async () => {
         await seedSettings({ profileId: 'pdf' });
         await openExportDialog();
-        await waitForText('.pem-pandoc-export-builder', 'Font for Chinese');
+        await waitForText('.pem-export-simple', 'Font for Chinese');
         await waitForStatus('Preview ready');
 
         await clickButton('.pem-pandoc-font-picker', undefined);
@@ -90,11 +92,60 @@ describe('Pandoc export for newcomers', () => {
 
         await exportAndReadPdf();
     });
+
+    it('says before the export which characters will be missing, and lets the user change the engine', async () => {
+        await createOrReplaceFile(notePath, 'Die $速度 = 5$ 😀\n');
+        await seedSettings({ profileId: 'pdf' });
+        await openExportDialog();
+        await waitForText(warningArea, 'XeLaTeX would lose 😀, 速, 度');
+        await waitForStatus('Preview ready');
+        await takeScreenshot('notice');
+
+        await clickButton(warningArea, 'Use XeLaTeX');
+        await waitForText('.pem-pandoc-command-preview', '--pdf-engine=xelatex');
+        await browser.waitUntil(() => browser.execute(
+            (query: string) => document.querySelector(`${query} .is-warning`)?.textContent?.includes('速, 度') ?? false,
+            warningArea
+        ), { timeoutMsg: 'Expected a warning about the lost characters' });
+        await waitForStatus('Preview ready');
+        await takeScreenshot('warning');
+
+        await clickButton(warningArea, 'Use LuaLaTeX');
+        await waitForText('.pem-pandoc-command-preview', '--pdf-engine=lualatex');
+    });
+
+    it('sees in the file of a font that it is not made for formulas', async () => {
+        await createOrReplaceFile(notePath, '---\nmathfont: Liberation Serif\n---\n\n$x^2$\n');
+        await seedSettings({ profileId: 'pdf' });
+        await openExportDialog();
+        await waitForText(warningArea, 'is not made for formulas');
+        await takeScreenshot('mathfont');
+    });
+
+    it('offers the engine which a package needs, after LaTeX has said so', async () => {
+        await createOrReplaceFile(
+            notePath,
+            '---\nheader-includes: |\n  \\usepackage{iftex}\n  \\RequireXeTeX\n---\n\nText $速度 = 5$\n'
+        );
+        await seedSettings({ profileId: 'pdf' });
+        await openExportDialog();
+        await waitForText('.pem-pandoc-preview-body', 'This export probably needs XeLaTeX.');
+        await takeScreenshot('engine');
+        await clickButton('.pem-pandoc-preview-body', 'Use XeLaTeX');
+        await waitForStatus('Preview ready');
+        await waitForText('.pem-pandoc-command-preview', '--pdf-engine=xelatex');
+    });
 });
+
+/** Only if a developer wants to look at them. */
+async function takeScreenshot(name: string): Promise<void> {
+    const folder = process.env.E2E_SCREENSHOTS;
+    if (folder) await browser.saveScreenshot(resolve(folder, `${name}.png`));
+}
 
 async function exportAndReadPdf(): Promise<void> {
     rmSync(pdfPath, { force: true });
-    await clickButton('.pem-pandoc-command-footer', 'Export');
+    await clickButton('.pem-export-footer', 'Export');
     await waitForText('body', `Exported ${pdfPath}`);
     const text = execFileSync('pdftotext', [pdfPath, '-'], { encoding: 'utf8' });
     for (const part of ['中文标题', '第一章', '重点', '代码']) expect(text).toContain(part);
@@ -113,8 +164,7 @@ async function seedSettings(options: { profileId: string; pandocPath?: string; p
             defaultOutputFolderMode: 'custom',
             customOutputFolder: folder,
             lastExportProfileId: settings.profileId,
-            openOutputFile: false,
-            revealOutputFile: false,
+            afterExport: 'message',
             showOverwriteConfirmation: false
         };
         await plugin.saveSettings();
@@ -144,10 +194,10 @@ function waitForStatus(status: string) {
     });
 }
 
-function waitForText(selector: string, text: string) {
-    return browser.waitUntil(async () => (await textOf(selector)).includes(text), {
-        timeout: longTimeout, timeoutMsg: `Expected ${text} in ${selector}`
-    });
+async function waitForText(selector: string, text: string): Promise<void> {
+    let shown = '';
+    await browser.waitUntil(async () => (shown = await textOf(selector)).includes(text), { timeout: longTimeout })
+        .catch(() => { throw new Error(`Expected “${text}” in ${selector}, but it shows “${shown.slice(0, 500)}”`); });
 }
 
 function textOf(selector: string): Promise<string> {

@@ -2,7 +2,7 @@ import { hasCharacter, parseCharacterRanges } from './characterRanges';
 
 /**
  * What a font is needed for. The settings remember a font for each of them.
- * `symbols` and `code` are characters of any script which the fonts of LaTeX lack.
+ * `symbols`, `code`, and `math` are characters of any script which the fonts of LaTeX lack.
  */
 export type FontScript = keyof typeof SCRIPTS;
 
@@ -43,7 +43,8 @@ export const SCRIPTS = {
     other: { name: 'special letters' },
     symbols: { name: 'symbols' },
     emoji: { name: 'emoji' },
-    code: { name: 'code' }
+    code: { name: 'code' },
+    math: { name: 'formulas' }
 } as const satisfies Record<string, ScriptInfo>;
 
 const CJK_SCRIPTS: FontScript[] = ['zh-Hans', 'zh-Hant', 'ja', 'ko'];
@@ -70,7 +71,12 @@ export function isCjkScript(script: FontScript): boolean {
 
 /** Whether words cannot be read without a font, unlike symbols. */
 export function hasWords(script: FontScript): boolean {
-    return script !== 'symbols' && script !== 'emoji' && script !== 'code';
+    return script !== 'symbols' && script !== 'emoji' && script !== 'code' && script !== 'math';
+}
+
+/** XeLaTeX can neither set these in another font than the text, nor change the shape of their letters. */
+export function needsLualatex(script: FontScript): boolean {
+    return script === 'emoji' || scriptInfo(script).tag !== undefined;
 }
 
 export function isCjkCharacter(code: number): boolean {

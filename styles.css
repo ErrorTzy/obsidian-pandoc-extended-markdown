@@ -1,11 +1,20 @@
 /*
  * Contents. Each part starts with its name between equals signs:
  *
+ * - Pandoc Export: Preset Editor
  * - Pandoc Export: Dialog
+ * - Pandoc Export: File Types
+ * - Pandoc Export: Layout Of The Options And The Preview
+ * - Pandoc Export: Presets
+ * - Pandoc Export: Simple Options
+ * - Pandoc Export: Parts Which Open
+ * - Pandoc Export: All Options
+ * - Pandoc Export: Footer And Status
  * - Pandoc Export: Preview
  * - Pandoc Export: Options
  * - Pandoc Export: Problems
  * - Pandoc Export: Fonts
+ * - Pandoc Export: Citations
  * - Pandoc Export: Option Search
  * - Pandoc Export: Format
  * - Pandoc Export: Narrow Windows
@@ -27,23 +36,14 @@
  * - Tables
  */
 
-/* === Pandoc Export: Dialog === */
+/* === Pandoc Export: Preset Editor === */
 
 .pem-pandoc-command-modal {
     max-width: calc(100vw - 48px);
     width: min(1040px, calc(100vw - 48px));
 }
 
-.pem-pandoc-export-preview-modal {
-    max-width: calc(100vw - 48px);
-    width: min(1280px, calc(100vw - 48px));
-}
-
 .pem-pandoc-command-modal .modal-content {
-    overflow-x: hidden;
-}
-
-.pem-pandoc-export-preview-modal .modal-content {
     overflow-x: hidden;
 }
 
@@ -54,22 +54,1121 @@
     width: 100%;
 }
 
-.pem-pandoc-export-preview-layout {
-    display: grid;
-    gap: 16px;
-    grid-template-columns: minmax(300px, 0.95fr) minmax(420px, 1.25fr);
+/* === Pandoc Export: Dialog === */
+
+.modal.pem-export-modal {
+    --pem-export-inset: 18px;
+    --pem-export-side: 440px;
+    display: flex;
+    flex-direction: column;
+    height: min(776px, calc(100vh - 76px));
+    max-height: none;
+    max-width: none;
+    padding: 0;
+    width: min(1280px, calc(100vw - 48px));
+}
+
+.pem-export-modal > .modal-header {
+    flex: none;
+    margin: 0;
+    padding: 14px 48px 10px var(--pem-export-inset);
+}
+
+.pem-export-modal .modal-title {
+    line-height: 1.3;
+    overflow: hidden;
+    text-align: start;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pem-export-modal > .modal-content {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    font-size: var(--font-ui-small);
+    margin: 0;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0;
+}
+
+.pem-export-loading {
+    color: var(--text-muted);
+    margin: 0;
+    padding: 0 var(--pem-export-inset);
+}
+
+.pem-export-icon {
+    display: inline-flex;
+    flex: none;
+}
+
+.pem-export-icon svg {
+    height: 16px;
+    width: 16px;
+}
+
+.pem-export-modal .is-hidden {
+    display: none;
+}
+
+.pem-export-modal button.pem-export-text-button {
+    background: none;
+    box-shadow: none;
+    color: var(--text-accent);
+    height: 26px;
+    padding: 0 6px;
+}
+
+.pem-export-modal button.pem-export-text-button:hover {
+    background: var(--background-modifier-hover);
+}
+
+.pem-export-count {
+    color: var(--text-muted);
+    font-size: var(--font-ui-smaller);
+    font-weight: var(--font-normal);
+}
+
+.pem-export-count.is-error {
+    color: var(--text-error);
+}
+
+.pem-export-modal .pem-pandoc-select-frame {
     min-width: 0;
+}
+
+.pem-export-modal .pem-pandoc-validation {
+    font-size: var(--font-ui-smaller);
+    list-style: none;
+    margin: 4px 0 6px;
+    padding: 0;
+}
+
+/* === Pandoc Export: File Types === */
+
+.pem-export-tiles {
+    border-bottom: 1px solid var(--background-modifier-border);
+    display: grid;
+    flex: none;
+    gap: 10px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 2px var(--pem-export-inset) 14px;
+}
+
+.pem-export-tiles button.pem-export-tile {
+    background: var(--background-primary);
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 8px;
+    box-shadow: none;
+    display: flex;
+    gap: 11px;
+    height: auto;
+    justify-content: flex-start;
+    min-width: 0;
+    padding: 9px 12px;
+    text-align: start;
+    white-space: normal;
+}
+
+.pem-export-tiles button.pem-export-tile:hover {
+    border-color: var(--background-modifier-border-focus);
+}
+
+.pem-export-tiles button.pem-export-tile[aria-pressed="true"] {
+    background: hsla(var(--interactive-accent-hsl), 0.1);
+    border-color: var(--interactive-accent);
+    box-shadow: inset 0 0 0 1px var(--interactive-accent);
+}
+
+.pem-export-tiles button.pem-export-tile:focus-visible {
+    outline: 2px solid var(--background-modifier-border-focus);
+    outline-offset: 1px;
+}
+
+.pem-export-tile .pem-export-icon {
+    color: var(--text-muted);
+}
+
+.pem-export-tile .pem-export-icon:not(.pem-export-chevron) svg {
+    height: 24px;
+    stroke-width: 1.5px;
+    width: 24px;
+}
+
+.pem-export-tile[aria-pressed="true"] .pem-export-icon {
+    color: var(--text-accent);
+}
+
+.pem-export-chevron {
+    margin-left: auto;
+}
+
+.pem-export-tile-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.pem-export-tile-name {
+    font-size: var(--font-ui-medium);
+    font-weight: var(--font-medium);
+}
+
+.pem-export-tile-name,
+.pem-export-tile-description {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pem-export-tile-description {
+    color: var(--text-muted);
+    font-size: var(--font-ui-smaller);
+}
+
+/* === Pandoc Export: Layout Of The Options And The Preview === */
+
+.pem-export-layout {
+    display: grid;
+    flex: 1 1 0;
+    grid-template-columns: var(--pem-export-side) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+}
+
+.pem-export-layout.shows-all {
+    --pem-export-side: 750px;
+}
+
+.pem-export-layout.hides-preview {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.pem-export-layout.hides-preview .pem-pandoc-preview-pane,
+.pem-export-layout:not(.shows-all) .pem-pandoc-preview-hide,
+.pem-export-layout:not(.hides-preview) .pem-export-show-preview {
+    display: none;
+}
+
+.pem-export-options-side {
+    min-height: 0;
+    min-width: 0;
+}
+
+.pem-export-options {
+    border-right: 1px solid var(--background-modifier-border);
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+
+.pem-export-options-head {
+    align-items: center;
+    display: flex;
+    flex: none;
+    gap: 12px;
+    min-height: 44px;
+    padding: 6px var(--pem-export-inset);
+}
+
+.pem-export-views {
+    background: var(--background-secondary);
+    border-radius: 7px;
+    box-shadow: inset 0 0 0 1px var(--background-modifier-border);
+    display: inline-flex;
+    flex: none;
+    padding: 2px;
+}
+
+.pem-export-views button {
+    background: none;
+    box-shadow: none;
+    color: var(--text-muted);
+    gap: 7px;
+    height: 27px;
+    padding: 0 13px;
+}
+
+.pem-export-views button[aria-pressed="true"] {
+    background: var(--interactive-normal);
+    box-shadow: var(--input-shadow);
+    color: var(--text-normal);
+    font-weight: var(--font-medium);
+}
+
+.pem-export-head-presets {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.pem-export-head-presets .pem-export-presets {
+    justify-content: flex-end;
+    margin: 0;
+    padding: 0;
+}
+
+.pem-export-issues:not(:empty) {
+    flex: none;
+    padding: 0 var(--pem-export-inset);
+}
+
+.pem-export-warnings:not(:empty) {
+    display: grid;
+    flex: none;
+    gap: 6px;
+    margin: 0 var(--pem-export-inset) 8px;
+    max-height: 45%;
+    overflow-y: auto;
+}
+
+.pem-export-warnings .pem-pandoc-problem {
+    background: var(--background-secondary);
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 8px;
+    margin: 0;
+    max-width: none;
+    padding: 9px 12px;
+}
+
+/* A note about a decision of the plugin, with the way back next to it. */
+.pem-export-warnings .pem-pandoc-problem.is-notice {
+    align-items: center;
+    column-gap: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 7px 12px;
+}
+
+.pem-export-warnings .is-notice > * {
+    grid-column: 1;
+    margin: 0;
+}
+
+.pem-export-warnings .is-notice > .pem-pandoc-problem-actions {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+}
+
+.pem-export-warnings .pem-pandoc-problem.is-warning {
+    background: rgba(var(--color-orange-rgb), 0.1);
+    border-color: rgba(var(--color-orange-rgb), 0.4);
+}
+
+.pem-export-warnings .pem-pandoc-problem p {
+    margin: 2px 0 7px;
+}
+
+.pem-export-options-body {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.shows-all .pem-export-options-body {
+    overflow: hidden;
+}
+
+/* === Pandoc Export: Presets === */
+
+.pem-export-presets {
+    align-items: center;
+    color: var(--text-muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    min-width: 0;
+    padding: 6px 0;
+}
+
+.pem-export-presets.is-empty {
+    display: none;
+}
+
+.pem-export-presets .pem-pandoc-select-frame {
+    flex: 0 1 auto;
+    max-width: 190px;
+}
+
+.pem-export-presets .pem-pandoc-select-frame select {
+    max-width: 100%;
+}
+
+.pem-export-presets > input {
+    flex: 1 1 140px;
+    min-width: 0;
+}
+
+.pem-export-preset-mark {
+    align-items: center;
+    color: var(--text-warning);
+    display: inline-flex;
+    font-size: var(--font-ui-smaller);
+}
+
+.pem-export-simple .pem-export-presets > button.clickable-icon {
+    margin-left: auto;
+}
+
+/* === Pandoc Export: Simple Options === */
+
+.pem-export-simple {
+    padding: 0 var(--pem-export-inset) 14px;
+}
+
+.pem-export-setting {
+    align-items: center;
+    border-top: 1px solid var(--background-modifier-border);
+    display: flex;
+    gap: 14px;
+    min-height: 47px;
+    padding: 8px 0;
+}
+
+.pem-export-settings > .pem-export-setting:first-child {
+    border-top: 0;
+}
+
+.pem-export-setting-info {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.pem-export-setting-name {
+    color: var(--text-normal);
+    font-size: var(--font-ui-medium);
+}
+
+.pem-export-setting-description {
+    color: var(--text-muted);
+    display: block;
+    font-size: var(--font-ui-smaller);
+    line-height: 1.4;
+    margin-top: 2px;
+}
+
+.pem-export-setting-description:empty {
+    display: none;
+}
+
+.pem-export-setting-control {
+    align-items: center;
+    display: flex;
+    flex: 0 1 auto;
+    justify-content: flex-end;
+    max-width: 60%;
+}
+
+.pem-export-setting.is-disabled .pem-export-setting-name {
+    color: var(--text-muted);
+}
+
+.pem-export-setting.is-disabled .checkbox-container {
+    opacity: 0.5;
+}
+
+.pem-export-kinds {
+    border: 0;
+    border-bottom: 1px solid var(--background-modifier-border);
+    margin: 4px 0;
+    min-width: 0;
+    padding: 0 0 10px;
+}
+
+.pem-export-kinds legend {
+    color: var(--text-muted);
+    padding: 0 0 5px;
+}
+
+.pem-export-kind {
+    align-items: flex-start;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    display: flex;
+    gap: 10px;
+    padding: 7px 10px;
+}
+
+.pem-export-kind:hover {
+    background: var(--background-modifier-hover);
+}
+
+.pem-export-kind.is-selected {
+    background: hsla(var(--interactive-accent-hsl), 0.1);
+    border-color: var(--interactive-accent);
+}
+
+.pem-export-kind input[type="radio"] {
+    accent-color: var(--interactive-accent);
+    flex: none;
+    margin: 3px 0 0;
+}
+
+.pem-export-kind-name {
+    font-size: var(--font-ui-medium);
+}
+
+.pem-export-simple .pem-pandoc-pdf-fonts:not(:empty) {
+    padding: 0 0 10px;
+}
+
+/* === Pandoc Export: Parts Which Open === */
+
+.pem-export-fold > summary {
+    align-items: center;
+    border-radius: 4px;
+    color: var(--text-muted);
+    cursor: var(--cursor);
+    display: flex;
+    gap: 7px;
+    list-style: none;
+    padding: 7px 0;
+}
+
+.pem-export-fold > summary::-webkit-details-marker {
+    display: none;
+}
+
+.pem-export-fold > summary:hover {
+    color: var(--text-normal);
+}
+
+.pem-export-fold > summary:focus-visible {
+    outline: 2px solid var(--background-modifier-border-focus);
+}
+
+.pem-export-fold-icon {
+    transition: transform 0.12s;
+}
+
+.pem-export-fold[open] > summary > .pem-export-fold-icon {
+    transform: rotate(90deg);
+}
+
+.pem-export-fold .pem-export-count {
+    margin-left: 6px;
+}
+
+.pem-export-fold-body {
+    padding: 0 0 10px;
+}
+
+.pem-export-simple > .pem-export-fold,
+.pem-export-option + .pem-export-fold,
+.pem-export-add + .pem-export-fold,
+.pem-export-note + .pem-export-fold {
+    border-top: 1px solid var(--background-modifier-border);
+    margin-top: 6px;
+    padding-top: 4px;
+}
+
+.pem-export-command-note {
+    align-items: center;
+    color: var(--text-muted);
+    display: flex;
+    gap: 12px;
+    justify-content: space-between;
+    padding-bottom: 8px;
+}
+
+/* === Pandoc Export: All Options === */
+
+.pem-export-all {
+    --pem-export-actions: 60px;
+    --pem-export-value: 230px;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.pem-export-search {
+    align-items: center;
+    border-bottom: 1px solid var(--background-modifier-border);
+    display: flex;
+    flex: none;
+    padding: 0 var(--pem-export-inset) 10px;
+    position: relative;
+}
+
+.pem-export-search > .pem-export-icon {
+    color: var(--text-muted);
+    left: calc(var(--pem-export-inset) + 10px);
+    pointer-events: none;
+    position: absolute;
+}
+
+.pem-export-search > input[type="text"] {
+    padding-left: 34px;
+    padding-right: 34px;
+    width: 100%;
+}
+
+.pem-export-search > button.clickable-icon {
+    position: absolute;
+    right: calc(var(--pem-export-inset) + 3px);
+}
+
+.pem-export-columns {
+    display: grid;
+    flex: 1 1 0;
+    grid-template-columns: 138px minmax(0, 1fr);
+    min-height: 0;
+}
+
+.pem-export-nav {
+    background: var(--background-secondary);
+    border-right: 1px solid var(--background-modifier-border);
+    overflow-y: auto;
+    padding: 8px;
+}
+
+.pem-export-nav button {
+    background: none;
+    box-shadow: none;
+    display: flex;
+    font-weight: var(--font-normal);
+    height: auto;
+    justify-content: space-between;
+    padding: 5px 9px;
+    width: 100%;
+}
+
+.pem-export-nav button:hover {
+    background: var(--background-modifier-hover);
+}
+
+.pem-export-nav button[aria-current="true"] {
+    background: hsla(var(--interactive-accent-hsl), 0.15);
+    font-weight: var(--font-medium);
+}
+
+.pem-export-nav button:first-child {
+    margin-bottom: 14px;
+}
+
+.pem-export-list {
+    overflow-y: auto;
+    padding: 6px 18px 16px;
+}
+
+.pem-export-list h3.pem-export-heading {
+    color: var(--text-muted);
+    font-size: var(--font-ui-smaller);
+    font-weight: var(--font-semibold);
+    margin: 12px 0 4px;
+}
+
+.pem-export-list h3.pem-export-heading:first-child {
+    margin-top: 8px;
+}
+
+.pem-export-heading-note {
+    font-weight: var(--font-normal);
+    margin-left: 8px;
+}
+
+.pem-export-note {
+    color: var(--text-muted);
+    line-height: 1.5;
+    margin: 12px 0;
+}
+
+.pem-export-option {
+    border-radius: 8px;
+    margin: 0 -10px;
+    padding: 2px 10px;
+    position: relative;
+}
+
+.pem-export-option.is-open .pem-export-option-line {
+    align-items: start;
+    padding-top: 2px;
+}
+
+.pem-export-option.is-open {
+    box-shadow: 0 0 0 1px var(--background-modifier-border-hover), var(--shadow-s);
+    margin-bottom: 7px;
+    margin-top: 5px;
+}
+
+.pem-export-option.is-new {
+    box-shadow: 0 0 0 1.5px var(--interactive-accent);
+}
+
+.pem-export-option-line {
+    align-items: center;
+    display: grid;
+    gap: 10px;
+    grid-template-columns: minmax(0, 1fr) var(--pem-export-value) var(--pem-export-actions);
+    min-height: 32px;
+}
+
+.pem-export-option button.pem-export-option-name {
+    background: none;
+    box-shadow: none;
+    font-size: var(--font-ui-medium);
+    font-weight: var(--font-normal);
+    height: auto;
+    justify-content: flex-start;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    padding: 3px 0;
+    text-align: start;
+    white-space: normal;
+}
+
+/* Tells the options in use from the others, which step back. */
+.pem-export-list.is-mixed .pem-export-option.is-set button.pem-export-option-name {
+    color: var(--text-normal);
+    font-weight: var(--font-bold);
+}
+
+.pem-export-option:not(.is-set, .is-open) button.pem-export-option-name {
+    color: var(--text-muted);
+}
+
+.pem-export-option.is-open button.pem-export-option-name {
+    color: var(--text-normal);
+    font-weight: var(--font-semibold);
+}
+
+.pem-export-option button.pem-export-option-name:focus-visible {
+    box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+}
+
+.pem-export-option-value {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-height: 28px;
+    min-width: 0;
+    position: relative;
+}
+
+.pem-export-option-value > input,
+.pem-export-option-value > .pem-pandoc-select-frame,
+.pem-export-option-value > .pem-pandoc-string-input-frame,
+.pem-export-option-value > .pem-pandoc-key-value-control {
+    flex: 1 1 100%;
+    min-width: 0;
+}
+
+.pem-export-option-value > .checkbox-container ~ .pem-pandoc-string-input-frame {
+    flex: 1 1 0;
+}
+
+.pem-export-option-value input:not([type="checkbox"]),
+.pem-export-option-value select {
+    height: 28px;
+    width: 100%;
+}
+
+.pem-export-option-value .pem-pandoc-string-display {
+    line-height: 28px;
+}
+
+/* The tools are the same whether the field is pointed at, used, or its line is open. */
+.pem-pandoc-field-tools {
+    align-items: center;
+    display: none;
+    gap: 1px;
+    inset: 0 3px 0 auto;
+    position: absolute;
+    z-index: 2;
+}
+
+.pem-pandoc-string-input-frame:hover > .pem-pandoc-field-tools,
+.pem-pandoc-string-input-frame:focus-within > .pem-pandoc-field-tools,
+.pem-export-option.is-open .pem-pandoc-field-tools {
+    display: flex;
+}
+
+.pem-export-option-value .pem-pandoc-field-tools button.clickable-icon {
+    color: var(--text-muted);
+    font-family: var(--font-monospace);
+    font-size: var(--font-ui-small);
+    height: 22px;
+    justify-content: center;
+    padding: 0;
+    width: 22px;
+}
+
+.pem-export-option-value .pem-pandoc-field-tools button.clickable-icon:hover {
+    color: var(--text-normal);
+}
+
+.pem-pandoc-field-tools svg {
+    height: 14px;
+    width: 14px;
+}
+
+.pem-pandoc-string-input-frame.has-tools:is(:hover, :focus-within) > :is(.pem-pandoc-string-input, .pem-pandoc-string-display),
+.pem-export-option.is-open .pem-pandoc-string-input-frame.has-tools > :is(.pem-pandoc-string-input, .pem-pandoc-string-display) {
+    padding-right: 30px;
+}
+
+.pem-pandoc-string-input-frame.has-browse-tool:is(:hover, :focus-within) > :is(.pem-pandoc-string-input, .pem-pandoc-string-display),
+.pem-export-option.is-open .pem-pandoc-string-input-frame.has-browse-tool > :is(.pem-pandoc-string-input, .pem-pandoc-string-display) {
+    padding-right: 52px;
+}
+
+/* The start of a long value fades into the field, which has no border at rest. */
+.pem-export-option:not(.is-open) .pem-pandoc-string-input-frame::before {
+    background: var(--background-secondary);
+    border-radius: var(--input-radius);
+    height: 100%;
+    left: 0;
+    top: 0;
+}
+
+/* The field is too narrow for the names of variables and their values. */
+.pem-export-option-value .pem-pandoc-variable-suggestions {
+    left: auto;
+    width: 340px;
+}
+
+.pem-export-option-value .pem-pandoc-variable-suggestions button {
+    height: auto;
+    padding: 6px 8px;
+}
+
+.pem-export-option:not(.is-open) .pem-export-option-value input:not([type="checkbox"], :focus),
+.pem-export-option:not(.is-open) .pem-export-option-value select:not(:focus) {
+    background-color: var(--background-secondary);
+    border-color: transparent;
+    box-shadow: none;
+}
+
+.pem-export-option:not(.is-open, .is-set) .pem-export-option-value input:not([type="checkbox"], :focus, :hover),
+.pem-export-option:not(.is-open, .is-set) .pem-export-option-value select:not(:focus, :hover) {
+    background-color: transparent;
+}
+
+.pem-export-option:not(.is-set) .pem-export-option-value select,
+.pem-export-option-value input::placeholder {
+    color: var(--text-muted);
+}
+
+/* The field itself is transparent while its value is shown on top of it. */
+.pem-export-option-value .pem-pandoc-string-input::placeholder {
+    -webkit-text-fill-color: var(--text-muted);
+}
+
+.pem-export-option:not(.is-open, .is-set, :hover) .pem-pandoc-select-frame:not(:focus-within)::after {
+    opacity: 0;
+}
+
+.pem-export-option-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.pem-export-option-actions button {
+    background: none;
+    box-shadow: none;
+    color: var(--text-muted);
+    height: 26px;
+    opacity: 0;
+    padding: 0 7px;
+}
+
+.pem-export-option:hover .pem-export-option-actions button,
+.pem-export-option:focus-within .pem-export-option-actions button,
+.pem-export-option.is-open .pem-export-option-actions button {
+    opacity: 1;
+}
+
+.pem-export-option-actions button:hover {
+    background: var(--background-modifier-hover);
+    color: var(--text-normal);
+}
+
+.pem-export-option-problems {
+    color: var(--text-muted);
+    font-size: var(--font-ui-smaller);
+}
+
+.pem-export-option-details {
+    display: grid;
+    gap: 6px 10px;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 3px 0 10px;
+}
+
+.pem-export-option-details.has-tools {
+    grid-template-columns: minmax(0, 1fr) calc(var(--pem-export-value) + var(--pem-export-actions) + 10px);
+}
+
+.pem-export-option-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.pem-export-option-tools:empty {
+    display: none;
+}
+
+.pem-export-option-tools button:not(.clickable-icon),
+.pem-export-option-value button {
+    font-size: var(--font-ui-smaller);
+    height: 28px;
+    padding: 2px 10px;
+}
+
+.pem-export-option-details > code,
+.pem-export-offer code {
+    background: none;
+    color: var(--text-muted);
+    font-family: var(--font-monospace);
+    font-size: var(--font-ui-smaller);
+    grid-column: 1 / -1;
+    overflow-wrap: anywhere;
+    padding: 0;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+.pem-export-list button.pem-export-add {
+    background: none;
+    box-shadow: none;
+    color: var(--text-accent);
+    display: none;
+    font-size: var(--font-ui-smaller);
+    height: 26px;
+    margin-left: calc(100% - var(--pem-export-value) - var(--pem-export-actions) - 18px);
+    padding: 0 6px;
+}
+
+.pem-export-option.is-set + button.pem-export-add {
+    display: inline-flex;
+}
+
+.pem-export-option-key input {
+    font-family: var(--font-monospace);
+    font-size: var(--font-ui-smaller);
+    height: 28px;
+    width: 100%;
+}
+
+.pem-export-offer {
+    align-items: center;
+    background: hsla(var(--interactive-accent-hsl), 0.1);
+    border: 1px solid var(--interactive-accent);
+    border-radius: 8px;
+    display: flex;
+    gap: 14px;
+    justify-content: space-between;
+    margin: 8px 0 4px;
+    padding: 9px 12px;
+}
+
+.pem-export-offer-text {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+}
+
+.pem-export-offer-text p {
+    color: var(--text-muted);
+    font-size: var(--font-ui-smaller);
+    margin: 0;
+}
+
+.pem-export-offer-title {
+    font-weight: var(--font-semibold);
+}
+
+.pem-export-offer button {
+    flex: none;
+}
+
+.pem-export-file {
+    align-items: center;
+    display: grid;
+    gap: 10px;
+    grid-template-columns: minmax(0, 1fr) calc(var(--pem-export-value) + var(--pem-export-actions) + 10px);
+    padding: 4px 0;
+}
+
+.pem-export-file .pem-export-option-value {
+    flex-wrap: nowrap;
+}
+
+.pem-export-file .pem-pandoc-output-file-control {
+    grid-template-columns: minmax(0, 1fr) max-content;
+}
+
+.pem-export-file .pem-pandoc-output-file-name-part {
+    grid-column: 1 / -1;
+}
+
+.pem-export-list button.pem-export-restore {
+    margin-top: 6px;
+}
+
+/* === Pandoc Export: Footer And Status === */
+
+.pem-export-status {
+    flex: none;
+}
+
+.pem-export-strip {
+    align-items: flex-start;
+    border-top: 1px solid var(--background-modifier-border);
+    display: flex;
+    gap: 12px;
+    max-height: 38vh;
+    overflow-y: auto;
+    padding: 10px var(--pem-export-inset);
+}
+
+.pem-export-strip.is-running {
+    align-items: center;
+    background: var(--background-secondary);
+}
+
+.pem-export-strip.is-error {
+    background: rgba(var(--color-red-rgb), 0.1);
+}
+
+.pem-export-strip.is-error > .pem-export-icon {
+    color: var(--text-error);
+}
+
+.pem-export-strip .pem-pandoc-problem {
+    max-width: none;
+}
+
+.pem-export-strip .pem-pandoc-problem p {
+    margin: 2px 0 6px;
+}
+
+.pem-export-status-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
+.pem-export-spinner svg {
+    animation: pem-pandoc-preview-spin 0.8s linear infinite;
+}
+
+.pem-export-footer {
+    border-top: 1px solid var(--background-modifier-border);
+    flex: none;
+    padding: 12px var(--pem-export-inset);
+}
+
+.pem-export-footer-row {
+    align-items: center;
+    display: flex;
+    gap: 10px;
+}
+
+.pem-export-footer-problem {
+    color: var(--text-error);
+    font-size: var(--font-ui-smaller);
+    padding-bottom: 6px;
+}
+
+.pem-export-footer-problem:empty {
+    display: none;
+}
+
+.pem-export-save-as {
+    align-items: center;
+    color: var(--text-muted);
+    display: flex;
+    flex: 1 1 auto;
+    gap: 8px;
+    min-width: 0;
+}
+
+.pem-export-save-as > label,
+.pem-export-save-as > span {
+    flex: none;
+}
+
+.pem-export-name-field {
+    flex: 0 1 240px;
+    min-width: 90px;
+    position: relative;
+}
+
+.pem-export-name-field > input.pem-export-name {
+    padding-right: 84px;
+    width: 100%;
+}
+
+.pem-export-name-field > input.pem-export-name[aria-invalid="true"] {
+    border-color: var(--text-error);
+}
+
+.pem-export-extension {
+    pointer-events: none;
+    position: absolute;
+    right: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.pem-export-folder {
+    gap: 6px;
+    min-width: 0;
+}
+
+.pem-export-folder-name {
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (max-width: 1180px) {
+    .modal.pem-export-modal {
+        --pem-export-side: 400px;
+    }
+
+    .pem-export-layout.shows-all {
+        --pem-export-side: 620px;
+    }
+
+    .pem-export-all {
+        --pem-export-value: 180px;
+    }
+
+    .pem-export-columns {
+        grid-template-columns: 124px minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 860px) {
+    .pem-export-layout,
+    .pem-export-layout.shows-all {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pem-export-layout .pem-pandoc-preview-pane,
+    .pem-export-tile-description {
+        display: none;
+    }
 }
 
 /* === Pandoc Export: Preview === */
 
 .pem-pandoc-preview-pane {
-    border: 1px solid var(--background-modifier-border);
-    border-radius: 8px;
+    background: var(--background-secondary);
+    container-type: inline-size;
     display: grid;
-    grid-template-rows: auto auto minmax(320px, 1fr);
-    height: min(68vh, 760px);
-    min-height: min(68vh, 760px);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    min-height: 0;
     min-width: 0;
     overflow: hidden;
 }
@@ -77,11 +1176,15 @@
 .pem-pandoc-preview-header {
     align-items: center;
     border-bottom: 1px solid var(--background-modifier-border);
-    display: grid;
-    gap: 8px;
-    grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr);
-    min-height: 38px;
-    padding: 6px 10px;
+    display: flex;
+    gap: 6px 12px;
+    min-height: 40px;
+    padding: 4px 10px 4px 14px;
+}
+
+.pem-pandoc-preview-title {
+    color: var(--text-muted);
+    margin-right: auto;
 }
 
 .pem-pandoc-preview-toolbar-left,
@@ -94,7 +1197,7 @@
 }
 
 .pem-pandoc-preview-toolbar-left {
-    justify-content: flex-start;
+    order: 1;
 }
 
 .pem-pandoc-preview-toolbar-center {
@@ -102,7 +1205,21 @@
 }
 
 .pem-pandoc-preview-toolbar-right {
-    justify-content: flex-end;
+    order: 2;
+    position: relative;
+}
+
+/* The number of the page and the zoom need the place more than the title. */
+@container (max-width: 460px) {
+    .pem-pandoc-preview-title:has(~ .pem-pandoc-preview-toolbar-left:not(:empty)) {
+        display: none;
+    }
+
+    .pem-pandoc-preview-header {
+        gap: 6px;
+        justify-content: space-between;
+        padding-inline: 8px;
+    }
 }
 
 .pem-pandoc-preview-status {
@@ -113,12 +1230,13 @@
     width: 1px;
 }
 
-.pem-pandoc-preview-toolbar-right button.is-loading {
-    min-width: 72px;
+.pem-pandoc-preview-refresh.is-refreshing {
+    color: transparent;
+    opacity: 1;
     position: relative;
 }
 
-.pem-pandoc-preview-toolbar-right button.is-loading::after {
+.pem-pandoc-preview-refresh.is-refreshing::after {
     animation: pem-pandoc-preview-spin 0.8s linear infinite;
     border: 2px solid var(--text-muted);
     border-right-color: transparent;
@@ -148,7 +1266,7 @@
 
 .pem-pandoc-paged-preview {
     display: grid;
-    grid-template-rows: minmax(420px, 1fr);
+    grid-template-rows: minmax(0, 1fr);
     height: 100%;
     min-height: 100%;
 }
@@ -243,6 +1361,10 @@
     min-width: 0;
     overflow: hidden;
     padding: 14px;
+}
+
+.pem-export-modal .pem-pandoc-flow-preview {
+    min-height: 0;
 }
 
 .pem-pandoc-flow-preview.has-notice {
@@ -384,10 +1506,14 @@
     white-space: pre-wrap;
 }
 
-.pem-pandoc-preview-message {
+.pem-pandoc-preview-body > .pem-pandoc-preview-message {
     color: var(--text-muted);
-    margin: 12px;
+    margin: 24px 24px 12px;
     white-space: pre-line;
+}
+
+.pem-pandoc-preview-message + button {
+    margin: 0 24px;
 }
 
 .pem-pandoc-pdf-page,
@@ -444,10 +1570,6 @@
 }
 
 /* === Pandoc Export: Options === */
-
-.pem-pandoc-export-builder {
-    min-width: 0;
-}
 
 .pem-pandoc-command-panel {
     border: 1px solid var(--background-modifier-border);
@@ -656,6 +1778,7 @@
     width: 100%;
 }
 
+.pem-pandoc-key-suggestions button.is-active,
 .pem-pandoc-key-suggestions button:hover {
     background: var(--background-modifier-hover);
 }
@@ -949,12 +2072,6 @@
     color: var(--text-warning);
 }
 
-.pem-pandoc-command-footer {
-    border-top: 1px solid var(--background-modifier-border);
-    margin-top: 12px;
-    padding-top: 8px;
-}
-
 /* === Pandoc Export: Problems === */
 
 .pem-pandoc-problem {
@@ -963,6 +2080,15 @@
     max-width: 560px;
     user-select: text;
     -webkit-user-select: text;
+}
+
+.pem-pandoc-problem.is-warning {
+    border-left: 3px solid var(--color-orange);
+    padding-left: 10px;
+}
+
+.pem-pandoc-problem.is-notice {
+    color: var(--text-muted);
 }
 
 .pem-pandoc-problem p {
@@ -1061,6 +2187,19 @@
     width: 100%;
 }
 
+/* The same arrow as that of other lists. */
+.pem-pandoc-font-picker-button::after,
+.pem-pandoc-style-picker-button::after {
+    border-inline: 5px solid transparent;
+    border-top: 6px solid var(--text-muted);
+    content: '';
+    flex: none;
+}
+
+.pem-pandoc-font-picker-sample {
+    margin-inline-start: auto;
+}
+
 .pem-pandoc-font-picker-name,
 .pem-pandoc-font-picker-sample {
     overflow: hidden;
@@ -1106,6 +2245,242 @@
 
 .pem-pandoc-font-picker-row[aria-selected="true"] {
     color: var(--text-accent);
+}
+
+/* === Pandoc Export: Citations === */
+
+.pem-pandoc-citations:not(:empty) {
+    border-top: 1px solid var(--background-modifier-border);
+    padding: 8px 0 12px;
+}
+
+.pem-export-citations .setting-item {
+    border-top: 0;
+    padding: 0;
+}
+
+.pem-pandoc-citation-start,
+.pem-pandoc-citation-settings {
+    flex-wrap: wrap;
+}
+
+.pem-pandoc-citation-start > .setting-item-info,
+.pem-pandoc-citation-settings > .setting-item-info,
+.pem-pandoc-citation-settings > .pem-pandoc-citation-details,
+.pem-pandoc-citation-start > .pem-pandoc-citation-buttons,
+.pem-pandoc-citation-start > .pem-pandoc-citation-note {
+    flex: 1 0 100%;
+}
+
+.pem-pandoc-citation-start > .setting-item-control,
+.pem-pandoc-citation-settings > .setting-item-control {
+    display: none;
+}
+
+.pem-pandoc-citation-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.pem-pandoc-citation-note {
+    color: var(--text-muted);
+    font-size: var(--font-ui-smaller);
+    margin: 6px 0;
+}
+
+.pem-pandoc-citation-details {
+    border-inline-start: 2px solid var(--background-modifier-border);
+    display: grid;
+    gap: 8px;
+    margin-top: 8px;
+    min-width: 0;
+    padding-inline-start: 12px;
+}
+
+.pem-pandoc-citation-row {
+    align-items: start;
+    display: grid;
+    gap: 10px;
+    grid-template-columns: 110px minmax(0, 1fr);
+}
+
+.pem-pandoc-citation-label {
+    font-size: var(--font-ui-small);
+    padding-top: 6px;
+}
+
+.pem-pandoc-citation-control {
+    display: flex;
+    gap: 8px;
+    min-width: 0;
+}
+
+.pem-pandoc-citation-control > .pem-pandoc-select-frame,
+.pem-pandoc-citation-control > .pem-pandoc-style-picker {
+    flex: 1;
+    min-width: 0;
+}
+
+.pem-pandoc-citation-control select {
+    text-overflow: ellipsis;
+    width: 100%;
+}
+
+.pem-pandoc-citation-trouble {
+    align-items: center;
+    background: var(--background-secondary);
+    border-inline-start: 3px solid var(--text-warning);
+    border-radius: 4px;
+    display: flex;
+    font-size: var(--font-ui-smaller);
+    gap: 10px;
+    justify-content: space-between;
+    overflow-wrap: anywhere;
+    padding: 8px 10px;
+}
+
+.pem-pandoc-citation-trouble button {
+    flex: none;
+}
+
+.pem-pandoc-style-picker .pem-pandoc-style-picker-button {
+    align-items: stretch;
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    justify-content: flex-start;
+    min-height: var(--input-height);
+    padding: 6px 30px 6px 10px;
+    position: relative;
+    text-align: start;
+    white-space: normal;
+    width: 100%;
+}
+
+.pem-pandoc-style-picker-button::after {
+    inset-inline-end: 13px;
+    position: absolute;
+    top: 14px;
+}
+
+.pem-pandoc-style-picker-panel input {
+    margin: 6px 0;
+    width: 100%;
+}
+
+.pem-pandoc-style-picker-list {
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 6px;
+    max-height: min(400px, 36vh);
+    overflow-y: auto;
+}
+
+.pem-pandoc-style-heading {
+    color: var(--text-muted);
+    font-size: var(--font-ui-smaller);
+    font-weight: var(--font-semibold);
+    padding: 8px 10px 4px;
+}
+
+.pem-pandoc-style-picker-list > .pem-pandoc-citation-note {
+    padding: 0 10px 4px;
+}
+
+.pem-pandoc-style-row {
+    border-top: 1px solid var(--background-modifier-border);
+    cursor: pointer;
+    padding: 8px 34px 8px 10px;
+    position: relative;
+}
+
+.pem-pandoc-style-row:hover,
+.pem-pandoc-style-row.is-active {
+    background: var(--background-modifier-hover);
+}
+
+.pem-pandoc-style-row.is-broken {
+    background: none;
+    cursor: default;
+}
+
+.pem-pandoc-style-name,
+.pem-pandoc-style-use,
+.pem-pandoc-style-trouble,
+.pem-pandoc-style-samples,
+.pem-pandoc-style-sample {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.pem-pandoc-style-name {
+    font-weight: var(--font-medium);
+}
+
+.pem-pandoc-style-use,
+.pem-pandoc-style-trouble {
+    font-size: var(--font-ui-smaller);
+}
+
+.pem-pandoc-style-use {
+    color: var(--text-muted);
+}
+
+.pem-pandoc-style-trouble {
+    color: var(--text-error);
+}
+
+.pem-pandoc-style-sample {
+    font-family: var(--font-text);
+    font-size: var(--font-ui-small);
+    line-height: 1.4;
+    margin-top: 3px;
+}
+
+.pem-pandoc-style-sample.is-entry,
+.pem-pandoc-style-picker-button .pem-pandoc-style-sample {
+    color: var(--text-muted);
+}
+
+.pem-pandoc-style-small-caps {
+    font-variant-caps: small-caps;
+}
+
+.pem-pandoc-style-check {
+    color: var(--text-accent);
+    inset-inline-end: 10px;
+    position: absolute;
+    top: 8px;
+}
+
+.pem-pandoc-style-own {
+    position: relative;
+}
+
+.pem-pandoc-style-own .pem-pandoc-style-row {
+    padding-inline-end: 64px;
+}
+
+.pem-pandoc-style-own .pem-pandoc-style-row.is-broken {
+    padding-inline-end: 124px;
+}
+
+.pem-pandoc-style-own .pem-pandoc-style-check {
+    inset-inline-end: 40px;
+}
+
+.pem-pandoc-style-actions {
+    align-items: center;
+    display: flex;
+    gap: 4px;
+    inset-inline-end: 6px;
+    position: absolute;
+    top: 6px;
+}
+
+.pem-pandoc-style-footer {
+    padding-top: 8px;
 }
 
 /* === Pandoc Export: Option Search === */
@@ -1336,14 +2711,6 @@
 /* === Pandoc Export: Narrow Windows === */
 
 @media (max-width: 720px) {
-    .pem-pandoc-export-preview-layout {
-        grid-template-columns: 1fr;
-    }
-
-    .pem-pandoc-preview-pane {
-        min-height: 420px;
-    }
-
     .pem-pandoc-preset-actions {
         grid-template-columns: 1fr;
     }

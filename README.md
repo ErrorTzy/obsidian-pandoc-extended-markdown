@@ -100,9 +100,11 @@ See the [syntax reference](docs/syntax-reference.md) for all settings and comman
 
 ## Pandoc Export
 
-On desktop, the plugin can also export notes to DOCX, PDF, HTML, LaTeX, and all other formats of [Pandoc](https://pandoc.org), with a preview. This is optional: turn on **Enable pandoc export** in the settings, and run the command **Export with pandoc**.
+On desktop, the plugin can also export notes to DOCX, PDF, HTML, LaTeX, and all other formats of [Pandoc](https://pandoc.org), and to slides, with a preview. This is optional: turn on **Enable pandoc export** in the settings, and run the command **Export with pandoc**.
 
 Titles, references, and labels look like in Obsidian, because the export adds the Lua filters of the plugin. You can also use them on the command line. See [Pandoc export](docs/pandoc-export.md).
+
+[Citations](docs/pandoc-export.md#citations) such as `[@smith]` are formatted in one of 15 common styles, such as APA, Chicago, and GB/T 7714, or in one from a file of yours.
 
 ## Network Use And Files Outside The Vault
 
@@ -113,20 +115,24 @@ The plugin has no telemetry, needs no account, and costs nothing. Only Pandoc ex
 - **webodf.org**: **Install** at **ODT preview support** downloads [WebODF](https://webodf.org) 0.5.9, which draws the pages of ODT files in the preview. The plugin asks before, and checks the SHA-256 checksum of the download. WebODF has its own license, the AGPL. **Remove** deletes it.
 - **Addresses in your notes**: for most formats, Pandoc downloads the images which a note links to, as it puts them into the exported file. The preview of HTML can also load what the page links to.
 - **Pandoc, LaTeX, and fonts**: if one is missing, the plugin shows links to download it, which open in your browser, and commands which you can copy. It does not download or install any of them itself.
-- **cdn.jsdelivr.net**: with the HTML preset, Pandoc downloads [MathJax](https://www.mathjax.org) if the note has math, and puts it into the exported file, which then shows the math without a connection. To avoid this, remove the option `--mathjax` from the preset.
+- **Web slides**: the plugin has [reveal.js](https://revealjs.com) inside, so that exports and previews download nothing. Only if you turn off **Everything in one file**, the slides load it from unpkg.com when somebody opens them.
+- **Formulas**: Obsidian draws those of web pages and web slides itself, so that they need no download. If you choose another way in **All options**, such as `--mathjax`, Pandoc or the page loads what that needs from the internet.
+- **Lists of sources and citation styles**: if a note or a preset names one by its web address, Pandoc downloads it. The plugin itself downloads no styles. Some `.csl` files only refer to another style, which Pandoc would download, so that the plugin stops the export and asks for the file of that style. Its link to [zotero.org/styles](https://www.zotero.org/styles) opens in your browser.
 
 The preview runs the same command as the export, so these downloads also happen when the export dialog is open. The plugin does not upload your notes.
 
 **Files outside of the vault**
 
-- Exports are written where you choose, which can be any folder. Pandoc also reads the files which the options of a preset name, such as templates and bibliographies.
+- Exports are written where you choose, which can be any folder. Pandoc also reads the files which the options of a preset name, such as templates.
+- For citations, the plugin and Pandoc read the lists of sources and the `.csl` files which you, a preset, or a note name. To suggest a list of sources, the plugin reads `.bib` and `.json` files in the vault.
 - For PDF files, the plugin reads the installed fonts, to offer those which have the characters of your note.
+- For Word files, the plugin asks Pandoc for its folder with your own defaults, and looks whether it has a `reference.docx`.
 - Previews are written to the folder `obsidian-pandoc-extended-markdown` in the temporary folder of your system, and deleted afterwards.
 
 **Other programs**
 
 - The plugin runs Pandoc, which can start others such as LaTeX for PDF files. It also runs `man pandoc` to describe the options, and `fc-list` to list the fonts for PDF files on Linux. All of these get the environment variables of Obsidian, as Pandoc and LaTeX need some of them, such as `PATH`. To find Pandoc and LaTeX, the plugin also looks into the folders in which they are usually installed.
-- A finished export opens in the default app for its format, unless **Open output file after export** is off.
+- A finished export opens in the default app for its format, unless you choose something else for **After the export** in the export dialog. **Show it in its folder** opens the file manager.
 - A preset can run a command of your own, but only if you add it to `data.json` [yourself](docs/pandoc-export.md#presets).
 
 ## Development
@@ -154,6 +160,10 @@ Report bugs and feature requests in [GitHub Issues](https://github.com/ErrorTzy/
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+[reveal.js](reveal/README.md), which is also in `main.js`, is a work of Hakim El Hattab and its contributors, under the MIT license. Two fonts which come with it are under the SIL Open Font License.
+
+The citation styles in [csl/](csl/README.md), which are also in `main.js`, are works of the [Citation Style Language project](https://citationstyles.org/) and its contributors, under the [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) license.
 
 ## Author
 

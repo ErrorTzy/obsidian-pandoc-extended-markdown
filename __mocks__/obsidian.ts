@@ -18,9 +18,12 @@ interface WorkspaceMock {
 }
 
 interface CreateElOptions {
+  value?: string;
   text?: string;
   cls?: string;
   type?: string;
+  value?: string;
+  href?: string;
   attr?: Record<string, string>;
 }
 
@@ -29,6 +32,7 @@ type ExtendedElement = HTMLElement & {
   createEl: (tag: string, opts?: CreateElOptions) => ExtendedElement;
   createDiv: (opts?: CreateElOptions) => ExtendedElement;
   createSpan: (opts?: CreateElOptions) => ExtendedElement;
+  appendText: (text: string) => void;
   addClass: (cls: string) => void;
   removeClass: (cls: string) => void;
   setText: (text: string) => void;
@@ -91,6 +95,8 @@ function enhanceElement(element: HTMLElement): ExtendedElement {
     if (opts?.text) newEl.textContent = opts.text;
     if (opts?.cls) newEl.className = opts.cls;
     if (opts?.type) newEl.setAttribute('type', opts.type);
+    if (opts?.value !== undefined) newEl.setAttribute('value', opts.value);
+    if (opts?.href) newEl.setAttribute('href', opts.href);
     if (opts?.attr) {
       Object.entries(opts.attr).forEach(([key, value]) => {
         newEl.setAttribute(key, value);
@@ -101,6 +107,9 @@ function enhanceElement(element: HTMLElement): ExtendedElement {
   };
   extended.createDiv = function createDiv(opts?: CreateElOptions) {
     return this.createEl('div', opts);
+  };
+  extended.appendText = function appendText(text: string) {
+    this.append(text);
   };
   extended.createSpan = function createSpan(opts?: CreateElOptions) {
     return this.createEl('span', opts);
@@ -304,7 +313,43 @@ export class WorkspaceLeaf {
   setViewState(): Promise<void> { return Promise.resolve(); }
 }
 
+type KeyHandler = (event: KeyboardEvent) => unknown;
+
+export class Scope {
+  readonly handlers: Array<{ key: string | null; func: KeyHandler }> = [];
+  constructor(readonly parent?: Scope) {}
+  register(_modifiers: string[] | null, key: string | null, func: KeyHandler): void {
+    this.handlers.push({ key, func });
+  }
+  handle(event: KeyboardEvent): unknown {
+    const own = this.handlers.find(({ key }) => key === event.key);
+    return own ? own.func(event) : this.parent?.handle(event);
+  }
+}
+
+/** As in Obsidian, the scope on top gets the keys before any element does. */
+export class Keymap {
+  static isModEvent(_event: unknown): boolean {
+    return false;
+  }
+  private readonly scopes: Scope[] = [];
+  private readonly onKey = (event: KeyboardEvent) => {
+    if (this.scopes[this.scopes.length - 1].handle(event) !== false) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  pushScope(scope: Scope): void {
+    if (this.scopes.length === 0) window.addEventListener('keydown', this.onKey, true);
+    this.scopes.push(scope);
+  }
+  popScope(scope: Scope): void {
+    if (this.scopes.includes(scope)) this.scopes.splice(this.scopes.lastIndexOf(scope), 1);
+    if (this.scopes.length === 0) window.removeEventListener('keydown', this.onKey, true);
+  }
+}
+
 export class Modal {
+  scope = new Scope();
   app: App;
   modalEl: ExtendedElement;
   titleEl: ExtendedElement;
@@ -317,10 +362,17 @@ export class Modal {
     this.modalEl = this.containerEl;
     this.titleEl = this.containerEl.createDiv({ cls: 'modal-title' });
     this.contentEl = this.containerEl.createDiv({ cls: 'modal-content' });
+    this.scope.register([], 'Escape', () => this.close());
   }
 
-  open(): void { this.onOpen(); }
-  close(): void { this.onClose(); }
+  open(): void {
+    (this.app as unknown as { keymap?: Keymap }).keymap?.pushScope(this.scope);
+    this.onOpen();
+  }
+  close(): void {
+    (this.app as unknown as { keymap?: Keymap }).keymap?.popScope(this.scope);
+    this.onClose();
+  }
   onOpen(): void {}
   onClose(): void {}
 }
@@ -638,16 +690,35 @@ export class TFile extends TAbstractFile {
   }
 }
 export class Menu {
+  /** The menu which was shown last. */
+  static shown?: Menu;
+  readonly items: MenuItem[] = [];
+
   addItem(callback: (item: MenuItem) => void): this {
-    callback(new MenuItem());
+    const item = new MenuItem();
+    callback(item);
+    this.items.push(item);
     return this;
   }
   addSeparator(): this { return this; }
+  showAtPosition(): this {
+    Menu.shown = this;
+    return this;
+  }
 }
 class MenuItem {
-  setTitle(): this { return this; }
+  title = '';
+  isChecked = false;
+  isDisabled = false;
+  isLabel = false;
+  click: () => void = () => undefined;
+
+  setTitle(title: string): this { this.title = title; return this; }
   setIcon(): this { return this; }
-  onClick(): this { return this; }
+  setChecked(isChecked: boolean): this { this.isChecked = isChecked; return this; }
+  setDisabled(isDisabled: boolean): this { this.isDisabled = isDisabled; return this; }
+  setIsLabel(isLabel: boolean): this { this.isLabel = isLabel; return this; }
+  onClick(callback: () => void): this { this.click = callback; return this; }
 }
 export const Platform = {
   isDesktop: true
@@ -656,10 +727,6 @@ export const Platform = {
 export function normalizePath(path: string): string {
   return path.replace(/\\/g, '/').replace(/\/+/g, '/');
 }
-
-export const Keymap = {
-  isModEvent: (_event: unknown) => false
-};
 
 // The fields which Obsidian adds to its editors. Editors in tests only have those they are created with.
 const defineField = <T>(value: T): StateField<T> =>

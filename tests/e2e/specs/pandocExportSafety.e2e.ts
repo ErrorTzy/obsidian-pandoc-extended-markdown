@@ -2,31 +2,41 @@ import { browser, expect } from '@wdio/globals';
 import { execFileSync } from 'child_process';
 
 import {
+    chooseFileType,
+    choosePreset,
+    choosePresetAction,
+    clickInExportDialog,
+    getExportDialogState,
+    openExportDialog,
+    toggleOption,
+    typeFileOption,
+    typeOutputName,
+    waitForExportDialog,
+    waitForExportDialogState
+} from '../helpers/exportDialogUi';
+import {
     answerQuestion,
     clickCancel,
     clickPresetAction,
     closeOpenModals,
     defaultDocxProfile,
     deleteVaultFileIfExists,
-    editOutputFileName,
     getPersistedProfiles,
     getPresetPanelState,
     getQuestionText,
-    markNoticesAsOld,
     openCommandPresetPanel,
-    openExportPresetPanel,
     renamePreset,
     researchHtmlProfile,
     seedPandocExportSettings,
-    selectPreset,
-    waitForNewNoticeContaining
+    selectPreset
 } from '../helpers/pandocPresetUi';
 import type { E2ePandocProfile } from '../helpers/pandocPresetUi';
 
 const commandTitle = 'Pandoc export command';
-const exportTitle = 'Export with pandoc';
+const exportTitle = 'Export “pandoc-export-safety”';
 const notePath = 'pandoc-export-safety.md';
 const exportPath = 'pandoc-export-safety (export).md';
+const wordPath = 'pandoc-export-safety.docx';
 const noteText = '# Pandoc preset workflow\n';
 
 const markdownProfile: E2ePandocProfile = {
@@ -54,59 +64,62 @@ describe('Pandoc export keeps the work of the user', () => {
     after(async () => {
         await deleteVaultFileIfExists(notePath);
         await deleteVaultFileIfExists(exportPath);
+        await deleteVaultFileIfExists(wordPath);
     });
 
     it('starts with Word, and exports Markdown next to the note instead of into it', async function () {
         if (!hasPandoc()) this.skip();
-        await openExportPresetPanel(notePath);
-        expect((await getPresetPanelState(exportTitle)).selectedPresetName).toBe('DOCX');
+        await openExportDialog(notePath);
+        expect((await getExportDialogState()).tile).toBe('word');
 
-        await selectPreset(exportTitle, 'Markdown');
-        const state = await getPresetPanelState(exportTitle);
-        expect(state.outputFileName).toBe(exportPath);
-        expect(state.commandPreview).toContain(`${exportPath}'`);
+        await chooseFileType('more', 'Markdown');
+        const state = await getExportDialogState();
+        expect(`${state.name}${state.extension}`).toBe(exportPath);
+        expect(state.command).toContain(`${exportPath}'`);
 
-        await clickExport();
-        await waitForModal(exportTitle, false);
+        await clickInExportDialog('Export');
+        await waitForExportDialog(false);
         expect(await readVaultFile(exportPath)).toContain('Pandoc preset workflow');
         expect(await readVaultFile(notePath)).toBe(noteText);
     });
 
-    it('says what is wrong in the preview and the notice, and does not export', async () => {
-        await openExportPresetPanel(notePath);
-        await selectPreset(exportTitle, 'Markdown');
-        await editOutputFileName(exportTitle, notePath);
+    it('says next to the name and above the footer what is wrong, and does not export', async () => {
+        await openExportDialog(notePath);
+        await chooseFileType('more', 'Markdown');
+        await typeOutputName(notePath);
 
         const problem = `The export would replace “${notePath}”`;
-        await waitForPreviewMessage(problem);
-        await markNoticesAsOld();
-        await clickExport();
-        await waitForNewNoticeContaining(problem);
+        await waitForExportDialogState(({ footerProblem }) => footerProblem.includes(problem), problem);
+        await clickInExportDialog('Export');
+        await waitForExportDialogState(({ strip }) => strip.includes(problem), `the bar to say ${problem}`);
         expect(await readVaultFile(notePath)).toBe(noteText);
     });
 
     it('asks for a file name while there is none', async () => {
-        await openExportPresetPanel(notePath);
-        await editOutputFileName(exportTitle, '');
+        await openExportDialog(notePath);
+        await typeOutputName('');
+        expect((await getExportDialogState()).footerProblem).toBe('Type a name for the file.');
 
+        await typeFileOption('output', '');
         await waitForPreviewMessage('• Choose where to save the file.');
-        expect((await getPresetPanelState(exportTitle)).commandPreview).not.toContain(' -o ');
+        expect((await getExportDialogState()).command).not.toContain(' -o ');
     });
 
     it('asks in the export dialog before it deletes a preset', async () => {
-        await openExportPresetPanel(notePath);
-        await selectPreset(exportTitle, 'Research HTML');
+        await openExportDialog(notePath);
+        await chooseFileType('web');
+        expect((await getExportDialogState()).preset).toBe('Research HTML');
 
-        await clickPresetAction(exportTitle, 'Delete current');
+        await choosePresetAction('Delete');
         expect(await getQuestionText()).toContain('“Research HTML”');
         await browser.keys('Escape');
         await waitForQuestion(false);
         expect(await persistedNames()).toContain('Research HTML');
 
-        await clickPresetAction(exportTitle, 'Delete current');
+        await choosePresetAction('Delete');
         await answerQuestion('Delete');
         await browser.waitUntil(async () => !(await persistedNames()).includes('Research HTML'));
-        expect(await hasModal(exportTitle)).toBe(true);
+        await waitForExportDialog(true);
     });
 
     it('brings back built-in presets in the preset editor', async () => {
@@ -119,65 +132,91 @@ describe('Pandoc export keeps the work of the user', () => {
         expect(state.actionDisabled.bringBackBuiltInPresets).toBe(true);
     });
 
-    for (const { title, open } of [
-        { title: exportTitle, open: () => openExportPresetPanel(notePath) },
-        { title: commandTitle, open: () => openCommandPresetPanel() }
-    ]) {
-        it(`asks about unsaved changes however the user closes “${title}”`, async () => {
-            await open();
-            await selectPreset(title, 'Research HTML');
-            await renamePreset(title, 'Changed');
-
-            const ways: Array<[string, () => Promise<void>]> = [
-                ['Escape', () => browser.keys('Escape')],
-                ['the X', () => clickInDialog(title, '.modal-close-button')],
-                ['a click outside', () => clickInDialog(title, '.modal-bg')],
-                ['Cancel', () => clickCancel(title)]
-            ];
-            for (const [name, close] of ways) {
-                await close();
-                await waitForQuestion(true, name);
-                expect(await getQuestionText()).toContain('“Research HTML”');
-                await answerQuestion('Keep editing');
-                expect((await getPresetPanelState(title)).nameValue).toBe('Changed');
-            }
-
-            await browser.keys('Escape');
-            await answerQuestion('Save');
-            await waitForModal(title, false);
-            expect(await persistedNames()).toContain('Changed');
-
-            await open();
-            await selectPreset(title, 'Changed');
-            await renamePreset(title, 'Dropped');
-            await clickCancel(title);
-            await answerQuestion('Discard');
-            await waitForModal(title, false);
-            expect(await persistedNames()).toContain('Changed');
+    it('asks about unsaved changes however the user closes the editor of the presets', async () => {
+        await openCommandPresetPanel();
+        await selectPreset(commandTitle, 'Research HTML');
+        await renamePreset(commandTitle, 'Changed');
+        await tryToClose(commandTitle, () => clickCancel(commandTitle), async () => {
+            expect((await getPresetPanelState(commandTitle)).nameValue).toBe('Changed');
         });
-    }
+
+        await browser.keys('Escape');
+        await answerQuestion('Save');
+        await waitForModal(commandTitle, false);
+        expect(await persistedNames()).toContain('Changed');
+
+        await openCommandPresetPanel();
+        await selectPreset(commandTitle, 'Changed');
+        await renamePreset(commandTitle, 'Dropped');
+        await clickCancel(commandTitle);
+        await answerQuestion('Discard');
+        await waitForModal(commandTitle, false);
+        expect(await persistedNames()).toContain('Changed');
+    });
+
+    it('asks about unsaved changes however the user closes the export dialog', async () => {
+        const hasNumbers = async () => JSON.stringify(await getPersistedProfiles()).includes('--number-sections');
+        const open = async () => {
+            await openExportDialog(notePath);
+            await chooseFileType('web');
+            await choosePreset('Research HTML');
+            await toggleOption('Numbered headings');
+        };
+        await open();
+        await tryToClose(exportTitle, () => clickInExportDialog('Cancel'), async () => {
+            expect((await getExportDialogState()).command).toContain('--number-sections');
+        });
+
+        await clickInExportDialog('Cancel');
+        await answerQuestion('Discard');
+        await waitForExportDialog(false);
+        expect(await hasNumbers()).toBe(false);
+
+        await open();
+        await browser.keys('Escape');
+        await answerQuestion('Save');
+        await waitForExportDialog(false);
+        expect(await hasNumbers()).toBe(true);
+    });
 
     it('closes without a question if nothing has changed', async () => {
-        await openExportPresetPanel(notePath);
-        await selectPreset(exportTitle, 'Markdown');
+        await openExportDialog(notePath);
+        await chooseFileType('more', 'Markdown');
         await browser.keys('Escape');
-        await waitForModal(exportTitle, false);
+        await waitForExportDialog(false);
         expect(await getQuestionText()).toBeFalsy();
     });
 
     it('offers to save the changes after an export', async function () {
         if (!hasPandoc()) this.skip();
-        await openExportPresetPanel(notePath);
-        await selectPreset(exportTitle, 'Markdown');
-        await renamePreset(exportTitle, 'Used once');
-        await clickExport();
-        await waitForModal(exportTitle, false);
-        expect(await persistedNames()).not.toContain('Used once');
+        const wordArguments = async () => (await getPersistedProfiles()).find(({ id }) => id === 'docx')?.extraArgs ?? [];
+        await openExportDialog(notePath);
+        await toggleOption('Numbered headings');
+        await clickInExportDialog('Export');
+        await waitForExportDialog(false);
+        expect(await wordArguments()).not.toContain('--number-sections');
 
         await browser.$('.notice').$('button=Save to preset').click();
-        await browser.waitUntil(async () => (await persistedNames()).includes('Used once'));
+        await browser.waitUntil(async () => (await wordArguments()).includes('--number-sections'));
     });
 });
+
+/** Closes a dialog in all ways, and goes on editing. */
+async function tryToClose(title: string, cancel: () => Promise<void>, expectChanges: () => Promise<void>): Promise<void> {
+    const ways: Array<[string, () => Promise<void>]> = [
+        ['Escape', () => browser.keys('Escape')],
+        ['the X', () => clickInDialog(title, '.modal-close-button')],
+        ['a click outside', () => clickInDialog(title, '.modal-bg')],
+        ['Cancel', cancel]
+    ];
+    for (const [name, close] of ways) {
+        await close();
+        await waitForQuestion(true, name);
+        expect(await getQuestionText()).toContain('“Research HTML”');
+        await answerQuestion('Keep editing');
+        await expectChanges();
+    }
+}
 
 function hasPandoc(): boolean {
     try {
@@ -186,13 +225,6 @@ function hasPandoc(): boolean {
     } catch {
         return false;
     }
-}
-
-async function clickExport(): Promise<void> {
-    await browser.execute(() => {
-        Array.from(document.querySelectorAll<HTMLButtonElement>('.pem-pandoc-command-footer button'))
-            .find(button => button.textContent === 'Export')!.click();
-    });
 }
 
 /** Clicks an element which belongs to the dialog, such as the background around it. */

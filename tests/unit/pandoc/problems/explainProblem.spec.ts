@@ -27,6 +27,9 @@ describe('explanation of a failure', () => {
         ['file-locked', '/out/note.docx', 'pandoc: /out/note.docx: withBinaryFile: permission denied (Permission denied)'],
         ['file-locked', 'Word', 'pandoc.exe: C:\\out\\note.docx: withBinaryFile: resource busy (file is locked)'],
         ['properties-invalid', '---', 'Error parsing YAML metadata at "y.md" (line 1, column 1):'],
+        ['style-missing', 'names it', "File 'institute.csl' not found in resource path"],
+        ['style-invalid', 'not a citation style', 'CiteprocParseError: No citation element present'],
+        ['source-invalid', 'near line 4', "Error reading bibliography file 'k.bib':\n(line 4, column 9):\nunexpected '('"],
         ['unknown', 'Something new.', 'HasCallStack backtrace:\nSomething new.\nMore']
     ])('says what is wrong: %s, %s', async (id, explanation, stderr) => {
         const problem = await explain({ stderr });
@@ -123,3 +126,14 @@ it('names actions by what they do', () => {
 function explain(result: Parameters<typeof createRunResult>[0], context: Partial<ProblemContext> = {}) {
     return explainFailure(createRunResult({ ok: false, ...result }), { system: createSystemWith(), ...context });
 }
+
+describe('sources which are missing in the list', () => {
+    it('are named once', () => {
+        const stderr = '[WARNING] Citeproc: citation hewitt not found\n[WARNING] Citeproc: citation hewitt not found\n';
+        expect(explainWarnings(stderr, {})).toMatchObject({
+            id: 'sources-unknown',
+            title: 'A source was not found.',
+            explanation: 'The list of sources does not have “hewitt”. The file has a question mark there.'
+        });
+    });
+});

@@ -28,6 +28,8 @@ export interface PandocSystemPort {
     ensureParentDir(path: string): Promise<void>;
     readText(path: string): Promise<string>;
     readBinary(path: string): Promise<Uint8Array>;
+    /** Also creates the folder of the file. */
+    writeFile(path: string, data: Uint8Array | string): Promise<void>;
     /** Removes a file, or a folder with everything in it. */
     remove(path: string): Promise<void>;
     /** A path for a file which only a preview needs. */
@@ -37,9 +39,15 @@ export interface PandocSystemPort {
     pathDelimiter(): string;
 }
 
+/** Files which a dialog offers, such as those with the extension `csl`. */
+export interface PandocFileKind {
+    name: string;
+    extensions: string[];
+}
+
 /** Dialogs and actions of the desktop. Implemented in `os`. */
 export interface PandocDesktopPort {
-    chooseFile(defaultPath?: string): Promise<string | undefined>;
+    chooseFile(defaultPath?: string, kind?: PandocFileKind): Promise<string | undefined>;
     chooseFolder(defaultPath?: string): Promise<string | undefined>;
     /** Returns the file to write, which can be another one, or nothing to cancel. */
     confirmOverwrite(path: string): Promise<string | undefined>;

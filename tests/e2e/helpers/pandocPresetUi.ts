@@ -1,10 +1,6 @@
 import { browser } from '@wdio/globals';
 
-import {
-    createOrReplaceFile,
-    deleteFileIfExists,
-    openFileInActiveLeaf
-} from './pandocSyntaxParity';
+import { deleteFileIfExists } from './pandocSyntaxParity';
 
 export interface E2ePandocProfile {
     id: string;
@@ -65,7 +61,6 @@ export function defaultHtmlProfile(): E2ePandocProfile {
             '--embed-resources',
             '--metadata',
             'title=${currentFileName}',
-            '--mathjax=https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg-full.js'
         ]
     };
 }
@@ -142,8 +137,8 @@ export async function seedPandocExportSettings(
             lastOutputFolder: '',
             lastExportProfileId: selectedProfileId,
             showOverwriteConfirmation: false,
-            openOutputFile: false,
-            revealOutputFile: false,
+            afterExport: 'message',
+            lastProfileIds: {},
             suggestRuntimeEnvVariables: false,
             profiles: JSON.parse(JSON.stringify(nextProfiles))
         };
@@ -166,15 +161,6 @@ export async function openCommandPresetPanel(): Promise<void> {
     });
     await clickGlobalButton('Edit pandoc export');
     await waitForPresetPanel('Pandoc export command');
-}
-
-export async function openExportPresetPanel(notePath: string): Promise<void> {
-    await closeOpenModals();
-    await createOrReplaceFile(notePath, '# Pandoc preset workflow\n');
-    await openFileInActiveLeaf(notePath);
-    await waitForActiveFile(notePath);
-    await executeCommandBySuffix('pandoc-export');
-    await waitForPresetPanel('Export with pandoc');
 }
 
 export async function getPresetPanelState(title: string): Promise<PresetPanelState> {
@@ -318,35 +304,12 @@ export async function editResourcePath(title: string, value: string): Promise<vo
     await editRowValue(title, '--resource-path', value);
 }
 
-export async function editOutputFileName(title: string, value: string): Promise<void> {
-    await browser.execute((modalTitle: string, fileName: string) => {
-        const modal = findModal(modalTitle);
-        const input = modal.querySelector(
-            '.pem-pandoc-output-file-name-part input'
-        ) as HTMLInputElement | null;
-        if (!input) throw new Error('Output file name input not found.');
-        input.focus();
-        input.dispatchEvent(new FocusEvent('focus'));
-        input.value = fileName;
-        input.dispatchEvent(new InputEvent('input', { bubbles: true }));
-
-        function findModal(expectedTitle: string): HTMLElement {
-            const modals = Array.from(document.querySelectorAll('.modal')) as HTMLElement[];
-            const found = modals.find(item =>
-                item.querySelector('.modal-title')?.textContent === expectedTitle);
-            if (!found) throw new Error(`Modal not found: ${expectedTitle}`);
-            return found;
-        }
-    }, title, value);
-}
-
 export async function clickSaveAndClose(): Promise<void> {
     await clickFooterButton('Pandoc export command', 'Save and close');
 }
 
 export async function clickCancel(title: string): Promise<void> {
-    const label = title === 'Pandoc export command' ? 'Cancel changes' : 'Cancel';
-    await clickFooterButton(title, label);
+    await clickFooterButton(title, 'Cancel changes');
 }
 
 export async function getNoticeTexts(): Promise<string[]> {
@@ -604,38 +567,4 @@ async function clickFooterButton(title: string, label: string): Promise<void> {
         button.click();
     }, title, label);
     await browser.pause(50);
-}
-
-async function executeCommandBySuffix(suffix: string): Promise<void> {
-    await browser.execute(async (commandSuffix: string) => {
-        // @ts-ignore
-        const commands = app.commands.commands ?? {};
-        const commandId = Object.keys(commands).find(id =>
-            id === commandSuffix || id.endsWith(`:${commandSuffix}`)
-        );
-        if (!commandId) {
-            throw new Error(`Command not registered: ${commandSuffix}`);
-        }
-
-        const command = commands[commandId];
-        if (typeof command.callback === 'function') {
-            await command.callback();
-            return;
-        }
-
-        // @ts-ignore
-        await app.commands.executeCommandById(commandId);
-    }, suffix);
-}
-
-async function waitForActiveFile(path: string): Promise<void> {
-    await browser.waitUntil(async () => {
-        return browser.execute((filePath: string) => {
-            // @ts-ignore
-            return app.workspace.getActiveFile()?.path === filePath;
-        }, path);
-    }, {
-        timeout: 5000,
-        timeoutMsg: `Expected active file ${path}`
-    });
 }

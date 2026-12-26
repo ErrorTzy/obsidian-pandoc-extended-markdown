@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { resolveDefaultOutputFolder, selectExportProfile } from '../../../src/pandoc/core/export/exportPlan';
+import { resolveDefaultOutputFolder } from '../../../src/pandoc/core/export/exportPlan';
+import { selectExportProfile } from '../../../src/pandoc/core/export/profileChoice';
 import { DEFAULT_EXPORT_PROFILES } from '../../../src/pandoc/core/settings/defaultProfiles';
 import { normalizePandocExportSettings } from '../../../src/pandoc/core/settings/settings';
 

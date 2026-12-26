@@ -1,10 +1,14 @@
 import { ExportProfile, PandocExportSettings } from '../export/types';
 import { BUNDLED_SYNTAX_FILTERS } from '../args/bundledSyntax';
 
-/** 2: the engine for PDF files is chosen for each note. */
-const PRESETS_VERSION = 2;
+/**
+ * 2: the engine for PDF files is chosen for each note. 3: there are presets for all kinds of slides.
+ * 4: nothing is downloaded for formulas.
+ */
+const PRESETS_VERSION = 4;
 
-const COMMON_RESOURCE_PATHS = [
+/** The folders of images which a note can have. */
+export const COMMON_RESOURCE_PATHS = [
     '${currentDir}',
     '${attachmentFolderPath}',
     '${vaultDir}',
@@ -38,8 +42,7 @@ export const DEFAULT_EXPORT_PROFILES: ExportProfile[] = [
     profile('html', 'HTML', 'html', '.html', [
         '--embed-resources',
         '--metadata',
-        'title=${currentFileName}',
-        '--mathjax=https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg-full.js'
+        'title=${currentFileName}'
     ]),
     profile('textbundle', 'TextBundle', 'commonmark_x-attributes', '.md', [
         '-V',
@@ -59,7 +62,15 @@ export const DEFAULT_EXPORT_PROFILES: ExportProfile[] = [
     profile('textile', 'Textile', 'textile', '.textile'),
     profile('opml', 'OPML', 'opml', '.opml'),
     profile('bibliography', 'Bibliography', 'bibtex', '.bib', [], false),
-    profile('pptx', 'PPTX', 'pptx', '.pptx', [], false)
+    profile('pptx', 'PPTX', 'pptx', '.pptx', [], false),
+    // Beamer writes the source for LaTeX, unless the name of the file ends with `.pdf`.
+    profile('pdf-slides', 'PDF slides', 'beamer', '.pdf', [
+        '-V',
+        'aspectratio=169',
+        '-o',
+        '${outputDir}/${outputFileName}.pdf'
+    ], false),
+    profile('web-slides', 'Web slides', 'revealjs', '.html', ['--embed-resources'])
 ];
 
 export const DEFAULT_PANDOC_EXPORT_SETTINGS: PandocExportSettings = {
@@ -69,11 +80,12 @@ export const DEFAULT_PANDOC_EXPORT_SETTINGS: PandocExportSettings = {
     customOutputFolder: '',
     env: {},
     profiles: DEFAULT_EXPORT_PROFILES,
+    lastProfileIds: {},
     showOverwriteConfirmation: true,
-    openOutputFile: true,
-    revealOutputFile: false,
+    afterExport: 'open',
     suggestRuntimeEnvVariables: false,
     pdfFonts: {},
+    citations: { bibliography: '', style: '', styleFiles: [] },
     presetsVersion: PRESETS_VERSION,
     preview: {
         debounceMs: 700,

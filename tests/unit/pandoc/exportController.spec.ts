@@ -99,6 +99,100 @@ describe('PandocExportController', () => {
         });
     });
 
+    describe('file types', () => {
+        const createWithAll = (config: Partial<PandocExportControllerConfig> = {}) =>
+            createController({ profiles: DEFAULT_EXPORT_PROFILES, initialProfileId: 'docx', ...config });
+
+        it('have the preset which was used last, else the built-in one', () => {
+            const mine = { ...DEFAULT_EXPORT_PROFILES.find(({ id }) => id === 'pdf')!, id: 'mine', name: 'Mine' };
+            const profiles = [mine, ...DEFAULT_EXPORT_PROFILES];
+            const controller = createWithAll({ profiles, lastProfileIds: { web: 'gone' } });
+            expect(controller.fileType().id).toBe('word');
+
+            controller.selectType('pdf');
+            expect(controller.presets.selectedDraft().id).toBe('pdf');
+            expect(controller.presetsOfType('pdf').map(({ id }) => id)).toEqual(['mine', 'pdf']);
+            controller.selectPreset('mine');
+            controller.selectType('web');
+            expect(controller.presets.selectedDraft().id).toBe('html');
+            controller.selectType('pdf');
+            expect(controller.presets.selectedDraft().id).toBe('mine');
+        });
+
+        it('open the kind of slides which was used last', () => {
+            const controller = createWithAll({ lastProfileIds: { slides: 'web-slides' } });
+            controller.selectSlides();
+            expect(controller.fileType().id).toBe('web-slides');
+
+            controller.selectType('pdf-slides');
+            controller.selectType('word');
+            controller.selectSlides();
+            expect(controller.fileType().id).toBe('pdf-slides');
+        });
+
+        it('use a deleted built-in preset without bringing it back', () => {
+            const profiles = DEFAULT_EXPORT_PROFILES.filter(({ id }) => id === 'docx');
+            const controller = createWithAll({ profiles });
+            controller.selectType('pdf');
+
+            expect(controller.request().profile).toMatchObject({ id: 'pdf', to: 'pdf' });
+            expect(controller.presets.unsavedNames()).toEqual([]);
+            expect(controller.presets.savedProfiles(BUNDLED_CATALOG).map(({ id }) => id)).toEqual(['docx']);
+            expect(controller.otherTypes()).toEqual([]);
+        });
+
+        it('list those without a tile, also of formats which only the user has', () => {
+            const profiles: ExportProfile[] = [
+                ...DEFAULT_EXPORT_PROFILES.filter(({ id }) => ['odt', 'html'].includes(id)),
+                { id: 'adoc', name: 'AsciiDoc', type: 'pandoc', to: 'asciidoc', extension: '.adoc' },
+                PROFILES[2]
+            ];
+
+            expect(createWithAll({ profiles }).otherTypes().map(({ id, name }) => [id, name])).toEqual([
+                ['odt', 'LibreOffice'],
+                ['format-asciidoc', 'asciidoc'],
+                ['custom', 'Your command']
+            ]);
+        });
+    });
+
+    describe('the name and the folder of the file', () => {
+        it('only change for this export', () => {
+            const controller = createController({ profiles: DEFAULT_EXPORT_PROFILES, initialProfileId: 'docx' });
+            expect(controller.target()).toEqual({ name: 'note', extension: '.docx', folder: '/exports' });
+
+            controller.setOutputName('Report.docx');
+            controller.setOutputFolder('/papers');
+
+            expect(controller.target()).toEqual({ name: 'Report', extension: '.docx', folder: '/papers' });
+            expect(controller.commandLine()).toContain('-o /papers/Report.docx');
+            expect(controller.presets.unsavedNames()).toEqual([]);
+            controller.selectType('pdf');
+            expect(controller.target()).toEqual({ name: 'Report', extension: '.pdf', folder: '/papers' });
+            controller.resetTarget();
+            expect(controller.target().name).toBe('note');
+        });
+
+        it('keep the export from starting if there cannot be such a file', async () => {
+            const runExport = jest.fn(async () => ({ ok: true }));
+            const controller = createController({
+                profiles: DEFAULT_EXPORT_PROFILES, initialProfileId: 'markdown', outputFolder: '/vault', runExport
+            });
+            expect(controller.target().name).toBe('note (export)');
+
+            for (const [name, problem] of [['', 'Type a name'], ['note', 'would replace “note.md”']]) {
+                controller.setOutputName(name);
+                expect(controller.targetProblem()).toContain(problem);
+                await expect(controller.export()).resolves.toMatchObject({ ok: false });
+            }
+            expect(runExport).not.toHaveBeenCalled();
+            controller.setOutputName('a/b');
+            expect(controller.target()).toEqual({ name: 'a/b', extension: '.md', folder: '/vault' });
+            controller.setOutputName('other');
+            expect(controller.targetProblem()).toBeUndefined();
+        });
+    });
+
     describe('PDF files', () => {
         const PDF: ExportProfile = {
             id: 'pdf', name: 'PDF', type: 'pandoc', extension: '.pdf', to: 'pdf', extraArgs: ['--pdf-engine=pdflatex', '--toc']
@@ -168,6 +262,39 @@ describe('PandocExportController', () => {
 
             await expect(controller.refreshPreview()).resolves.toEqual({ status: 'ready' });
             expect(renderPreview).toHaveBeenCalledWith(expect.objectContaining({ to: 'html', extension: '.pdf' }));
+        });
+
+        it('uses the engine which the user has chosen after a warning', async () => {
+            const { controller } = createPreviewController();
+            const engines = () => controller.presets.selectedDraft().optionRows
+                .filter(({ key }) => key === '--pdf-engine').map(({ value }) => value);
+
+            await expect(controller.solveProblem('use-xelatex')).resolves.toBe(true);
+            expect(engines()).toEqual(['xelatex']);
+            await controller.solveProblem('use-lualatex');
+            expect(engines()).toEqual(['lualatex']);
+            await controller.solveProblem('use-automatic');
+            expect(engines()).toEqual([]);
+        });
+
+        it('does not repeat a warning about characters which the plan has', async () => {
+            const warning = { id: 'characters-missing' as const, title: 'of the plan', explanation: '', actions: [] };
+            let details = 'Missing character: There is no ✓ (U+2713) in font X';
+            const controller = createController({
+                renderPreview: async () => ({ status: 'ready', problem: { ...warning, title: 'of LaTeX', details } }),
+                planPdf: async () => ({
+                    args: [],
+                    fonts: [{ script: 'symbols', characters: [0x2713], missing: [0x2713], sample: '✓' }],
+                    warning
+                })
+            });
+
+            await expect(controller.refreshPreview()).resolves.toMatchObject({ problem: { title: 'of LaTeX' } });
+            await controller.updatePdfPlan();
+            expect((await controller.refreshPreview()).problem).toBeUndefined();
+
+            details += '\nMissing character: There is no a in font X';
+            expect((await controller.refreshPreview()).problem).toBeDefined();
         });
 
         it('is blocked while the command has errors', async () => {

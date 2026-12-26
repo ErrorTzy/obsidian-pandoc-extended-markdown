@@ -225,7 +225,6 @@ async function configurePandocExport(options: {
                 '--embed-resources',
                 '--metadata',
                 'title=${currentFileName}',
-                '--mathjax=https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg-full.js'
             ]
         }];
 

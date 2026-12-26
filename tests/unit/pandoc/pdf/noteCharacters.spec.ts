@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { readNoteCharacters } from '../../../../src/pandoc/core/pdf/noteCharacters';
+import { isChineseNote, readNoteCharacters } from '../../../../src/pandoc/core/pdf/noteCharacters';
 import { codes } from './pdfFixture';
 
 describe('characters of a note', () => {
@@ -49,5 +49,22 @@ describe('characters of a note', () => {
         expect(readNoteCharacters('שלום עולם').rightToLeftLanguage).toBe('he');
         expect(readNoteCharacters('مرحبا بالعالم').rightToLeftLanguage).toBe('ar');
         expect(readNoteCharacters('A long text with שלום').rightToLeftLanguage).toBeUndefined();
+    });
+});
+
+describe('notes in Chinese', () => {
+    it.each([
+        ['这是一个证明。', '', true],
+        ['# 一致有界性\n\n由 Banach 和 Steinhaus 证明的一致有界性原理 `const x = 1`，$\\text{for all } x$。', '', true],
+        ['---\ntitle: A Long Title in English\nbibliography: library.bib\n---\n\n正如 [@rudin1976, p. 89] 所述', '', true],
+        ['Text', 'zh-CN', true],
+        ['這個證明', '', true],
+        ['The word 证明 means proof in Chinese.', '', false],
+        ['これは証明です。', '', false],
+        ['증명', '', false],
+        ['这是一个证明。', 'en', false],
+        ['', '', false]
+    ])('%j with the language %j: %s', (text, language, expected) => {
+        expect(isChineseNote(text, language)).toBe(expected);
     });
 });

@@ -103,6 +103,13 @@ describe('font library', () => {
         await expect(growing.choose(request)).resolves.toMatchObject({ family: 'Noto Serif CJK SC' });
     });
 
+    it('only says what a font lacks if it knows the font', async () => {
+        const library = createLibrary(latin, serif);
+
+        await expect(library.findMissing('latin', codes('a中'))).resolves.toEqual(codes('中'));
+        await expect(library.findMissing('Unknown', codes('中'))).resolves.toBeUndefined();
+    });
+
     it('leaves out fonts whose files cannot be read', async () => {
         const broken = { family: 'Broken', readInfo: () => Promise.reject(new Error('EACCES')) };
 
@@ -115,7 +122,10 @@ describe('font files', () => {
         const file = createFontFile([['cmap', cmapWithSegment(0x41, 0x43)], ['post', postTable(true)]]);
 
         await expect(readFontFile(readerOf(file), 'Any'))
-            .resolves.toEqual({ characters: [[0x41, 0x43]], isMonospaced: true });
+            .resolves.toEqual({ characters: [[0x41, 0x43]], isMonospaced: true, isMath: false });
+
+        const math = createFontFile([['MATH', [0]], ['cmap', cmapWithSegment(0x41, 0x43)]]);
+        await expect(readFontFile(readerOf(math), 'Any')).resolves.toMatchObject({ isMath: true });
     });
 
     it('are left out if LaTeX cannot use them', async () => {

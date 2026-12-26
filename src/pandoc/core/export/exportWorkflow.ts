@@ -2,17 +2,25 @@ import { buildPandocProfileArgs } from '../args/profileArgs';
 import { locatePandoc, runPandoc } from '../pandocCall';
 import { renderExportTemplate } from '../templates/template';
 import { outputFolderToRemember } from './exportPlan';
+import { rememberProfile } from './profileChoice';
 import { withProgramFolder } from '../pdf/latexEngines';
+import { applyFormatPlan } from '../formats/formatPlan';
+import { withNoteFormat } from '../formats/noteSyntax';
+import { applyCitationPlan, withCitedText } from '../citations/citationPlan';
+import { toLatexEngine } from '../pdf/pdfOptions';
 import { applyPdfPlan } from '../pdf/pdfPlan';
 import { explainFailure, explainWarnings } from '../problems/explainProblem';
 import { readNoteSource } from './noteSource';
 import { findOverwrittenInput, outputPlans, overwritesInputMessage, planOutput } from './outputPlan';
+import type { CitationPlan, CitationPlanRequest } from '../citations/citationPlan';
+import type { FormatPlan, FormatPlanRequest } from '../formats/formatPlan';
 import type { PdfPlan, PdfPlanRequest } from '../pdf/pdfPlan';
 import type { PandocDesktopPort, PandocSystemPort } from '../ports';
 import type {
     ExportProfile,
     ExportVariables,
     PandocCurrentFile,
+    PandocExportProfile,
     PandocExportRequest,
     PandocExportResult,
     PandocExportSettings,
@@ -40,6 +48,13 @@ export interface PandocExportWorkflowConfig {
     >;
     /** Chooses the engine and the fonts for PDF files. Without it, these are left to Pandoc. */
     planPdf?: (request: Omit<PdfPlanRequest, 'remembered'>) => Promise<PdfPlan | undefined>;
+    /** Decides about the citations. Without it, these are left to the preset. */
+    planCitations?: (request: CitationPlanRequest) => Promise<CitationPlan | undefined>;
+    /** Decides what the type of file needs. Without it, this is left to the preset. */
+    planFormat?: (request: Omit<FormatPlanRequest, 'wordTemplate'> & { env: Record<string, string> }) =>
+        Promise<FormatPlan | undefined>;
+    /** Draws the formulas in the web page `path`, which else stay as Pandoc has written them. */
+    drawMath?: (path: string) => Promise<void>;
     desktop: Pick<PandocDesktopPort, 'confirmOverwrite' | 'openOutput' | 'revealOutput'>;
     saveSettings: () => Promise<void>;
     /** For failures after the export, which do not make it fail. */
@@ -100,7 +115,9 @@ export class PandocExportWorkflowService {
 
         const { context } = planOutput(request, path => this.createContext(request, path), this.config.system.platform());
 
-        return this.runProfile(request.profile, context, previewOutputPath, signal);
+        const result = await this.runProfile(request.profile, context, previewOutputPath, signal);
+        // The dialog tells this with the options for citations.
+        return result.problem?.id === 'sources-unknown' ? { ...result, problem: undefined } : result;
     }
 
     async convertPreviewFile(
@@ -121,26 +138,28 @@ export class PandocExportWorkflowService {
         outputPath: string,
         signal?: AbortSignal
     ): Promise<PandocExportResult> {
-        const { planPdf, settings, system } = this.config;
+        const { settings, system } = this.config;
         // Relative paths in a profile start in the folder of the note.
         const cwd = variables.currentDir;
+        const plans = profile.type === 'pandoc' ? await this.planRun(profile, variables, env) : undefined;
+        const problem = plans?.citations?.problem ?? plans?.pdf?.problem;
+        // Before the folder is created, so that nothing is written.
+        if (problem) return { ok: false, outputPath, error: problem.title, problem };
         try {
             await system.ensureParentDir(outputPath);
         } catch (error) {
             return this.toExportResult({ ok: false, stdout: '', stderr: '', error: String(error) }, outputPath, env);
         }
         if (profile.type === 'pandoc') {
-            const source = await readNoteSource(system, variables.currentPath);
-            const { pandocPath } = settings;
-            // Without Pandoc, the user first has to install it.
-            const isInstalled = await locatePandoc(system, { pandocPath, env }) !== undefined;
-            const plan = isInstalled ? await planPdf?.({ profile, variables, source, env }) : undefined;
-            if (plan?.problem) return { ok: false, outputPath, error: plan.problem.title, problem: plan.problem };
-
-            const args = buildPandocProfileArgs({ profile: applyPdfPlan(profile, plan), variables, outputPath, source });
-            const runEnv = plan?.engineFile ? withProgramFolder(env, plan.engineFile, system.pathDelimiter()) : env;
-            const result = await runPandoc(system, args, { pandocPath, env: runEnv, cwd, signal });
-            return this.toExportResult(result, outputPath, env, plan);
+            const { citations, format, pdf, source } = plans!;
+            const planned = applyPdfPlan(applyCitationPlan(applyFormatPlan(profile, format), citations), pdf);
+            const args = buildPandocProfileArgs({
+                profile: planned, variables: withNoteFormat(variables, profile, source), outputPath, source
+            });
+            const runEnv = pdf?.engineFile ? withProgramFolder(env, pdf.engineFile, system.pathDelimiter()) : env;
+            const result = await runPandoc(system, args, { pandocPath: settings.pandocPath, env: runEnv, cwd, signal });
+            if (result.ok && format?.drawsMath && !profile.withoutArgs?.includes('--mathml')) await this.drawMath(outputPath);
+            return this.toExportResult(result, outputPath, env, pdf);
         }
         if (profile.shell !== true) {
             return { ok: false, outputPath, error: 'The shell command of this preset is not enabled.' };
@@ -148,6 +167,33 @@ export class PandocExportWorkflowService {
 
         const command = renderExportTemplate(profile.commandTemplate, variables);
         return this.toExportResult(await system.runShell({ command, cwd, env, signal }), outputPath, env);
+    }
+
+    /** Decides what the export adds to the options of the preset. */
+    private async planRun(
+        profile: PandocExportProfile,
+        variables: ExportVariables,
+        env: Record<string, string>
+    ): Promise<{ source?: string; citations?: CitationPlan; format?: FormatPlan; pdf?: PdfPlan }> {
+        const { planCitations, planFormat, planPdf, settings: { pandocPath }, system } = this.config;
+        const source = await readNoteSource(system, variables.currentPath);
+        // Without Pandoc, the user first has to install it.
+        if (await locatePandoc(system, { pandocPath, env }) === undefined) return { source };
+
+        const citations = await planCitations?.({ profile, variables, source });
+        if (citations?.problem) return { source, citations };
+        const pdf = await planPdf?.({ profile, variables, source: withCitedText(source, citations), env });
+        const format = await planFormat?.({ profile, variables, source, env });
+        return { source, citations, format, pdf };
+    }
+
+    /** The formulas of Pandoc are also readable, so that a failure is no reason to lose the file. */
+    private async drawMath(path: string): Promise<void> {
+        try {
+            await this.config.drawMath?.(path);
+        } catch (error) {
+            this.config.onPostExportError('draw the formulas like Obsidian', error);
+        }
     }
 
     private async toExportResult(
@@ -163,6 +209,7 @@ export class PandocExportWorkflowService {
             system: this.config.system,
             env,
             hasOwnEngine: plan?.engineSetBy === 'preset',
+            engine: plan?.engineFile ? toLatexEngine(plan.engineFile) : undefined,
             canChooseFont
         });
         const error = result.error || result.stderr || 'Pandoc failed without a message.';
@@ -207,7 +254,7 @@ export class PandocExportWorkflowService {
     }
 
     private async rememberExport(profile: ExportProfile, outputFolder: string): Promise<void> {
-        this.config.settings.lastExportProfileId = profile.id;
+        rememberProfile(this.config.settings, profile);
         this.config.settings.lastOutputFolder = outputFolder;
 
         await this.runPostExportAction(this.config.saveSettings, 'save Pandoc export settings');
@@ -215,10 +262,11 @@ export class PandocExportWorkflowService {
 
     private showOutput(profile: ExportProfile, outputPath: string): void {
         const { desktop, settings } = this.config;
-        if (profile.revealOutputFile ?? settings.revealOutputFile) {
+        const afterExport = profile.afterExport ?? settings.afterExport;
+        if (afterExport === 'folder') {
             void this.runPostExportAction(() => desktop.revealOutput(outputPath), 'reveal exported file');
         }
-        if (profile.openOutputFile ?? settings.openOutputFile) {
+        if (afterExport === 'open') {
             void this.runPostExportAction(() => desktop.openOutput(outputPath), 'open exported file');
         }
     }

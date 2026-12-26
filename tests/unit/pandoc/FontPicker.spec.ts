@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 
 import { FontPicker } from '../../../src/pandoc/gui/obsidian/modals/FontPicker';
 import { PdfFontOptions } from '../../../src/pandoc/gui/obsidian/modals/PdfFontOptions';
+import { PdfWarnings } from '../../../src/pandoc/gui/obsidian/modals/PdfWarnings';
 import type { PdfFontChoice } from '../../../src/pandoc/core/pdf/pdfFonts';
-import { createContainer } from './guiFixture';
+import { clickButton, createContainer } from './guiFixture';
 import { codes, createFace, createLibrary, HAN } from './pdf/pdfFixture';
 
 const FAMILIES = ['Noto Serif CJK SC', ...Array.from({ length: 500 }, (_, index) => `Font ${index}`)];
@@ -115,11 +116,20 @@ describe('fonts of a PDF', () => {
         expect(container.textContent).toBe('');
     });
 
-    it('come with the characters which stay missing', () => {
-        const options = new PdfFontOptions(container, { library, onChoose: jest.fn() });
-        options.show({ args: [], fonts: [{ ...font, script: 'symbols', family: undefined, missing: codes('✓') }] });
+    it('come with a warning about characters which will be missing', () => {
+        const solve = jest.fn();
+        const warnings = new PdfWarnings(container, solve);
+        warnings.show({
+            args: [],
+            fonts: [font],
+            warning: {
+                id: 'characters-missing', title: 'Missing', explanation: 'No font has ✓.', actions: ['check-again']
+            }
+        });
 
-        expect(container.textContent).toContain('✓');
+        expect(container.querySelector('[role="alert"]')?.textContent).toContain('No font has ✓.');
+        clickButton(container, 'Check again');
+        expect(solve).toHaveBeenCalledWith('check-again');
     });
 });
 

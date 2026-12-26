@@ -219,8 +219,7 @@ async function configurePandocOdtExport(pandocPath: string, installPath: string)
             lastOutputFolder: folder,
             lastExportProfileId: profile,
             showOverwriteConfirmation: false,
-            openOutputFile: false,
-            revealOutputFile: false,
+            afterExport: 'message',
             preview: {
                 ...(previous.preview ?? {}),
                 enabled: true,
@@ -320,14 +319,14 @@ async function waitForExportModal(): Promise<void> {
 async function hasExportModal(): Promise<boolean> {
     return browser.execute(() => {
         return Array.from(document.querySelectorAll('.modal-title'))
-            .some(title => title.textContent === 'Export with pandoc');
+            .some(title => title.textContent?.startsWith('Export “'));
     });
 }
 
 async function closePandocExportModal(): Promise<void> {
     await browser.execute(() => {
         const modalTitle = Array.from(document.querySelectorAll('.modal-title'))
-            .find(title => title.textContent === 'Export with pandoc');
+            .find(title => title.textContent?.startsWith('Export “'));
         const modal = modalTitle?.closest('.modal');
         const closeButton = modal?.querySelector('.modal-close-button') as HTMLButtonElement | undefined;
         closeButton?.click();

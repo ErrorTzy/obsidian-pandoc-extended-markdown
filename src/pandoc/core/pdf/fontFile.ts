@@ -7,6 +7,8 @@ export type FontFileReader = (offset: number, length: number) => Promise<DataVie
 export interface FontFileInfo {
     characters: CharacterRanges;
     isMonospaced: boolean;
+    /** Whether LaTeX can use it for formulas. Nothing if it is not known, as fontconfig does not say it. */
+    isMath?: boolean;
 }
 
 interface TableRecord {
@@ -31,7 +33,8 @@ export async function readFontFile(read: FontFileReader, postscriptName: string)
     const post = tables.get('post');
     return {
         characters: parseCharacterMap(await read(cmap.offset, cmap.length)),
-        isMonospaced: post !== undefined && (await read(post.offset, 16)).getUint32(12) !== 0
+        isMonospaced: post !== undefined && (await read(post.offset, 16)).getUint32(12) !== 0,
+        isMath: tables.has('MATH')
     };
 }
 

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { Modal } from 'obsidian';
 
 import { normalizePandocExportSettings } from '../../../src/pandoc/core/settings/settings';
 import { PandocExportManager } from '../../../src/pandoc/gui/obsidian/PandocExportManager';
@@ -74,7 +75,7 @@ describe('PandocExportManager', () => {
     it('logs a failure after the export', async () => {
         const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
         const error = new Error('open failed');
-        const { manager, request } = createManager({ openOutputFile: true }, {
+        const { manager, request } = createManager({ afterExport: 'open' }, {
             desktop: createDesktop({ openOutput: () => Promise.reject(error) })
         });
 
@@ -143,6 +144,93 @@ describe('PandocExportManager', () => {
     });
 });
 
+describe('citations of an export without the dialog', () => {
+    afterEach(() => {
+        jest.restoreAllMocks();
+        document.body.innerHTML = '';
+    });
+
+    const NOTE = 'By [@rudin].';
+    const GONE = { bibliography: '${vaultDir}/library.bib', style: '/home/gone.csl', styleFiles: ['/home/gone.csl'] };
+    const signal = new AbortController().signal;
+
+    async function exportNote(files: Record<string, string>, citations = GONE, chosenFile?: string) {
+        const { requests, runProcess } = recordRuns();
+        const ensureParentDir = jest.fn(async () => undefined);
+        const system = createSystem({
+            runProcess, ensureParentDir,
+            exists: async path => path in files,
+            readText: async path => path.endsWith('note.md') ? NOTE : files[path]
+        });
+        const setup = createManager({ citations }, { system, desktop: createDesktop({ chooseFile: async () => chosenFile }) });
+        return { ...setup, ensureParentDir, requests, result: await setup.manager.exportFile(setup.request) };
+    }
+
+    const LIBRARY = { '/vault/library.bib': '@book{rudin, title={x}}' };
+    const STYLE = '<style xmlns="http://purl.org/net/xbiblio/csl"><info><title>Found</title></info><citation/></style>';
+
+    it('stops before anything is written, and goes on with the default', async () => {
+        const { ensureParentDir, requests, result, plugin } = await exportNote(LIBRARY);
+        expect(result).toMatchObject({ ok: false, problem: { id: 'style-missing' } });
+        expect(requests).toEqual([]);
+        expect(ensureParentDir).not.toHaveBeenCalled();
+
+        const run = await result.solve!('use-default-style');
+        expect(await run!(signal)).toMatchObject({ ok: true });
+        expect(requests[0].args).toEqual(expect.arrayContaining(['--citeproc', 'csl=false', '/vault/library.bib']));
+        expect(requests[0].args).not.toContain('--csl');
+        expect(plugin.settings.pandocExport.citations).toEqual(GONE);
+        expect(plugin.settings.pandocExport.profiles.every(({ type, ...profile }) =>
+            type === 'custom' || !JSON.stringify(profile).includes('csl'))).toBe(true);
+    });
+
+    it('finds the file for this and the next exports', async () => {
+        const files = { ...LIBRARY, '/home/found.csl': STYLE };
+        const { requests, result, plugin } = await exportNote(files, GONE, '/home/found.csl');
+        await (await result.solve!('find-style'))!(signal);
+        expect(requests[0].args).toEqual(expect.arrayContaining(['--csl', '/home/found.csl']));
+        expect(plugin.settings.pandocExport.citations).toMatchObject({
+            style: '/home/found.csl', styleFiles: ['/home/found.csl']
+        });
+    });
+
+    it('asks for another style in a list', async () => {
+        const { requests, result } = await exportNote(LIBRARY);
+        const modals: Modal[] = [];
+        const open = Modal.prototype.open;
+        jest.spyOn(Modal.prototype, 'open').mockImplementation(function (this: Modal) {
+            open.call(this);
+            modals.push(this);
+        });
+        const solving = result.solve!('choose-style');
+        await new Promise(resolve => setTimeout(resolve, 0));
+        Array.from(modals[0].contentEl.querySelectorAll<HTMLElement>('[role=option]'))
+            .find(({ textContent }) => textContent?.startsWith('IEEE'))!.click();
+        await (await solving)!(signal);
+        expect(requests[0].args).toEqual(
+            expect.arrayContaining(['--csl', '/vault/.obsidian/plugins/pem/csl/ieee.csl']));
+
+        const cancelled = result.solve!('choose-style');
+        await new Promise(resolve => setTimeout(resolve, 0));
+        modals[1].close();
+        await expect(cancelled).resolves.toBeUndefined();
+    });
+
+    it('finds the sources, or leaves the citations as they are', async () => {
+        const citations = { ...GONE, style: '', styleFiles: [] };
+        const files: Record<string, string> = {};
+        const { requests, result, plugin } = await exportNote(files, citations, '/vault/new.bib');
+        expect(result.problem).toMatchObject({ id: 'source-missing', actions: ['find-source', 'keep-citations'] });
+        await (await result.solve!('keep-citations'))!(signal);
+        expect(requests[0].args).not.toContain('--citeproc');
+
+        files['/vault/new.bib'] = LIBRARY['/vault/library.bib'];
+        await (await result.solve!('find-source'))!(signal);
+        expect(requests[1].args).toEqual(expect.arrayContaining(['--bibliography', '/vault/new.bib']));
+        expect(plugin.settings.pandocExport.citations.bibliography).toBe('${vaultDir}/new.bib');
+    });
+});
+
 function createManager(
     settings: Partial<PandocExportSettings>,
     dependencies: Partial<ObsidianPandocGuiDependencies>
@@ -150,7 +238,7 @@ function createManager(
     const plugin = {
         app: createApp(),
         manifest: { id: 'pandoc-extended-markdown', dir: '.obsidian/plugins/pem' } as never,
-        settings: { pandocExport: normalizePandocExportSettings({ openOutputFile: false, ...settings }) },
+        settings: { pandocExport: normalizePandocExportSettings({ afterExport: 'message', ...settings }) },
         saveSettings: async () => undefined
     };
 

@@ -1,16 +1,15 @@
-import { Setting } from 'obsidian';
 import type { TFile } from 'obsidian';
 
 import { askQuestion } from './choiceModal';
-import { createCommandLine, showProblems } from './controls';
 import { ExportPreviewPane } from './ExportPreviewPane';
-import { renderPandocRows } from './PandocCommandRows';
-import { refreshTemplateDisplays } from './PandocTemplateValueInput';
-import { PdfFontOptions } from './PdfFontOptions';
+import { PandocProfileEditorModal } from './PandocProfileEditorModal';
 import { PresetModal } from './presetModal';
-import { noticeErrors, PresetOptions } from './PresetOptions';
+import { noticeErrors } from './PresetOptions';
 import {
     buildTemplateVariableContext,
+    dirname,
+    findPandocVersion,
+    listOptionEntries,
     PandocExportController,
     PandocPreviewSession,
     PandocPreviewWorkflowService,
@@ -19,30 +18,31 @@ import {
     templateVariableNames
 } from '../../../core';
 import { showActionNotice } from '../actionNotice';
+import { ExportFooter } from '../exportDialog/exportFooter';
+import { ExportStatusBar } from '../exportDialog/exportStatusBar';
+import { FileTypeTiles } from '../exportDialog/fileTypeTiles';
+import { OptionsColumn } from '../exportDialog/optionsColumn';
 import { obsidianPandocNotices } from '../notices';
-import { loadPandocCatalog } from '../pandocCalls';
+import { getPandocCallOptions, loadPandocCatalog } from '../pandocCalls';
 import { PandocExportManager } from '../PandocExportManager';
 import { ObsidianPandocPreviewRendererPort } from '../renderers/rendererPort';
-import { buildFileVariables, getDefaultOutputFolder, getFullPath } from '../workspace/exportVariables';
+import { solveCitations } from '../solveCitations';
+import { buildFileVariables, getDefaultOutputFolder, getFullPath, getVaultDir } from '../workspace/exportVariables';
 import { findWebOdfScript } from '../workspace/odtPreviewAddon';
 import type {
     PandocExportSettings,
+    PandocNoticePort,
     PandocOptionCatalog,
     PandocPresetManager,
     TemplateVariableContext
 } from '../../../core';
 import type { ObsidianPandocGuiDependencies } from '../dependencies';
+import type { ExportDialog, ExportDialogPart } from '../exportDialog/dialog';
 import type { PandocExportPlugin } from '../exportPlugin';
-
-const OUTPUT_ACTIONS = [
-    { key: 'showOverwriteConfirmation', name: 'Confirm before replacing files' },
-    { key: 'openOutputFile', name: 'Open output file after export' },
-    { key: 'revealOutputFile', name: 'Reveal output file after export' }
-] as const;
 
 const UNSAVED_NOTICE_DURATION_MS = 20_000;
 
-/** Exports one note: a preview on the left, and the options of the command on the right. */
+/** Exports one note: the type of the file, its options with a preview, and where it is saved. */
 export class PandocExportModal extends PresetModal {
     private readonly plugin: PandocExportPlugin;
     private readonly currentFile: TFile;
@@ -53,8 +53,11 @@ export class PandocExportModal extends PresetModal {
     private catalog?: PandocOptionCatalog;
     private controller?: PandocExportController;
     private isClosed = false;
-    private commandOptionsOpen = false;
-    private fontOptions?: PdfFontOptions;
+    private pandocVersion?: string;
+    private column?: OptionsColumn;
+    private parts: ExportDialogPart[] = [];
+    /** What the variables are now. To find it out takes too long for each option of a list. */
+    private templateContext?: TemplateVariableContext;
 
     constructor(
         plugin: PandocExportPlugin,
@@ -69,14 +72,16 @@ export class PandocExportModal extends PresetModal {
     }
 
     onOpen(): void {
-        this.modalEl.addClass('pem-pandoc-export-preview-modal');
-        this.titleEl.setText('Export with pandoc');
-        this.contentEl.createEl('p', { text: 'Loading pandoc options...' });
+        this.modalEl.addClass('pem-export-modal');
+        this.titleEl.setText(`Export “${this.currentFile.basename}”`);
+        this.contentEl.createEl('p', { cls: 'pem-export-loading', text: 'Loading the options of Pandoc…' });
         void Promise.all([
             loadPandocCatalog(this.plugin, this.dependencies),
-            readNoteSource(this.dependencies.system, getFullPath(this.app, this.currentFile.path))
-        ]).then(([catalog, source]) => {
+            readNoteSource(this.dependencies.system, getFullPath(this.app, this.currentFile.path)),
+            findPandocVersion(this.dependencies.system, getPandocCallOptions(this.plugin, this.dependencies))
+        ]).then(([catalog, source, version]) => {
             this.source = source;
+            this.pandocVersion = version;
             if (!this.isClosed) this.renderContent(catalog);
         });
     }
@@ -84,7 +89,7 @@ export class PandocExportModal extends PresetModal {
     onClose(): void {
         this.isClosed = true;
         this.disposers.forEach(dispose => dispose());
-        this.modalEl.removeClass('pem-pandoc-export-preview-modal');
+        this.modalEl.removeClass('pem-export-modal');
         this.contentEl.empty();
     }
 
@@ -146,34 +151,140 @@ export class PandocExportModal extends PresetModal {
     }
 
     private renderContent(catalog: PandocOptionCatalog): void {
-        this.contentEl.empty();
-        const layout = this.contentEl.createDiv({ cls: 'pem-pandoc-export-preview-layout' });
+        const { contentEl } = this;
+        contentEl.empty();
+        const tilesEl = contentEl.createDiv();
+        const layout = contentEl.createDiv({ cls: 'pem-export-layout' });
+        const optionsEl = layout.createDiv({ cls: 'pem-export-options-side' });
         const pane = new ExportPreviewPane(layout, {
             refresh: () => controller.refreshPreview(),
             stop: () => void controller.stopPreview(),
-            solve: action => void controller.solveProblem(action).then(isSolved => {
-                if (!isSolved || this.isClosed) return;
-                renderOptions();
-                pane.refreshAfter(0);
-            }),
-            debounceMs: () => this.settings.preview.debounceMs
+            solve: action => dialog.solve(action),
+            debounceMs: () => this.settings.preview.debounceMs,
+            hide: () => showPreview(false)
         });
-        const renderOptions = () => {
-            if (!this.isClosed) this.renderOptions(builder, catalog, controller, pane);
+        const showPreview = (isShown: boolean) => {
+            layout.classList.toggle('hides-preview', !isShown);
+            pane.setHidden(!isShown);
         };
-        const controller = this.createController(catalog, pane, renderOptions);
+        const status = new ExportStatusBar(contentEl, obsidianPandocNotices, isRunning => footer.setRunning(isRunning));
+        const controller = this.createController(catalog, pane, status, () => dialog.render());
+        const dialog = this.createDialog(catalog, controller, pane);
+        const column = new OptionsColumn(optionsEl, dialog, {
+            onViewChange: () => {
+                layout.classList.toggle('shows-all', column.showsAll());
+                if (!column.showsAll()) showPreview(true);
+            },
+            showPreview: () => showPreview(true)
+        });
+        const tiles = new FileTypeTiles(tilesEl, controller, () => {
+            status.clear();
+            dialog.render(0);
+        });
+        const footer = this.createFooter(controller);
         this.catalog = catalog;
         this.controller = controller;
-        const builder = layout.createDiv({ cls: 'pem-pandoc-command-builder pem-pandoc-export-builder' });
+        this.column = column;
+        this.parts = [tiles, footer];
+        this.disposers.push(() => status.dispose());
 
-        renderOptions();
-        this.renderFooter(controller);
-        pane.refreshAfter(0);
+        dialog.render(0);
+    }
+
+    /** What the parts of the dialog can see and do. */
+    private createDialog(
+        catalog: PandocOptionCatalog,
+        controller: PandocExportController,
+        pane: ExportPreviewPane
+    ): ExportDialog {
+        const { desktop, fontLibrary } = this.dependencies;
+        const dialog: ExportDialog = {
+            app: this.app,
+            catalog,
+            controller,
+            desktop,
+            hasFieldTools: true,
+            fontLibrary,
+            citationFiles: this.manager.citationFiles,
+            entries: listOptionEntries(catalog),
+            pandocVersion: this.pandocVersion,
+            getTemplateContext: () => this.templateContext ??= controller.templateContext(),
+            render: previewDelayMs => {
+                if (this.isClosed) return;
+                this.templateContext = undefined;
+                this.column?.render();
+                this.updateParts();
+                pane.refreshAfter(previewDelayMs);
+            },
+            onChange: () => {
+                this.templateContext = undefined;
+                this.column?.update();
+                this.updateParts();
+                pane.refreshAfter();
+            },
+            getAfterExport: () => this.settings.afterExport,
+            setAfterExport: value => {
+                this.settings.afterExport = value;
+                void this.plugin.saveSettings();
+            },
+            writePresets: profiles => {
+                this.settings.profiles = profiles;
+                return this.plugin.saveSettings();
+            },
+            solve: action => void controller.solveProblem(action).then(isSolved => {
+                if (isSolved) dialog.render(0);
+            }),
+            chooseFont: (script, family) => void this.manager.chooseFont(script, family).then(() => {
+                this.updateParts();
+                pane.refreshAfter(0);
+            }),
+            confirmDeletion: () => this.confirmDeletion(controller),
+            managePresets: () => void this.managePresets(),
+            showOption: id => this.column?.showOption(id)
+        };
+        return dialog;
+    }
+
+    /** Brings everything outside of the options up to date, and then what depends on the plan for a PDF. */
+    private updateParts(): void {
+        const { controller } = this;
+        this.parts.forEach(part => part.update());
+        void controller?.updatePdfPlan().then(isCurrent => {
+            if (isCurrent && !this.isClosed) this.column?.showPlans(controller.pdfPlan(), controller.citationPlan());
+        });
+    }
+
+    private createFooter(controller: PandocExportController): ExportFooter {
+        return new ExportFooter(this.contentEl, {
+            controller,
+            desktop: this.dependencies.desktop,
+            noteFolder: dirname(getFullPath(this.app, this.currentFile.path)),
+            vaultFolder: getVaultDir(this.app),
+            // The preview does not depend on the name of the file.
+            onChange: () => {
+                this.templateContext = undefined;
+                this.column?.update();
+            },
+            onCancel: () => {
+                controller.cancelExport();
+                this.close();
+            },
+            onExport: () => void controller.export().then(result => {
+                if (result.ok) this.closeAfterExport();
+            })
+        });
+    }
+
+    /** The editor in the settings has its own copy of the presets, so that only one can be open. */
+    private async managePresets(): Promise<void> {
+        this.close();
+        if (this.isClosed) new PandocProfileEditorModal(this.plugin, this.dependencies).open();
     }
 
     private createController(
         catalog: PandocOptionCatalog,
         pane: ExportPreviewPane,
+        notices: PandocNoticePort,
         onPresetChange: () => void
     ): PandocExportController {
         const { system } = this.dependencies;
@@ -197,130 +308,35 @@ export class PandocExportModal extends PresetModal {
         const controller: PandocExportController = new PandocExportController({
             profiles: this.settings.profiles,
             initialProfileId: selectExportProfile(this.settings)?.id,
+            lastProfileIds: this.settings.lastProfileIds,
             catalog,
             currentFile: this.currentFile,
             source: this.source,
             outputFolder: getDefaultOutputFolder(this.app, this.settings, this.currentFile.path),
             platform: system.platform(),
-            notices: obsidianPandocNotices,
+            notices,
             createTemplateContext: outputPath => this.createTemplateContext(outputPath),
             renderPreview: request => previews.refresh(request),
             stopPreview,
             runExport: (request, signal) => this.manager.exportFile(request, signal),
             planPdf: (request, source) => this.manager.planPdf(request, source),
+            planCitations: (request, source) => this.manager.planCitations(request, source),
+            planFormat: (request, source) => this.manager.planFormat(request, source),
+            solveCitations: async (action, plan) => {
+                if (action === 'choose-style' && !this.isClosed && this.column?.openStyles()) return undefined;
+                return solveCitations(this.plugin, this.manager.citationFiles, action, plan);
+            },
             solveProblem: async action => {
                 if (action !== 'choose-font') return this.manager.solveProblem(action);
                 // After an export which only lacks some characters, the dialog is closed.
                 if (this.isClosed) return this.manager.askForFont(controller.request());
-                this.fontOptions?.open();
+                this.column?.openFonts();
                 return false;
             },
             onPresetChange,
             onSolvedExport: () => this.closeAfterExport()
         });
         return controller;
-    }
-
-    /** Fills `builder`. After changes of single values only what depends on them is drawn anew. */
-    private renderOptions(
-        builder: HTMLElement,
-        catalog: PandocOptionCatalog,
-        controller: PandocExportController,
-        pane: ExportPreviewPane
-    ): void {
-        const { presets } = controller;
-        const render = (previewDelayMs?: number) => {
-            this.renderOptions(builder, catalog, controller, pane);
-            pane.refreshAfter(previewDelayMs);
-        };
-        const update = () => {
-            commandLineEl.setText(controller.commandLine());
-            showProblems(problemsEl, controller.validationIssues());
-            presetOptions.updateButtons();
-            refreshTemplateDisplays(builder);
-            void controller.updatePdfPlan().then(isCurrent => {
-                if (!isCurrent || this.isClosed) return;
-                commandLineEl.setText(controller.commandLine());
-                fontOptions.show(controller.pdfPlan());
-            });
-        };
-        const onChange = () => {
-            update();
-            pane.refreshAfter();
-        };
-
-        builder.empty();
-        const commandLineEl = createCommandLine(builder);
-        this.renderOutputActions(builder);
-        const presetOptions = new PresetOptions(builder, {
-            presets,
-            validate: () => controller.validationIssues(),
-            saveSelected: () => presets.saveSelected(catalog),
-            saveDeletions: () => presets.saveDeletions(catalog),
-            confirmDeletion: () => this.confirmDeletion(controller),
-            writeSettings: profiles => {
-                this.settings.profiles = profiles;
-                return this.plugin.saveSettings();
-            },
-            render: () => render(0),
-            onNameChange: onChange
-        });
-        const fontOptions = new PdfFontOptions(builder, {
-            library: this.dependencies.fontLibrary,
-            onChoose: (script, family) => void this.manager.chooseFont(script, family).then(() => {
-                update();
-                pane.refreshAfter(0);
-            })
-        });
-        this.fontOptions = fontOptions;
-        if (presets.selectedDraft().type === 'pandoc') {
-            renderPandocRows(builder, presets.selectedDraft(), {
-                app: this.app,
-                catalog,
-                desktop: this.dependencies.desktop,
-                getTemplateContext: () => controller.templateContext(),
-                render: () => render(),
-                onChange
-            }, {
-                open: this.commandOptionsOpen,
-                onToggle: open => {
-                    this.commandOptionsOpen = open;
-                }
-            });
-        }
-        const problemsEl = builder.createDiv();
-        update();
-    }
-
-    private renderOutputActions(container: HTMLElement): void {
-        const section = container.createDiv({ cls: 'pem-pandoc-preset-section' });
-        section.createEl('h3', { text: 'Output Actions' });
-
-        for (const { key, name } of OUTPUT_ACTIONS) {
-            new Setting(section).setName(name).addToggle(toggle => toggle
-                .setValue(this.settings[key])
-                .onChange(value => {
-                    this.settings[key] = value;
-                    void this.plugin.saveSettings();
-                }));
-        }
-    }
-
-    private renderFooter(controller: PandocExportController): void {
-        new Setting(this.contentEl.createDiv({ cls: 'pem-pandoc-command-footer' }))
-            .addButton(button => button
-                .setButtonText('Cancel')
-                .onClick(() => {
-                    controller.cancelExport();
-                    this.close();
-                }))
-            .addButton(button => button
-                .setButtonText('Export')
-                .setCta()
-                .onClick(async () => {
-                    const result = await controller.export();
-                    if (result.ok) this.closeAfterExport();
-                }));
     }
 
     private createTemplateContext(outputPath: string): TemplateVariableContext {

@@ -6,7 +6,22 @@ export type PandocProblemAction =
     | 'locate-pandoc'
     | 'choose-font'
     | 'use-automatic'
+    | 'use-lualatex'
+    | 'use-xelatex'
+    | 'use-pdflatex'
+    | CitationAction
     | 'copy-details';
+
+/** Actions which change where the references come from, or their style. */
+export const CITATION_ACTIONS = [
+    'choose-style', 'find-style', 'use-default-style', 'find-source', 'use-default-source', 'keep-citations'
+] as const;
+
+export type CitationAction = typeof CITATION_ACTIONS[number];
+
+export function isCitationAction(action: PandocProblemAction): action is CitationAction {
+    return (CITATION_ACTIONS as readonly string[]).includes(action);
+}
 
 export type PandocProblemId =
     | 'pandoc-missing'
@@ -14,11 +29,18 @@ export type PandocProblemId =
     | 'latex-missing'
     | 'latex-failed'
     | 'engine-missing'
+    | 'engine-incompatible'
     | 'package-missing'
     | 'font-missing'
     | 'font-not-found'
     | 'characters-missing'
+    | 'engine-chosen'
     | 'file-missing'
+    | 'style-missing'
+    | 'style-invalid'
+    | 'source-missing'
+    | 'source-invalid'
+    | 'sources-unknown'
     | 'file-locked'
     | 'properties-invalid'
     | 'unknown';
@@ -51,6 +73,27 @@ export function problemActionLabel({ id }: PandocProblem, action: PandocProblemA
         case 'locate-pandoc': return 'Locate it…';
         case 'choose-font': return 'Choose a font';
         case 'use-automatic': return 'Use automatic';
+        case 'use-lualatex': return 'Use LuaLaTeX';
+        case 'use-xelatex': return 'Use XeLaTeX';
+        case 'use-pdflatex': return 'Use pdfLaTeX';
+        case 'choose-style': return 'Choose another style';
+        case 'find-style': return 'Find the file…';
+        case 'use-default-style':
+        case 'use-default-source': return 'Use the default';
+        case 'find-source': return id === 'source-missing' ? 'Find the file…' : 'Choose another file…';
+        case 'keep-citations': return 'Leave citations as written';
         case 'copy-details': return 'Copy details';
     }
+}
+
+/** The engine for PDF files which an action puts into the preset. With nothing, the plugin chooses it. */
+export const ENGINE_ACTIONS = {
+    'use-automatic': undefined,
+    'use-lualatex': 'lualatex',
+    'use-xelatex': 'xelatex',
+    'use-pdflatex': 'pdflatex'
+} as const satisfies Partial<Record<PandocProblemAction, string | undefined>>;
+
+export function isEngineAction(action: PandocProblemAction): action is keyof typeof ENGINE_ACTIONS {
+    return action in ENGINE_ACTIONS;
 }

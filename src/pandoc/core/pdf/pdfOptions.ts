@@ -56,21 +56,20 @@ export function toLatexEngine(engine: string): LatexEngine | undefined {
     return name === 'pdflatex' || name === 'xelatex' || name === 'lualatex' ? name : undefined;
 }
 
-/** Lets the plugin choose the engine again. */
-export function removePdfEngine(profile: ExportProfile): ExportProfile {
+/** Without an engine, the plugin chooses it again. */
+export function setPdfEngine(profile: ExportProfile, engine?: LatexEngine): ExportProfile {
     if (profile.type !== 'pandoc') return profile;
     const args = profile.extraArgs ?? [];
+    const others = args.filter((arg, index) =>
+        arg !== ENGINE_OPTION && !arg.startsWith(`${ENGINE_OPTION}=`) && args[index - 1] !== ENGINE_OPTION);
 
-    return {
-        ...profile,
-        extraArgs: args.filter((arg, index) =>
-            arg !== ENGINE_OPTION && !arg.startsWith(`${ENGINE_OPTION}=`) && args[index - 1] !== ENGINE_OPTION)
-    };
+    return { ...profile, extraArgs: engine ? [...others, `${ENGINE_OPTION}=${engine}`] : others };
 }
 
-/** Like `removePdfEngine` for a preset which is being edited. */
-export function removeDraftPdfEngine(draft: ProfileDraft): void {
-    draft.optionRows = draft.optionRows.filter(({ key }) => key.trim().split('=')[0] !== ENGINE_OPTION);
+/** Like `setPdfEngine` for a preset which is being edited. */
+export function setDraftPdfEngine(draft: ProfileDraft, engine?: LatexEngine): void {
+    const others = draft.optionRows.filter(({ key }) => key.trim().split('=')[0] !== ENGINE_OPTION);
+    draft.optionRows = engine ? [...others, { key: ENGINE_OPTION, value: engine }] : others;
 }
 
 function readArguments(profile: PandocExportProfile, variables: ExportVariables) {

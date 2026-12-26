@@ -83,6 +83,11 @@ describe('ObsidianPandocPreviewRendererPort', () => {
 
         const frame = container.querySelector<HTMLIFrameElement>('iframe.pem-pandoc-flow-preview-frame');
         expect(frame?.srcdoc).toBe('<h1>Rendered HTML</h1>');
+
+        await port.render({ rendererId: 'html', filePath: '/tmp/preview.html', css: 'h1 { color: red; }' });
+        const styled = container.querySelector<HTMLIFrameElement>('iframe.pem-pandoc-flow-preview-frame');
+        expect(styled?.srcdoc).toBe('<h1>Rendered HTML</h1>\n<style>h1 { color: red; }</style>');
+        expect(styled?.getAttribute('sandbox')).toBe('');
         expect(frame?.getAttribute('sandbox')).toBe('');
         expect(container.querySelector('.pem-pandoc-paged-preview')).toBeNull();
         expect(container.querySelector('.pem-pandoc-flow-preview-notice')).toBeNull();

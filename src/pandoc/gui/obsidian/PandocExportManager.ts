@@ -2,19 +2,32 @@ import { Notice } from 'obsidian';
 
 import {
     buildTemplateVariableContext,
+    changeCitations,
+    ENGINE_ACTIONS,
     findPandoc,
+    isCitationAction,
+    isEngineAction,
     PandocExportWorkflowService,
+    planCitations,
     planOutput,
     planPdf,
     readNoteSource,
-    removePdfEngine
+    setPdfEngine,
+    withCitedText
 } from '../../core';
 import { PdfFontModal } from './modals/PdfFontModal';
 import { getPandocEnv } from './pandocCalls';
+import { solveCitations } from './solveCitations';
+import { CitationFiles } from './workspace/citationFiles';
+import { FormatFiles } from './workspace/formatFiles';
 import { buildFileVariables, getFullPath } from './workspace/exportVariables';
 import type {
+    CitationAction,
+    CitationPlan,
+    ExportProfile,
     ExportVariables,
     FontScript,
+    FormatPlan,
     PandocCurrentFile,
     PandocExportRequest,
     PandocExportResult,
@@ -30,10 +43,14 @@ import type { PandocExportPlugin } from './exportPlugin';
 export class PandocExportManager {
     private readonly plugin: PandocExportPlugin;
     private readonly dependencies: ObsidianPandocGuiDependencies;
+    readonly citationFiles: CitationFiles;
+    private readonly formatFiles: FormatFiles;
 
     constructor(plugin: PandocExportPlugin, dependencies: ObsidianPandocGuiDependencies) {
         this.plugin = plugin;
         this.dependencies = dependencies;
+        this.citationFiles = new CitationFiles(plugin, dependencies);
+        this.formatFiles = new FormatFiles(dependencies.system);
     }
 
     async exportFile(request: PandocExportRequest, signal?: AbortSignal): Promise<PandocExportResult> {
@@ -57,12 +74,19 @@ export class PandocExportManager {
 
     /** Chooses the engine and the fonts for a PDF. `source` is the text of the note, if it could be read. */
     planPdf(request: PandocExportRequest, source?: string): Promise<PdfPlan | undefined> {
-        const { env, variables } = planOutput(
-            request,
-            outputPath => this.createVariableContext(request.currentFile, outputPath),
-            this.dependencies.system.platform()
-        ).context;
-        return this.planPdfFor({ profile: request.profile, variables, env, source });
+        return this.planPdfFor({ profile: request.profile, ...this.createRequestContext(request), source });
+    }
+
+    /** Decides about the citations of a note. `source` is its text, if it could be read. */
+    planCitations(request: PandocExportRequest, source?: string): Promise<CitationPlan | undefined> {
+        const { variables } = this.createRequestContext(request);
+        return planCitations({ profile: request.profile, variables, source }, this.citationFiles.planContext());
+    }
+
+    /** Decides what the type of file needs. `source` is the text of the note, if it could be read. */
+    planFormat(request: PandocExportRequest, source?: string): Promise<FormatPlan | undefined> {
+        const { variables, env } = this.createRequestContext(request);
+        return this.planFormatFor({ profile: request.profile, variables, source, env });
     }
 
     /** Remembers the font for all notes with this script. */
@@ -98,30 +122,66 @@ export class PandocExportManager {
         request: PandocExportRequest,
         action: PandocProblemAction
     ): Promise<PandocExportRun | undefined> {
-        const nextRequest = action === 'use-automatic' ?
-            { ...request, profile: removePdfEngine(request.profile) } :
-            request;
-        const isSolved = action === 'use-automatic' ||
-            await (action === 'choose-font' ? this.askForFont(request) : this.solveProblem(action));
+        const changed = isEngineAction(action) ?
+            setPdfEngine(request.profile, ENGINE_ACTIONS[action]) :
+            isCitationAction(action) ? await this.solveCitations(request, action) : undefined;
+        const isSolved = changed !== undefined || (!isCitationAction(action) &&
+            await (action === 'choose-font' ? this.askForFont(request) : this.solveProblem(action)));
+        const nextRequest = { ...request, profile: changed ?? request.profile };
 
         return isSolved ? signal => this.exportFile(nextRequest, signal) : undefined;
     }
 
+    /** Returns the changed preset, or nothing if the user cancels. */
+    private async solveCitations(
+        request: PandocExportRequest,
+        action: CitationAction
+    ): Promise<ExportProfile | undefined> {
+        const plan = await this.planCitations(request, await this.readSource(request));
+        const change = plan && await solveCitations(this.plugin, this.citationFiles, action, plan);
+        return change && changeCitations(request.profile, change);
+    }
+
     /** Returns whether the user wants to export again with the chosen font. */
     async askForFont(request: PandocExportRequest): Promise<boolean> {
-        const { fontLibrary, system } = this.dependencies;
-        const { app } = this.plugin;
-        const source = await readNoteSource(system, getFullPath(app, request.currentFile.path));
+        const source = await this.readSource(request);
+        const citations = await this.planCitations(request, source);
 
-        return new PdfFontModal(app, await this.planPdf(request, source), {
+        const { fontLibrary } = this.dependencies;
+        const plan = () => this.planPdf(request, withCitedText(source, citations));
+        return new PdfFontModal(this.plugin.app, await plan(), {
             library: fontLibrary,
-            onChoose: (script, family) => void this.chooseFont(script, family)
+            onChoose: (script, family) => void this.chooseFont(script, family),
+            updatePlan: () => {
+                fontLibrary.refresh();
+                return plan();
+            }
         }).ask();
+    }
+
+    private readSource({ currentFile }: PandocExportRequest): Promise<string | undefined> {
+        return readNoteSource(this.dependencies.system, getFullPath(this.plugin.app, currentFile.path));
+    }
+
+    private createRequestContext(
+        request: PandocExportRequest
+    ): { variables: ExportVariables; env: Record<string, string> } {
+        return planOutput(
+            request,
+            outputPath => this.createVariableContext(request.currentFile, outputPath),
+            this.dependencies.system.platform()
+        ).context;
     }
 
     private planPdfFor(request: Omit<Parameters<typeof planPdf>[0], 'remembered'>): Promise<PdfPlan | undefined> {
         const { fontLibrary: library, system } = this.dependencies;
         return planPdf({ ...request, remembered: this.plugin.settings.pandocExport.pdfFonts }, { system, library });
+    }
+
+    private planFormatFor(
+        { env, ...request }: Parameters<FormatFiles['plan']>[0] & { env: Record<string, string> }
+    ): Promise<FormatPlan | undefined> {
+        return this.formatFiles.plan(request, { pandocPath: this.plugin.settings.pandocExport.pandocPath, env });
     }
 
     private createVariableContext(
@@ -149,6 +209,9 @@ export class PandocExportManager {
             saveSettings: () => this.plugin.saveSettings(),
             createVariableContext: (currentFile, outputPath) => this.createVariableContext(currentFile, outputPath),
             planPdf: request => this.planPdfFor(request),
+            planCitations: request => planCitations(request, this.citationFiles.planContext()),
+            planFormat: request => this.planFormatFor(request),
+            drawMath: path => this.formatFiles.drawMath(path),
             onPostExportError: (label, error) => {
                 console.warn(`Failed to ${label}.`, error);
             }

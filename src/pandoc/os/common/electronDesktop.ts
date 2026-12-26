@@ -1,13 +1,14 @@
 import { importDesktopModule } from './nodeModule';
-import type { PandocDesktopPort } from '../../core';
+import type { PandocDesktopPort, PandocFileKind } from '../../core';
 
 type ElectronModule = typeof import('electron');
 
 export class ElectronPandocDesktop implements PandocDesktopPort {
-    async chooseFile(defaultPath?: string): Promise<string | undefined> {
+    async chooseFile(defaultPath?: string, kind?: PandocFileKind): Promise<string | undefined> {
         const electron = await importElectron();
         const result = await electron.remote.dialog.showOpenDialog({
             defaultPath,
+            ...(kind ? { filters: [kind, { name: 'All files', extensions: ['*'] }] } : {}),
             properties: ['openFile']
         });
 

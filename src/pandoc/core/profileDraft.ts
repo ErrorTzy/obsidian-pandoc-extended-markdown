@@ -1,3 +1,4 @@
+import { readArgRows, splitEqualsOption } from './args/argRows';
 import { DEFAULT_OUTPUT_TEMPLATE, splitProfileOutput } from './args/outputOption';
 import { findOptionSpec, optionNames } from './catalog/optionSpecs';
 import { inferOutputExtension, normalizeExtension } from './export/outputExtension';
@@ -22,8 +23,10 @@ export function createProfileDraft(profile: ExportProfile): ProfileDraft {
         optionRows: createPandocProfileRows(profile),
         customCommandTemplate: '',
         customShell: false,
-        openOutputFile: profile.openOutputFile,
-        revealOutputFile: profile.revealOutputFile
+        keepsCitations: profile.keepsCitations,
+        afterExport: profile.afterExport,
+        withoutPluginSyntax: profile.withoutPluginSyntax,
+        withoutArgs: profile.withoutArgs
     };
 }
 
@@ -43,7 +46,7 @@ export function compileProfileDraft(
         id: draft.id.trim(),
         name: draft.name.trim(),
         type: 'pandoc',
-        extension: inferOutputExtension(to, draft.extension),
+        extension: draftExtension(to, command.outputPath, draft.extension),
         inputPath: command.inputPath ?? '${currentPath}',
         from: optionalString(command.from ?? ''),
         to,
@@ -53,8 +56,10 @@ export function compileProfileDraft(
         luaFilters: optionalList(command.luaFilters),
         metadata: Object.keys(command.metadata).length > 0 ? command.metadata : undefined,
         extraArgs: command.extraArgs,
-        openOutputFile: draft.openOutputFile,
-        revealOutputFile: draft.revealOutputFile
+        keepsCitations: draft.keepsCitations,
+        afterExport: draft.afterExport,
+        withoutPluginSyntax: draft.withoutPluginSyntax,
+        withoutArgs: draft.withoutArgs?.length ? draft.withoutArgs : undefined
     };
 }
 
@@ -100,6 +105,11 @@ export function readDraftCommandRows(
     return result;
 }
 
+/** Slides of LaTeX Beamer become a PDF by the name of the file, unlike other files of the format. */
+function draftExtension(to: string, outputPath: string | undefined, extension: string): string {
+    return /\.pdf$/i.test(outputPath?.trim() ?? '') ? '.pdf' : inferOutputExtension(to, extension);
+}
+
 function createCustomDraft(profile: CustomExportProfile): ProfileDraft {
     return {
         id: profile.id,
@@ -109,8 +119,7 @@ function createCustomDraft(profile: CustomExportProfile): ProfileDraft {
         optionRows: [],
         customCommandTemplate: profile.commandTemplate,
         customShell: profile.shell === true,
-        openOutputFile: profile.openOutputFile,
-        revealOutputFile: profile.revealOutputFile
+        afterExport: profile.afterExport
     };
 }
 
@@ -126,7 +135,7 @@ function createPandocProfileRows(profile: PandocExportProfile): ProfileOptionRow
         ...(profile.resourcePaths ?? []).map(value => ({ key: '--resource-path', value })),
         ...(profile.luaFilters ?? []).map(value => ({ key: '-L', value })),
         ...Object.entries(profile.metadata ?? {}).map(([key, value]) => ({ key: '-M', value: `${key}=${value}` })),
-        ...parseExtraArgs(extraArgs)
+        ...readArgRows(extraArgs).map(({ key, value }) => ({ key, value }))
     ];
 }
 
@@ -138,27 +147,8 @@ function compileCustomDraft(draft: ProfileDraft): CustomExportProfile {
         extension: normalizeExtension(draft.extension),
         commandTemplate: draft.customCommandTemplate,
         shell: draft.customShell ? true : undefined,
-        openOutputFile: draft.openOutputFile,
-        revealOutputFile: draft.revealOutputFile
+        afterExport: draft.afterExport
     };
-}
-
-function parseExtraArgs(args: string[]): ProfileOptionRow[] {
-    const rows: ProfileOptionRow[] = [];
-
-    for (let index = 0; index < args.length; index += 1) {
-        const token = args[index];
-        const split = splitEqualsOption(token);
-        const next = args[index + 1];
-        const hasSeparateValue = token.startsWith('-') && next && !next.startsWith('-');
-        rows.push({
-            key: split.key,
-            value: split.value ?? (hasSeparateValue ? next : '')
-        });
-        if (hasSeparateValue && split.value === undefined) index += 1;
-    }
-
-    return rows;
 }
 
 function compileOptionRow(row: ProfileOptionRow, spec?: OptionSpec): string[] {
@@ -169,6 +159,8 @@ function compileOptionRow(row: ProfileOptionRow, spec?: OptionSpec): string[] {
 
     if (spec?.valueKind === 'none' && !hasArgumentAlternative) return [key];
     if (!value) return [key];
+    // Pandoc takes this for all long options, while the next argument could be an input file.
+    if (!spec && key.startsWith('--')) return [`${key}=${value}`];
     if (spec?.valueSeparators?.[key] === 'equals') return [`${key}=${value}`];
     return [key, value];
 }
@@ -216,15 +208,6 @@ function applyMappedRow(
     }
 
     return false;
-}
-
-function splitEqualsOption(token: string): { key: string; value?: string } {
-    const index = token.indexOf('=');
-    if (index < 0 || !token.startsWith('-')) return { key: token };
-    return {
-        key: token.slice(0, index),
-        value: token.slice(index + 1)
-    };
 }
 
 /**

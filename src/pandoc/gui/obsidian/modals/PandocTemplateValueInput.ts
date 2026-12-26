@@ -9,7 +9,15 @@ export interface TemplateValueInputOptions {
     fadeVaultDir?: boolean;
 }
 
+/** Where a variable goes, and what is already typed of its name. */
+interface VariableTrigger {
+    start: number;
+    query: string;
+}
+
+const ACTIVE_CLASS = 'is-active';
 const REFRESH_DISPLAY_EVENT = 'pem-pandoc-refresh-display';
+const SHOW_VARIABLES_EVENT = 'pem-pandoc-show-variables';
 const INPUT_CLASS = 'pem-pandoc-string-input';
 
 /**
@@ -24,11 +32,12 @@ export function createTemplateValueInput(
     const input = frame.createEl('input', {
         type: 'text',
         cls: INPUT_CLASS,
-        attr: { placeholder: options.placeholder }
+        attr: { placeholder: options.placeholder, spellcheck: 'false' }
     });
     const display = frame.createDiv({ cls: 'pem-pandoc-string-display' });
     connectStringOverflowIndicator(frame, input);
     const suggestions = container.createDiv({ cls: 'pem-pandoc-key-suggestions pem-pandoc-variable-suggestions' });
+    const suggest = (trigger: VariableTrigger | undefined) => renderVariableSuggestions(suggestions, input, trigger, options);
     const showResolvedDisplay = () => {
         renderDisplay(frame, display, options);
         input.value = display.textContent ?? '';
@@ -44,11 +53,21 @@ export function createTemplateValueInput(
     input.oninput = () => {
         options.onInput(input.value);
         refreshStringOverflowIndicator(frame, input);
-        renderVariableSuggestions(suggestions, input, options);
+        suggest(getVariableTrigger(input.value, cursorOf(input)));
     };
+    input.addEventListener(SHOW_VARIABLES_EVENT, () => {
+        const isShown = suggestions.childElementCount > 0;
+        const cursor = document.activeElement === input ? cursorOf(input) : undefined;
+        input.focus();
+        if (cursor === undefined) input.setSelectionRange(input.value.length, input.value.length);
+        suggest(isShown ? undefined : getVariableTrigger(input.value, cursorOf(input)) ?? { start: cursorOf(input), query: '' });
+    });
+    input.addEventListener('keydown', event => useSuggestionsWithKeys(event, suggestions));
     input.addEventListener('blur', () => {
         // The click on a suggestion comes after the blur.
-        window.setTimeout(() => suggestions.empty(), 120);
+        window.setTimeout(() => {
+            if (document.activeElement !== input) suggestions.empty();
+        }, 120);
         showResolvedDisplay();
     });
     input.addEventListener(REFRESH_DISPLAY_EVENT, () => {
@@ -70,6 +89,11 @@ export function refreshTemplateDisplays(container: HTMLElement): void {
 
 export function refreshTemplateDisplay(input: HTMLInputElement): void {
     input.dispatchEvent(new Event(REFRESH_DISPLAY_EVENT));
+}
+
+/** Suggests the variables as if the user had typed a `$` where the cursor is. A second call hides them. */
+export function showVariables(input: HTMLInputElement): void {
+    input.dispatchEvent(new Event(SHOW_VARIABLES_EVENT));
 }
 
 function connectStringOverflowIndicator(frame: HTMLElement, input: HTMLInputElement): void {
@@ -116,9 +140,9 @@ function renderDisplay(
 function renderVariableSuggestions(
     container: HTMLElement,
     input: HTMLInputElement,
+    trigger: VariableTrigger | undefined,
     options: TemplateValueInputOptions
 ): void {
-    const trigger = getVariableTrigger(input.value, input.selectionStart ?? input.value.length);
     container.empty();
     if (!trigger) return;
 
@@ -140,9 +164,33 @@ function renderVariableSuggestions(
             container.empty();
         };
     }
+    container.firstElementChild?.classList.add(ACTIVE_CLASS);
+    container.scrollIntoView?.({ block: 'nearest' });
 }
 
-function getVariableTrigger(value: string, cursor: number): { start: number; query: string } | undefined {
+/** The arrows choose a suggestion, Enter takes it, and Escape only closes the list. */
+function useSuggestionsWithKeys(event: KeyboardEvent, container: HTMLElement): void {
+    const buttons = Array.from(container.querySelectorAll('button'));
+    if (buttons.length === 0 || event.isComposing) return;
+    const index = buttons.findIndex(button => button.classList.contains(ACTIVE_CLASS));
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (step !== undefined) {
+        const next = buttons[(index + step + buttons.length) % buttons.length];
+        buttons[index]?.classList.remove(ACTIVE_CLASS);
+        next.classList.add(ACTIVE_CLASS);
+        next.scrollIntoView?.({ block: 'nearest' });
+    } else if (event.key === 'Enter') buttons[index]?.click();
+    else if (event.key === 'Escape') container.empty();
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+}
+
+function cursorOf(input: HTMLInputElement): number {
+    return input.selectionStart ?? input.value.length;
+}
+
+function getVariableTrigger(value: string, cursor: number): VariableTrigger | undefined {
     const match = value.slice(0, cursor).match(/\$[{]?([A-Za-z_][A-Za-z0-9_]*)?$/);
     if (!match) return undefined;
 

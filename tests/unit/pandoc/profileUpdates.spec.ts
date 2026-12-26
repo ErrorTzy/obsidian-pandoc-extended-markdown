@@ -28,13 +28,76 @@ describe('update of stored presets', () => {
             { ...OLD_PDF, id: 'pdf-2' }
         ];
 
-        for (const profile of changed) expect(load({ profiles: [profile] }).profiles).toEqual([profile]);
+        for (const profile of changed) expect(load({ profiles: [profile] }).profiles[0]).toEqual(profile);
+    });
+
+    it('takes the download of MathJax out of all presets, but no other address', () => {
+        const old = '--mathjax=https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg-full.js';
+        const create = (id: string, extraArgs: string[]) => ({ ...DEFAULT_PDF, id, to: 'html', extraArgs });
+        const profiles = [create('html', ['--toc', old]), create('mine', [old]), create('other', ['--mathjax=/mathjax.js'])];
+
+        expect(load({ profiles, presetsVersion: 3 }).profiles.map(profile => (profile as PandocExportProfile).extraArgs))
+            .toEqual([['--toc'], [], ['--mathjax=/mathjax.js']]);
+        expect(load({ profiles, presetsVersion: 4 }).profiles).toEqual(profiles);
+        expect(JSON.stringify(normalizePandocExportSettings())).not.toMatch(/https?:/);
+    });
+
+    it('adds the presets for slides once', () => {
+        const old = load({ profiles: [DEFAULT_PDF], presetsVersion: 2 });
+        expect(old.profiles.map(({ id }) => id)).toEqual(['pdf', 'pdf-slides', 'web-slides']);
+
+        const profiles = old.profiles.filter(({ id }) => id !== 'pdf-slides');
+        expect(load({ ...old, profiles }).profiles.map(({ id }) => id)).toEqual(['pdf', 'web-slides']);
+    });
+
+    it('neither replaces a preset of the user nor uses its name again', () => {
+        const own: ExportProfile[] = [
+            { ...DEFAULT_PDF, name: 'pdf Slides' },
+            { ...DEFAULT_PDF, id: 'web-slides', name: 'Mine' }
+        ];
+
+        expect(load({ profiles: own, presetsVersion: 2 }).profiles.map(({ id, name }) => [id, name])).toEqual([
+            ['pdf', 'pdf Slides'],
+            ['web-slides', 'Mine'],
+            ['pdf-slides', 'PDF slides 2']
+        ]);
     });
 
     it('keeps an engine which is set later', () => {
         const { presetsVersion } = load({ profiles: [OLD_PDF] });
 
         expect(pdfOf(load({ profiles: [OLD_PDF], presetsVersion }))).toEqual(OLD_PDF);
+    });
+});
+
+describe('what happens after an export', () => {
+    it.each([
+        [{}, 'open'],
+        [{ openOutputFile: true, revealOutputFile: false }, 'open'],
+        [{ openOutputFile: true, revealOutputFile: true }, 'open'],
+        [{ openOutputFile: false, revealOutputFile: true }, 'folder'],
+        [{ openOutputFile: false, revealOutputFile: false }, 'message'],
+        [{ openOutputFile: true, afterExport: 'folder' }, 'folder'],
+        [{ afterExport: 'message' }, 'message'],
+        [{ afterExport: 'explode' }, 'open']
+    ])('is made of the old switches %j', (stored, expected) => {
+        const settings = load(stored as never);
+
+        expect(settings.afterExport).toBe(expected);
+        expect(settings).not.toHaveProperty('openOutputFile');
+    });
+
+    it('keeps what a preset has decided', () => {
+        const loadPreset = (switches: object) => load({
+            openOutputFile: true,
+            profiles: [{ ...DEFAULT_PDF, ...switches }]
+        } as never).profiles[0];
+
+        expect(loadPreset({ openOutputFile: false }).afterExport).toBe('message');
+        expect(loadPreset({ openOutputFile: false, revealOutputFile: true }).afterExport).toBe('folder');
+        expect(loadPreset({ revealOutputFile: false }).afterExport).toBe('open');
+        expect(loadPreset({})).toEqual(DEFAULT_PDF);
+        expect(loadPreset({ openOutputFile: false })).not.toHaveProperty('openOutputFile');
     });
 });
 

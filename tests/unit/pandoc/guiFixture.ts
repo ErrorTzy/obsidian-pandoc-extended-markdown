@@ -1,7 +1,9 @@
 import { jest } from '@jest/globals';
 import * as obsidian from 'obsidian';
-import { App, Modal } from 'obsidian';
+import { load } from 'js-yaml';
+import { App, Keymap, Modal } from 'obsidian';
 
+import { CitationLibrary } from '../../../src/pandoc/core/citations/citationLibrary';
 import { PdfFontLibrary } from '../../../src/pandoc/core/pdf/fontLibrary';
 import type { PandocRunRequest, PandocRunResult } from '../../../src/pandoc/core/export/types';
 import type { PandocDesktopPort, PandocSystemPort } from '../../../src/pandoc/core/ports';
@@ -17,6 +19,7 @@ export function createDependencies(
         system,
         desktop: createDesktop(),
         fontLibrary: new PdfFontLibrary(system, { listFonts: async () => [] }),
+        citationLibrary: new CitationLibrary(system, load),
         platformEnvDefaults: {},
         runtimeEnv: {},
         installOdtPreviewAddon: jest.fn(async () => ({
@@ -76,6 +79,7 @@ export function recordRuns() {
 
 export function createApp() {
     return {
+        keymap: new Keymap() as unknown,
         workspace: {
             getActiveFile: () => null
         },
@@ -85,7 +89,8 @@ export function createApp() {
                 getFullPath: (path: string) => `/vault/${path}`
             },
             config: {},
-            configDir: '.obsidian'
+            configDir: '.obsidian',
+            getFiles: () => []
         },
         metadataCache: {
             getCache: () => null,

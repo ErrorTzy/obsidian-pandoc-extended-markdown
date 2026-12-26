@@ -1,4 +1,4 @@
-import type { ExportProfile } from './export/types';
+import type { AfterExport, ExportProfile } from './export/types';
 
 export type OptionValueKind =
     | 'none'
@@ -75,8 +75,10 @@ export interface ProfileDraft {
     optionRows: ProfileOptionRow[];
     customCommandTemplate: string;
     customShell: boolean;
-    openOutputFile?: boolean;
-    revealOutputFile?: boolean;
+    keepsCitations?: true;
+    afterExport?: AfterExport;
+    withoutPluginSyntax?: true;
+    withoutArgs?: string[];
 }
 
 export interface ValidationIssue {

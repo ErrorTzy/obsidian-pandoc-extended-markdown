@@ -1,5 +1,6 @@
 import { createButton, createInput, createSelect } from './controls';
 import { PandocFormatEditorModal } from './PandocFormatEditorModal';
+import { addFieldTools } from './fieldTools';
 import { addBrowseButton, browseKindForValue } from './PandocPathBrowse';
 import { createTemplateValueInput } from './PandocTemplateValueInput';
 import {
@@ -24,6 +25,9 @@ import type {
  */
 const chosenAlternatives = new WeakMap<ProfileOptionRow, OptionValueAlternative['id']>();
 
+/** Is no value of any option. */
+const CHOOSE_FILE = 'choose a file';
+
 interface EditedValue {
     row: ProfileOptionRow;
     spec: OptionSpec | undefined;
@@ -44,6 +48,10 @@ export function renderValueControl(
     host: PandocCommandRowsHost
 ): void {
     const alternatives = hybridAlternatives(spec);
+    if (alternatives && host.hasFieldTools) {
+        renderMergedValueControl(container, row, alternatives, host);
+        return;
+    }
     if (spec && alternatives) {
         renderHybridValueControl(container, row, spec, alternatives, host);
         return;
@@ -96,6 +104,43 @@ function renderHybridValueControl(
     });
 }
 
+/** One control for all types: a list if there are known values, and else a field which takes any text. */
+function renderMergedValueControl(
+    container: HTMLElement,
+    row: ProfileOptionRow,
+    alternatives: OptionValueAlternative[],
+    host: PandocCommandRowsHost
+): void {
+    const values = alternatives.flatMap(alternative => alternative.values ?? []);
+    const withFile = alternatives.find(({ valueKind }) => browseKindForValue(valueKind));
+    const onInput = (value: string) => {
+        row.value = value;
+        host.onChange();
+    };
+    if (values.length === 0 || (row.value && !values.includes(row.value))) {
+        renderValueWidget(container, { row, spec: undefined, source: withFile ?? alternatives[0], host, onInput });
+        return;
+    }
+    const select = createSelect(container, [
+        { value: '', text: host.unsetText ?? '' },
+        ...values.map(value => ({ value, text: value })),
+        ...(withFile ? [{ value: CHOOSE_FILE, text: 'Choose a file…' }] : [])
+    ]);
+    select.value = row.value;
+    select.onchange = () => {
+        if (select.value !== CHOOSE_FILE) {
+            onInput(select.value);
+            return;
+        }
+        select.value = row.value;
+        void host.desktop.chooseFile().then(path => {
+            if (!path) return;
+            onInput(path);
+            host.render();
+        });
+    };
+}
+
 function renderValueWidget(container: HTMLElement, value: EditedValue): void {
     const { row, spec, source, host, onInput } = value;
     const widget = resolvePandocValueWidget(source);
@@ -104,7 +149,7 @@ function renderValueWidget(container: HTMLElement, value: EditedValue): void {
         case 'noneWidget':
             return;
         case 'numberWidget':
-            createInput(container, row.value, onInput, 'number', widget.placeholder);
+            createInput(container, row.value, onInput, 'number', host.unsetText ?? widget.placeholder);
             return;
         case 'selectWidget':
             renderValueSelect(container, value, widget.placeholder);
@@ -133,28 +178,33 @@ function renderValueWidget(container: HTMLElement, value: EditedValue): void {
         default: {
             const input = createRowInput(container, value, widget.placeholder);
             const browseKind = browseKindForValue(source?.valueKind);
-            if (browseKind) addBrowseButton(container, browseKind, input, onInput, host.desktop);
+            if (browseKind && !host.hasFieldTools) addBrowseButton(container, browseKind, input, onInput, host.desktop);
         }
     }
 }
 
 function createRowInput(
     container: HTMLElement,
-    { row, host, onInput }: EditedValue,
+    { row, source, host, onInput }: EditedValue,
     placeholder: string
 ): HTMLInputElement {
-    return createTemplateValueInput(container, {
-        placeholder,
+    const input = createTemplateValueInput(container, {
+        placeholder: host.unsetText ?? placeholder,
         getValue: () => row.value,
         onInput,
         getTemplateContext: () => host.getTemplateContext(),
         fadeVaultDir: host.fadeVaultDir
     });
+    if (host.hasFieldTools) {
+        const browse = browseKindForValue(source?.valueKind) ?? host.browse;
+        addFieldTools(input, { browse, browser: host.desktop, onChoose: onInput });
+    }
+    return input;
 }
 
 function renderValueSelect(
     container: HTMLElement,
-    { row, source, onInput }: EditedValue,
+    { row, source, host, onInput }: EditedValue,
     placeholder: string
 ): void {
     if (!source?.values?.length) {
@@ -162,7 +212,10 @@ function renderValueSelect(
         return;
     }
 
-    const select = createSelect(container, source.values.map(value => ({ value, text: value })));
+    const select = createSelect(container, [
+        ...(host.unsetText ? [{ value: '', text: host.unsetText }] : []),
+        ...source.values.map(value => ({ value, text: value }))
+    ]);
     select.value = row.value;
     select.onchange = () => onInput(select.value);
 }
@@ -205,8 +258,13 @@ function renderOutputFileControl(container: HTMLElement, { row, host, onInput }:
     };
 
     const folderInput = createPart('folder', 'folder', 'Folder');
-    addBrowseButton(control, 'folder', folderInput, folder => setPart('folder', folder), host.desktop);
-    createPart('fileName', 'file-name', 'File name');
+    const onChoose = (folder: string) => setPart('folder', folder);
+    if (!host.hasFieldTools) addBrowseButton(control, 'folder', folderInput, onChoose, host.desktop);
+    const nameInput = createPart('fileName', 'file-name', 'File name');
+    if (host.hasFieldTools) {
+        addFieldTools(folderInput, { browse: 'folder', browser: host.desktop, onChoose });
+        addFieldTools(nameInput, { browser: host.desktop, onChoose: name => setPart('fileName', name) });
+    }
 }
 
 function splitOutputFileValue(value: string): { folder: string; fileName: string } {

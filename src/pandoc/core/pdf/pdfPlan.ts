@@ -1,11 +1,13 @@
 import { describeMissingFont, describeMissingLatex } from '../problems/installGuides';
+import { describeChosenEngine, describeMissingCharacters } from '../problems/missingCharacters';
 import { findLatexEngines, isInPath } from './latexEngines';
 import { readNoteCharacters } from './noteCharacters';
 import { chooseLualatexFonts, chooseXelatexFonts, isComplete } from './pdfFonts';
 import { readPdfOptions, toLatexEngine } from './pdfOptions';
-import { hasWords, scriptInfo } from './scripts';
+import { hasWords, needsLualatex, scriptInfo } from './scripts';
 import type { ExportProfile, ExportVariables, PandocExportProfile } from '../export/types';
 import type { PandocSystemPort } from '../ports';
+import type { MissingCharactersContext } from '../problems/missingCharacters';
 import type { PandocProblem } from '../problems/types';
 import type { PdfFontLibrary } from './fontLibrary';
 import type { InstalledEngines } from './latexEngines';
@@ -38,6 +40,10 @@ export interface PdfPlan {
     engineSetBy?: PdfOption['source'];
     /** Why there cannot be a PDF yet. */
     problem?: PandocProblem;
+    /** Which characters the PDF will lack. */
+    warning?: PandocProblem;
+    /** Why the plugin has taken LuaLaTeX, so that the user can decide otherwise. */
+    notice?: PandocProblem;
 }
 
 type UnicodeEngine = Exclude<LatexEngine, 'pdflatex'>;
@@ -76,7 +82,10 @@ async function planOwnEngine(
         args: [...(source === 'note' ? [`--pdf-engine=${value}`] : []), ...args],
         fonts: choices,
         engineFile,
-        engineSetBy: source
+        engineSetBy: source,
+        warning: engine && await describeMissing(engine, choices, fonts, {
+            hasLualatex: await system.findProgram('lualatex', env.PATH) !== undefined
+        })
     };
 }
 
@@ -96,12 +105,21 @@ async function planAutomatic(
     }
 
     let plan = createPlan(engine, await chooseFonts(engine, fonts));
-    if (engine === 'xelatex' && installed.lualatex && !plan.fonts.every(isComplete)) {
+    const hasLualatex = installed.lualatex !== undefined;
+    if (engine === 'xelatex' && hasLualatex && !plan.fonts.every(isComplete)) {
         const alternative = createPlan('lualatex', await chooseFonts('lualatex', fonts));
         if (countMissing(alternative) < countMissing(plan)) plan = alternative;
     }
     const lacking = plan.fonts.find(({ script, family }) => hasWords(script) && family === undefined);
-    if (!lacking) return plan;
+    if (!lacking) {
+        return {
+            ...plan,
+            warning: await describeMissing(plan.engine, plan.fonts, fonts, { hasLualatex }),
+            notice: plan.engine === 'lualatex' && installed.xelatex ?
+                describeChosenEngine(lostWithoutLualatex(plan.fonts, (await chooseFonts('xelatex', fonts)).fonts)) :
+                undefined
+        };
+    }
 
     const { name, tag } = scriptInfo(lacking.script);
     const problem = tag && !installed.lualatex ?
@@ -109,18 +127,38 @@ async function planAutomatic(
         describeMissingFont(lacking, system.platform());
     return { ...plan, problem };
 
-    function createPlan(name: LatexEngine, { args, fonts: choices }: PdfFontPlan): PdfPlan {
+    function createPlan(name: LatexEngine, { args, fonts: choices }: PdfFontPlan): PdfPlan & { engine: LatexEngine } {
         const engineFile = installed[name]!;
         const program = isInPath(env, engineFile, system.pathDelimiter()) ? name : engineFile;
-        return { args: [`--pdf-engine=${program}`, ...args], fonts: choices, engineFile };
+        return { args: [`--pdf-engine=${program}`, ...args], fonts: choices, engineFile, engine: name };
     }
 }
 
 function chooseUnicodeEngine(installed: InstalledEngines, { needs }: NoteCharacters): UnicodeEngine | undefined {
-    const needsFallbackFonts = needs.some(({ script }) => script === 'emoji' || scriptInfo(script).tag !== undefined);
+    const needsFallbackFonts = needs.some(({ script }) => needsLualatex(script));
     // XeLaTeX is faster, but only sets the text in one font.
     const order: UnicodeEngine[] = needsFallbackFonts ? ['lualatex', 'xelatex'] : ['xelatex', 'lualatex'];
     return order.find(engine => installed[engine]);
+}
+
+/** Warns of missing characters, and says whether LuaLaTeX could show them. */
+async function describeMissing(
+    engine: LatexEngine,
+    choices: PdfFontChoice[],
+    request: PdfFontRequest,
+    context: Pick<MissingCharactersContext, 'hasLualatex'>
+): Promise<PandocProblem | undefined> {
+    const canCompare = engine === 'xelatex' && context.hasLualatex && countMissing({ fonts: choices }) > 0;
+    const shownByLualatex = canCompare ?
+        lostWithoutLualatex((await chooseFonts('lualatex', request)).fonts, choices) :
+        [];
+    return describeMissingCharacters(choices, { ...context, engine, shownByLualatex });
+}
+
+/** The characters which XeLaTeX lacks and LuaLaTeX does not. */
+function lostWithoutLualatex(lualatex: PdfFontChoice[], xelatex: PdfFontChoice[]): number[] {
+    const lacking = new Set(lualatex.flatMap(({ missing }) => missing));
+    return [...new Set(xelatex.flatMap(({ missing }) => missing))].filter(code => !lacking.has(code));
 }
 
 /** A note which loads its own font packages does not need ours. */
@@ -136,7 +174,7 @@ function loadsFontPackages({ variables }: PdfOptions): boolean {
     return ['header-includes', 'documentclass'].some(name => FONT_PACKAGES.test(variables.get(name)?.value ?? ''));
 }
 
-function countMissing({ fonts }: PdfPlan): number {
+function countMissing({ fonts }: Pick<PdfPlan, 'fonts'>): number {
     return fonts.reduce((sum, { missing }) => sum + missing.length, 0);
 }
 

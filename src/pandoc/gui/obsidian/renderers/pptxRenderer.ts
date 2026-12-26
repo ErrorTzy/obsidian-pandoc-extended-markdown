@@ -4,7 +4,7 @@ import { PreviewPager } from './shared/previewPager';
 import type { PreviewRenderRequest } from './types';
 
 export async function renderPptxPreview(request: PreviewRenderRequest): Promise<void> {
-    const { PPTXViewer } = await import('pptxviewjs');
+    const { PPTXViewer } = await loadPptxViewer();
     const data = await request.readBinary(request.artifact.filePath);
     const pageSize = extractPptxPageSize(data) ?? DEFAULT_PPTX_PAGE_SIZE;
     const viewer = new PPTXViewer({
@@ -31,4 +31,14 @@ export async function renderPptxPreview(request: PreviewRenderRequest): Promise<
     pager.setPageSize(pageSize);
 
     await renderSlide(0);
+}
+
+/** The library puts a class of its own in place of `FileReader`, which Obsidian and other plugins need. */
+export async function loadPptxViewer(): Promise<typeof import('pptxviewjs')> {
+    const { FileReader: original } = window;
+    try {
+        return await import('pptxviewjs');
+    } finally {
+        window.FileReader = original;
+    }
 }

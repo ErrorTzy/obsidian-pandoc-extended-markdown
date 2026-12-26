@@ -207,7 +207,9 @@ describe('export profiles', () => {
             'Textile',
             'OPML',
             'Bibliography',
-            'PPTX'
+            'PPTX',
+            'PDF slides',
+            'Web slides'
         ]);
     });
 
@@ -219,7 +221,8 @@ describe('export profiles', () => {
                 type: 'pandoc',
                 to: 'html',
                 extension: '.html'
-            }]
+            }],
+            presetsVersion: normalizePandocExportSettings().presetsVersion
         });
 
         expect(settings.profiles.map(profile => profile.id)).toEqual(['html']);

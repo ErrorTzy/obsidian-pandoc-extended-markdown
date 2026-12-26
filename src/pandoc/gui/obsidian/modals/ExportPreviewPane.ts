@@ -1,3 +1,4 @@
+import { createIconButton } from '../exportDialog/elements';
 import { createButton } from './controls';
 import { renderProblem } from './problemView';
 import type { PandocPreviewResult, PandocProblem, PandocProblemAction } from '../../../core';
@@ -12,6 +13,8 @@ export interface ExportPreviewPaneConfig {
     solve?(action: PandocProblemAction): void;
     /** How long to wait after a change of the command. */
     debounceMs(): number;
+    /** Leaves its space to the options. */
+    hide?: () => void;
 }
 
 const STATUS_TEXTS: Record<PandocPreviewResult['status'], string> = {
@@ -22,7 +25,7 @@ const STATUS_TEXTS: Record<PandocPreviewResult['status'], string> = {
     superseded: 'Preview stopped'
 };
 
-/** The left side of the export dialog. It runs one preview at a time. */
+/** The right side of the export dialog. It runs one preview at a time. */
 export class ExportPreviewPane implements PreviewArea {
     readonly container: HTMLElement;
     readonly toolbar: PreviewArea['toolbar'];
@@ -36,11 +39,15 @@ export class ExportPreviewPane implements PreviewArea {
     private isRunning = false;
     private isQueued = false;
     private isDisposed = false;
+    private isHidden = false;
+    /** Whether something has changed while the preview was hidden. */
+    private isOutdated = false;
 
     constructor(parent: HTMLElement, config: ExportPreviewPaneConfig) {
         this.config = config;
         const pane = parent.createDiv({ cls: 'pem-pandoc-preview-pane' });
         const header = pane.createDiv({ cls: 'pem-pandoc-preview-header' });
+        header.createSpan({ cls: 'pem-pandoc-preview-title', text: 'Preview' });
         this.toolbar = {
             left: header.createDiv({ cls: 'pem-pandoc-preview-toolbar-left' }),
             center: header.createDiv({ cls: 'pem-pandoc-preview-toolbar-center' })
@@ -50,7 +57,11 @@ export class ExportPreviewPane implements PreviewArea {
             cls: 'pem-pandoc-preview-status',
             attr: { 'aria-live': 'polite' }
         });
-        this.refreshButton = createButton(right, 'Refresh', () => this.refreshAfter(0));
+        this.refreshButton = createIconButton(right, 'refresh-cw', 'Refresh', () => this.refreshAfter(0));
+        this.refreshButton.addClass('pem-pandoc-preview-refresh');
+        if (config.hide) {
+            createIconButton(right, 'panel-right-close', 'Hide preview', config.hide).addClass('pem-pandoc-preview-hide');
+        }
         this.remarkEl = pane.createDiv({ cls: 'pem-pandoc-preview-remark' });
         this.container = pane.createDiv({ cls: 'pem-pandoc-preview-body' });
     }
@@ -58,6 +69,10 @@ export class ExportPreviewPane implements PreviewArea {
     refreshAfter(delayMs = this.config.debounceMs()): void {
         this.cancelRefresh();
         if (this.isDisposed) return;
+        if (this.isHidden) {
+            this.isOutdated = true;
+            return;
+        }
         this.timer = window.setTimeout(() => {
             void this.refresh();
         }, delayMs);
@@ -65,6 +80,14 @@ export class ExportPreviewPane implements PreviewArea {
 
     cancelRefresh(): void {
         window.clearTimeout(this.timer);
+    }
+
+    /** A hidden preview does not run Pandoc. */
+    setHidden(isHidden: boolean): void {
+        this.isHidden = isHidden;
+        if (isHidden || !this.isOutdated) return;
+        this.isOutdated = false;
+        this.refreshAfter(0);
     }
 
     dispose(): void {
@@ -108,9 +131,9 @@ export class ExportPreviewPane implements PreviewArea {
 
     private showStatus(text: string, isLoading = false): void {
         this.statusEl.setText(text);
+        this.statusEl.classList.toggle('is-ready', text === STATUS_TEXTS.ready);
         this.refreshButton.disabled = isLoading;
-        this.refreshButton.classList.toggle('is-loading', isLoading);
-        this.refreshButton.setText(isLoading ? '' : 'Refresh');
+        this.refreshButton.classList.toggle('is-refreshing', isLoading);
         this.refreshButton.setAttribute('aria-label', isLoading ? text : 'Refresh');
     }
 

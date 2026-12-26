@@ -37,7 +37,7 @@ describe('PandocExportWorkflowService', () => {
         const { requests, runProcess } = recordRuns();
         const service = createWorkflow({
             settings: createSettings({ pandocPath: '"/bin/pandoc"' }),
-            system: { runProcess, readText: async () => '::: Theorem\n{::P1} text\n:::' }
+            system: { runProcess, readText: async () => '::: Theorem\n{::P1} [[text]]\n:::' }
         });
 
         const result = await service.exportFile(createRequest({
@@ -131,7 +131,7 @@ describe('PandocExportWorkflowService', () => {
         const openOutput = jest.fn(async () => undefined);
         const saveSettings = jest.fn(async () => undefined);
         const service = createWorkflow({
-            settings: createSettings({ openOutputFile: true }),
+            settings: createSettings({ afterExport: 'open' }),
             saveSettings,
             desktop: { openOutput },
             system: {
@@ -148,11 +148,15 @@ describe('PandocExportWorkflowService', () => {
         expect(saveSettings).not.toHaveBeenCalled();
     });
 
-    it('persists last export settings and schedules post-export actions', async () => {
+    it.each([
+        ['message', [], []],
+        ['open', ['/exports/note.html'], []],
+        ['folder', [], ['/exports/note.html']]
+    ] as const)('persists last export settings, and does “%s” after the export', async (afterExport, open, reveal) => {
         const saved: Array<Partial<PandocExportSettings>> = [];
         const opened: string[] = [];
         const revealed: string[] = [];
-        const settings = createSettings({ openOutputFile: true, revealOutputFile: true });
+        const settings = createSettings({ afterExport });
         const service = createWorkflow({
             settings,
             saveSettings: async () => {
@@ -172,17 +176,32 @@ describe('PandocExportWorkflowService', () => {
 
         expect(saved).toEqual([expect.objectContaining({
             lastExportProfileId: 'html',
+            lastProfileIds: { web: 'html' },
             lastOutputFolder: '/exports'
         })]);
-        expect(opened).toEqual(['/exports/note.html']);
-        expect(revealed).toEqual(['/exports/note.html']);
+        expect(opened).toEqual(open);
+        expect(revealed).toEqual(reveal);
+    });
+
+    it('does what the preset wants after its export, whatever the settings say', async () => {
+        const revealOutput = jest.fn(async () => undefined);
+        const openOutput = jest.fn(async () => undefined);
+        const service = createWorkflow({
+            settings: createSettings({ afterExport: 'open' }),
+            desktop: { openOutput, revealOutput }
+        });
+
+        await service.exportFile(createRequest({ ...HTML_PROFILE, afterExport: 'folder' }));
+
+        expect(revealOutput).toHaveBeenCalledWith('/exports/note.html');
+        expect(openOutput).not.toHaveBeenCalled();
     });
 
     it('keeps an export successful when the file cannot be opened', async () => {
         const error = new Error('open failed');
         const onPostExportError = jest.fn();
         const service = createWorkflow({
-            settings: createSettings({ openOutputFile: true }),
+            settings: createSettings({ afterExport: 'open' }),
             desktop: { openOutput: () => Promise.reject(error) },
             onPostExportError
         });
@@ -193,7 +212,7 @@ describe('PandocExportWorkflowService', () => {
 
     it('does not wait until the file is open', async () => {
         const service = createWorkflow({
-            settings: createSettings({ openOutputFile: true }),
+            settings: createSettings({ afterExport: 'open' }),
             desktop: { openOutput: () => new Promise(() => undefined) }
         });
 
@@ -465,7 +484,7 @@ function createWorkflow({ system, desktop, ...overrides }: WorkflowOverrides): P
 }
 
 function createSettings(overrides: Partial<PandocExportSettings> = {}): PandocExportSettings {
-    return normalizePandocExportSettings({ openOutputFile: false, profiles: [HTML_PROFILE], ...overrides });
+    return normalizePandocExportSettings({ afterExport: 'message', profiles: [HTML_PROFILE], ...overrides });
 }
 
 function createRequest(profile: ExportProfile = HTML_PROFILE): PandocExportRequest {

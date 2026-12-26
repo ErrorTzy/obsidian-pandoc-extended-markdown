@@ -37,14 +37,14 @@ type ContextFactory<Context> = (requestedPath: string) => Context;
 /**
  * The possible outputs of an export, with the best one first. The others are for outputs which would
  * overwrite the note, such as `note.md` next to it: they are called `note (export).md`. There are none
- * if the profile names a certain file.
+ * if the profile or the user names a certain file.
  */
 export function* outputPlans<Context extends { variables: ExportVariables }>(
-    { currentFile, profile, outputFolder }: PandocExportRequest,
+    { currentFile, profile, outputFolder, outputName }: PandocExportRequest,
     createContext: ContextFactory<Context>
 ): Generator<OutputPlan<Context>> {
     let bestPath: string | undefined;
-    for (const name of outputNames(currentFile)) {
+    for (const name of outputName === undefined ? outputNames(currentFile) : [outputName]) {
         const requestedPath = joinPath(outputFolder, `${name}${profile.extension}`);
         const context = createContext(requestedPath);
         const outputPath = resolveProfileOutputPath(profile, context.variables);

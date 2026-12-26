@@ -1,3 +1,4 @@
+import type { BrowseKind } from './PandocPathBrowse';
 import type { App } from 'obsidian';
 
 import { createButton } from './controls';
@@ -33,10 +34,16 @@ export interface PandocCommandRowsHost {
     desktop: Pick<PandocDesktopPort, 'chooseFile' | 'chooseFolder'>;
     getTemplateContext(): TemplateVariableContext;
     fadeVaultDir?: boolean;
+    /** What an empty field says, instead of the type of the value. */
+    unsetText?: string;
+    /** Whether fields have their tools inside, and one control for all types of a value. */
+    hasFieldTools?: boolean;
+    /** What to browse for if the option does not say it, as it takes more than paths. */
+    browse?: BrowseKind;
     /** Draws the dialog anew, after a change of more than one value. */
-    render(): void;
+    render: () => void;
     /** Updates everything outside of the rows, after a change of one value. */
-    onChange(): void;
+    onChange: () => void;
 }
 
 export interface PandocCommandRowsOptions {

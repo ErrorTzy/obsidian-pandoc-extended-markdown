@@ -54,6 +54,8 @@ const context = await esbuild.context({
 	format: "cjs",
 	target: "es2018",
 	loader: {
+		".csl": "text",
+		".css": "text",
 		".lua": "text",
 		".txt": "text",
 	},

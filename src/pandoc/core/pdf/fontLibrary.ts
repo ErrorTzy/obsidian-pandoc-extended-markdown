@@ -89,12 +89,31 @@ export class PdfFontLibrary {
         return families.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
     }
 
-    /** The characters which a font does not have, or nothing if the font is not known. */
+    /**
+     * The characters which a font does not have, or nothing if the font is not known. LaTeX does not
+     * care about the case of names.
+     */
     async findMissing(family: string, characters: readonly number[]): Promise<number[] | undefined> {
         const { faces } = await this.load();
-        const face = faces.find(candidate => candidate.family === family);
+        const face = faces.find(candidate => candidate.family.toLowerCase() === family.trim().toLowerCase());
         const info = face && await this.readInfo(face);
         return info && missingCharacters(info.characters, characters);
+    }
+
+    /** What is known about a font for formulas, or nothing if the font is not known. */
+    async readMathFont(family: string): Promise<FontFileInfo | undefined> {
+        const { faces, isAssumed } = await this.load();
+        if (isAssumed) return undefined;
+        const info = await this.readNamed(faces, family);
+        if (!info || info.isMath !== undefined) return info;
+        // Fontconfig does not know it, but the file does.
+        const file = await this.readNamed(await this.port.listFonts(), family);
+        return { ...info, isMath: file?.isMath };
+    }
+
+    private async readNamed(faces: FontFace[], family: string): Promise<FontFileInfo | undefined> {
+        const name = family.trim().toLowerCase();
+        return faces.find(face => face.family.toLowerCase() === name)?.readInfo().catch(() => undefined);
     }
 
     private load(): Promise<FontFaceList> {

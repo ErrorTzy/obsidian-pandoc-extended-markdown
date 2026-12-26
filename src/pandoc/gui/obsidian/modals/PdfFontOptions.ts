@@ -1,13 +1,16 @@
 import { FontPicker } from './FontPicker';
-import { scriptInfo } from '../../../core';
-import type { FontScript, PdfFontChoice, PdfFontLibrary, PdfPlan } from '../../../core';
+import { PDF_OPTION_PLACES, scriptInfo } from '../../../core';
+import type {
+    FontScript,
+    PdfFontChoice,
+    PdfFontLibrary,
+    PdfPlan
+} from '../../../core';
 
 export interface PdfFontOptionsConfig {
     library: PdfFontLibrary;
     onChoose: (script: FontScript, family: string) => void;
 }
-
-const SOURCES = { note: 'in the properties of this note', preset: 'in this preset' };
 
 /** Shows the fonts for the characters of a note which LaTeX lacks, or nothing if it has them all. */
 export class PdfFontOptions {
@@ -46,7 +49,7 @@ export class PdfFontOptions {
         const { family, missing, sample, script, setBy } = font;
         const label = `Font for ${scriptInfo(script).name}`;
         if (setBy) {
-            this.renderNote(`${label}: ${setBy.value}, set ${SOURCES[setBy.source]}.`);
+            this.renderNote(`${label}: ${setBy.value}, set ${PDF_OPTION_PLACES[setBy.source]}.`);
             return;
         }
         if (family) {
@@ -57,9 +60,6 @@ export class PdfFontOptions {
                 listFonts: () => this.config.library.listFitting(font, missing),
                 onChoose: chosen => this.config.onChoose(script, chosen)
             }));
-        }
-        if (missing.length > 0) {
-            this.renderNote(`LaTeX cannot show these characters here: ${String.fromCodePoint(...missing.slice(0, 20))}`);
         }
     }
 

@@ -1,5 +1,7 @@
 import { hasCharacter, parseCharacterRanges } from './characterRanges';
+import { readFormulaCharacters, readTextInMath } from './mathCharacters';
 import { findScript, isCjkCharacter, scriptInfo } from './scripts';
+import type { FormulaCharacters } from './mathCharacters';
 import type { FontScript } from './scripts';
 
 /** Characters of a note for which LaTeX needs another font than its own. */
@@ -16,6 +18,12 @@ export interface NoteCharacters {
     needs: FontNeed[];
     /** The other characters of the text, which a font for the whole text needs too. */
     baseCharacters: number[];
+    /** Those of `baseCharacters` which are surely typeset, unlike the names of properties and most marks. */
+    bodyCharacters: number[];
+    /** The visible characters of code, apart from CJK, for which the code has another font. */
+    codeCharacters: number[];
+    /** Nothing if there are no formulas. */
+    formulas?: FormulaCharacters;
     /** The language of a note which is mostly written from right to left. */
     rightToLeftLanguage?: string;
 }
@@ -40,9 +48,12 @@ const LATIN_MODERN_CHARACTERS = parseCharacterRanges(
     '26ad-26ae 27e6-27e7 fb00-fb04'
 );
 
+const PROPERTIES = /^---[ \t]*\n[\s\S]*?\n(?:---|\.\.\.)[ \t]*(?:\n|$(?![\s\S]))/;
 const FENCED_CODE = /^[ \t>]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n[ \t>]*\1|$(?![\s\S]))/gm;
+const CODE_MARKS = /^[ \t>]*(?:`{3,}|~{3,})[^\n]*$|^`|`$/gm;
 const INLINE_CODE = /`[^`\n]+`/g;
-const MATH = /\$\$[\s\S]*?\$\$|\$[^\s$](?:[^$\n]*[^\s$])?\$/g;
+const MATH = /\$\$[\s\S]*?\$\$|\$[^\s$](?:[^$\n]*[^\s$])?\$(?!\d)/g;
+const CITATION_KEY = /@[^\s;,\]]+/g;
 /** Spaces and characters which only change how others look. */
 const INVISIBLE = /[\p{Z}\p{C}\p{Variation_Selector}]/u;
 const EMOJI = /\p{Emoji_Presentation}|\p{Emoji}\ufe0f/gu;
@@ -60,7 +71,12 @@ export function readNoteCharacters(text: string, language = ''): NoteCharacters 
         code.push(match);
         return ' ';
     };
-    const prose = note.replace(FENCED_CODE, takeCode).replace(INLINE_CODE, takeCode).replace(MATH, keepCjk);
+    const formulas: string[] = [];
+    const takeMath = (match: string) => {
+        formulas.push(match);
+        return ` ${readTextInMath(match)} ${keepCjk(match)} `;
+    };
+    const prose = note.replace(FENCED_CODE, takeCode).replace(INLINE_CODE, takeCode).replace(MATH, takeMath);
     const emoji = new Set((note.match(EMOJI) ?? []).map(match => match.codePointAt(0)!));
     const groups = new Map<FontScript, Set<number>>();
     const add = (script: FontScript, character: number) => {
@@ -80,6 +96,10 @@ export function readNoteCharacters(text: string, language = ''): NoteCharacters 
     }
     for (const character of codeCharacters.filter(needsFont)) add('code', character);
 
+    const baseCharacters = proseCharacters.filter(character =>
+        hasCharacter(LATIN_MODERN_CHARACTERS, character) && !INVISIBLE.test(String.fromCodePoint(character)));
+    const body = new Set(uniqueCharacters(prose.replace(PROPERTIES, '')));
+
     return {
         isBasic: uniqueCharacters(note).every(character => hasCharacter(PDFLATEX_CHARACTERS, character)),
         needs: Array.from(groups, ([script, characters]) => ({
@@ -87,13 +107,28 @@ export function readNoteCharacters(text: string, language = ''): NoteCharacters 
             characters: [...characters].sort((a, b) => a - b),
             sample: findSample(note, characters)
         })),
-        baseCharacters: proseCharacters.filter(character =>
-            hasCharacter(LATIN_MODERN_CHARACTERS, character) && !INVISIBLE.test(String.fromCodePoint(character))),
+        baseCharacters,
+        bodyCharacters: baseCharacters.filter(character =>
+            body.has(character) && (character > 0x7e || /[0-9a-z]/i.test(String.fromCodePoint(character)))),
+        codeCharacters: uniqueCharacters(code.map(text => text.replace(CODE_MARKS, '')).join('')).filter(character =>
+            !isCjkCharacter(character) && !emoji.has(character) && !INVISIBLE.test(String.fromCodePoint(character))),
+        formulas: formulas.length > 0 ? readFormulaCharacters(formulas) : undefined,
         rightToLeftLanguage: findRightToLeftLanguage(prose)
     };
 }
 
-/** LaTeX has a font of its own for formulas, but not for CJK characters in them. */
+/** Whether a note is in Chinese by its property `lang`, or else by most of its text. */
+export function isChineseNote(note: string, language = ''): boolean {
+    if (language.trim()) return /^(?:zh|cmn|yue)\b/i.test(language.trim());
+    const prose = note.replace(/^\ufeff/, '').replace(PROPERTIES, '').replace(CITATION_KEY, ' ')
+        .replace(FENCED_CODE, ' ').replace(INLINE_CODE, ' ').replace(MATH, ' ');
+    const han = prose.match(/\p{Script=Han}/gu)?.length ?? 0;
+    const words = prose.match(/\p{Script=Latin}+/gu)?.length ?? 0;
+    // A word has about two characters.
+    return han > 0 && han >= 2 * words && findCjkScript(prose, '').startsWith('zh');
+}
+
+/** LuaLaTeX sets CJK characters in formulas too, in the font of the text. */
 function keepCjk(math: string): string {
     return Array.from(math).filter(character => isCjkCharacter(character.codePointAt(0)!)).join('') || ' ';
 }

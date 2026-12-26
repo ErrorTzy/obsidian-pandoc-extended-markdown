@@ -18,6 +18,8 @@ export interface PandocPreviewArtifact {
     filePath: string;
     /** Shown above the preview. */
     notice?: string;
+    /** Changes how an HTML file looks in the preview. */
+    css?: string;
     /** The script of the WebODF add-on, for ODT files. */
     webOdfPath?: string;
 }

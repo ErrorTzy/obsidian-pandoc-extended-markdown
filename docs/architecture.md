@@ -27,6 +27,7 @@ graph LR
 | `src/editor-extensions/` | Keys in lists, formatting commands, and suggestions |
 | `src/views/` | The [list panel](list-panel.md) |
 | `src/pandoc/` | The optional export, which only exists on desktops. See [its own document](pandoc-architecture.md) |
+| `csl/` | [Citation styles](../csl/README.md) for exports, which are works of the CSL project |
 | `lua_filter/` | The same syntax for [exports](pandoc-export.md#lua-filters) |
 
 `shared` only imports constants from `core` and the settings of the export from `pandoc/core`. `live-preview` and
@@ -393,6 +394,7 @@ values in `normalizeSettings()`. Describe both in the [syntax reference](syntax-
 | something wrong in Reading mode only | whether `findSourceBlocks()` finds the block, and then `SourceBlockRenderer`. For everything else, the step in `ELEMENT_STEPS` |
 | something old after an edit in Reading mode | the module in [After An Edit](#after-an-edit) |
 | something wrong in exports only | `lua_filter/` |
+| something wrong in the export dialog | [The Export Dialog](pandoc-architecture.md#the-export-dialog). If both views are wrong, `src/pandoc/core/options/`, else the view |
 
 The folders in `tests/unit/` are those of `src/`. Start with a failing test there, or in
 `tests/integration/features/listEditing.spec.ts` for the

@@ -4,6 +4,7 @@ import { askToConfirm } from '../modals/confirmModal';
 import { PandocExportAdvancedSettingsModal } from './PandocExportAdvancedSettingsModal';
 import { PandocProfileEditorModal } from '../modals/PandocProfileEditorModal';
 import { addBrowseButton } from '../modals/PandocPathBrowse';
+import { renderCitationSettings } from './citationSettings';
 import { renderPandocStatus } from './pandocStatus';
 import { joinPath } from '../../../core';
 import { getVaultDir } from '../workspace/exportVariables';
@@ -36,6 +37,8 @@ export function renderPandocExportSettingsSection(
         const check = renderPandocStatus(plugin, detailsEl, dependencies, renderDetails);
         renderPandocPathSetting(plugin, detailsEl, check);
         renderOutputFolderSettings(plugin, detailsEl, dependencies);
+        renderOverwriteSetting(plugin, detailsEl);
+        renderCitationSettings(plugin, detailsEl, dependencies);
         renderOdtAddonSettings(plugin, detailsEl, dependencies);
         renderAdvancedSettings(plugin, detailsEl, dependencies);
         renderProfileSettings(plugin, detailsEl, dependencies);
@@ -146,6 +149,18 @@ function renderCustomOutputFolderSetting(
                 dependencies.desktop
             );
         });
+}
+
+function renderOverwriteSetting(plugin: PandocExportPlugin, containerEl: HTMLElement): void {
+    new Setting(containerEl)
+        .setName('Ask before replacing files')
+        .setDesc('If a file with this name is already there, an export asks what to do.')
+        .addToggle(toggle => toggle
+            .setValue(plugin.settings.pandocExport.showOverwriteConfirmation)
+            .onChange(async value => {
+                plugin.settings.pandocExport.showOverwriteConfirmation = value;
+                await plugin.saveSettings();
+            }));
 }
 
 function renderOdtAddonSettings(

@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { inferOutputExtension } from '../../../src/pandoc/core/export/outputExtension';
 import { selectPreviewFormat } from '../../../src/pandoc/core/preview/previewFormats';
+import { SLIDE_LIST_CSS } from '../../../src/pandoc/core/preview/slideList';
 import { PandocPreviewSession } from '../../../src/pandoc/core/preview/previewSession';
 import type { PandocPreviewArtifact } from '../../../src/pandoc/core/preview/types';
 import { BUNDLED_CATALOG } from './catalogFixture';
@@ -36,6 +37,15 @@ describe('preview formats', () => {
         const artifact = await firstArtifact(format, inferOutputExtension(format), WEBODF_PATH);
 
         expect(artifact?.rendererId).not.toBe('unsupported');
+    });
+
+    it('lists the slides of reveal.js, which would be hidden without its script', async () => {
+        expect(await firstArtifact('revealjs', '.html')).toEqual({
+            rendererId: 'html',
+            filePath: '/tmp/preview',
+            notice: 'All slides, one below the other. A browser shows them one at a time.',
+            css: SLIDE_LIST_CSS
+        });
     });
 
     it('shows the first page of chunked HTML', async () => {

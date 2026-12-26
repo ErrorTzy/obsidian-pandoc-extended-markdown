@@ -1,6 +1,7 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 
 import { buildExportVariables } from '../../../../src/pandoc/core/export/variables';
+import { setPdfEngine } from '../../../../src/pandoc/core/pdf/pdfOptions';
 import { planPdf } from '../../../../src/pandoc/core/pdf/pdfPlan';
 import type { ExportVariables, PandocExportProfile } from '../../../../src/pandoc/core/export/types';
 import type { FontFace } from '../../../../src/pandoc/core/pdf/fontFaces';
@@ -100,6 +101,34 @@ describe('plan for a PDF', () => {
         expect(symbols?.fonts).toEqual([expect.objectContaining({ script: 'symbols', missing: [0x2713] })]);
     });
 
+    describe('LuaLaTeX instead of XeLaTeX', () => {
+        it('is not taken silently', async () => {
+            const emoji = await plan('Text 😀');
+            expect(emoji).toMatchObject({
+                args: expect.arrayContaining(['--pdf-engine=lualatex']),
+                notice: { explanation: 'XeLaTeX would lose 😀.', actions: ['use-xelatex'] }
+            });
+
+            expect((await plan('$速 = 1$'))?.notice?.explanation).toBe('XeLaTeX would lose 速.');
+            expect((await plan('Text 😀', { programs: ['lualatex'] }))?.notice).toBeUndefined();
+            expect((await plan('中文'))?.notice).toBeUndefined();
+        });
+
+        it('can be chosen instead of the engine in the properties', async () => {
+            const metadata = { 'pdf-engine': 'xelatex' };
+            expect((await plan('Text 😀', { metadata }))?.warning?.actions).toEqual(['use-lualatex', 'check-again']);
+
+            const profile = setPdfEngine(PDF, 'lualatex') as PandocExportProfile;
+            await expect(plan('Text 😀', { metadata, profile })).resolves.toMatchObject({ engineSetBy: 'preset' });
+        });
+
+        it('does not depend on the LaTeX code of the user', async () => {
+            for (const metadata of [{ 'header-includes': ['\\usepackage{zhspacing}'] }, { documentclass: 'oldthesis' }]) {
+                expect((await plan('Text 😀', { metadata }))?.args[0]).toBe('--pdf-engine=lualatex');
+            }
+        });
+    });
+
     it('keeps the engine of the user', async () => {
         const own = (engine: string, text = '中文') =>
             plan(text, { profile: { ...PDF, extraArgs: [`--pdf-engine=${engine}`] } });
@@ -129,6 +158,74 @@ describe('plan for a PDF', () => {
             metadata: { CJKmainfont: 'My Font' }
         });
         expect(preset?.fonts[0].setBy).toEqual({ value: 'Preset Font', source: 'preset' });
+    });
+
+    describe('characters which the font of the user does not have', () => {
+        const withFont = (text: string, extraArgs: string[], options: PlanOptions = {}) =>
+            plan(text, { ...options, profile: { ...PDF, extraArgs } });
+
+        it('come from another font if LuaLaTeX is installed', async () => {
+            const result = await withFont('Привет', ['-V', 'mainfont=Latin Only']);
+
+            expect(result?.args).toEqual(['--pdf-engine=lualatex', '-V', 'mainfontfallback=DejaVu Serif:']);
+            expect(result?.warning).toBeUndefined();
+        });
+
+        it('are in a warning if there is no other way', async () => {
+            const text = await withFont('Привет', ['-V', 'mainfont=Latin Only'], { programs: ['xelatex'] });
+            expect(text?.args).toEqual(['--pdf-engine=xelatex']);
+            expect(text?.problem).toBeUndefined();
+            expect(text?.warning).toMatchObject({
+                id: 'characters-missing',
+                title: 'Some characters will be missing in the PDF.',
+                explanation: '“Latin Only”, which is set in this preset, does not have П, в, е, и, р, т.'
+            });
+
+            const chinese = await plan('中文', { metadata: { CJKmainfont: 'dejavu serif' } });
+            expect(chinese?.args).toEqual(['--pdf-engine=xelatex']);
+            expect(chinese?.warning?.explanation)
+                .toBe('“dejavu serif”, which is set in the properties of this note, does not have 中, 文.');
+        });
+
+        it('can also be some which the fonts of LaTeX have', async () => {
+            const result = await withFont('Text ←', ['-V', 'mainfont=Latin Only'], { programs: ['xelatex'] });
+
+            expect(result?.warning?.explanation).toBe('“Latin Only”, which is set in this preset, does not have ←.');
+        });
+
+        it('are not taken from the names of properties', async () => {
+            const own = (source: string) => plan(source, { metadata: { mainfont: 'Noto Color Emoji' }, programs: ['xelatex'] });
+            const faces = createFace('Only Thai', '');
+            jest.spyOn(faces, 'readInfo').mockResolvedValue({ characters: [[0xe00, 0xe7f]], isMonospaced: false });
+            const thai = (source: string) =>
+                plan(source, { metadata: { mainfont: 'Only Thai' }, faces: [faces], programs: ['lualatex'] });
+
+            expect((await own('Text'))?.warning).toBeUndefined();
+            const lacking = async (source: string) => String.fromCodePoint(
+                ...(await thai(source))!.fonts.find(({ script }) => script === 'other')!.characters);
+
+            // The numbers of the pages are in each PDF.
+            await expect(lacking('---\nmainfont: Only Thai\n---\n\n**ไทย**')).resolves.toBe('0123456789');
+            await expect(lacking('ไทย and')).resolves.toBe('and0123456789');
+        });
+
+        it('are not guessed for a font which is not known', async () => {
+            expect((await plan('中文', { metadata: { CJKmainfont: 'My Font' } }))?.warning).toBeUndefined();
+        });
+    });
+
+    it('warns of characters which no font or engine can show', async () => {
+        const withoutFont = await plan('Text 😀', { faces: [] });
+        expect(withoutFont?.warning?.explanation).toBe('The plugin found no font with 😀.');
+        expect(withoutFont?.warning?.links?.map(({ text }) => text)).toEqual(['Noto Color Emoji']);
+
+        const own = await plan('Text 😀', { profile: { ...PDF, extraArgs: ['--pdf-engine=xelatex'] } });
+        expect(own?.warning).toMatchObject({
+            explanation: 'XeLaTeX cannot show 😀. LuaLaTeX can show 😀.',
+            actions: ['use-lualatex', 'check-again'],
+            links: undefined
+        });
+        expect((await plan('Text 😀'))?.warning).toBeUndefined();
     });
 
     it('leaves the fonts to a note which loads packages for them', async () => {

@@ -41,7 +41,8 @@ ExportProfile  -- buildPandocProfileArgs() --> string[]
 ```
 
 `PandocPresetManager` holds the drafts of one dialog: which one is selected, what is not saved, and
-what can be restored. Both dialogs extend `PresetModal`, which asks before unsaved changes are lost.
+what can be restored. Both dialogs extend `PresetModal`, which asks before unsaved changes are lost, and lets
+Escape first close what is open inside of the dialog (`escapeKey.ts`).
 `core/validation.ts` finds their problems. Errors prevent an export and a preview, warnings do not.
 `describeErrors()` lists them for notices and the preview, so write them for people who do not know
 Pandoc.
@@ -49,6 +50,50 @@ Pandoc.
 Pandoc gets a list of arguments and no shell command. `buildCommandLine()` only makes the text which
 the dialogs show. A shell runs only for profiles with `type: 'custom'` and `shell: true`, and to read
 `man pandoc`.
+
+`core/export/fileTypes.ts` has the types of files. A profile belongs to the type of its output format, and
+`profileChoice.ts` remembers the last one of each type. `profileUpdates.ts` changes stored profiles once for a new
+`presetsVersion`. New built-in profiles need an entry in `NEW_PRESETS` there, or users with stored settings do not
+get them. They cannot be added whenever they are missing, because the user may have deleted them.
+
+## The Export Dialog
+
+`PandocExportModal` puts together what is in `gui/obsidian/exportDialog/`:
+
+```text
+FileTypeTiles        the types of files
+OptionsColumn        the switch between both views, warnings, and problems of the options
+  PresetBar          the presets of the type, if they matter
+  SimpleOptions      a few plain controls, one SimpleControlView each
+  AllOptions         categories, search, and one OptionRowView for each option
+ExportPreviewPane    the preview
+ExportStatusBar      progress, or why the export has failed
+ExportFooter         the name and the folder of the file, and Export
+```
+
+All parts get the same `ExportDialog`. `onChange()` updates them where they are, for example while the user
+types. `render()` draws the options anew, for example when another preset is selected.
+
+Both views only read and write `optionRows` of the draft, so that they always agree. What the rows mean is in
+`core/options/`:
+
+| File | Has |
+| --- | --- |
+| `optionRows.ts` | finding the rows of an option, however it is written |
+| `simpleControls.ts`, `simpleValues.ts` | the plain controls, and their values in the rows. A value which a control does not know is *custom*, and only an action of the user replaces it |
+| `optionInfo.ts`, `knownVariables.ts` | names, categories, and defaults of options and variables |
+| `optionEntries.ts` | what "All options" lists and finds, from the catalog and these names |
+| `pastedArguments.ts` | rows from a typed option or a pasted command |
+| `usedOptions.ts` | which options the command has: those of the preset, and those which the export plans for the note. Removing them, and bringing them back |
+| `rowOrder.ts` | when the order of the rows counts, so that an option which was taken out and put back is no unsaved change |
+| `plannedValues.ts` | what the plugin or the note uses for an option which the preset does not set |
+
+`PdfWarnings` shows the warning and the notice of a `PdfPlan`. It is above the options of both views, does not
+scroll with them, and is kept when they are drawn anew. `SimpleOptions` has `PdfFontOptions` and `CitationOptions`.
+
+"In use" lists the arguments of all plans like the rows of the preset. A planned row gets into the draft once the
+user changes it, and wins against the plan there. A removed one is kept in `withoutArgs` of the profile, and a removed
+bundled filter in `withoutPluginSyntax`, after which the profile names all of its filters.
 
 ## An Export From Click To File
 
@@ -76,14 +121,33 @@ notices with `runExportWithNotices()`.
 5. `buildPandocProfileArgs()` makes the arguments. For `markdown` input, `bundledSyntax.ts` adds the
    bundled reader and filters here, so that stored profiles do not change. It also leaves out those
    which the text of the note does not need, so the dialog reads the note for the command it shows.
-6. For PDF files, `planPdf()` chooses the engine and the fonts ([below](#pdf-files)), and `applyPdfPlan()`
-   adds them to the arguments. The dialog does the same for the command which it shows.
-7. After Pandoc succeeded, problems such as a file which cannot be opened do not make the export fail.
+6. `planFormat()` decides what the note and the type of file need ([below](#types-of-files)).
+7. `planCitations()` decides about the citations ([below](#citations)), and `applyCitationPlan()` adds
+   its arguments after all filters.
+8. For PDF files, `planPdf()` chooses the engine and the fonts ([below](#pdf-files)), and `applyPdfPlan()`
+   adds them to the arguments. The dialog does the same for the command which it shows. PDF slides go
+   the same way, with the format `beamer` and an output file which ends with `.pdf`.
+9. After Pandoc succeeded, problems such as a file which cannot be opened do not make the export fail.
+
+If a plan has a problem, the export stops before the folder of the output is created.
 
 An export can take minutes, so it has no time limit. Instead, the user can cancel it. An `AbortSignal`
 goes down to `PandocSystemPort`, and `processes.ts` ends Pandoc together with the programs which it has
 started, such as LaTeX. A cancelled run has always failed, whatever the process says. Calls which only
 ask Pandoc something have the limit `QUERY_TIMEOUT_MS`.
+
+## Types Of Files
+
+`core/formats/` has what the note and the type of file need. Stored profiles do not change, and nothing is downloaded.
+
+- `detectNoteFormat()` makes the variable `fromFormat` from the text of the note.
+- `planFormat()` makes a `FormatPlan` with arguments. Options of the user win, and with a file of defaults, which the
+  plugin does not read, it adds nothing.
+- `FormatFiles` in `gui/` writes the files for these arguments into the folder of the plugin once they are used:
+  [reveal.js](../reveal/README.md), and the Word file of the installed Pandoc with lines for tables.
+- For formulas, Pandoc writes MathML with the TeX code inside. After it, `drawFormulas()` replaces that with what the
+  MathJax of Obsidian draws, and puts the fonts which are used into the page. If that fails, the MathML stays, which
+  browsers can show too.
 
 ## PDF Files
 
@@ -94,11 +158,18 @@ readPdfOptions()        what the preset and the properties of the note already s
 readNoteCharacters()    the characters which the fonts of LaTeX lack, by script
 findLatexEngines()      pdflatex, xelatex, lualatex
 PdfFontLibrary          the installed fonts which have these characters
-planPdf()  ->  PdfPlan  arguments, fonts with the reason for them, or a problem
+planPdf()  ->  PdfPlan  arguments, fonts with the reason for them, a warning, or a problem
 ```
 
 - XeLaTeX sets the text in one font, and uses others only for CJK and code. So this font needs all
   letters of the note, also the Latin ones. LuaLaTeX has fonts to fall back on for single characters.
+- A font which the user has set stays, also without all characters. `describeMissingCharacters()` makes
+  the warning of the plan from what the fonts lack. It only counts fonts which the plugin knows.
+- `planPdf()` changes from XeLaTeX to LuaLaTeX if that shows more characters, and explains it in
+  `PdfPlan.notice`. It does not guess what the packages of the user need.
+- `mathCharacters.ts` knows what formulas show. Their letters depend on the engine and not on the font,
+  and the symbols on the font, which needs a table `MATH`. Fontconfig does not know this table, so that
+  it is also read from the file on Linux. `pdfCharacters.spec.ts` compares all warnings with LaTeX.
 - `noteCharacters.ts` has the characters of pdfLaTeX and of the Latin Modern fonts as they were
   measured with TeX Live 2026.
 - On Linux, `fc-list` tells the characters of all fonts. Elsewhere, `queryLocalFonts()` of Chromium
@@ -111,6 +182,33 @@ planPdf()  ->  PdfPlan  arguments, fonts with the reason for them, or a problem
 The built-in PDF preset had `--pdf-engine=pdflatex` before `presetsVersion` 2. `profileUpdates.ts`
 removes it once from stored presets which are otherwise unchanged.
 
+## Citations
+
+`core/citations/` decides how the citations of a note are written. Stored profiles do not change.
+
+```text
+readCitedKeys()         the sources which a note cites, by the rules of src/shared/inline/citationReader.ts
+readCitationOptions()   what the preset and the properties of the note already say, which always wins
+CitationLibrary         reads lists of sources and styles, and makes samples of styles
+planCitations()  ->  CitationPlan  sources and style with their origin, missing keys, arguments, or a problem
+```
+
+- `--citeproc` must come after the filters of the plugin. They replace references to divs first, which
+  citeproc would take for missing sources. `CitationOutput.lua` runs after it, as DOCX files and
+  properties in Markdown would else have the paths of the style and the sources.
+- `readBibliographyFile()` returns nothing if it does not surely understand a file. Then nothing is
+  said to be missing. Pandoc reads the file itself, and `explainProblem.ts` explains its errors.
+- `--citeproc` has no opposite, so “off” is `keepsCitations` of the profile. Pandoc’s own style has no
+  name. In settings it is `PANDOC_STYLE`, and as an option `-M csl=false`, which hides that of a note.
+- Styles are stored as templates such as `${pluginDir}/csl/apa.csl`, and own files in
+  `citations.styleFiles` of the settings. `CitationFiles` in `gui/` changes them.
+- `withCitedText()` adds the cited entries to the text for which `planPdf()` finds fonts.
+- `CitationOptions` shows a plan, and calls `onChange` with a `CitationChange`. It does not know the
+  dialog around it. `changeDraftCitations()` makes option rows of the change, and `changeCitations()`
+  does the same to a copy of a stored profile. `solveCitations()` asks what an action after a problem needs.
+- Pandoc makes the samples of bundled styles ahead ([csl/README.md](../csl/README.md)), and one of each
+  file of the user when the list opens. `renderStyleSample()` shows them as elements.
+
 ## Problems
 
 `core/problems/` explains what is wrong. A `PandocProblem` has a title, an explanation, *actions*, and
@@ -119,6 +217,8 @@ the raw output as `details`.
 - `explainFailure()` finds the reason in what Pandoc and LaTeX wrote, `explainWarnings()` what a file
   lacks although the export succeeded. New messages go into the table `FAILURES`, with a test which
   has the real output.
+- `incompatibleEngine.ts` reads from an error of LaTeX that a package needs another engine. It was
+  compared with the errors of all packages for XeLaTeX and LuaLaTeX in TeX Live 2026.
 - `installGuides.ts` has the links and commands to install programs, LaTeX packages, and fonts.
 - `checkPandocStatus()` is for the settings.
 
@@ -145,6 +245,9 @@ file extension. An entry has *stages*. Each makes an *artifact*, which is a file
 renderer, and the next one is used if it fails. ODT has two: with the WebODF add-on, and as HTML
 which Pandoc makes of the ODT file.
 
+reveal.js needs scripts, which a preview cannot run. `slideList.ts` has styles which show all slides one below
+the other instead.
+
 `PandocPreviewSession` ends the process of a run when the next one begins or the dialog closes, and
 removes the temporary files.
 
@@ -157,10 +260,15 @@ painted. The pagination then works on the document of the frame from outside, so
 ## How To Add
 
 **An action for problems.** Add it to `PandocProblemAction` and `problemActionLabel()`, and do it in
-`PandocExportManager.solveProblem()`.
+`PandocExportManager.solveProblem()`, or in `solveCitations()` if it is one of `CITATION_ACTIONS`.
+
+**A citation style.** See [csl/README.md](../csl/README.md).
 
 **A script for PDF files.** Add it to `SCRIPTS` in `core/pdf/scripts.ts`, and its best fonts to
 `knownFonts.ts` if they are not named like `Noto Serif <script>`.
+
+**A plain control.** Add it to `SIMPLE_CONTROLS` in `core/options/simpleControls.ts`, and to the `controls` of the
+types in `fileTypes.ts` for which Pandoc really uses the option.
 
 **An output format.** Add it to a list or a `createFormat()` call in `core/preview/previewFormats.ts`,
 and its file extension to `core/export/outputExtension.ts`.
@@ -180,7 +288,9 @@ Windows. For a new version of Pandoc:
 
 1. Replace this file with the section OPTIONS of `man pandoc | col -b`.
 2. Update the lists in `core/catalog/bundledCatalog.ts`.
-3. Run the tests. They fail for output formats without a preview or a file extension.
+3. Run the tests. They fail for output formats without a preview or a file extension, and for options without a
+   name in `core/options/optionInfo.ts`. Only write a `standard` there which the manual states. Users of a newer
+   Pandoc see its new options with their flag and the text of the manual.
 
 Words which newcomers look for, but which are in no name of an option, are the `SYNONYMS` in
 `core/catalog/search.ts`.
@@ -201,9 +311,9 @@ loads. If all Markdown exports need it, add it to `BUNDLED_SYNTAX_FILTERS` too.
 
 ## Tests
 
-- `tests/unit/pandoc/` runs without Pandoc. `guiFixture.ts` has fakes for the ports, `draftFixture.ts`
-  for drafts, and `catalogFixture.ts` for the catalog.
+- `tests/unit/pandoc/` runs without Pandoc. `guiFixture.ts` has fakes for the ports, `exportDialogFixture.ts`
+  opens the export dialog and uses it like a person, `draftFixture.ts` is for drafts, and `catalogFixture.ts` for the catalog.
 - `tests/integration/pandoc/` calls the installed Pandoc with the built-in profiles and the filters.
 - `tests/e2e/specs/` tests dialogs and previews in Obsidian: `pandocExport*`, `pandocPreset*`,
-  `pandocPdfGuidance`, `pandocProfileEditor*`, `pandocOdtPreviewImages` and `pandocPagePreviewShapes`. Run them after
+  `pandocPdfGuidance`, `pandocCitations`, `pandocProfileEditor*`, `pandocOdtPreviewImages` and `pandocPagePreviewShapes`. Run them after
   changes of the layout, the renderers, or texts and class names which they look for.

@@ -10,5 +10,7 @@ export async function renderHtmlPreview({ container, artifact, readText }: Previ
             title: 'Pandoc export preview'
         }
     });
-    iframe.srcdoc = await readText(artifact.filePath);
+    const html = await readText(artifact.filePath);
+    // At the end of the file, it comes after the styles of the file.
+    iframe.srcdoc = artifact.css ? `${html}\n<style>${artifact.css}</style>` : html;
 }

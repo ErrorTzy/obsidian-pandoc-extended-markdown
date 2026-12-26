@@ -8,12 +8,6 @@ export interface PresetOptionsContext {
     presets: PandocPresetManager;
     validate: () => ValidationIssue[];
     saveSelected: () => ExportProfile[];
-    /** Saves the presets without the deleted ones at once. Without it, deletions wait for the dialog. */
-    saveDeletions?: () => ExportProfile[];
-    /** Asks whether to delete the selected preset. Needed where this cannot be cancelled later. */
-    confirmDeletion?: () => Promise<boolean>;
-    /** Whether there is a button which brings back deleted built-in presets. */
-    offersBuiltIns?: boolean;
     writeSettings: (profiles: ExportProfile[]) => Promise<void>;
     /** Draws the dialog anew, after a change of more than the name. */
     render: () => void;
@@ -21,7 +15,7 @@ export interface PresetOptionsContext {
     onNameChange: () => void;
 }
 
-/** The part of both preset dialogs which selects, names and saves presets. */
+/** The part of the preset editor which selects, names and saves presets. */
 export class PresetOptions {
     private readonly context: PresetOptionsContext;
     private readonly resetButton: HTMLButtonElement;
@@ -45,14 +39,11 @@ export class PresetOptions {
             void this.saveSelected();
         });
         this.resetButton = this.createAction(actions, 'Discard unsaved changes', () => presets.resetSelected());
-        createButton(actions, 'Delete current', () => {
-            void this.deleteSelected();
-        }).disabled = !presets.canDeleteSelected();
+        // The deletion waits until the dialog saves, so that it can still be cancelled.
+        this.createAction(actions, 'Delete current', () => presets.deleteSelected()).disabled = !presets.canDeleteSelected();
         this.restoreButton = this.createAction(actions, 'Restore built-in version', () => presets.restoreSelected());
-        if (context.offersBuiltIns) {
-            createButton(actions, 'Bring back built-in presets', () => this.addBuiltIns())
-                .disabled = !presets.canAddBuiltIns();
-        }
+        createButton(actions, 'Bring back built-in presets', () => this.addBuiltIns())
+            .disabled = !presets.canAddBuiltIns();
         this.updateButtons();
     }
 
@@ -100,15 +91,6 @@ export class PresetOptions {
 
         await context.writeSettings(profiles);
         new Notice('Current pandoc preset saved.');
-    }
-
-    private async deleteSelected(): Promise<void> {
-        const { presets, saveDeletions, confirmDeletion, writeSettings, render } = this.context;
-        if (confirmDeletion && !await confirmDeletion()) return;
-        const wasSaved = presets.selectedIsSaved();
-        presets.deleteSelected();
-        render();
-        if (wasSaved && saveDeletions) await writeSettings(saveDeletions());
     }
 }
 

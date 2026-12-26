@@ -101,6 +101,7 @@ export class FontPicker {
         if (this.search !== search) return;
         this.families = families;
         this.filter();
+        this.panel.scrollIntoView?.({ block: 'nearest' });
     }
 
     private filter(): void {

@@ -6,23 +6,11 @@ import { outputPathTemplate } from '../args/profileArgs';
 import { getExportTemplateVariableNames } from '../templates/template';
 import { dirname, toAbsolutePath } from '../utils/pathUtils';
 
-/** Most people want a Word file at first. */
-const FIRST_PROFILE_ID = 'docx';
-
 export interface ResolveDefaultOutputFolderRequest {
     settings: PandocExportSettings;
     currentFilePath: string;
     vaultDir: string;
     fullCurrentPath?: string;
-}
-
-/** The profile of the last export, or the one to start with. */
-export function selectExportProfile(
-    settings: PandocExportSettings
-): ExportProfile | undefined {
-    const findProfile = (id?: string) => settings.profiles.find(profile => profile.id === id);
-
-    return findProfile(settings.lastExportProfileId) ?? findProfile(FIRST_PROFILE_ID) ?? settings.profiles[0];
 }
 
 /** The folder which "last used" offers for the next export. */

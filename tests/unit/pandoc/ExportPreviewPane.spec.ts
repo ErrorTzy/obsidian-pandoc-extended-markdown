@@ -39,7 +39,23 @@ describe('ExportPreviewPane', () => {
 
         expect(statusOf(root)).toBe('Preview ready');
         expect(button.disabled).toBe(false);
-        expect(button.textContent).toBe('Refresh');
+        expect(button.getAttribute('aria-label')).toBe('Refresh');
+    });
+
+    it('does not run Pandoc while it is hidden, and catches up afterwards', async () => {
+        const { pane, refresh } = createPane(async () => ({ status: 'ready' }));
+        pane.setHidden(true);
+        pane.refreshAfter(0);
+        await jest.advanceTimersByTimeAsync(500);
+        expect(refresh).not.toHaveBeenCalled();
+
+        pane.setHidden(false);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(refresh).toHaveBeenCalledTimes(1);
+        pane.setHidden(true);
+        pane.setHidden(false);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(refresh).toHaveBeenCalledTimes(1);
     });
 
     it('stops a preview for the latest of those which were asked for meanwhile', async () => {

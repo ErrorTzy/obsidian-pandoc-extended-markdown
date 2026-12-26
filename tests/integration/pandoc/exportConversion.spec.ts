@@ -87,7 +87,7 @@ function createManager(vaultDir: string): PandocExportManager {
         settings: {
             pandocExport: normalizePandocExportSettings({
                 enabled: true,
-                openOutputFile: false,
+                afterExport: 'message',
                 showOverwriteConfirmation: false
             })
         },

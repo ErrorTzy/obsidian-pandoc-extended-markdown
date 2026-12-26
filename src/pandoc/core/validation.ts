@@ -118,6 +118,16 @@ function validateRows(
     });
 }
 
+/** Finds the problems of one option, without those of the whole command. */
+export function validateOptionRow(
+    { key, value }: ProfileOptionRow,
+    catalog: PandocOptionCatalog,
+    knownVariables: string[]
+): ValidationIssue[] {
+    const spec = findOptionSpec(catalog, key);
+    return spec ? validateValue(value.trim(), spec, knownVariables) : [];
+}
+
 function validateInputRow(value: string, knownVariables: string[]): ValidationIssue[] {
     return value ?
         validateVariables('input file', value, knownVariables) :
