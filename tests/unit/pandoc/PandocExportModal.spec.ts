@@ -28,6 +28,17 @@ describe('PandocExportModal', () => {
         expect(problems(modal)).toEqual([]);
     });
 
+    it('shows the command which the export runs, without filters for syntax which the note does not have', async () => {
+        const { modal, runExport } = await openModal(undefined, '{::P1} text');
+        const command = modal.contentEl.querySelector('.pem-pandoc-command-preview')!.textContent;
+        const { args } = runExport.mock.calls[0][0];
+
+        for (const text of [command, args.join(' ')]) {
+            expect(text).toContain('CustomLabelList.lua');
+            expect(text).not.toContain('FencedDivExtendedSyntax.lua');
+        }
+    });
+
     it('keeps the value field of an option whose name was just typed', async () => {
         const { modal } = await openModal();
         button(modal, '+').click();
@@ -101,7 +112,10 @@ describe('PandocExportModal', () => {
 });
 
 /** `run` stands for the calls of Pandoc which write a file, unlike those for the list of options. */
-async function openModal(run: (request: PandocRunRequest) => Promise<PandocRunResult> = async () => createRunResult()) {
+async function openModal(
+    run: (request: PandocRunRequest) => Promise<PandocRunResult> = async () => createRunResult(),
+    source = ''
+) {
     const runExport = jest.fn(run);
     const runProcess = async (request: PandocRunRequest) =>
         request.args.includes('-o') ? runExport(request) : createRunResult();
@@ -113,7 +127,7 @@ async function openModal(run: (request: PandocRunRequest) => Promise<PandocRunRe
     } as never;
     const file = { path: 'note.md', name: 'note.md', basename: 'note' } as never;
     const modal = new PandocExportModal(plugin, file, createDependencies({
-        system: createSystem({ runProcess })
+        system: createSystem({ runProcess, readText: async () => source })
     }));
     document.body.appendChild(modal.containerEl);
     modal.open();

@@ -23,6 +23,8 @@ export interface PandocExportControllerConfig {
     initialProfileId?: string;
     catalog: PandocOptionCatalog;
     currentFile: PandocCurrentFile;
+    /** The text of `currentFile`, if it could be read. */
+    source?: string;
     outputFolder: string;
     platform: PandocPlatformInfo;
     notices: PandocNoticePort;
@@ -55,7 +57,8 @@ export class PandocExportController {
     }
 
     commandLine(): string {
-        return buildCommandLine(this.request().profile, this.templateContext().variables, this.config.platform);
+        const { platform, source } = this.config;
+        return buildCommandLine(this.request().profile, this.templateContext().variables, platform, source);
     }
 
     validationIssues(): ValidationIssue[] {

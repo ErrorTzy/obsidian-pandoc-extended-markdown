@@ -11,13 +11,14 @@ import {
     PandocExportController,
     PandocPreviewSession,
     PandocPreviewWorkflowService,
+    readNoteSource,
     selectExportProfile
 } from '../../../core';
 import { obsidianPandocNotices } from '../notices';
 import { loadPandocCatalog } from '../pandocCalls';
 import { PandocExportManager } from '../PandocExportManager';
 import { ObsidianPandocPreviewRendererPort } from '../renderers/rendererPort';
-import { buildFileVariables, getDefaultOutputFolder } from '../workspace/exportVariables';
+import { buildFileVariables, getDefaultOutputFolder, getFullPath } from '../workspace/exportVariables';
 import { findWebOdfScript } from '../workspace/odtPreviewAddon';
 import type {
     PandocExportSettings,
@@ -40,6 +41,7 @@ export class PandocExportModal extends Modal {
     private readonly dependencies: ObsidianPandocGuiDependencies;
     private readonly manager: PandocExportManager;
     private readonly disposers: Array<() => void> = [];
+    private source?: string;
     private isClosed = false;
     private commandOptionsOpen = false;
 
@@ -65,7 +67,11 @@ export class PandocExportModal extends Modal {
         this.modalEl.addClass('pem-pandoc-export-preview-modal');
         this.titleEl.setText('Export with pandoc');
         this.contentEl.createEl('p', { text: 'Loading pandoc options...' });
-        void loadPandocCatalog(this.plugin, this.dependencies).then(catalog => {
+        void Promise.all([
+            loadPandocCatalog(this.plugin, this.dependencies),
+            readNoteSource(this.dependencies.system, getFullPath(this.app, this.currentFile.path))
+        ]).then(([catalog, source]) => {
+            this.source = source;
             if (!this.isClosed) this.renderContent(catalog);
         });
     }
@@ -117,6 +123,7 @@ export class PandocExportModal extends Modal {
             initialProfileId: selectExportProfile(this.settings)?.id,
             catalog,
             currentFile: this.currentFile,
+            source: this.source,
             outputFolder: getDefaultOutputFolder(this.app, this.settings, this.currentFile.path),
             platform: system.platform(),
             notices: obsidianPandocNotices,

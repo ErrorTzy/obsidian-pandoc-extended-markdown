@@ -17,6 +17,8 @@ export interface BuildProfileArgsRequest {
     variables: ExportVariables;
     /** The file to write instead of the one which the profile names. */
     outputPath?: string;
+    /** The text of the note, if it is known. */
+    source?: string;
 }
 
 /** The output path of a profile as a template. */
@@ -47,12 +49,17 @@ export function buildPandocProfileArgs(request: BuildProfileArgsRequest): string
     const effectiveVariables = variablesForProfile(profile, request.variables);
     const to = renderExportTemplate(profile.to, effectiveVariables);
     const from = renderExportTemplate(profile.from ?? effectiveVariables.fromFormat, effectiveVariables);
+    const inputPath = renderExportTemplate(profile.inputPath ?? '${currentPath}', effectiveVariables);
     const extraArgs = renderExportTemplates(splitProfileOutput(profile).extraArgs, effectiveVariables);
     const { reader, filters, extraArgs: resolvedExtraArgs } = resolveBundledSyntax(
-        from, renderExportTemplates(profile.luaFilters, effectiveVariables), extraArgs, effectiveVariables
+        from,
+        renderExportTemplates(profile.luaFilters, effectiveVariables),
+        extraArgs,
+        effectiveVariables,
+        inputPath === effectiveVariables.currentPath ? request.source : undefined
     );
     const args = [
-        renderExportTemplate(profile.inputPath ?? '${currentPath}', effectiveVariables),
+        inputPath,
         '-f',
         reader,
         '-t',

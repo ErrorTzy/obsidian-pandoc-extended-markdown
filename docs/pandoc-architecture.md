@@ -67,7 +67,8 @@ notices with `runExportWithNotices()`.
 4. If the file exists, the user can choose another one. This is the *written* path. Pandoc writes
    there and nowhere else.
 5. `buildPandocProfileArgs()` makes the arguments. For `markdown` input, `bundledSyntax.ts` adds the
-   bundled reader and filters here, so that stored profiles do not change.
+   bundled reader and filters here, so that stored profiles do not change. It also leaves out those
+   which the text of the note does not need, so the dialog reads the note for the command it shows.
 6. After Pandoc succeeded, problems such as a file which cannot be opened do not make the export fail.
 
 An export can take minutes, so it has no time limit. Instead, the user can cancel it. An `AbortSignal`

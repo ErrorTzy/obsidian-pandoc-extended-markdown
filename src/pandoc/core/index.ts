@@ -10,6 +10,7 @@ export { PandocExportController } from './export/exportController';
 export { runExportWithNotices } from './export/exportNotices';
 export { resolveDefaultOutputFolder, selectExportProfile } from './export/exportPlan';
 export { PandocExportWorkflowService } from './export/exportWorkflow';
+export { readNoteSource } from './export/noteSource';
 export type {
     ExportProfile,
     ExportVariables,

@@ -13,9 +13,11 @@ describe('PandocExportManager', () => {
 
     it('exports a file with the variables of the vault', async () => {
         const { requests, runProcess } = recordRuns();
-        const { manager, request } = createManager({}, { system: createSystem({ runProcess }) });
+        const readText = jest.fn(async (_path: string) => '::: Theorem\ntext\n:::');
+        const { manager, request } = createManager({}, { system: createSystem({ runProcess, readText }) });
 
         await expect(manager.exportFile(request)).resolves.toEqual({ ok: true, outputPath: '/exports/note.html' });
+        expect(readText).toHaveBeenCalledWith('/vault/folder/note.md');
         expect(requests[0]).toMatchObject({
             executable: 'pandoc',
             cwd: '/vault/folder',

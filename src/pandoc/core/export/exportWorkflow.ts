@@ -2,6 +2,7 @@ import { buildPandocProfileArgs, resolveProfileOutputPath } from '../args/profil
 import { runPandoc } from '../pandocCall';
 import { renderExportTemplate } from '../templates/template';
 import { outputFolderToRemember, resolveRequestedOutputPath } from './exportPlan';
+import { readNoteSource } from './noteSource';
 import type { PandocDesktopPort, PandocSystemPort } from '../ports';
 import type {
     ExportProfile,
@@ -26,7 +27,7 @@ export interface PandocExportWorkflowConfig {
     settings: PandocExportSettings;
     /** `outputPath` is the file which the user asks for. */
     createVariableContext: (currentFile: PandocCurrentFile, outputPath: string) => PandocExportVariableContext;
-    system: Pick<PandocSystemPort, 'ensureParentDir' | 'exists' | 'runProcess' | 'runShell'>;
+    system: Pick<PandocSystemPort, 'ensureParentDir' | 'exists' | 'readText' | 'runProcess' | 'runShell'>;
     desktop: Pick<PandocDesktopPort, 'confirmOverwrite' | 'openOutput' | 'revealOutput'>;
     saveSettings: () => Promise<void>;
     /** For failures after the export, which do not make it fail. */
@@ -104,7 +105,7 @@ export class PandocExportWorkflowService {
         return toExportResult(result, outputPath);
     }
 
-    private runProfile(
+    private async runProfile(
         profile: ExportProfile,
         { variables, env }: PandocExportVariableContext,
         outputPath: string,
@@ -114,12 +115,13 @@ export class PandocExportWorkflowService {
         // Relative paths in a profile start in the folder of the note.
         const cwd = variables.currentDir;
         if (profile.type === 'pandoc') {
-            const args = buildPandocProfileArgs({ profile, variables, outputPath });
+            const source = await readNoteSource(system, variables.currentPath);
+            const args = buildPandocProfileArgs({ profile, variables, outputPath, source });
             return runPandoc(system, args, { pandocPath: settings.pandocPath, env, cwd, signal });
         }
         if (profile.shell !== true) {
             const error = 'The shell command of this preset is not enabled.';
-            return Promise.resolve({ ok: false, stdout: '', stderr: '', error });
+            return { ok: false, stdout: '', stderr: '', error };
         }
 
         return system.runShell({

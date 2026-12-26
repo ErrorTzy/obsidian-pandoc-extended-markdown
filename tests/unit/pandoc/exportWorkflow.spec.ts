@@ -36,7 +36,7 @@ describe('PandocExportWorkflowService', () => {
         const { requests, runProcess } = recordRuns();
         const service = createWorkflow({
             settings: createSettings({ pandocPath: '"/bin/pandoc"' }),
-            system: { runProcess }
+            system: { runProcess, readText: async () => '::: Theorem\n{::P1} text\n:::' }
         });
 
         const result = await service.exportFile(createRequest({
@@ -67,6 +67,17 @@ describe('PandocExportWorkflowService', () => {
                 '--toc'
             ]
         }]);
+    });
+
+    it('uses the bundled filters which the note needs, or all if it cannot be read', async () => {
+        const { requests, runProcess } = recordRuns();
+        const texts = [async () => 'text', () => Promise.reject(new Error('ENOENT'))];
+        for (const readText of texts) {
+            await createWorkflow({ system: { runProcess, readText } }).exportFile(createRequest());
+        }
+
+        const counts = requests.map(({ args }) => args.filter(arg => arg === '--lua-filter').length);
+        expect(counts).toEqual([0, 2]);
     });
 
     it.each([

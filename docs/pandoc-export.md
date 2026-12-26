@@ -9,7 +9,7 @@ The plugin can export notes with [Pandoc](https://pandoc.org). The export is opt
 
 **Export with previous pandoc settings** exports the active note with the last preset and folder, without the dialog.
 
-There is no need to set up filters. Exports and previews of notes in Pandoc's `markdown` add the [bundled filters](#lua-filters) by themselves.
+There is no need to set up filters. Exports and previews of notes in Pandoc's `markdown` add the [bundled filters](#lua-filters) which the note needs by themselves.
 
 ## Output Files
 
@@ -112,6 +112,8 @@ pandoc input.md --preserve-tabs -f lua_filter/CustomLabelReader.lua \
 - Pandoc's `smart` extension, which `markdown` has by default, makes curly quotes of the primes in `{::A'}`. Only the reader keeps them, so use `-f markdown-smart` without it.
 
 The export of the plugin does the same for the input format `markdown` with any extensions. It adds only filters which the preset does not have, and leaves other input formats and custom commands alone.
+
+It leaves out a bundled filter which the note does not need, even if the preset has it: `FencedDivExtendedSyntax.lua` without `:::` or `<div` in the note, and `CustomLabelList.lua` without `{::`. Only the text of the note itself counts, not that of other input files in the options. If the preset has filters of your own, both stay, because yours could add divs or labels. The editor in the settings is not about a certain note, so its command has both.
 
 ### What They Do
 

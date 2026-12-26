@@ -129,6 +129,55 @@ describe('export profiles', () => {
         expect(args[2]).toBe('/plugin/lua_filter/CustomLabelReader.lua+wikilinks_title_after_pipe');
     });
 
+    describe('for the text of the note', () => {
+        const FENCED_DIVS = '/plugin/lua_filter/FencedDivExtendedSyntax.lua';
+        const CUSTOM_LABELS = '/plugin/lua_filter/CustomLabelList.lua';
+        const BOTH = ['${luaFilterDir}/FencedDivExtendedSyntax.lua', '${luaFilterDir}/CustomLabelList.lua'];
+
+        function filtersFor(source: string | undefined, overrides: Partial<PandocExportProfile> = {}): string[] {
+            const args = buildPandocProfileArgs({
+                profile: {
+                    id: 'pdf', name: 'PDF', type: 'pandoc', to: 'pdf', extension: '.pdf', luaFilters: BOTH, ...overrides
+                },
+                variables,
+                source
+            });
+            return args.filter((_arg, index) => args[index - 1] === '--lua-filter');
+        }
+
+        it.each([
+            ['neither syntax', '*Text* with @citation', []],
+            ['custom labels', '{::P1} text', [CUSTOM_LABELS]],
+            ['a div', '::: Theorem #thm\ntext\n:::', [FENCED_DIVS]],
+            ['a div in a quote', '> ::: {.theorem}\n> text\n> :::', [FENCED_DIVS]],
+            ['a div in HTML', '<DIV class="theorem">text</DIV>', [FENCED_DIVS]],
+            ['both', '::: Theorem\n{::P1} text\n:::', [FENCED_DIVS, CUSTOM_LABELS]]
+        ])('uses only the bundled filters which it needs: %s', (_name, source, expected) => {
+            expect(filtersFor(source)).toEqual(expected);
+            expect(filtersFor(source, { luaFilters: undefined })).toEqual(expected);
+        });
+
+        it('keeps the filter for divs if callouts become divs', () => {
+            const source = '> [!note]\n> text';
+            expect(filtersFor(source)).toEqual([]);
+            expect(filtersFor(source, { from: 'markdown+alerts' })).toEqual([FENCED_DIVS]);
+        });
+
+        it('keeps all if a filter of the user could add the syntax', () => {
+            expect(filtersFor('text', { luaFilters: ['/custom/callouts.lua', ...BOTH] }))
+                .toEqual(['/custom/callouts.lua', FENCED_DIVS, CUSTOM_LABELS]);
+        });
+
+        it('keeps all if the text is not known or not the input', () => {
+            expect(filtersFor(undefined)).toEqual([FENCED_DIVS, CUSTOM_LABELS]);
+            expect(filtersFor('text', { inputPath: '/vault/other.md' })).toEqual([FENCED_DIVS, CUSTOM_LABELS]);
+        });
+
+        it('does not change the filters of other input formats', () => {
+            expect(filtersFor('text', { from: 'html' })).toEqual([FENCED_DIVS, CUSTOM_LABELS]);
+        });
+    });
+
     it('keeps an explicit reader override in extra arguments', () => {
         const args = buildPandocProfileArgs({
             profile: {

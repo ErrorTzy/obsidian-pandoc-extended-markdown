@@ -92,7 +92,7 @@ function getPluginDir(host: ExportVariableHost): string {
     );
 }
 
-function getFullPath(app: App, path: string): string {
+export function getFullPath(app: App, path: string): string {
     return exportVault(app).adapter?.getFullPath?.(path) ?? joinPath(getVaultDir(app), path);
 }
 
