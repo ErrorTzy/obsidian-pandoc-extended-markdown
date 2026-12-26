@@ -41,14 +41,14 @@ describe('settings save queue', () => {
     });
 
     it('saves the folder which was typed last after an older save finishes', async () => {
-        const plugin = new PandocExtendedMarkdownPlugin(new App(), undefined as never);
+        const plugin = new PandocExtendedMarkdownPlugin(new App(), { id: 'pem', dir: 'pem' } as never);
         const pendingSaves: Array<{ folder: string; resolve: () => void }> = [];
         plugin.saveData = jest.fn((data: unknown) => new Promise<void>(resolve => {
             const { pandocExport } = data as typeof DEFAULT_SETTINGS;
             pendingSaves.push({ folder: pandocExport.customOutputFolder, resolve });
         }));
         plugin.settings = normalizeSettings({
-            pandocExport: { ...DEFAULT_SETTINGS.pandocExport, defaultOutputFolderMode: 'custom' }
+            pandocExport: { ...DEFAULT_SETTINGS.pandocExport, enabled: true, defaultOutputFolderMode: 'custom' }
         });
         const tab = new PandocExtendedMarkdownSettingTab(plugin.app, plugin);
         tab.display();

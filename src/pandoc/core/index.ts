@@ -1,14 +1,16 @@
 /** What the UI and `os` may use of the core. Tests import from the files themselves. */
 export { buildCommandLine } from './args/commandLine';
+export { namesOutputFile } from './args/outputOption';
 export { getFormatExtensionChoices, parsePandocFormatValue } from './catalog/formatExtensions';
 export { loadPandocOptionCatalog } from './catalog/loadCatalog';
 export { findOptionSpec, isCoreOption, optionLabel, optionValueTypeText } from './catalog/optionSpecs';
-export { searchOptionKeys, searchOptions } from './catalog/search';
+export { searchOptionKeys, searchOptions, searchWords } from './catalog/search';
 export { looksLikePathValue, looksLikeUrlValue, resolvePandocValueWidget } from './catalog/valueWidgets';
 export { buildPandocEnv } from './export/environment';
 export { PandocExportController } from './export/exportController';
 export { runExportWithNotices } from './export/exportNotices';
 export { resolveDefaultOutputFolder, selectExportProfile } from './export/exportPlan';
+export { planOutput } from './export/outputPlan';
 export { PandocExportWorkflowService } from './export/exportWorkflow';
 export { readNoteSource } from './export/noteSource';
 export type {
@@ -18,6 +20,7 @@ export type {
     PandocCurrentFile,
     PandocExportRequest,
     PandocExportResult,
+    PandocExportRun,
     PandocExportSettings,
     PandocPreviewConversion,
     PandocProcessOptions,
@@ -26,17 +29,34 @@ export type {
 } from './export/types';
 export { buildExportVariables } from './export/variables';
 export type { ExportVariableVault } from './export/variables';
-export { DEFAULT_PANDOC_EXECUTABLE, findPandocVersion, QUERY_TIMEOUT_MS } from './pandocCall';
-export type { PandocCallOptions } from './pandocCall';
+export { findPandoc, findPandocVersion } from './pandocCall';
+export type { InstalledPandoc, PandocCallOptions } from './pandocCall';
+export { readFontFile } from './pdf/fontFile';
+export type { FontFace } from './pdf/fontFaces';
+export { PdfFontLibrary } from './pdf/fontLibrary';
+export { findLatexEngines } from './pdf/latexEngines';
+export type { InstalledEngines } from './pdf/latexEngines';
+export { planPdf } from './pdf/pdfPlan';
+export type { PdfPlan } from './pdf/pdfPlan';
+export type { PdfFontChoice } from './pdf/pdfFonts';
+export { removePdfEngine } from './pdf/pdfOptions';
+export { scriptInfo } from './pdf/scripts';
+export type { FontScript } from './pdf/scripts';
 export type {
     PandocCatalogCachePort,
     PandocDesktopPort,
+    PandocFontPort,
     PandocNoticePort,
     PandocPlatformInfo,
     PandocPreviewRendererPort,
     PandocShellRequest,
     PandocSystemPort
 } from './ports';
+export { describeMissingLatex, describeMissingPandoc } from './problems/installGuides';
+export { checkPandocStatus } from './problems/pandocStatus';
+export type { ProgramStatus } from './problems/pandocStatus';
+export { problemActionLabel } from './problems/types';
+export type { PandocProblem, PandocProblemAction } from './problems/types';
 export { PandocPresetManager } from './presetManager';
 export { PandocPreviewSession } from './preview/previewSession';
 export { PandocPreviewWorkflowService } from './preview/previewWorkflow';
@@ -62,3 +82,4 @@ export type {
     ValidationIssue
 } from './types';
 export { basename, dirname, joinPath } from './utils/pathUtils';
+export { describeErrors } from './validation';

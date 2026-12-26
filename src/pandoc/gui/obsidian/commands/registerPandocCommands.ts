@@ -1,19 +1,21 @@
 import {
     Menu,
-    Notice,
     Platform,
     Plugin,
     TAbstractFile,
     TFile
 } from 'obsidian';
 
-import { COMMANDS, MESSAGES } from '../../../../core/constants';
+import { COMMANDS } from '../../../../core/constants';
 import { runExportWithNotices, selectExportProfile } from '../../../core';
+import { showActionNotice } from '../actionNotice';
 import { PandocExportModal } from '../modals/PandocExportModal';
 import { obsidianPandocNotices } from '../notices';
 import { PandocExportManager } from '../PandocExportManager';
 import type { ObsidianPandocGuiDependencies } from '../dependencies';
 import type { PandocExportPlugin } from '../exportPlugin';
+
+const SWITCHED_OFF_NOTICE_DURATION_MS = 15_000;
 
 export type PandocCommandPlugin = Plugin & PandocExportPlugin;
 
@@ -26,64 +28,74 @@ export function registerPandocExportCommands(
         return;
     }
 
-    plugin.addCommand({
+    const exportNote = (file: TFile) => new PandocExportModal(plugin, file, getDependencies()).open();
+    const commands = [{
         id: COMMANDS.PANDOC_EXPORT,
         name: 'Export with pandoc',
-        callback: () => openExportModalForActiveFile(plugin, getDependencies)
-    });
-
-    plugin.addCommand({
+        run: exportNote
+    }, {
         id: COMMANDS.PANDOC_EXPORT_PREVIOUS,
         name: 'Export with previous pandoc settings',
-        callback: () => exportActiveFileWithPreviousSettings(plugin, getDependencies)
-    });
+        run: (file: TFile) => void exportWithPreviousSettings(plugin, file, getDependencies())
+    }];
+
+    for (const { id, name, run } of commands) {
+        plugin.addCommand({
+            id,
+            name,
+            checkCallback: checking => {
+                const file = plugin.app.workspace.getActiveFile();
+                if (!file || !isNote(file)) return false;
+                if (!checking) runIfEnabled(plugin, () => run(file));
+                return true;
+            }
+        });
+    }
 
     plugin.registerEvent(plugin.app.workspace.on('file-menu', (menu: Menu, file: TAbstractFile) => {
-        if (file instanceof TFile && isPandocExportEnabled(plugin)) {
+        if (isNote(file) && plugin.settings.pandocExport.enabled) {
             menu.addItem(item => item
                 .setTitle('Export with pandoc')
                 .setIcon('document')
-                .onClick(() => new PandocExportModal(plugin, file, getDependencies()).open()));
+                .onClick(() => exportNote(file)));
         }
     }));
 }
 
-function openExportModalForActiveFile(
-    plugin: PandocCommandPlugin,
-    getDependencies: () => ObsidianPandocGuiDependencies
-): void {
-    const file = getFileToExport(plugin);
-    if (file) new PandocExportModal(plugin, file, getDependencies()).open();
+/** Pandoc reads all files as Markdown, so that canvases, PDF files and images make no sense. */
+function isNote(file: TAbstractFile): file is TFile {
+    return file instanceof TFile && file.extension === 'md';
 }
 
-async function exportActiveFileWithPreviousSettings(
-    plugin: PandocCommandPlugin,
-    getDependencies: () => ObsidianPandocGuiDependencies
-): Promise<void> {
-    const file = getFileToExport(plugin);
-    if (!file) return;
+/** Otherwise offers to switch the export on. It needs no other setting, so that it can go on at once. */
+function runIfEnabled(plugin: PandocCommandPlugin, run: () => void): void {
+    const settings = plugin.settings.pandocExport;
+    if (settings.enabled) {
+        run();
+        return;
+    }
 
+    showActionNotice('Pandoc export is switched off.', 'Switch on and export', () => {
+        settings.enabled = true;
+        void plugin.saveSettings();
+        run();
+    }, SWITCHED_OFF_NOTICE_DURATION_MS);
+}
+
+async function exportWithPreviousSettings(
+    plugin: PandocCommandPlugin,
+    file: TFile,
+    dependencies: ObsidianPandocGuiDependencies
+): Promise<void> {
     const settings = plugin.settings.pandocExport;
     const profile = selectExportProfile(settings);
-    if (!settings.lastExportProfileId || !settings.lastOutputFolder || !profile) {
-        new PandocExportModal(plugin, file, getDependencies()).open();
+    // The preset of the last export can have been deleted.
+    if (!settings.lastOutputFolder || !profile || profile.id !== settings.lastExportProfileId) {
+        new PandocExportModal(plugin, file, dependencies).open();
         return;
     }
 
     const request = { currentFile: file, profile, outputFolder: settings.lastOutputFolder };
-    const manager = new PandocExportManager(plugin, getDependencies());
+    const manager = new PandocExportManager(plugin, dependencies);
     await runExportWithNotices(obsidianPandocNotices, signal => manager.exportFile(request, signal));
-}
-
-/** The active file, or nothing after telling the user why there cannot be an export. */
-function getFileToExport(plugin: PandocCommandPlugin): TFile | undefined {
-    const file = plugin.app.workspace.getActiveFile();
-    if (file && isPandocExportEnabled(plugin)) return file;
-
-    new Notice(file ? 'Pandoc export is disabled.' : MESSAGES.NO_ACTIVE_FILE);
-    return undefined;
-}
-
-function isPandocExportEnabled(plugin: PandocCommandPlugin): boolean {
-    return plugin.settings.pandocExport.enabled;
 }

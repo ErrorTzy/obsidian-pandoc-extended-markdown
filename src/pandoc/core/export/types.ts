@@ -1,3 +1,6 @@
+import type { RememberedFonts } from '../pdf/pdfFonts';
+import type { PandocProblem, PandocProblemAction } from '../problems/types';
+
 export interface PandocProcessOptions {
     cwd?: string;
     /** Added to the environment of the process. */
@@ -19,6 +22,8 @@ export interface PandocRunResult {
     stderr: string;
     /** Why the process could not run or was ended, unlike `stderr`, which it writes itself. */
     error?: string;
+    /** Whether there is no such program. */
+    isMissing?: boolean;
 }
 
 export type PandocOutputFolderMode = 'last' | 'current' | 'vault' | 'custom';
@@ -36,6 +41,10 @@ export interface PandocExportSettings {
     openOutputFile: boolean;
     revealOutputFile: boolean;
     suggestRuntimeEnvVariables: boolean;
+    /** The fonts which the user has chosen for PDF files. */
+    pdfFonts: RememberedFonts;
+    /** Rises when built-in presets change, so that stored ones are only updated once. */
+    presetsVersion: number;
     preview: PandocPreviewSettings;
 }
 
@@ -129,4 +138,10 @@ export interface PandocExportResult {
     ok: boolean;
     outputPath?: string;
     error?: string;
+    /** Explains `error`, or what the file lacks if the export has succeeded. */
+    problem?: PandocProblem;
+    /** Does what the user has chosen, and returns another try, or nothing if there cannot be one. */
+    solve?: (action: PandocProblemAction) => Promise<PandocExportRun | undefined>;
 }
+
+export type PandocExportRun = (signal: AbortSignal) => Promise<PandocExportResult>;

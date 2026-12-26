@@ -1,4 +1,4 @@
-import { splitProfileOutput } from './args/outputOption';
+import { DEFAULT_OUTPUT_TEMPLATE, splitProfileOutput } from './args/outputOption';
 import { findOptionSpec, optionNames } from './catalog/optionSpecs';
 import { inferOutputExtension, normalizeExtension } from './export/outputExtension';
 import type { CustomExportProfile, ExportProfile, PandocExportProfile } from './export/types';
@@ -27,6 +27,7 @@ export function createProfileDraft(profile: ExportProfile): ProfileDraft {
     };
 }
 
+/** An input or output file whose field was cleared stays empty, unlike one without a row. */
 export function compileProfileDraft(
     draft: ProfileDraft,
     catalog: PandocOptionCatalog
@@ -43,10 +44,10 @@ export function compileProfileDraft(
         name: draft.name.trim(),
         type: 'pandoc',
         extension: inferOutputExtension(to, draft.extension),
-        inputPath: optionalString(command.inputPath ?? '${currentPath}'),
+        inputPath: command.inputPath ?? '${currentPath}',
         from: optionalString(command.from ?? ''),
         to,
-        outputPath: optionalString(command.outputPath ?? defaultOutputPathTemplate()),
+        outputPath: command.outputPath ?? DEFAULT_OUTPUT_TEMPLATE,
         standalone: command.standalone ?? false,
         resourcePaths: optionalList(command.resourcePaths),
         luaFilters: optionalList(command.luaFilters),
@@ -120,7 +121,7 @@ function createPandocProfileRows(profile: PandocExportProfile): ProfileOptionRow
         { key: 'input file', value: profile.inputPath ?? '${currentPath}', role: 'input' },
         { key: '-f', value: profile.from ?? '${fromFormat}' },
         { key: '-t', value: profile.to },
-        { key: '-o', value: outputPath ?? defaultOutputPathTemplate() },
+        { key: '-o', value: outputPath ?? DEFAULT_OUTPUT_TEMPLATE },
         ...(profile.standalone ? [{ key: '-s', value: '' }] : []),
         ...(profile.resourcePaths ?? []).map(value => ({ key: '--resource-path', value })),
         ...(profile.luaFilters ?? []).map(value => ({ key: '-L', value })),
@@ -255,8 +256,4 @@ function optionalList(values: string[]): string[] | undefined {
 function optionalString(value: string): string | undefined {
     const trimmed = value.trim();
     return trimmed.length > 0 ? trimmed : undefined;
-}
-
-function defaultOutputPathTemplate(): string {
-    return '${outputDir}/${currentFileName}${outputExtension}';
 }

@@ -1,8 +1,8 @@
 import { dirname, joinPath } from '../../core';
-import { getPlatformInfo } from './environment';
+import { getPlatformInfo, getProcessEnv } from './environment';
 import { importDesktopModule } from './nodeModule';
-import { resolvePandocExecutable } from './pandocExecutable';
 import { runProcess, runShellCommand } from './processes';
+import { findProgramFile } from './programs';
 import type {
     PandocPlatformInfo,
     PandocRunRequest,
@@ -18,9 +18,8 @@ type OsModule = typeof import('os');
 export class DesktopPandocSystem implements PandocSystemPort {
     private tempFileCount = 0;
 
-    async runProcess(request: PandocRunRequest): Promise<PandocRunResult> {
-        const executable = await resolvePandocExecutable(request.executable, this.platform());
-        return runProcess({ ...request, executable });
+    runProcess(request: PandocRunRequest): Promise<PandocRunResult> {
+        return runProcess(request);
     }
 
     runShell(request: PandocShellRequest): Promise<PandocRunResult> {
@@ -30,6 +29,23 @@ export class DesktopPandocSystem implements PandocSystemPort {
     async exists(path: string): Promise<boolean> {
         const fs = await importFs();
         return fs.existsSync(path);
+    }
+
+    async isSameFile(a: string, b: string): Promise<boolean> {
+        const fs = await importFs();
+        const [first, second] = [a, b].map(path => fs.statSync(path, { bigint: true, throwIfNoEntry: false }));
+        // Some network drives have no numbers for files.
+        return Boolean(first?.ino && first.ino === second?.ino && first.dev === second.dev);
+    }
+
+    async findProgram(name: string, searchPath?: string): Promise<string | undefined> {
+        const fs = await importFs();
+        return findProgramFile(name, searchPath, {
+            os: this.platform().os,
+            env: getProcessEnv(),
+            isProgram: path => isProgram(fs, path),
+            listFolders: path => listFolders(fs, path)
+        });
     }
 
     async ensureParentDir(path: string): Promise<void> {
@@ -81,6 +97,23 @@ export class DesktopPandocSystem implements PandocSystemPort {
 
     pathDelimiter(): string {
         return this.platform().os === 'windows' ? ';' : ':';
+    }
+}
+
+function isProgram(fs: FsModule, path: string): boolean {
+    try {
+        fs.accessSync(path, fs.constants.X_OK);
+        return fs.statSync(path).isFile();
+    } catch {
+        return false;
+    }
+}
+
+function listFolders(fs: FsModule, path: string): string[] {
+    try {
+        return fs.readdirSync(path);
+    } catch {
+        return [];
     }
 }
 

@@ -1,5 +1,7 @@
 import { browser, expect } from '@wdio/globals';
 
+import { closeOpenModals } from '../helpers/pandocPresetUi';
+
 describe('Pandoc profile editor layout', () => {
     before(async () => {
         await browser.reloadObsidian({
@@ -30,9 +32,9 @@ describe('Pandoc profile editor layout', () => {
         expect(layout.presetActionStates).toEqual(expect.objectContaining({
             newPreset: false,
             saveCurrent: false,
-            resetCurrent: true,
+            discardUnsavedChanges: true,
             deleteCurrent: true,
-            restorePreset: true
+            restoreBuiltInVersion: true
         }));
         expect(layout.visibleTypeLabels).toBeGreaterThanOrEqual(2);
         expect(layout.rowsWithoutSearchButtons).toBe(4);
@@ -69,8 +71,6 @@ describe('Pandoc profile editor layout', () => {
         expect(await getOptionPanelText()).not.toContain('--from');
 
         await searchOptionPanel('table contents');
-        expect(await getOptionPanelText()).not.toContain('--toc');
-        await setOptionPanelFuzzySearch(true);
         expect(await getOptionPanelText()).toContain('--toc');
         expect(await isConfirmNextToSearchBar()).toBe(true);
 
@@ -80,8 +80,6 @@ describe('Pandoc profile editor layout', () => {
         expect(panelLayout.tocCells.type).toBe('none | BOOLEAN');
         expect(panelLayout.tocCells.description).toContain('table of contents');
         expect(panelLayout.tocColumnCount).toBe(3);
-        expect(panelLayout.checkboxWidth).toBeGreaterThanOrEqual(12);
-        expect(Math.abs(panelLayout.checkboxWidth - panelLayout.checkboxHeight)).toBeLessThanOrEqual(1);
     });
 
     it('enables reset and restore immediately after command option edits', async () => {
@@ -95,15 +93,15 @@ describe('Pandoc profile editor layout', () => {
         await typeFirstResourcePathValue('/tmp/pandoc-export-profile/assets');
         await browser.waitUntil(async () => {
             const states = (await getCommandBuilderLayout()).presetActionStates;
-            return states.resetCurrent === false && states.restorePreset === false;
+            return states.discardUnsavedChanges === false && states.restoreBuiltInVersion === false;
         }, {
             timeout: 5000,
             timeoutMsg: 'Expected reset and restore to enable after editing a command option'
         });
 
         const states = (await getCommandBuilderLayout()).presetActionStates;
-        expect(states.resetCurrent).toBe(false);
-        expect(states.restorePreset).toBe(false);
+        expect(states.discardUnsavedChanges).toBe(false);
+        expect(states.restoreBuiltInVersion).toBe(false);
     });
 
     it('expands option variables while blurred and suggests them while editing', async () => {
@@ -243,10 +241,8 @@ async function configurePandocExport(options: {
 }
 
 async function openPandocProfileEditor(): Promise<void> {
+    await closeOpenModals();
     await browser.execute(() => {
-        for (const button of Array.from(document.querySelectorAll('.modal-close-button'))) {
-            (button as HTMLButtonElement).click();
-        }
         // @ts-ignore
         app.setting.open();
         // @ts-ignore
@@ -506,17 +502,6 @@ async function getOptionPanelText(): Promise<string> {
     });
 }
 
-async function setOptionPanelFuzzySearch(value: boolean): Promise<void> {
-    await browser.execute((checked: boolean) => {
-        const input = document.querySelector(
-            '.pem-pandoc-fuzzy-toggle input'
-        ) as HTMLInputElement | null;
-        if (!input) throw new Error('Fuzzy search checkbox not found.');
-        input.checked = checked;
-        input.dispatchEvent(new Event('change', { bubbles: true }));
-    }, value);
-}
-
 async function isConfirmNextToSearchBar(): Promise<boolean> {
     return browser.execute(() => {
         const confirm = document.querySelector('.pem-pandoc-option-search-box button');
@@ -528,18 +513,14 @@ async function getOptionPanelLayout(): Promise<{
     header: string;
     tocCells: { key: string; type: string; description: string };
     tocColumnCount: number;
-    checkboxWidth: number;
-    checkboxHeight: number;
 }> {
     return browser.execute(() => {
         const rows = Array.from(document.querySelectorAll('.pem-pandoc-option-result'));
         const tocRow = rows.find(row =>
             row.querySelector('.pem-pandoc-option-result-key')?.textContent?.includes('--toc'));
         const header = document.querySelector('.pem-pandoc-option-result-header');
-        const checkbox = document.querySelector('.pem-pandoc-fuzzy-toggle input') as HTMLInputElement | null;
-        if (!tocRow || !checkbox) throw new Error('Option panel layout targets not found.');
+        if (!tocRow) throw new Error('Option panel layout targets not found.');
         const rowStyle = window.getComputedStyle(tocRow);
-        const checkboxRect = checkbox.getBoundingClientRect();
         return {
             header: header?.textContent ?? '',
             tocCells: {
@@ -547,9 +528,7 @@ async function getOptionPanelLayout(): Promise<{
                 type: tocRow.querySelector('.pem-pandoc-option-result-type')?.textContent ?? '',
                 description: tocRow.querySelector('.pem-pandoc-option-result-desc')?.textContent ?? ''
             },
-            tocColumnCount: rowStyle.gridTemplateColumns.split(' ').length,
-            checkboxWidth: checkboxRect.width,
-            checkboxHeight: checkboxRect.height
+            tocColumnCount: rowStyle.gridTemplateColumns.split(' ').length
         };
     });
 }
@@ -674,9 +653,9 @@ async function getCommandBuilderLayout(): Promise<{
             presetActionStates: {
                 newPreset: findButton('New preset')?.disabled,
                 saveCurrent: findButton('Save current')?.disabled,
-                resetCurrent: findButton('Reset current')?.disabled,
+                discardUnsavedChanges: findButton('Discard unsaved changes')?.disabled,
                 deleteCurrent: findButton('Delete current')?.disabled,
-                restorePreset: findButton('Restore preset')?.disabled
+                restoreBuiltInVersion: findButton('Restore built-in version')?.disabled
             },
             visibleTypeLabels: labels.filter(isVisible).length,
             rowsWithoutSearchButtons: rows.filter(row =>

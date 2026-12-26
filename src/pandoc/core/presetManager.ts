@@ -93,6 +93,33 @@ export class PandocPresetManager {
         return builtIn !== undefined && !sameDraft(draft, builtIn);
     }
 
+    selectedIsBuiltIn(): boolean {
+        return findBuiltInProfile(this.selectedId) !== undefined;
+    }
+
+    /** The names of the presets with changes which are not saved, also of new and deleted ones. */
+    unsavedNames(): string[] {
+        return this.entries.filter(isUnsaved).map(({ draft, savedDraft }) => savedDraft?.name ?? draft.name);
+    }
+
+    canAddBuiltIns(): boolean {
+        return this.missingBuiltIns().length > 0;
+    }
+
+    /** Brings back the built-in presets which were deleted, selects the first one, and returns their names. */
+    addBuiltIns(): string[] {
+        const missing = this.missingBuiltIns();
+        for (const profile of missing) {
+            const draft = createProfileDraft(profile);
+            draft.name = uniqueName(draft.name, this.visibleDrafts().map(({ name }) => name));
+            const deletedEntry = this.entries.find(entry => entry.draft.id === draft.id);
+            if (deletedEntry) Object.assign(deletedEntry, { draft, deleted: false });
+            else this.entries.push({ draft, deleted: false });
+        }
+        if (missing.length > 0) this.selectedId = missing[0].id;
+        return missing.map(({ name }) => name);
+    }
+
     selectedIsSaved(): boolean {
         return this.selectedEntry().savedDraft !== undefined;
     }
@@ -108,7 +135,15 @@ export class PandocPresetManager {
         const drafts = this.visibleDrafts();
         return [
             ...validateProfileDraftNames(drafts),
-            ...drafts.flatMap(draft => validateProfileDraft(draft, catalog, variableNames))
+            ...drafts.flatMap(draft => validateNamedDraft(draft, catalog, variableNames))
+        ];
+    }
+
+    /** Finds the problems which keep the unsaved changes from being saved. */
+    validateUnsaved(catalog: PandocOptionCatalog, variableNames: string[]): ValidationIssue[] {
+        return [
+            ...validateProfileDraftNames(this.visibleDrafts()),
+            ...this.unsavedDrafts().flatMap(draft => validateNamedDraft(draft, catalog, variableNames))
         ];
     }
 
@@ -131,6 +166,22 @@ export class PandocPresetManager {
         return profiles;
     }
 
+    /** Puts the changed and new presets into `profiles`, which can be newer than those of the dialog. */
+    saveUnsavedInto(profiles: ExportProfile[], catalog: PandocOptionCatalog): ExportProfile[] {
+        const merged = new Map(profiles.map(profile => [profile.id, profile]));
+        for (const draft of this.unsavedDrafts()) merged.set(draft.id, compilePreset(draft, catalog));
+        return Array.from(merged.values());
+    }
+
+    private unsavedDrafts(): ProfileDraft[] {
+        return this.entries.filter(entry => !entry.deleted && isUnsaved(entry)).map(({ draft }) => draft);
+    }
+
+    private missingBuiltIns(): ExportProfile[] {
+        const ids = this.visibleDrafts().map(({ id }) => id);
+        return DEFAULT_EXPORT_PROFILES.filter(({ id }) => !ids.includes(id));
+    }
+
     private selectedEntry(): PresetEntry {
         return this.entries.find(entry => !entry.deleted && entry.draft.id === this.selectedId)!;
     }
@@ -140,6 +191,25 @@ export class PandocPresetManager {
         return this.entries.flatMap(({ savedDraft }) =>
             savedDraft ? [compilePreset(savedDraft, catalog)] : []);
     }
+}
+
+function isUnsaved({ draft, savedDraft, deleted }: PresetEntry): boolean {
+    return deleted || !savedDraft || !sameDraft(withoutEmptyRows(draft), withoutEmptyRows(savedDraft));
+}
+
+/** A row without an option does nothing. */
+function withoutEmptyRows(draft: ProfileDraft): ProfileDraft {
+    return { ...draft, optionRows: draft.optionRows.filter(({ key }) => key.trim()) };
+}
+
+/** For several presets at once, where the user has to know which one has the problem. */
+function validateNamedDraft(
+    draft: ProfileDraft,
+    catalog: PandocOptionCatalog,
+    variableNames: string[]
+): ValidationIssue[] {
+    return validateProfileDraft(draft, catalog, variableNames)
+        .map(issue => ({ ...issue, message: `${draft.name.trim() || 'Preset'}: ${issue.message}` }));
 }
 
 function createSavedEntry(profile: ExportProfile): PresetEntry {
@@ -152,7 +222,7 @@ function createSavedEntry(profile: ExportProfile): PresetEntry {
 
 /**
  * An unchanged built-in preset stays exactly as it is. Compiling its draft would move `--metadata`
- * out of its `extraArgs`, and “Restore preset” would then take it for a changed one.
+ * out of its `extraArgs`, and “Restore built-in version” would then take it for a changed one.
  */
 function compilePreset(draft: ProfileDraft, catalog: PandocOptionCatalog): ExportProfile {
     const builtIn = findBuiltInProfile(draft.id);

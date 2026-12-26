@@ -8,6 +8,7 @@ import {
     joinPath,
     looksLikePathValue,
     looksLikeUrlValue,
+    namesOutputFile,
     resolvePandocValueWidget
 } from '../../../core';
 import type { PandocCommandRowsHost } from './PandocCommandRows';
@@ -211,6 +212,7 @@ function renderOutputFileControl(container: HTMLElement, { row, host, onInput }:
 function splitOutputFileValue(value: string): { folder: string; fileName: string } {
     const trimmed = value.trim();
     if (!trimmed || trimmed === '-') return { folder: '', fileName: trimmed };
+    if (!namesOutputFile(trimmed)) return { folder: trimmed.slice(0, -1), fileName: '' };
 
     return {
         folder: dirname(trimmed),
@@ -222,7 +224,8 @@ function joinOutputFileValue(folder: string, fileName: string): string {
     const trimmedFolder = folder.trim();
     const trimmedFileName = fileName.trim();
     if (!trimmedFolder) return trimmedFileName;
-    if (!trimmedFileName) return trimmedFolder;
+    // The separator tells the folder from a file.
+    if (!trimmedFileName) return `${trimmedFolder}/`;
     return joinPath(trimmedFolder, trimmedFileName);
 }
 

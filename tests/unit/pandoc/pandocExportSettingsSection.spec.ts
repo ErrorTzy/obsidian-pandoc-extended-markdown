@@ -7,13 +7,15 @@ import {
 import {
     PandocExportAdvancedSettingsModal
 } from '../../../src/pandoc/gui/obsidian/settings/PandocExportAdvancedSettingsModal';
-import type { PandocRunRequest } from '../../../src/pandoc/core/export/types';
+import type { PandocExportSettings, PandocRunRequest } from '../../../src/pandoc/core/export/types';
+import type { PandocDesktopPort, PandocSystemPort } from '../../../src/pandoc/core/ports';
 import { ConfirmModal } from '../../../src/pandoc/gui/obsidian/modals/confirmModal';
 import { createApp, createDependencies, createDesktop, createRunResult, createSystem } from './guiFixture';
 
 describe('Pandoc export settings section', () => {
     it('shows the custom output folder setting only when custom output is selected', async () => {
         const settings = normalizePandocExportSettings({
+            enabled: true,
             defaultOutputFolderMode: 'current'
         });
         const saveSettings = jest.fn(async () => undefined);
@@ -50,14 +52,17 @@ describe('Pandoc export settings section', () => {
         renderPandocExportSettingsSection({
             app: createApp(),
             manifest: { id: 'pandoc-extended-markdown' } as never,
-            settings: { pandocExport: normalizePandocExportSettings() } as never,
+            settings: { pandocExport: normalizePandocExportSettings({ enabled: true }) } as never,
             saveSettings: async () => undefined
         }, container, createDependencies({
             system: createSystem({ runProcess }),
             platformEnvDefaults: { PATH: '/opt/homebrew/bin:${PATH}' },
             runtimeEnv: { PATH: '/usr/bin' }
         }));
+        await settle();
+        runProcess.mockClear();
         await clickButton(container, 'Check');
+        await settle();
 
         expect(runProcess).toHaveBeenCalledWith(expect.objectContaining({
             args: ['--version'],
@@ -65,8 +70,75 @@ describe('Pandoc export settings section', () => {
         }));
     });
 
+    it('only shows the other settings while the export is on', () => {
+        const settings = normalizePandocExportSettings();
+        const container = renderSection(settings);
+        expect(findSettingRow(container, 'Pandoc path')).toBeUndefined();
+
+        const toggle = getSettingRow(container, 'Enable pandoc export').querySelector<HTMLInputElement>('input')!;
+        toggle.checked = true;
+        toggle.dispatchEvent(new Event('change'));
+
+        expect(settings.enabled).toBe(true);
+        expect(findSettingRow(container, 'Pandoc path')).toBeTruthy();
+    });
+
+    it('shows the installed programs', async () => {
+        const container = renderSection({ enabled: true }, {
+            runProcess: async () => createRunResult({ stdout: 'pandoc 3.14' }),
+            findProgram: async name => `/usr/bin/${name}`
+        });
+        await settle();
+
+        expect(getSettingRow(container, 'Pandoc').textContent).toContain('Version 3.14 (/usr/bin/pandoc).');
+        expect(getSettingRow(container, 'PDF files').textContent).toContain('pdfLaTeX, or with XeLaTeX or LuaLaTeX');
+        expect(container.querySelector('.pem-pandoc-problem')).toBeNull();
+    });
+
+    it('helps to install what is missing, and finds it without a restart', async () => {
+        let isInstalled = false;
+        const container = renderSection({ enabled: true }, {
+            runProcess: async () => createRunResult({ stdout: 'pandoc 3.14' }),
+            findProgram: async name => isInstalled || name === 'apt' ? `/usr/bin/${name}` : undefined
+        });
+        await settle();
+        const pandoc = getSettingRow(container, 'Pandoc');
+        expect(pandoc.textContent).toContain('Pandoc is needed to export.');
+        expect(pandoc.textContent).toContain('sudo apt install pandoc');
+        expect(getSettingRow(container, 'PDF files').textContent).toContain('sudo apt install texlive-xetex lmodern');
+
+        isInstalled = true;
+        clickButtonSync(pandoc, 'Check again');
+        await settle();
+
+        expect(container.querySelector('.pem-pandoc-problem')).toBeNull();
+    });
+
+    it('uses the file of Pandoc which the user chooses, unless it is another program', async () => {
+        const settings = normalizePandocExportSettings({ enabled: true });
+        const files = ['/tools/other', '/tools/pandoc'];
+        const container = renderSection(settings, {
+            runProcess: async ({ executable }) =>
+                createRunResult({ stdout: executable === '/tools/pandoc' ? 'pandoc 3.14' : 'other 1.0' }),
+            findProgram: async name => name.startsWith('/tools/') ? name : undefined
+        }, async () => files.shift());
+        await settle();
+        clickButtonSync(container, 'Locate it…');
+        await settle();
+        expect(settings.pandocPath).toBe('');
+
+        clickButtonSync(container, 'Locate it…');
+        await settle();
+        await settle();
+
+        expect(settings.pandocPath).toBe('/tools/pandoc');
+        expect(getSettingRow(container, 'Pandoc path').querySelector('input')!.value).toBe('/tools/pandoc');
+        expect(getSettingRow(container, 'Pandoc').textContent).toContain('3.14');
+    });
+
     it('selects the custom output folder through the folder browser', async () => {
         const settings = normalizePandocExportSettings({
+            enabled: true,
             defaultOutputFolderMode: 'custom',
             customOutputFolder: '/old'
         });
@@ -314,6 +386,27 @@ describe('Pandoc export settings section', () => {
         expect(envSuggestionNames(modal)).toContain('${HOME}');
     });
 });
+
+function renderSection(
+    settings: Partial<PandocExportSettings>,
+    system: Partial<PandocSystemPort> = {},
+    chooseFile: PandocDesktopPort['chooseFile'] = async () => undefined
+): HTMLElement {
+    const container = document.createElement('div');
+    const pandocExport = 'profiles' in settings ? settings : normalizePandocExportSettings(settings);
+    renderPandocExportSettingsSection({
+        app: createApp(),
+        manifest: { id: 'pandoc-extended-markdown' } as never,
+        settings: { pandocExport } as never,
+        saveSettings: async () => undefined
+    }, container, createDependencies({ system: createSystem(system), desktop: createDesktop({ chooseFile }) }));
+    return container;
+}
+
+/** Waits for the search for programs. */
+function settle(): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, 0));
+}
 
 async function clickButton(container: HTMLElement, label: string): Promise<void> {
     clickButtonSync(container, label);

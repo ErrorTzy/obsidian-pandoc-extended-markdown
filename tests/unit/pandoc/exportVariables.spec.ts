@@ -152,6 +152,14 @@ describe('export variables', () => {
         });
     });
 
+    it('shows an output name which does not replace the note', () => {
+        const request = createExampleRequest();
+        request.settings.defaultOutputFolderMode = 'current';
+        request.profile = { ...request.profile, to: 'markdown', extension: '.md' };
+
+        expect(buildExampleVariables(request).outputPath).toBe('/vault/folder/note (export).md');
+    });
+
     it('shows example paths with backslashes on Windows', () => {
         expect(buildExampleVariables({
             ...createExampleRequest(),
@@ -200,7 +208,7 @@ function createExampleRequest() {
             defaultOutputFolderMode: 'custom',
             customOutputFolder: 'exports'
         }),
-        extension: '.html',
+        profile: { id: 'html', name: 'HTML', type: 'pandoc' as const, to: 'html', extension: '.html' },
         system: createSystem()
     };
 }

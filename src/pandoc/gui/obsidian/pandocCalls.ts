@@ -11,7 +11,11 @@ export function getPandocEnv(
     { platformEnvDefaults, runtimeEnv }: ObsidianPandocGuiDependencies,
     variables: Partial<ExportVariables> = getPluginVariables(plugin)
 ): Record<string, string> {
-    return buildPandocEnv(plugin.settings.pandocExport.env, variables, platformEnvDefaults, runtimeEnv);
+    const env = buildPandocEnv(plugin.settings.pandocExport.env, variables, platformEnvDefaults, runtimeEnv);
+    // Windows has its own spelling. The folder of LaTeX may be added later, so that the rest has to be known.
+    const path = env.PATH ?? env.Path ?? runtimeEnv.PATH ?? runtimeEnv.Path;
+
+    return path === undefined ? env : { ...env, PATH: path };
 }
 
 /** For the calls of Pandoc which only ask it something. */

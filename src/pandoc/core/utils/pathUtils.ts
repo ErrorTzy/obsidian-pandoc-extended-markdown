@@ -1,3 +1,5 @@
+import type { PandocPlatformInfo } from '../ports';
+
 export function dirname(filePath: string): string {
     const normalized = trimTrailingSeparators(filePath);
     const index = Math.max(normalized.lastIndexOf('/'), normalized.lastIndexOf('\\'));
@@ -43,6 +45,22 @@ function isAbsolutePath(filePath: string): boolean {
 /** Resolves a relative path against `baseDir`. */
 export function toAbsolutePath(filePath: string, baseDir: string): string {
     return isAbsolutePath(filePath) || !baseDir ? filePath : joinPath(baseDir, filePath);
+}
+
+/** Whether two absolute paths are the same by their text. Links need `PandocSystemPort.isSameFile`. */
+export function isSamePath(a: string, b: string, { os }: PandocPlatformInfo): boolean {
+    return comparablePath(a, os) === comparablePath(b, os);
+}
+
+function comparablePath(filePath: string, os: PandocPlatformInfo['os']): string {
+    const parts: string[] = [];
+    for (const part of (os === 'windows' ? filePath.replace(/\\/g, '/') : filePath).split('/')) {
+        if (part === '..') parts.pop();
+        else if (part && part !== '.') parts.push(part);
+    }
+    const path = parts.join('/');
+
+    return os === 'windows' || os === 'mac' ? path.normalize('NFC').toLowerCase() : path;
 }
 
 function trimTrailingSeparators(filePath: string): string {

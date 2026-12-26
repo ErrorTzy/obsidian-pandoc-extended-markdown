@@ -10,7 +10,7 @@ import {
 import { toAbsolutePath } from '../utils/pathUtils';
 import { inferOutputExtension } from '../export/outputExtension';
 import { resolveBundledSyntax } from './bundledSyntax';
-import { splitProfileOutput } from './outputOption';
+import { repeatOutputAfterDefaults, splitProfileOutput } from './outputOption';
 
 export interface BuildProfileArgsRequest {
     profile: PandocExportProfile;
@@ -68,7 +68,8 @@ export function buildPandocProfileArgs(request: BuildProfileArgsRequest): string
 
     if (reader !== from) args.push('--preserve-tabs');
 
-    args.push('-o', request.outputPath ?? resolveProfileOutputPath(profile, request.variables));
+    const outputPath = request.outputPath ?? resolveProfileOutputPath(profile, request.variables);
+    args.push('-o', outputPath);
 
     if (profile.standalone) {
         args.push('--standalone');
@@ -80,7 +81,7 @@ export function buildPandocProfileArgs(request: BuildProfileArgsRequest): string
     }
     appendMetadataArgs(args, profile.metadata, effectiveVariables);
 
-    return [...args, ...resolvedExtraArgs];
+    return repeatOutputAfterDefaults([...args, ...resolvedExtraArgs], outputPath);
 }
 
 function variablesForProfile(

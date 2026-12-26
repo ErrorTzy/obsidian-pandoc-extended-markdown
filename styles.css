@@ -4,6 +4,8 @@
  * - Pandoc Export: Dialog
  * - Pandoc Export: Preview
  * - Pandoc Export: Options
+ * - Pandoc Export: Problems
+ * - Pandoc Export: Fonts
  * - Pandoc Export: Option Search
  * - Pandoc Export: Format
  * - Pandoc Export: Narrow Windows
@@ -65,7 +67,7 @@
     border: 1px solid var(--background-modifier-border);
     border-radius: 8px;
     display: grid;
-    grid-template-rows: auto minmax(320px, 1fr);
+    grid-template-rows: auto auto minmax(320px, 1fr);
     height: min(68vh, 760px);
     min-height: min(68vh, 760px);
     min-width: 0;
@@ -385,6 +387,7 @@
 .pem-pandoc-preview-message {
     color: var(--text-muted);
     margin: 12px;
+    white-space: pre-line;
 }
 
 .pem-pandoc-pdf-page,
@@ -567,7 +570,7 @@
     align-items: end;
     display: grid;
     gap: 10px;
-    grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
     margin-bottom: 10px;
     min-width: 0;
 }
@@ -952,6 +955,159 @@
     padding-top: 8px;
 }
 
+/* === Pandoc Export: Problems === */
+
+.pem-pandoc-problem {
+    font-size: var(--font-ui-small);
+    line-height: var(--line-height-normal);
+    max-width: 560px;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+.pem-pandoc-problem p {
+    margin: 6px 0;
+}
+
+.pem-pandoc-problem-title {
+    font-weight: var(--font-semibold);
+}
+
+.pem-pandoc-problem-links {
+    margin: 6px 0;
+    padding-left: 20px;
+}
+
+.pem-pandoc-problem-command {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 0;
+}
+
+.pem-pandoc-problem-command code {
+    overflow-wrap: anywhere;
+}
+
+.pem-pandoc-problem-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 10px 0;
+}
+
+.pem-pandoc-problem .pem-pandoc-problem-hint {
+    color: var(--text-muted);
+    font-size: var(--font-ui-smaller);
+}
+
+.pem-pandoc-problem details {
+    margin: 8px 0;
+}
+
+.pem-pandoc-problem summary {
+    cursor: pointer;
+}
+
+.pem-pandoc-problem pre {
+    font-size: var(--font-ui-smaller);
+    max-height: 240px;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.pem-pandoc-preview-body > .pem-pandoc-problem {
+    margin: auto;
+    padding: 24px;
+}
+
+.pem-pandoc-preview-remark > .pem-pandoc-problem {
+    border-bottom: 1px solid var(--background-modifier-border);
+    max-width: none;
+    padding: 10px 14px;
+}
+
+/* === Pandoc Export: Fonts === */
+
+.pem-pandoc-font-picker {
+    margin-top: 10px;
+}
+
+.pem-pandoc-font-picker-label,
+.pem-pandoc-pdf-font-note {
+    color: var(--text-muted);
+    font-size: var(--font-ui-smaller);
+}
+
+.pem-pandoc-font-picker-label {
+    display: block;
+    margin-bottom: 6px;
+}
+
+.pem-pandoc-font-picker .pem-pandoc-font-picker-button,
+.pem-pandoc-font-picker-row {
+    align-items: center;
+    display: flex;
+    font-family: var(--pem-pandoc-font), var(--font-interface);
+    gap: 12px;
+    justify-content: space-between;
+    padding: 0 10px;
+}
+
+.pem-pandoc-font-picker .pem-pandoc-font-picker-button {
+    height: 40px;
+    width: 100%;
+}
+
+.pem-pandoc-font-picker-name,
+.pem-pandoc-font-picker-sample {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pem-pandoc-font-picker-sample {
+    color: var(--text-muted);
+    max-width: 55%;
+}
+
+.pem-pandoc-font-picker-panel input {
+    margin: 6px 0;
+    width: 100%;
+}
+
+.pem-pandoc-font-picker-list {
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 6px;
+    max-height: 280px;
+    overflow-y: auto;
+}
+
+.pem-pandoc-font-picker-list > div {
+    position: relative;
+}
+
+/* FontPicker.ts has the same height. */
+.pem-pandoc-font-picker-row {
+    box-sizing: border-box;
+    cursor: pointer;
+    height: 40px;
+    left: 0;
+    position: absolute;
+    right: 0;
+}
+
+.pem-pandoc-font-picker-row:hover,
+.pem-pandoc-font-picker-row.is-active {
+    background: var(--background-modifier-hover);
+}
+
+.pem-pandoc-font-picker-row[aria-selected="true"] {
+    color: var(--text-accent);
+}
+
 /* === Pandoc Export: Option Search === */
 
 .pem-pandoc-option-search-modal {
@@ -963,30 +1119,12 @@
     align-items: center;
     display: grid;
     gap: 8px;
-    grid-template-columns: minmax(0, 1fr) max-content max-content;
+    grid-template-columns: minmax(0, 1fr) max-content;
     margin-bottom: 10px;
 }
 
 .pem-pandoc-option-search-box input[type="search"] {
     width: 100%;
-}
-
-.pem-pandoc-fuzzy-toggle {
-    align-items: center;
-    color: var(--text-muted);
-    display: inline-flex;
-    font-size: var(--font-ui-smaller);
-    gap: 6px;
-    white-space: nowrap;
-}
-
-.pem-pandoc-fuzzy-toggle input[type="checkbox"] {
-    flex: 0 0 auto;
-    height: var(--checkbox-size, 16px);
-    margin: 0;
-    min-height: var(--checkbox-size, 16px);
-    min-width: var(--checkbox-size, 16px);
-    width: var(--checkbox-size, 16px);
 }
 
 .pem-pandoc-option-results {

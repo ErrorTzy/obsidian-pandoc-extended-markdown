@@ -1,5 +1,7 @@
 import type { PandocProcessOptions, PandocRunRequest, PandocRunResult } from './export/types';
 import type { PandocPreviewArtifact } from './preview/types';
+import type { FontFace } from './pdf/fontFaces';
+import type { PandocProblem, PandocProblemAction } from './problems/types';
 import type { PandocOptionCatalog } from './types';
 
 export interface PandocShellRequest extends PandocProcessOptions {
@@ -15,6 +17,13 @@ export interface PandocSystemPort {
     runProcess(request: PandocRunRequest): Promise<PandocRunResult>;
     runShell(request: PandocShellRequest): Promise<PandocRunResult>;
     exists(path: string): Promise<boolean>;
+    /** Whether both paths lead to one existing file, also through links or with other upper and lower case. */
+    isSameFile(a: string, b: string): Promise<boolean>;
+    /**
+     * The file of a program: `name` itself if it is a path, else from the folders in `searchPath`, a
+     * value like `PATH`, or from those in which such programs are usually installed.
+     */
+    findProgram(name: string, searchPath?: string): Promise<string | undefined>;
     /** Creates the folder in which the file `path` is. */
     ensureParentDir(path: string): Promise<void>;
     readText(path: string): Promise<string>;
@@ -43,6 +52,8 @@ export interface PandocNoticePort {
     /** Shows `message` and a way to cancel until the returned function is called. */
     showProgress(message: string, onCancel: () => void): () => void;
     showError(message: string): void;
+    /** Stays until the user closes it or chooses what to do. */
+    showProblem(problem: PandocProblem, onAction: (action: PandocProblemAction) => void): void;
     showSuccess(message: string): void;
 }
 
@@ -53,6 +64,11 @@ export interface PandocNoticePort {
 export interface PandocCatalogCachePort {
     read(pandocVersion: string): Promise<PandocOptionCatalog | undefined>;
     write(pandocVersion: string, catalog: PandocOptionCatalog): Promise<void>;
+}
+
+/** Lists the fonts of the computer, or none if this version of Obsidian cannot. Implemented in `gui`. */
+export interface PandocFontPort {
+    listFonts(): Promise<FontFace[]>;
 }
 
 /** Shows a preview. Implemented in `gui`. */

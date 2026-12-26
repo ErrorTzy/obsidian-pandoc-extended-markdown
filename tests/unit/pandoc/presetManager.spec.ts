@@ -103,6 +103,71 @@ describe('Pandoc preset manager', () => {
             extraArgs: defaultHtml.extraArgs
         });
     });
+
+    it('knows which presets have unsaved changes', () => {
+        const manager = new PandocPresetManager([profile('a', 'A'), profile('b', 'B'), profile('c', 'C')]);
+        expect(manager.unsavedNames()).toEqual([]);
+
+        manager.selectedDraft().name = 'Renamed';
+        manager.select('b');
+        manager.deleteSelected();
+        manager.addPreset();
+        expect(manager.unsavedNames()).toEqual(['A', 'B', 'New preset']);
+
+        manager.saveAll(BUNDLED_CATALOG);
+        expect(manager.unsavedNames()).toEqual([]);
+    });
+
+    it('only checks presets with unsaved changes before it saves them', () => {
+        const manager = new PandocPresetManager([
+            { ...profile('old', 'Old'), extraArgs: ['--columns=wide'] } as ExportProfile,
+            profile('html', 'HTML')
+        ]);
+        manager.select('html');
+        manager.selectedDraft().optionRows.push({ key: '--columns', value: '' });
+
+        expect(manager.validateUnsaved(BUNDLED_CATALOG, []).filter(({ severity }) => severity === 'error'))
+            .toEqual([expect.objectContaining({
+                message: 'HTML: Enter a value for --columns, or remove this option.'
+            })]);
+    });
+
+    it('saves unsaved changes into settings which have changed since', () => {
+        const manager = new PandocPresetManager([profile('a', 'A'), profile('b', 'B')]);
+        manager.selectedDraft().name = 'New A';
+
+        expect(manager.saveUnsavedInto([profile('b', 'New B'), profile('a', 'A')], BUNDLED_CATALOG)
+            .map(({ name }) => name)).toEqual(['New B', 'New A']);
+    });
+
+    describe('missing built-in presets', () => {
+        const builtInIds = DEFAULT_EXPORT_PROFILES.map(({ id }) => id);
+
+        it('can be brought back, without changes of the others', () => {
+            const manager = new PandocPresetManager([profile('mine', 'docx'), { ...profile('html', 'My HTML') }]);
+            expect(manager.canAddBuiltIns()).toBe(true);
+
+            const names = manager.addBuiltIns();
+            const profiles = manager.saveAll(BUNDLED_CATALOG);
+
+            expect(names).toHaveLength(DEFAULT_EXPORT_PROFILES.length - 1);
+            expect(manager.canAddBuiltIns()).toBe(false);
+            expect(profiles.map(({ id }) => id).sort()).toEqual([...builtInIds, 'mine'].sort());
+            expect(profiles.find(({ id }) => id === 'html')?.name).toBe('My HTML');
+            // Two presets must not have one name.
+            expect(profiles.find(({ id }) => id === 'docx')?.name).toBe('DOCX 2');
+        });
+
+        it('can be brought back before their deletion is saved', () => {
+            const manager = new PandocPresetManager(DEFAULT_EXPORT_PROFILES);
+            manager.select('pdf');
+            manager.deleteSelected();
+
+            expect(manager.addBuiltIns()).toEqual(['PDF']);
+            expect(manager.selectedDraft().id).toBe('pdf');
+            expect(manager.unsavedNames()).toEqual([]);
+        });
+    });
 });
 
 function profile(id: string, name: string): ExportProfile {

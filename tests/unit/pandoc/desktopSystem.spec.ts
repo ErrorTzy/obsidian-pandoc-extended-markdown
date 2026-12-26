@@ -1,11 +1,10 @@
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { linkSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
 import { DesktopPandocSystem } from '../../../src/pandoc/os/common/desktopSystem';
 import { getPandocPlatformEnvDefaults } from '../../../src/pandoc/os/common/environment';
-import { resolvePandocExecutable } from '../../../src/pandoc/os/common/pandocExecutable';
 
 describe('DesktopPandocSystem', () => {
     const system = new DesktopPandocSystem();
@@ -32,11 +31,38 @@ describe('DesktopPandocSystem', () => {
         expect(await system.exists(path)).toBe(false);
     });
 
+    it('knows a file by all of its paths', async () => {
+        await system.writeFile(`${dir}/a/note.md`, 'note');
+        await system.writeFile(`${dir}/a/copy.md`, 'note');
+        symlinkSync(`${dir}/a`, `${dir}/folder-link`);
+        symlinkSync(`${dir}/a/note.md`, `${dir}/file-link.md`);
+        linkSync(`${dir}/a/note.md`, `${dir}/hard-link.md`);
+
+        for (const path of ['a/note.md', 'folder-link/note.md', 'file-link.md', 'hard-link.md']) {
+            expect(await system.isSameFile(`${dir}/${path}`, `${dir}/a/note.md`)).toBe(true);
+        }
+        for (const path of ['a/copy.md', 'a/missing.md']) {
+            expect(await system.isSameFile(`${dir}/${path}`, `${dir}/a/note.md`)).toBe(false);
+            expect(await system.isSameFile(`${dir}/a/note.md`, `${dir}/${path}`)).toBe(false);
+        }
+        expect(await system.isSameFile(`${dir}/missing.md`, `${dir}/missing.md`)).toBe(false);
+    });
+
     it('creates the folder of a file', async () => {
         await system.ensureParentDir(`${dir}/a/b/note.html`);
 
         expect(await system.exists(`${dir}/a/b`)).toBe(true);
         expect(await system.exists(`${dir}/a/b/note.html`)).toBe(false);
+    });
+
+    it('finds programs which can be run', async () => {
+        writeFileSync(`${dir}/tool`, '#!/bin/sh', { mode: 0o755 });
+        writeFileSync(`${dir}/text`, '');
+
+        await expect(system.findProgram('tool', `/missing:${dir}`)).resolves.toBe(`${dir}/tool`);
+        await expect(system.findProgram(`${dir}/tool`)).resolves.toBe(`${dir}/tool`);
+        await expect(system.findProgram('text', dir)).resolves.toBeUndefined();
+        await expect(system.findProgram(dir)).resolves.toBeUndefined();
     });
 
     it('gives each preview file its own path', async () => {
@@ -137,17 +163,5 @@ describe('platform rules', () => {
             .toEqual({ TEXINPUTS: '${pluginDir}/textemplate/;' });
         expect(getPandocPlatformEnvDefaults({ os: 'linux' })).toEqual({});
         expect(getPandocPlatformEnvDefaults({ os: 'unknown' })).toEqual({});
-    });
-
-    it('looks for Pandoc on Windows unless a path is configured', async () => {
-        const find = async () => 'C:\\Tools\\Pandoc\\pandoc.exe';
-
-        await expect(resolvePandocExecutable('pandoc', { os: 'windows' }, find))
-            .resolves.toBe('C:\\Tools\\Pandoc\\pandoc.exe');
-        await expect(resolvePandocExecutable('pandoc', { os: 'windows' }, async () => undefined))
-            .resolves.toBe('pandoc');
-        await expect(resolvePandocExecutable('D:\\pandoc.exe', { os: 'windows' }, find))
-            .resolves.toBe('D:\\pandoc.exe');
-        await expect(resolvePandocExecutable('pandoc', { os: 'linux' }, find)).resolves.toBe('pandoc');
     });
 });

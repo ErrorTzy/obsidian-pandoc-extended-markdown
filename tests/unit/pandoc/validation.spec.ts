@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { validateProfileDraft, validateProfileDraftNames } from '../../../src/pandoc/core/validation';
+import { describeErrors, validateProfileDraft, validateProfileDraftNames } from '../../../src/pandoc/core/validation';
 import type { ProfileDraft } from '../../../src/pandoc/core/types';
 import { BUNDLED_CATALOG } from './catalogFixture';
 import { createDraft, VARIABLES } from './draftFixture';
@@ -11,9 +11,9 @@ describe('validation of a preset', () => {
     });
 
     it.each([
-        ['--columns', 'wide', 'error', '--columns requires a number.'],
-        ['--columns', '1,4', 'error', '--columns requires a number.'],
-        ['--columns', '', 'error', '--columns requires a value.'],
+        ['--columns', 'wide', 'error', 'Enter a whole number for --columns.'],
+        ['--columns', '1,4', 'error', 'Enter a whole number for --columns.'],
+        ['--columns', '', 'error', 'Enter a value for --columns, or remove this option.'],
         ['--not-real', '', 'warning', 'Unknown Pandoc option "--not-real".'],
         ['--eol', 'windows', 'warning', '"windows" is not a known value for --eol.'],
         ['--data-dir', '${missingDir}', 'warning', '--data-dir contains unresolved template variable(s): missingDir.'],
@@ -45,12 +45,27 @@ describe('validation of a preset', () => {
 
     it('requires the rows which every preset has', () => {
         expect(validate({ ...createDraft(), optionRows: [] }).map(({ message }) => message)).toEqual([
-            'to format is required.',
-            'Input file row is required.',
-            '-f input format row is required.',
-            '-t output format row is required.',
-            '-o output file row is required.'
+            'Choose an output format.',
+            'Choose the file to export.',
+            'Add the option -f with the format of the note.',
+            'Choose where to save the file.'
         ]);
+    });
+
+    it('says in plain words what is missing', () => {
+        const draft = createDraft();
+        for (const row of draft.optionRows) row.value = '';
+
+        expect(describeErrors('Before the export:', [
+            { severity: 'warning', message: 'Only a warning.' },
+            ...validate(draft)
+        ])).toBe([
+            'Before the export:',
+            '• Choose an output format.',
+            '• Choose the file to export.',
+            '• Choose where to save the file.'
+        ].join('\n'));
+        expect(describeErrors('Before the export:', [{ severity: 'warning', message: 'Only a warning.' }])).toBeUndefined();
     });
 
     it('reports a format which Pandoc does not have', () => {
@@ -67,14 +82,14 @@ describe('validation of a preset', () => {
         const names = ['HTML', ' html ', ''];
 
         expect(validateProfileDraftNames(names.map(name => ({ ...createDraft(), name })))).toEqual([
-            { severity: 'error', message: 'Preset name "html" is already used.' },
-            { severity: 'error', message: 'Preset name is required.' }
+            { severity: 'error', message: 'Another preset is already called "html". Choose another name.' },
+            { severity: 'error', message: 'Give the preset a name.' }
         ]);
     });
 
     it('requires the command of a custom preset', () => {
         expect(validate({ ...createDraft(), type: 'custom' }))
-            .toEqual([expect.objectContaining({ message: 'Custom command template is required.' })]);
+            .toEqual([expect.objectContaining({ message: 'Enter the command to run.' })]);
     });
 });
 

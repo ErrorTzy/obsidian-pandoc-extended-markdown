@@ -5,7 +5,7 @@ import { DEFAULT_EXPORT_PROFILES } from '../../../src/pandoc/core/settings/defau
 import { normalizePandocExportSettings } from '../../../src/pandoc/core/settings/settings';
 
 describe('pandoc export planning core', () => {
-    it('selects the last used profile, else the first one', () => {
+    it('selects the last used profile, else Word, else the first one', () => {
         const settings = normalizePandocExportSettings({
             lastExportProfileId: 'docx'
         });
@@ -14,6 +14,11 @@ describe('pandoc export planning core', () => {
         expect(selectExportProfile({
             ...settings,
             lastExportProfileId: 'missing'
+        })?.id).toBe('docx');
+        expect(selectExportProfile(normalizePandocExportSettings())?.id).toBe('docx');
+        expect(selectExportProfile({
+            ...normalizePandocExportSettings(),
+            profiles: DEFAULT_EXPORT_PROFILES.filter(({ id }) => id !== 'docx')
         })?.id).toBe(DEFAULT_EXPORT_PROFILES[0].id);
     });
 

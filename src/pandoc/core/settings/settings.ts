@@ -2,6 +2,10 @@ import {
     cloneDefaultProfiles,
     DEFAULT_PANDOC_EXPORT_SETTINGS
 } from './defaultProfiles';
+import { isUsableFontName } from '../pdf/fontNames';
+import { isFontScript } from '../pdf/scripts';
+import { updateBuiltInProfile } from './profileUpdates';
+import type { RememberedFonts } from '../pdf/pdfFonts';
 import {
     ExportProfile,
     OdtPreviewAddonInstallStatus,
@@ -28,7 +32,8 @@ export function normalizePandocExportSettings(
     settings?: Partial<PandocExportSettings>
 ): PandocExportSettings {
     const source = settings ?? {};
-    const profiles = normalizeProfiles(source.profiles);
+    const profiles = normalizeProfiles(source.profiles)
+        .map(profile => updateBuiltInProfile(profile, source.presetsVersion ?? 1));
 
     return {
         enabled: source.enabled ?? DEFAULT_PANDOC_EXPORT_SETTINGS.enabled,
@@ -45,6 +50,8 @@ export function normalizePandocExportSettings(
         revealOutputFile: source.revealOutputFile ?? DEFAULT_PANDOC_EXPORT_SETTINGS.revealOutputFile,
         suggestRuntimeEnvVariables: source.suggestRuntimeEnvVariables ??
             DEFAULT_PANDOC_EXPORT_SETTINGS.suggestRuntimeEnvVariables,
+        pdfFonts: normalizePdfFonts(source.pdfFonts),
+        presetsVersion: DEFAULT_PANDOC_EXPORT_SETTINGS.presetsVersion,
         preview: normalizePreviewSettings(source.preview)
     };
 }
@@ -72,6 +79,14 @@ function normalizeProfiles(profiles?: ExportProfile[]): ExportProfile[] {
     }
 
     return merged.size > 0 ? Array.from(merged.values()) : defaults;
+}
+
+/** Drops what is no name of a font, as it goes into the source for LaTeX. */
+function normalizePdfFonts(fonts: unknown): RememberedFonts {
+    if (typeof fonts !== 'object' || fonts === null) return {};
+
+    return Object.fromEntries(Object.entries(fonts).filter(([script, font]) =>
+        isFontScript(script) && typeof font === 'string' && isUsableFontName(font)));
 }
 
 function isValidProfile(profile: ExportProfile | undefined): profile is ExportProfile {

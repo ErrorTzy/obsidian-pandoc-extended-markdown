@@ -179,7 +179,7 @@ export class PandocExportAdvancedSettingsModal extends Modal {
             app: this.plugin.app,
             manifest: this.plugin.manifest,
             settings,
-            extension: settings.profiles[0].extension,
+            profile: settings.profiles[0],
             system
         });
 

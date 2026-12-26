@@ -18,7 +18,7 @@ type PandocQuery = (...args: string[]) => Promise<string>;
  * version is not in the cache. Without Pandoc, the bundled catalog is all.
  */
 export async function loadPandocOptionCatalog(
-    system: Pick<PandocSystemPort, 'runProcess' | 'runShell'>,
+    system: Pick<PandocSystemPort, 'findProgram' | 'runProcess' | 'runShell'>,
     options: PandocCallOptions,
     cache: PandocCatalogCachePort
 ): Promise<PandocOptionCatalog> {
@@ -36,7 +36,7 @@ export async function loadPandocOptionCatalog(
 }
 
 async function askForCatalog(
-    system: Pick<PandocSystemPort, 'runProcess' | 'runShell'>,
+    system: Pick<PandocSystemPort, 'findProgram' | 'runProcess' | 'runShell'>,
     options: PandocCallOptions
 ): Promise<PandocOptionCatalog> {
     const timeoutMs = QUERY_TIMEOUT_MS;

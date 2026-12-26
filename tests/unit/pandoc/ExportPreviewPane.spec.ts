@@ -60,6 +60,26 @@ describe('ExportPreviewPane', () => {
         expect(refresh).toHaveBeenCalledTimes(2);
     });
 
+    it('explains a problem, above a preview which can be shown', async () => {
+        const problem = { id: 'characters-missing' as const, title: 'Missing', explanation: '', actions: ['choose-font' as const] };
+        const results: PandocPreviewResult[] = [{ status: 'failed', error: 'raw', problem }, { status: 'ready', problem }];
+        const { pane, root, solve } = createPane(async () => {
+            pane.container.empty();
+            pane.container.createDiv({ text: 'Page' });
+            return results.shift()!;
+        });
+        pane.refreshAfter(0);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(pane.container.textContent).toBe('MissingChoose a font');
+
+        pane.refreshAfter(0);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(pane.container.textContent).toBe('Page');
+        expect(root.querySelectorAll('.pem-pandoc-problem')).toHaveLength(1);
+        root.querySelector<HTMLButtonElement>('.pem-pandoc-problem button')!.click();
+        expect(solve).toHaveBeenCalledWith('choose-font');
+    });
+
     it('shows an error in place of the preview and its controls', async () => {
         const { pane, root } = createPane(async () => {
             pane.toolbar.left.createDiv({ text: 'Zoom' });
@@ -111,9 +131,10 @@ function createPane(run: () => Promise<PandocPreviewResult>) {
     const root = createContainer();
     const refresh = jest.fn(run);
     const stop = jest.fn();
-    const pane = new ExportPreviewPane(root, { refresh, stop, debounceMs: () => 100 });
+    const solve = jest.fn();
+    const pane = new ExportPreviewPane(root, { refresh, stop, solve, debounceMs: () => 100 });
 
-    return { root, refresh, stop, pane, button: root.querySelector('button')! };
+    return { root, refresh, stop, solve, pane, button: root.querySelector('button')! };
 }
 
 function createPaneWithPendingRun() {

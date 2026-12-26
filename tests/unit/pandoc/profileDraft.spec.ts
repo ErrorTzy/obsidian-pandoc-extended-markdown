@@ -18,7 +18,7 @@ describe('drafts of profiles', () => {
             ['input file', '${currentPath}'],
             ['-f', '${fromFormat}'],
             ['-t', 'docx'],
-            ['-o', '${outputDir}/${currentFileName}${outputExtension}']
+            ['-o', '${outputDir}/${outputFileName}${outputExtension}']
         ]));
         expect(rows.map(([key]) => key)).toEqual(expect.arrayContaining(['--resource-path', '-L']));
         expect(rows.map(([key]) => key)).not.toContain('-s');

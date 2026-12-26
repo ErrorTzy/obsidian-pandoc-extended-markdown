@@ -7,6 +7,7 @@ import { DEFAULT_EXPORT_PROFILES } from '../../../src/pandoc/core/settings/defau
 import { normalizePandocExportSettings } from '../../../src/pandoc/core/settings/settings';
 import type {
     ExportProfile,
+    PandocExportProfile,
     PandocExportRequest,
     PandocExportSettings,
     PandocRunRequest
@@ -245,6 +246,111 @@ describe('PandocExportWorkflowService', () => {
             expect(run.pandocOutput).toBe('/exports/note.textbundle/text.md');
             expect(run.args).toContain('media_dir=/exports/note.textbundle/assets');
             expect(settings.lastOutputFolder).toBe('/exports');
+        });
+    });
+
+    describe('files which the command reads', () => {
+        const MARKDOWN = { id: 'md', name: 'Markdown', type: 'pandoc', to: 'commonmark', extension: '.md' } as const;
+        const run = async (
+            profile: Partial<PandocExportProfile> = {},
+            { folder = '/vault', file = 'note', ...overrides }: WorkflowOverrides & { folder?: string; file?: string } = {}
+        ) => {
+            const { requests, runProcess } = recordRuns();
+            const service = createWorkflow({ ...overrides, system: { runProcess, ...overrides.system } });
+            const result = await service.exportFile({
+                currentFile: { path: `${file}.md`, name: `${file}.md`, basename: file },
+                outputFolder: folder,
+                profile: { ...MARKDOWN, ...profile }
+            });
+            return { result, written: requests.map(({ args }) => splitOutputOption(args).outputPath) };
+        };
+        const refusal = { ok: false, error: expect.stringContaining('The export would replace “') };
+
+        it.each(['markdown', 'markdown-hugo'])('are not replaced by the built-in preset %s', async id => {
+            const profile = DEFAULT_EXPORT_PROFILES.find(item => item.id === id) as PandocExportProfile;
+            for (const showOverwriteConfirmation of [true, false]) {
+                const { written } = await run(profile, {
+                    settings: createSettings({ showOverwriteConfirmation }),
+                    system: { exists: async () => true }
+                });
+                expect(written).toEqual(['/vault/note (export).md']);
+            }
+        });
+
+        it.each([
+            ['note (export)', {}, '/vault/note (export 2).md'],
+            ['note (export 2)', {}, '/vault/note (export).md'],
+            ['note', { extraArgs: ['note (export).md'] }, '/vault/note (export 2).md'],
+            ['note', { inputPath: 'other.md' }, '/vault/note (export).md'],
+            ['note', { outputPath: '${outputDir}/${outputFileName}-x.md' }, '/vault/note-x.md'],
+            ['refs', { to: 'biblatex', extension: '.bib', extraArgs: ['--bibliography=refs.bib'] }, '/vault/refs (export).bib'],
+            ['refs', { to: 'biblatex', extension: '.bib', extraArgs: ['-M', 'bibliography=refs.bib'] }, '/vault/refs (export).bib'],
+            ['note', { extraArgs: ['--defaults=d.yaml'] }, '/vault/note (export).md']
+        ])('get another name for the output: %s %j', async (file, profile, path) => {
+            expect((await run(profile, { file })).written).toEqual([path]);
+        });
+
+        it.each([
+            ['${currentPath}'],
+            ['note.md'],
+            ['./sub/../note.md'],
+            ['${currentDir}/${currentFileName}.md']
+        ])('are not replaced by the option -o %s', async outputPath => {
+            expect(await run({ outputPath })).toEqual({ result: refusal, written: [] });
+        });
+
+        it('are not replaced by a log', async () => {
+            expect(await run({ extraArgs: ['--log=note.md'] })).toEqual({ result: refusal, written: [] });
+        });
+
+        it('are not replaced when the user chooses one', async () => {
+            for (const chosenPath of ['/vault/note.md', '/vault/other.md']) {
+                expect(await run({ to: 'html', extension: '.html', extraArgs: ['other.md'] }, {
+                    system: { exists: async () => true },
+                    desktop: { confirmOverwrite: async () => chosenPath }
+                })).toEqual({ result: refusal, written: [] });
+            }
+        });
+
+        it('are compared without case where the system does so', async () => {
+            for (const os of ['windows', 'mac'] as const) {
+                const { written } = await run({ outputPath: 'NOTE.md' }, { system: { platform: () => ({ os }) } });
+                expect(written).toEqual([]);
+            }
+            expect((await run({ outputPath: 'NOTE.md' })).written).toEqual(['/vault/NOTE.md']);
+        });
+
+        it('are also found through links', async () => {
+            const isSameFile = async (a: string, b: string) =>
+                a.replace('/link/', '/vault/') === b.replace('/link/', '/vault/');
+
+            expect((await run({}, { folder: '/link', system: { isSameFile } })).written)
+                .toEqual(['/link/note (export).md']);
+            expect((await run({ outputPath: '/link/note.md' }, { system: { isSameFile } })).written).toEqual([]);
+        });
+
+        it.each([
+            ['cat ${currentPath} > "${outputPath}"', 'cat /vault/note.md > "/vault/note (export).md"'],
+            ['x "note (export).md" ${outputPath}', 'x "note (export).md" /vault/note (export 2).md']
+        ])('are not replaced by the command %s', async (commandTemplate, command) => {
+            const runShell = jest.fn(async (_request: PandocShellRequest) => createRunResult());
+            await createWorkflow({ system: { runShell } }).exportFile({
+                ...createRequest({ ...CUSTOM_PROFILE, extension: '.md', commandTemplate } as ExportProfile),
+                outputFolder: '/vault'
+            });
+
+            expect(runShell.mock.calls.map(([request]) => request.command)).toEqual([command]);
+        });
+
+        it('are not replaced when the user chooses one for a command', async () => {
+            const runShell = jest.fn(async () => createRunResult());
+            const service = createWorkflow({
+                system: { runShell, exists: async () => true },
+                desktop: { confirmOverwrite: async () => '/vault/note.md' }
+            });
+
+            await expect(service.exportFile(createRequest(CUSTOM_PROFILE))).resolves.toMatchObject(refusal);
+            expect(runShell).not.toHaveBeenCalled();
         });
     });
 

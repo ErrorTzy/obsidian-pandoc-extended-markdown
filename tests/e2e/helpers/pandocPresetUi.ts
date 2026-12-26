@@ -236,7 +236,7 @@ export async function getPresetPanelState(title: string): Promise<PresetPanelSta
 
         function actionKey(label: string): string {
             return label.trim()
-                .replace(/\s+([a-z])/g, (_, letter: string) => letter.toUpperCase())
+                .replace(/[\s-]+([a-z])/g, (_, letter: string) => letter.toUpperCase())
                 .replace(/^\w/, letter => letter.toLowerCase());
         }
     }, title);
@@ -397,12 +397,30 @@ export async function getSavedDataProfiles(): Promise<E2ePandocProfile[]> {
     });
 }
 
+/** Closes all dialogs, and discards their unsaved changes. */
 export async function closeOpenModals(): Promise<void> {
-    await browser.execute(() => {
-        for (const button of Array.from(document.querySelectorAll('.modal-close-button'))) {
-            (button as HTMLButtonElement).click();
+    await browser.execute(async () => {
+        const discardChanges = async () => {
+            Array.from(document.querySelectorAll<HTMLButtonElement>('.pem-pandoc-question-modal button'))
+                .find(button => button.textContent === 'Discard')?.click();
+            await new Promise(resolve => window.setTimeout(resolve, 0));
+        };
+        await discardChanges();
+        for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>('.modal-close-button'))) {
+            button.click();
+            await discardChanges();
         }
     });
+}
+
+export async function getQuestionText(): Promise<string | undefined> {
+    return browser.execute(() =>
+        document.querySelector('.pem-pandoc-question-modal .modal-content')?.textContent ?? undefined);
+}
+
+export async function answerQuestion(answer: string): Promise<void> {
+    await browser.$('.pem-pandoc-question-modal').$(`button=${answer}`).click();
+    await browser.pause(50);
 }
 
 export async function deleteVaultFileIfExists(path: string): Promise<void> {

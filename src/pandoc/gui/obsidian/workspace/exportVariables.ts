@@ -1,7 +1,8 @@
 import type { App, PluginManifest } from 'obsidian';
 
-import { buildExportVariables, joinPath, resolveDefaultOutputFolder } from '../../../core';
+import { buildExportVariables, joinPath, planOutput, resolveDefaultOutputFolder } from '../../../core';
 import type {
+    ExportProfile,
     ExportVariables,
     ExportVariableVault,
     PandocCurrentFile,
@@ -16,7 +17,7 @@ export interface ExportVariableHost {
 
 export interface ExampleVariablesRequest extends ExportVariableHost {
     settings: PandocExportSettings;
-    extension: string;
+    profile: ExportProfile;
     system: Pick<PandocSystemPort, 'pathDelimiter' | 'platform'>;
 }
 
@@ -57,13 +58,15 @@ export function getPluginVariables(
 
 /** Example values for editors which are not about one export: of the active file, if there is one. */
 export function buildExampleVariables(request: ExampleVariablesRequest): ExportVariables {
-    const { app, extension, settings, system } = request;
-    const file: PandocCurrentFile = app.workspace.getActiveFile() ?? EXAMPLE_FILE;
-    const outputPath = joinPath(
-        getDefaultOutputFolder(app, settings, file.path),
-        `${file.basename}${extension}`
-    );
-    const variables = buildFileVariables(request, file, outputPath, system.pathDelimiter());
+    const { app, profile, settings, system } = request;
+    const currentFile: PandocCurrentFile = app.workspace.getActiveFile() ?? EXAMPLE_FILE;
+    const { variables } = planOutput(
+        { currentFile, profile, outputFolder: getDefaultOutputFolder(app, settings, currentFile.path) },
+        outputPath => ({
+            variables: buildFileVariables(request, currentFile, outputPath, system.pathDelimiter())
+        }),
+        system.platform()
+    ).context;
 
     return system.platform().os === 'windows' ? withBackslashes(variables) : variables;
 }

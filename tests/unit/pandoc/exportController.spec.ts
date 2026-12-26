@@ -1,9 +1,11 @@
 import { describe, expect, it, jest } from '@jest/globals';
 
+import { DEFAULT_EXPORT_PROFILES } from '../../../src/pandoc/core/settings/defaultProfiles';
 import { PandocExportController } from '../../../src/pandoc/core/export/exportController';
 import { buildExportVariables } from '../../../src/pandoc/core/export/variables';
 import { buildTemplateVariableContext } from '../../../src/pandoc/core/templates/templateVariables';
 import type { PandocExportControllerConfig } from '../../../src/pandoc/core/export/exportController';
+import type { PdfPlan } from '../../../src/pandoc/core/pdf/pdfPlan';
 import type { ExportProfile } from '../../../src/pandoc/core/export/types';
 import type { PandocPreviewRequest, PandocPreviewResult } from '../../../src/pandoc/core/preview/previewWorkflow';
 import { BUNDLED_CATALOG } from './catalogFixture';
@@ -60,6 +62,106 @@ describe('PandocExportController', () => {
         expect(controller.validationIssues()).toEqual([expect.objectContaining({ severity: 'error' })]);
     });
 
+    it.each([[''], ['${outputDir}/']])('leaves the output file out of the command while it has no name: "%s"', value => {
+        const controller = createController({
+            profiles: DEFAULT_EXPORT_PROFILES,
+            initialProfileId: 'docx',
+            outputFolder: '/vault'
+        });
+        const row = controller.presets.selectedDraft().optionRows.find(({ key }) => key === '-o')!;
+        row.value = value;
+
+        expect(controller.commandLine()).not.toContain('-o');
+        expect(controller.validationIssues()).toEqual([{ severity: 'error', message: 'Choose where to save the file.' }]);
+    });
+
+    describe('output next to a note which it would replace', () => {
+        const select = (outputPath?: string) => createController({
+            outputFolder: '/vault',
+            profiles: [{ id: 'md', name: 'Markdown', type: 'pandoc', extension: '.md', to: 'commonmark', outputPath }]
+        });
+
+        it.each([[undefined], ['${outputDir}/${currentFileName}${outputExtension}']])('has another name for -o %s', outputPath => {
+            const controller = select(outputPath);
+
+            expect(controller.commandLine()).toContain('-o \'/vault/note (export).md\'');
+            expect(controller.templateContext().variables.outputFileName).toBe('note (export)');
+            expect(controller.presets.selectedDraft().optionRows.find(({ key }) => key === '-o')?.value)
+                .toBe('${outputDir}/${outputFileName}${outputExtension}');
+            expect(controller.validationIssues()).toEqual([]);
+        });
+
+        it('is a problem if the preset names the note itself', () => {
+            expect(select('${currentPath}').validationIssues()).toEqual([{
+                severity: 'error',
+                message: 'The export would replace “note.md”, which it reads. Choose another name for the output file.'
+            }]);
+        });
+    });
+
+    describe('PDF files', () => {
+        const PDF: ExportProfile = {
+            id: 'pdf', name: 'PDF', type: 'pandoc', extension: '.pdf', to: 'pdf', extraArgs: ['--pdf-engine=pdflatex', '--toc']
+        };
+
+        it('show the engine and the fonts which the export will use', async () => {
+            const planPdf = async () => ({ args: ['--pdf-engine=xelatex'], fonts: [] });
+            const controller = createController({ profiles: [{ ...PDF, extraArgs: [] }], planPdf });
+            expect(controller.commandLine()).not.toContain('--pdf-engine');
+
+            await expect(controller.updatePdfPlan()).resolves.toBe(true);
+
+            expect(controller.commandLine()).toContain('--pdf-engine=xelatex');
+            expect(controller.pdfPlan()?.fonts).toEqual([]);
+        });
+
+        it('ignore a plan for an older command', async () => {
+            const finish: Array<(plan: PdfPlan) => void> = [];
+            const planPdf = () => new Promise<PdfPlan>(resolve => finish.push(resolve));
+            const controller = createController({ profiles: [PDF], planPdf });
+            const updates = [controller.updatePdfPlan(), controller.updatePdfPlan()];
+            finish[1]({ args: ['new'], fonts: [] });
+            finish[0]({ args: ['old'], fonts: [] });
+
+            await expect(Promise.all(updates)).resolves.toEqual([false, true]);
+            expect(controller.pdfPlan()?.args).toEqual(['new']);
+        });
+
+        it('get the automatic engine in the dialog, which exports again', async () => {
+            const { events, config } = recordEvents();
+            const onPresetChange = jest.fn();
+            const onSolvedExport = jest.fn();
+            const requests: ExportProfile[] = [];
+            const problem = { id: 'latex-failed' as const, title: 'Failed', explanation: '', actions: [] };
+            const controller = createController({
+                ...config, onPresetChange, onSolvedExport, profiles: [PDF],
+                runExport: async ({ profile }) => {
+                    requests.push(profile);
+                    return requests.length === 1 ? { ok: false, problem } : { ok: true, outputPath: '/exports/note.pdf' };
+                }
+            });
+
+            const { solve } = await controller.export();
+            expect(events).toContain('problem: Failed');
+            const run = await solve!('use-automatic');
+            await expect(run!(new AbortController().signal)).resolves.toMatchObject({ ok: true });
+
+            expect(requests.map(profile => 'extraArgs' in profile && profile.extraArgs)).toEqual([PDF.extraArgs, ['--toc']]);
+            expect(onPresetChange).toHaveBeenCalledTimes(1);
+            expect(onSolvedExport).toHaveBeenCalledTimes(1);
+        });
+
+        it('are not exported again if the problem stays', async () => {
+            const problem = { id: 'pandoc-missing' as const, title: '', explanation: '', actions: [] };
+            const solveProblem = jest.fn(async () => false);
+            const controller = createController({ runExport: async () => ({ ok: false, problem }), solveProblem });
+            const { solve } = await controller.export();
+
+            await expect(solve!('locate-pandoc')).resolves.toBeUndefined();
+            expect(solveProblem).toHaveBeenCalledWith('locate-pandoc');
+        });
+    });
+
     describe('preview', () => {
         it('shows the output format in a file with the extension of the real one', async () => {
             const { controller, renderPreview } = createPreviewController('${outputDir}/${currentFileName}.pdf');
@@ -72,7 +174,10 @@ describe('PandocExportController', () => {
             const { controller, renderPreview } = createPreviewController();
             addError(controller);
 
-            await expect(controller.refreshPreview()).resolves.toMatchObject({ status: 'blocked' });
+            await expect(controller.refreshPreview()).resolves.toEqual({
+                status: 'blocked',
+                error: 'To see a preview:\n• Give the preset a name.'
+            });
             expect(renderPreview).not.toHaveBeenCalled();
         });
 
@@ -146,7 +251,7 @@ describe('PandocExportController', () => {
             addError(controller);
 
             await expect(controller.export()).resolves.toMatchObject({ ok: false });
-            expect(events).toEqual(['error: Fix 1 Pandoc export error(s) before exporting.']);
+            expect(events).toEqual(['error: Before the export:\n• Give the preset a name.']);
         });
     });
 });
@@ -158,7 +263,12 @@ function createController(config: Partial<PandocExportControllerConfig> = {}): P
         currentFile: FILE,
         outputFolder: '/exports',
         platform: { os: 'linux' },
-        notices: { showProgress: () => () => undefined, showError: () => undefined, showSuccess: () => undefined },
+        notices: {
+            showProgress: () => () => undefined,
+            showError: () => undefined,
+            showProblem: () => undefined,
+            showSuccess: () => undefined
+        },
         createTemplateContext: outputPath => buildTemplateVariableContext(buildExportVariables({
             vault: { adapter: { getBasePath: () => '/vault' } },
             currentFile: FILE,
@@ -188,6 +298,7 @@ function recordEvents() {
                 return () => events.push('progress closed');
             },
             showError: message => events.push(`error: ${message}`),
+            showProblem: problem => events.push(`problem: ${problem.title}`),
             showSuccess: message => events.push(`success: ${message}`)
         },
         stopPreview: async () => {

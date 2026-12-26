@@ -290,20 +290,52 @@ describe('catalog of the installed Pandoc', () => {
 });
 
 describe('option search', () => {
-    const search = (query: string, fuzzy = false) =>
-        searchOptions(BUNDLED_CATALOG, query, { limit: 20, fuzzy }).map(result => result.option.key);
+    const search = (query: string) =>
+        searchOptions(BUNDLED_CATALOG, query, 20).map(result => result.option.key);
 
     it('searches names and descriptions', () => {
         expect(search('from')[0]).toBe('-f');
         expect(search('--from')[0]).toBe('-f');
         expect(search('--read')[0]).toBe('-f');
         expect(search('table of contents')[0]).toBe('--toc');
-        expect(search('table contents')).toEqual([]);
-        expect(search('table contents', true)[0]).toBe('--toc');
+        expect(search('Obsidian')).toEqual([]);
+    });
+
+    it.each([
+        ['number sections', '--number-sections'],
+        ['sections number', '--number-sections'],
+        ['--number-sections', '--number-sections'],
+        ['table contents', '--toc'],
+        ['embed-resource', '--embed-resources'],
+        ['tmplate', '--template']
+    ])('finds %s without the exact text', (query, key) => {
+        expect(search(query)).toContain(key);
+    });
+
+    it.each([
+        ['toc', '--toc'],
+        ['template', '--template'],
+        ['css', '-c'],
+        ['bibliography', '--bibliography']
+    ])('puts the option %s first', (query, key) => {
+        expect(search(query)[0]).toBe(key);
+    });
+
+    it.each([
+        ['font', '-V'],
+        ['margins', '-V'],
+        ['page size', '-V'],
+        ['Word template', '--reference-doc'],
+        ['template for Word', '--reference-doc'],
+        ['table of contents', '--toc'],
+        ['citations', '-C']
+    ])('knows what newcomers mean with %s', (query, key) => {
+        expect(search(query)[0]).toBe(key);
     });
 
     it('suggests by name only', () => {
         expect(searchOptionKeys(BUNDLED_CATALOG, 'fr', 6)[0].option.key).toBe('-f');
+        expect(searchOptionKeys(BUNDLED_CATALOG, 'number sections', 6)[0].option.key).toBe('--number-sections');
         expect(searchOptionKeys(BUNDLED_CATALOG, 'table contents', 6)).toEqual([]);
     });
 });
@@ -374,6 +406,7 @@ function loadCatalog({
     };
 
     return loadPandocOptionCatalog({
+        findProgram: async name => name,
         runProcess: async ({ args: [arg] }) => {
             calls.push(arg);
             return createRunResult({ stdout: outputs[arg] ?? '' });

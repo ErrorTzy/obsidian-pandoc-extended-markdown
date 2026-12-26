@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, jest } from '@jest/globals';
 
 import { normalizePandocExportSettings } from '../../../src/pandoc/core/settings/settings';
 import { PandocExportManager } from '../../../src/pandoc/gui/obsidian/PandocExportManager';
-import type { PandocExportSettings } from '../../../src/pandoc/core/export/types';
+import type { PandocExportProfile, PandocExportSettings } from '../../../src/pandoc/core/export/types';
 import type { ObsidianPandocGuiDependencies } from '../../../src/pandoc/gui/obsidian/dependencies';
-import { createApp, createDependencies, createDesktop, createSystem, recordRuns } from './guiFixture';
+import { createApp, createDependencies, createDesktop, createRunResult, createSystem, recordRuns } from './guiFixture';
 
 describe('PandocExportManager', () => {
     afterEach(() => {
@@ -80,6 +80,66 @@ describe('PandocExportManager', () => {
 
         await expect(manager.exportFile(request)).resolves.toMatchObject({ ok: true });
         expect(warn).toHaveBeenCalledWith('Failed to open exported file.', error);
+    });
+
+    it('uses the installed Pandoc if the one of the settings is gone', async () => {
+        const { requests, runProcess } = recordRuns();
+        const { manager, request } = createManager({ pandocPath: '/old/pandoc' }, {
+            system: createSystem({ runProcess, findProgram: async name => name === 'pandoc' ? '/usr/bin/pandoc' : undefined })
+        });
+
+        await expect(manager.exportFile(request)).resolves.toMatchObject({ ok: true });
+        expect(requests[0].executable).toBe('/usr/bin/pandoc');
+    });
+
+    it('explains that Pandoc is missing, and exports when it is there', async () => {
+        const { requests, runProcess } = recordRuns();
+        let file: string | undefined;
+        const { manager, request } = createManager({}, {
+            system: createSystem({ runProcess, findProgram: async () => file })
+        });
+
+        const result = await manager.exportFile(request);
+        expect(result).toMatchObject({ ok: false, problem: { id: 'pandoc-missing' } });
+        expect(requests).toEqual([]);
+
+        file = '/opt/homebrew/bin/pandoc';
+        const run = await result.solve!('check-again');
+        await expect(run!(new AbortController().signal)).resolves.toMatchObject({ ok: true });
+        expect(requests[0].executable).toBe(file);
+    });
+
+    it('replaces the engine of the preset for one export', async () => {
+        const { requests, runProcess } = recordRuns();
+        const system = createSystem({
+            runProcess: async run => (await runProcess(run), createRunResult(requests.length > 1 ? {} :
+                { ok: false, stderr: "'xelatex' not found. Please select a different --pdf-engine" })),
+            readText: async () => 'Text',
+            findProgram: async name => name === 'xelatex' ? undefined : `/tex/${name}`
+        });
+        const { manager, plugin, request } = createManager({}, { system, runtimeEnv: { PATH: '/bin' } });
+        const pdf = plugin.settings.pandocExport.profiles.find(({ id }) => id === 'pdf') as PandocExportProfile;
+        const profile = { ...pdf, extraArgs: ['--pdf-engine', 'xelatex'] };
+
+        const result = await manager.exportFile({ ...request, profile });
+        expect(result.problem).toMatchObject({ id: 'engine-missing' });
+        const run = await result.solve!('use-automatic');
+        await run!(new AbortController().signal);
+
+        expect(requests[1].args).toContain('--pdf-engine=/tex/pdflatex');
+        expect(requests[1].args).not.toContain('xelatex');
+        // LaTeX has to find its other programs.
+        expect(requests[1].env?.PATH).toBe('/bin:/tex');
+        expect(profile.extraArgs).toEqual(['--pdf-engine', 'xelatex']);
+    });
+
+    it('explains a folder which cannot be created', async () => {
+        const system = createSystem({
+            ensureParentDir: () => Promise.reject(new Error('EACCES: permission denied, mkdir'))
+        });
+        const { manager, request } = createManager({}, { system });
+
+        await expect(manager.exportFile(request)).resolves.toMatchObject({ ok: false, problem: { id: 'file-locked' } });
     });
 });
 

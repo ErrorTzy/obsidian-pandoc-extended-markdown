@@ -1,6 +1,7 @@
 import { browser, expect } from '@wdio/globals';
 
 import {
+    answerQuestion,
     clickCancel,
     clickPresetAction,
     clickSaveAndClose,
@@ -90,6 +91,7 @@ describe('Pandoc preset workflows', () => {
         await selectPreset(commandTitle, 'Session HTML');
         expect((await getPresetPanelState(commandTitle)).selectedPresetName).toBe('Session HTML');
         await clickCancel(commandTitle);
+        await answerQuestion('Discard');
 
         profiles = await getSavedDataProfiles();
         expect(profileNamed(profiles, 'Published Research')?.id).toBe('research-html');
@@ -113,12 +115,12 @@ describe('Pandoc preset workflows', () => {
         await seedPandocExportSettings(seedProfiles(), 'html');
         await openCommandPresetPanel();
 
-        await clickPresetAction(commandTitle, 'Restore preset');
+        await clickPresetAction(commandTitle, 'Restore built-in version');
         let state = await getPresetPanelState(commandTitle);
         expect(state.nameValue).toBe('HTML');
         expect(state.commandPreview).not.toContain('--toc');
         expect(state.commandPreview).toContain('--embed-resources');
-        expect(state.actionDisabled.restorePreset).toBe(true);
+        expect(state.actionDisabled.restoreBuiltInVersion).toBe(true);
 
         await clickPresetAction(commandTitle, 'Save current');
         await waitForNoticeContaining('Current pandoc preset saved.');
@@ -126,11 +128,11 @@ describe('Pandoc preset workflows', () => {
         expectRestoredHtmlProfile(profileById(profiles, 'html'));
 
         await selectPreset(commandTitle, 'Research HTML');
-        expect((await getPresetPanelState(commandTitle)).actionDisabled.restorePreset).toBe(true);
+        expect((await getPresetPanelState(commandTitle)).actionDisabled.restoreBuiltInVersion).toBe(true);
 
         await seedPandocExportSettings(seedProfiles(), 'html');
         await openExportPresetPanel(notePath);
-        await clickPresetAction(exportTitle, 'Restore preset');
+        await clickPresetAction(exportTitle, 'Restore built-in version');
         state = await getPresetPanelState(exportTitle);
         expect(state.outputFileName).toBe('pandoc-preset-workflows.html');
         expect(state.commandPreview).not.toContain('--toc');
@@ -155,6 +157,7 @@ describe('Pandoc preset workflows', () => {
         expect(profileById(await getPersistedProfiles(), 'docx')).toBeDefined();
 
         await clickCancel(commandTitle);
+        await answerQuestion('Discard');
         await openCommandPresetPanel();
         expect((await getPresetPanelState(commandTitle)).optionLabels).toContain('DOCX');
 
@@ -171,6 +174,7 @@ describe('Pandoc preset workflows', () => {
         await openExportPresetPanel(notePath);
         await selectPreset(exportTitle, 'DOCX');
         await clickPresetAction(exportTitle, 'Delete current');
+        await answerQuestion('Delete');
         await browser.waitUntil(async () =>
             !Boolean(profileById(await getPersistedProfiles(), 'docx')), {
             timeout: 5000,
@@ -202,11 +206,11 @@ describe('Pandoc preset workflows', () => {
         await clickPresetAction(commandTitle, 'Save current');
         await waitForNoticeContaining('Current pandoc preset saved.');
         await editToFormat(commandTitle, 'docx');
-        expect((await getPresetPanelState(commandTitle)).actionDisabled.resetCurrent).toBe(false);
-        await clickPresetAction(commandTitle, 'Reset current');
+        expect((await getPresetPanelState(commandTitle)).actionDisabled.discardUnsavedChanges).toBe(false);
+        await clickPresetAction(commandTitle, 'Discard unsaved changes');
         expect((await getPresetPanelState(commandTitle)).commandPreview).toContain('-t html');
         await selectPreset(commandTitle, 'HTML');
-        await clickPresetAction(commandTitle, 'Restore preset');
+        await clickPresetAction(commandTitle, 'Restore built-in version');
         await selectPreset(commandTitle, 'DOCX');
         await clickPresetAction(commandTitle, 'Delete current');
         await clickSaveAndClose();
@@ -221,6 +225,7 @@ describe('Pandoc preset workflows', () => {
         expect(state.optionLabels).toEqual(['HTML', 'Research HTML', 'Cross Panel HTML']);
         await selectPreset(exportTitle, 'Cross Panel HTML');
         await clickPresetAction(exportTitle, 'Delete current');
+        await answerQuestion('Delete');
 
         profiles = await getPersistedProfiles();
         expect(profileNamed(profiles, 'Cross Panel HTML')).toBeUndefined();
@@ -247,13 +252,13 @@ describe('Pandoc preset workflows', () => {
         expect(state.outputFileName).toBe('pandoc-preset-workflows-research.docx');
         expect(state.commandPreview).toContain('pandoc-preset-workflows-research.docx');
 
-        await clickPresetAction(exportTitle, 'Reset current');
+        await clickPresetAction(exportTitle, 'Discard unsaved changes');
         state = await getPresetPanelState(exportTitle);
         expect(state.outputFileName).toBe('pandoc-preset-workflows-research.html');
         expect(state.commandPreview).toContain('pandoc-preset-workflows-research.html');
 
         await selectPreset(exportTitle, 'HTML');
-        await clickPresetAction(exportTitle, 'Restore preset');
+        await clickPresetAction(exportTitle, 'Restore built-in version');
         state = await getPresetPanelState(exportTitle);
         expect(state.outputFileName).toBe('pandoc-preset-workflows.html');
     });
@@ -288,9 +293,9 @@ async function expectBaseline(state: PresetPanelState): Promise<void> {
     expect(state.actionDisabled).toEqual(expect.objectContaining({
         newPreset: false,
         saveCurrent: false,
-        resetCurrent: true,
+        discardUnsavedChanges: true,
         deleteCurrent: false,
-        restorePreset: false
+        restoreBuiltInVersion: false
     }));
     expect(state.nameValue).toBe('HTML');
     expect(state.commandPreview).toContain('--toc');
@@ -300,11 +305,11 @@ async function expectBaseline(state: PresetPanelState): Promise<void> {
 
 async function assertRestoreStates(title: string): Promise<void> {
     await selectPreset(title, 'HTML');
-    expect((await getPresetPanelState(title)).actionDisabled.restorePreset).toBe(false);
+    expect((await getPresetPanelState(title)).actionDisabled.restoreBuiltInVersion).toBe(false);
     await selectPreset(title, 'DOCX');
-    expect((await getPresetPanelState(title)).actionDisabled.restorePreset).toBe(true);
+    expect((await getPresetPanelState(title)).actionDisabled.restoreBuiltInVersion).toBe(true);
     await selectPreset(title, 'Research HTML');
-    expect((await getPresetPanelState(title)).actionDisabled.restorePreset).toBe(true);
+    expect((await getPresetPanelState(title)).actionDisabled.restoreBuiltInVersion).toBe(true);
 }
 
 async function runNewPresetWorkflow(
@@ -335,6 +340,7 @@ async function runNewPresetWorkflow(
     state = await getPresetPanelState(title);
     expect(state.selectedPresetName).toBe('New preset 2');
     await clickPresetAction(title, 'Delete current');
+    if (title === exportTitle) await answerQuestion('Delete');
     expect((await getPresetPanelState(title)).optionLabels).not.toContain('New preset 2');
     profiles = await getPersistedProfiles();
     expect(JSON.stringify(profiles)).toBe(persistedBeforeDelete);
@@ -353,7 +359,7 @@ async function runResetWorkflow(
     await editResourcePath(title, '/tmp/pandoc-reset-assets');
 
     let state = await getPresetPanelState(title);
-    expect(state.actionDisabled.resetCurrent).toBe(false);
+    expect(state.actionDisabled.discardUnsavedChanges).toBe(false);
     expect(state.commandPreview).toContain('-t docx');
     expect(state.commandPreview).toContain('/tmp/pandoc-reset-assets');
     if (title === exportTitle) {
@@ -361,10 +367,10 @@ async function runResetWorkflow(
     }
     expect(JSON.stringify(await getPersistedProfiles())).toBe(originalProfiles);
 
-    await clickPresetAction(title, 'Reset current');
+    await clickPresetAction(title, 'Discard unsaved changes');
     state = await getPresetPanelState(title);
     expect(state.nameValue).toBe('HTML');
-    expect(state.actionDisabled.resetCurrent).toBe(true);
+    expect(state.actionDisabled.discardUnsavedChanges).toBe(true);
     expect(state.commandPreview).toContain('-t html');
     expect(state.commandPreview).toContain('/modified/html/assets');
     expect(state.commandPreview).not.toContain('/tmp/pandoc-reset-assets');
@@ -383,29 +389,29 @@ async function runValidationWorkflow(
     const originalProfiles = JSON.stringify(await getPersistedProfiles());
 
     await renamePreset(title, '   ');
-    await expectSaveBlocked(title, 'Save current', 'Preset name is required.');
+    await expectSaveBlocked(title, 'Save current', 'Give the preset a name.');
     expect(JSON.stringify(await getPersistedProfiles())).toBe(originalProfiles);
     if (title === commandTitle) {
         await markNoticesAsOld();
         await clickSaveAndClose();
-        await waitForNewNoticeContaining('Pandoc preset error(s) before saving.');
+        await waitForNewNoticeContaining('Before the preset can be saved:');
         expect(await hasModal(commandTitle)).toBe(true);
-        await waitForValidationContaining(title, 'Preset name is required.');
+        await waitForValidationContaining(title, 'Give the preset a name.');
     }
 
     await renamePreset(title, 'HTML');
     await selectPreset(title, 'Research HTML');
     await renamePreset(title, ' html ');
-    await expectSaveBlocked(title, 'Save current', 'Preset name "html" is already used.');
+    await expectSaveBlocked(title, 'Save current', 'Another preset is already called "html".');
     expect(JSON.stringify(await getPersistedProfiles())).toBe(originalProfiles);
 
     await renamePreset(title, 'Research HTML');
     await editToFormat(title, '');
     let state = await getPresetPanelState(title);
-    expect(state.actionDisabled.resetCurrent).toBe(false);
-    await expectSaveBlocked(title, 'Save current', 'to format is required.');
+    expect(state.actionDisabled.discardUnsavedChanges).toBe(false);
+    await expectSaveBlocked(title, 'Save current', 'Choose an output format.');
     state = await getPresetPanelState(title);
-    expect(state.actionDisabled.resetCurrent).toBe(false);
+    expect(state.actionDisabled.discardUnsavedChanges).toBe(false);
     expect(JSON.stringify(await getPersistedProfiles())).toBe(originalProfiles);
 }
 
@@ -416,7 +422,7 @@ async function expectSaveBlocked(
 ): Promise<void> {
     await markNoticesAsOld();
     await clickPresetAction(title, action);
-    await waitForNewNoticeContaining('Pandoc preset error(s) before saving.');
+    await waitForNewNoticeContaining('Before the preset can be saved:');
     await waitForValidationContaining(title, validationText);
 }
 

@@ -1,12 +1,17 @@
 import { buildCommandLine } from '../args/commandLine';
-import { resolveProfileOutputPath } from '../args/profileArgs';
 import { PandocPresetManager } from '../presetManager';
+import { describeErrors } from '../validation';
 import { compileProfileDraft } from '../profileDraft';
 import { extname } from '../utils/pathUtils';
 import { templateVariableNames } from '../templates/templateVariables';
+import { applyPdfPlan } from '../pdf/pdfPlan';
+import { removeDraftPdfEngine } from '../pdf/pdfOptions';
 import { runExportWithNotices } from './exportNotices';
-import { resolveRequestedOutputPath } from './exportPlan';
 import { NO_SHELL_PREVIEW } from './exportWorkflow';
+import { findOverwrittenInput, overwritesInputMessage, planOutput } from './outputPlan';
+import type { OutputPlan } from './outputPlan';
+import type { PdfPlan } from '../pdf/pdfPlan';
+import type { PandocProblemAction } from '../problems/types';
 import type { PandocNoticePort, PandocPlatformInfo } from '../ports';
 import type { PandocPreviewRequest, PandocPreviewResult } from '../preview/previewWorkflow';
 import type { TemplateVariableContext } from '../templates/templateVariables';
@@ -15,7 +20,8 @@ import type {
     ExportProfile,
     PandocCurrentFile,
     PandocExportRequest,
-    PandocExportResult
+    PandocExportResult,
+    PandocExportRun
 } from './types';
 
 export interface PandocExportControllerConfig {
@@ -33,6 +39,14 @@ export interface PandocExportControllerConfig {
     renderPreview: (request: PandocPreviewRequest) => Promise<PandocPreviewResult>;
     stopPreview: () => Promise<void>;
     runExport: (request: PandocExportRequest, signal: AbortSignal) => Promise<PandocExportResult>;
+    /** Chooses the engine and the fonts for a PDF, as the export will. */
+    planPdf?: (request: PandocExportRequest, source?: string) => Promise<PdfPlan | undefined>;
+    /** Does what the user has chosen after a problem. Returns whether it makes sense to try again. */
+    solveProblem?: (action: PandocProblemAction) => Promise<boolean>;
+    /** Is called when the solution of a problem has changed the preset. */
+    onPresetChange?: () => void;
+    /** Is called when an export has succeeded after a problem was solved. */
+    onSolvedExport?: () => void;
 }
 
 /** The state and the actions of the export dialog, without its UI. */
@@ -40,6 +54,8 @@ export class PandocExportController {
     readonly presets: PandocPresetManager;
     private readonly config: PandocExportControllerConfig;
     private cancellation?: AbortController;
+    private plan?: PdfPlan;
+    private planCount = 0;
 
     constructor(config: PandocExportControllerConfig) {
         this.config = config;
@@ -53,22 +69,56 @@ export class PandocExportController {
     }
 
     templateContext(): TemplateVariableContext {
-        return this.config.createTemplateContext(resolveRequestedOutputPath(this.request()));
+        return this.planOutput().context;
     }
 
+    /** Before `updatePdfPlan`, the command does not have the engine and the fonts for a PDF. */
     commandLine(): string {
         const { platform, source } = this.config;
-        return buildCommandLine(this.request().profile, this.templateContext().variables, platform, source);
+        const { profile } = this.request();
+        const planned = profile.type === 'pandoc' ? applyPdfPlan(profile, this.plan) : profile;
+        return buildCommandLine(planned, this.templateContext().variables, platform, source);
+    }
+
+    /** What was chosen for the PDF, if the preset makes one. */
+    pdfPlan(): PdfPlan | undefined {
+        return this.plan;
+    }
+
+    /** Adapts the engine and the fonts to the command. Returns false if there is a newer update. */
+    async updatePdfPlan(): Promise<boolean> {
+        this.planCount += 1;
+        const count = this.planCount;
+        const plan = await this.config.planPdf?.(this.request(), this.config.source);
+        if (count !== this.planCount) return false;
+
+        this.plan = plan;
+        return true;
+    }
+
+    /** Does what the user has chosen after a problem. Returns whether it makes sense to try again. */
+    async solveProblem(action: PandocProblemAction): Promise<boolean> {
+        if (action === 'use-automatic') {
+            removeDraftPdfEngine(this.presets.selectedDraft());
+            this.config.onPresetChange?.();
+            return true;
+        }
+        return await this.config.solveProblem?.(action) ?? false;
     }
 
     validationIssues(): ValidationIssue[] {
-        return this.presets.validateSelected(this.config.catalog, templateVariableNames(this.templateContext()));
+        const plan = this.planOutput();
+        const issues = this.presets.validateSelected(this.config.catalog, templateVariableNames(plan.context));
+        const overwritten = findOverwrittenInput(plan, this.config.platform);
+
+        return overwritten ?
+            [...issues, { severity: 'error', message: overwritesInputMessage(overwritten) }] :
+            issues;
     }
 
     async refreshPreview(): Promise<PandocPreviewResult> {
-        if (this.validationIssues().some(isError)) {
-            return { status: 'blocked', error: 'Fix command errors before previewing.' };
-        }
+        const error = describeErrors('To see a preview:', this.validationIssues());
+        if (error) return { status: 'blocked', error };
 
         const request = this.request();
         const { profile } = request;
@@ -76,7 +126,7 @@ export class PandocExportController {
             return { status: 'unavailable', error: NO_SHELL_PREVIEW };
         }
 
-        const outputPath = resolveProfileOutputPath(profile, this.templateContext().variables);
+        const { outputPath } = this.planOutput();
         return this.config.renderPreview({
             request,
             to: profile.to,
@@ -89,25 +139,38 @@ export class PandocExportController {
     }
 
     async export(): Promise<PandocExportResult> {
-        const { notices, runExport } = this.config;
-        const errors = this.validationIssues().filter(isError);
-        if (errors.length > 0) {
-            const error = `Fix ${errors.length} Pandoc export error(s) before exporting.`;
+        const { notices } = this.config;
+        const error = describeErrors('Before the export:', this.validationIssues());
+        if (error) {
             notices.showError(error);
             return { ok: false, error };
         }
 
         await this.stopPreview();
         this.cancellation = new AbortController();
-        return runExportWithNotices(notices, signal => runExport(this.request(), signal), this.cancellation);
+        return runExportWithNotices(notices, this.createRun(), this.cancellation);
+    }
+
+    private createRun(onSuccess?: () => void): PandocExportRun {
+        const { onSolvedExport, runExport } = this.config;
+        return async signal => {
+            const result = await runExport(this.request(), signal);
+            if (result.ok) onSuccess?.();
+            return result.problem ? {
+                ...result,
+                // Unlike a stored preset, the draft keeps the solution.
+                solve: async action => await this.solveProblem(action) ? this.createRun(onSolvedExport) : undefined
+            } : result;
+        };
     }
 
     /** Does nothing if no export runs. */
     cancelExport(): void {
         this.cancellation?.abort();
     }
-}
 
-function isError(issue: ValidationIssue): boolean {
-    return issue.severity === 'error';
+    private planOutput(): OutputPlan<TemplateVariableContext> {
+        const { createTemplateContext, platform } = this.config;
+        return planOutput(this.request(), createTemplateContext, platform);
+    }
 }

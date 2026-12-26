@@ -1,6 +1,9 @@
 import { ExportProfile, PandocExportSettings } from '../export/types';
 import { BUNDLED_SYNTAX_FILTERS } from '../args/bundledSyntax';
 
+/** 2: the engine for PDF files is chosen for each note. */
+const PRESETS_VERSION = 2;
+
 const COMMON_RESOURCE_PATHS = [
     '${currentDir}',
     '${attachmentFolderPath}',
@@ -45,7 +48,7 @@ export const DEFAULT_EXPORT_PROFILES: ExportProfile[] = [
         '${outputDir}/${outputFileName}.textbundle/text.md'
     ]),
     profile('typst', 'Typst', 'typst', '.typ'),
-    profile('pdf', 'PDF', 'pdf', '.pdf', ['--pdf-engine=pdflatex'], false),
+    profile('pdf', 'PDF', 'pdf', '.pdf', [], false),
     profile('docx', 'DOCX', 'docx', '.docx', [], false),
     profile('odt', 'ODT', 'odt', '.odt', [], false),
     profile('rtf', 'RTF', 'rtf', '.rtf'),
@@ -70,6 +73,8 @@ export const DEFAULT_PANDOC_EXPORT_SETTINGS: PandocExportSettings = {
     openOutputFile: true,
     revealOutputFile: false,
     suggestRuntimeEnvVariables: false,
+    pdfFonts: {},
+    presetsVersion: PRESETS_VERSION,
     preview: {
         debounceMs: 700,
         odtAddon: {

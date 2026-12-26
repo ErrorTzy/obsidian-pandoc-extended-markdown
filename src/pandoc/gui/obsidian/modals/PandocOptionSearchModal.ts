@@ -4,7 +4,8 @@ import {
     isCoreOption,
     optionLabel,
     optionValueTypeText,
-    searchOptions
+    searchOptions,
+    searchWords
 } from '../../../core';
 import type {
     OptionSpec,
@@ -15,7 +16,6 @@ export class PandocOptionSearchModal extends Modal {
     private readonly catalog: PandocOptionCatalog;
     private readonly onChoose: (option: OptionSpec) => void;
     private confirmButton?: HTMLButtonElement;
-    private fuzzy = false;
     private query = '';
     private resultsEl?: HTMLElement;
     private selected?: OptionSpec;
@@ -47,22 +47,13 @@ export class PandocOptionSearchModal extends Modal {
         const search = content.createDiv({ cls: 'pem-pandoc-option-search-box' });
         const input = search.createEl('input', {
             type: 'search',
-            attr: { placeholder: 'Search keys or descriptions' }
+            attr: { placeholder: 'Search, for example: page size' }
         });
         input.value = this.query;
         input.oninput = () => {
             this.query = input.value;
             this.renderResults();
         };
-        const fuzzy = search.createEl('label', { cls: 'pem-pandoc-fuzzy-toggle' });
-        fuzzy.createEl('input', { type: 'checkbox' }, checkbox => {
-            checkbox.checked = this.fuzzy;
-            checkbox.onchange = () => {
-                this.fuzzy = checkbox.checked;
-                this.renderResults();
-            };
-        });
-        fuzzy.createSpan({ text: 'Enable fuzzy search' });
         this.confirmButton = search.createEl('button', { text: 'Confirm' });
         this.confirmButton.disabled = !this.selected;
         this.confirmButton.onclick = () => this.confirmSelected();
@@ -75,7 +66,7 @@ export class PandocOptionSearchModal extends Modal {
         if (!this.resultsEl) return;
         this.resultsEl.empty();
         this.renderHeader(this.resultsEl);
-        const results = searchOptions(this.catalog, this.query, { limit: 120, fuzzy: this.fuzzy })
+        const results = searchOptions(this.catalog, this.query, 120)
             .filter(result => !isCoreOption(result.option))
             .slice(0, 80);
 
@@ -127,7 +118,7 @@ export class PandocOptionSearchModal extends Modal {
 
     private renderHighlightedCell(row: HTMLElement, className: string, text: string): void {
         const cell = row.createEl('div', { cls: className });
-        const ranges = matchRanges(text, this.query, this.fuzzy);
+        const ranges = matchRanges(text, this.query);
         let position = 0;
 
         for (const range of ranges) {
@@ -152,53 +143,23 @@ interface MatchRange {
     end: number;
 }
 
-function matchRanges(text: string, query: string, fuzzy: boolean): MatchRange[] {
-    const terms = highlightTerms(query);
-    if (terms.length === 0) return [];
-
-    const exactRanges = mergeRanges(terms.flatMap(term => exactMatchRanges(text, term)));
-    if (exactRanges.length > 0 || !fuzzy) return exactRanges;
-
-    return fuzzyMatchRanges(text, terms.join(''));
+function matchRanges(text: string, query: string): MatchRange[] {
+    return mergeRanges(searchWords(query).flatMap(word => wordRanges(text, word)));
 }
 
-function highlightTerms(query: string): string[] {
-    const normalizedQuery = query.trim().toLowerCase();
-    if (!normalizedQuery) return [];
-
-    const terms = [normalizedQuery, ...normalizedQuery.split(/\s+/)]
-        .filter(term => term.length > 0);
-    return Array.from(new Set(terms));
-}
-
-function exactMatchRanges(text: string, term: string): MatchRange[] {
+function wordRanges(text: string, word: string): MatchRange[] {
     const ranges: MatchRange[] = [];
     const normalizedText = text.toLowerCase();
     let position = 0;
 
     while (position < text.length) {
-        const start = normalizedText.indexOf(term, position);
+        const start = normalizedText.indexOf(word, position);
         if (start < 0) break;
-        ranges.push({ start, end: start + term.length });
-        position = start + term.length;
+        ranges.push({ start, end: start + word.length });
+        position = start + word.length;
     }
 
     return ranges;
-}
-
-function fuzzyMatchRanges(text: string, query: string): MatchRange[] {
-    const ranges: MatchRange[] = [];
-    const normalizedText = text.toLowerCase();
-    let position = 0;
-
-    for (const char of query) {
-        const start = normalizedText.indexOf(char, position);
-        if (start < 0) return [];
-        ranges.push({ start, end: start + 1 });
-        position = start + 1;
-    }
-
-    return mergeRanges(ranges);
 }
 
 function mergeRanges(ranges: MatchRange[]): MatchRange[] {

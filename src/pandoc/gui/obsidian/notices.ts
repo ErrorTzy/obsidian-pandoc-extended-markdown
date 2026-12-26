@@ -1,5 +1,7 @@
 import { Notice } from 'obsidian';
 
+import { createButton } from './modals/controls';
+import { renderProblem } from './modals/problemView';
 import type { PandocNoticePort } from '../../core';
 
 const ERROR_DURATION_MS = 8000;
@@ -16,6 +18,19 @@ export const obsidianPandocNotices: PandocNoticePort = {
     },
     showError: message => {
         new Notice(message, ERROR_DURATION_MS);
+    },
+    showProblem: (problem, onAction) => {
+        const element = createDiv();
+        const view = renderProblem(element, problem, action => {
+            notice.hide();
+            onAction(action);
+        });
+        // A click on a notice closes it, but this one has details to open and text to select.
+        view.onclick = event => event.stopPropagation();
+        createButton(view, 'Close', () => notice.hide());
+        const content = document.createDocumentFragment();
+        content.append(element);
+        const notice = new Notice(content, 0);
     },
     showSuccess: message => {
         new Notice(message);

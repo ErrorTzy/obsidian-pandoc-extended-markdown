@@ -630,8 +630,10 @@ export class TAbstractFile {
 }
 export class TFile extends TAbstractFile {
   basename: string;
+  extension: string;
   constructor(path = '') {
     super(path);
+    this.extension = this.name.split('.').slice(1).pop() ?? '';
     this.basename = this.name.replace(/\.[^.]+$/, '');
   }
 }

@@ -2,20 +2,67 @@
 
 The plugin can export notes with [Pandoc](https://pandoc.org). The export is optional: it is off by default, works only on desktop, and nothing else in the plugin needs Pandoc.
 
-1. Install Pandoc. PDF files also need a PDF engine such as LaTeX.
-2. Turn on **Enable pandoc export** in the settings of the plugin. If Pandoc is not in your `PATH`, enter its path, and press **Check**.
-3. Run the command **Export with pandoc**, or choose it in the menu of a file.
-4. Choose a preset, and press **Export**.
+1. Turn on **Enable pandoc export** in the settings of the plugin.
+2. The settings then show whether Pandoc was found, and LaTeX, which PDF files need. If not, they help you to [install it](#what-you-need).
+3. Open a note, and run the command **Export with pandoc**, or choose it in the menu of the note. If the export is still off, the command offers to switch it on.
+4. Choose a preset, and press **Export**. The first time, it is the one for Word.
 
-**Export with previous pandoc settings** exports the active note with the last preset and folder, without the dialog.
+**Export with previous pandoc settings** exports the active note with the last preset and folder, without the dialog. Both commands are only offered for Markdown notes.
 
 There is no need to set up filters. Exports and previews of notes in Pandoc's `markdown` add the [bundled filters](#lua-filters) which the note needs by themselves.
+
+## What You Need
+
+The plugin installs nothing by itself. Where a program is missing, it shows a link, a command to copy, and **Check again**, which finds the program without a restart of Obsidian.
+
+| | For | Windows | macOS | Linux |
+| --- | --- | --- | --- | --- |
+| [Pandoc](https://pandoc.org/installing.html) | all exports | installer | installer | package `pandoc` |
+| LaTeX | PDF files | [MiKTeX](https://miktex.org/download) | [BasicTeX](https://www.tug.org/mactex/morepackages.html) | [TeX Live](https://www.tug.org/texlive/) with XeTeX, from the packages of your system |
+
+Programs are found in your `PATH` and in the usual folders of their installers. For another place, enter **Pandoc path**, or press **Locate it…** where Pandoc is missing. If the file in **Pandoc path** does not exist any more, the export uses the Pandoc which it finds.
+
+BasicTeX has no package for Chinese, Japanese, and Korean. Install it with `sudo tlmgr install xecjk`.
+
+## PDF Files
+
+The preset **PDF** chooses the program and the fonts for each note, from its text and properties:
+
+- pdfLaTeX if its fonts have all characters of the note.
+- XeLaTeX for others, such as Chinese, Cyrillic, or Greek.
+- LuaLaTeX for emoji, and for scripts whose letters change their shape, such as Arabic, Hebrew, Hindi, or Thai.
+
+If one is not installed, the next one is used as far as it has the characters.
+
+When LaTeX lacks characters, the export dialog shows a list of fonts for them. It only has installed fonts with all of these characters, and the plugin remembers your choice for each script. Characters in formulas do not count, as LaTeX has a font of its own for them. If no font fits, the plugin links to free ones.
+
+For Chinese characters, the property `lang` such as `zh-TW` or `ja` decides which variant they get. Without it, the plugin finds it out from the text.
+
+What you set yourself always wins, in the options of the preset, or else in the properties of the note:
+
+```yaml
+---
+pdf-engine: lualatex
+CJKmainfont: Noto Serif CJK SC
+mainfont: Libertinus Serif
+---
+```
+
+In `pdf-engine`, a note can only name `pdflatex`, `xelatex`, `lualatex`, `tectonic`, `typst`, or `weasyprint`, so that a note from someone else cannot run other programs. If the property `header-includes` loads a package for fonts, such as `xeCJK`, the plugin adds no fonts. It also adds none for pdfLaTeX, or for programs which are not LaTeX.
+
+A few words from right to left in a text from left to right can come in the wrong order.
+
+## If An Export Fails
+
+The plugin says what is wrong, and has buttons for what helps, such as **Use automatic** for a PDF engine which is missing or cannot set the note. **Details** has the message of Pandoc or LaTeX. An export which succeeds also tells you about characters and images which are missing in the file.
 
 ## Output Files
 
 **Default output folder** in the settings says where files go. A relative **Custom output folder** is a folder in the vault. For another path, edit the option `-o` in the dialog.
 
 If the file exists, you can replace it or choose another file, unless **Confirm before replacing files** is off.
+
+An export never replaces the note or another file which its command reads. Where the output would have the path of the note, as for the preset **Markdown** in the folder of the note, it is called `<name of the note> (export).md`. If you or the option `-o` of a preset choose such a file yourself, the export does not start. In a custom command, this protects only the file in `${outputPath}`.
 
 A long export can be stopped with **Cancel** in its message or in the dialog. The output file can then be missing or incomplete.
 
@@ -38,9 +85,12 @@ A change of the command stops a preview which is not finished, and starts a new 
 
 A preset has the options for one kind of output. You can change them in the export dialog, or all of them with **Edit pandoc export** in the settings.
 
-- **Preset Options** is about the preset itself: its name, and buttons to add, save, reset, restore, or delete it. The export dialog deletes a preset immediately, and leaves unsaved changes in others unsaved.
-- **Command Options** has one row for each option of Pandoc. Relative paths start in the folder of the note.
-- **Preview command** shows the command. An export can use changes which are not saved.
+- **Preset Options** is about the preset itself: its name, and buttons to add, save, or delete it. **Discard unsaved changes** goes back to what was saved last, and **Restore built-in version** to what a preset of the plugin was at first.
+- The export dialog asks before it deletes a preset, and then deletes it immediately. In the settings, deletions wait for **Save and close**, and **Bring back built-in presets** adds the presets of the plugin which you have deleted.
+- **Command Options** has one row for each option of Pandoc. Relative paths start in the folder of the note. The button `...` searches the options by words in any order, and also knows some words which Pandoc does not use, such as `page size` or `Word template`.
+- **Preview command** shows the command. An export can use changes which are not saved, and then offers to save them.
+
+Both dialogs ask before they close with unsaved changes.
 
 A preset can also run a command of your own. It can only be added in `data.json` in the folder of the plugin, in `profiles` of `pandocExport`:
 
@@ -69,7 +119,7 @@ Options, commands, and environment variables can contain variables such as `${cu
 | `currentPath`, `currentDir` | The note, and its folder |
 | `currentFileName`, `currentFileFullName` | Name of the note without and with extension |
 | `outputPath`, `outputDir` | The output file, and its folder |
-| `outputFileName`, `outputFileFullName` | Name of the output file without and with extension |
+| `outputFileName`, `outputFileFullName` | Name of the output file without and with extension. It differs from the name of the note if the output would replace the note |
 | `outputExtension` | Extension of the output file |
 | `attachmentFolderPath` | Folder for attachments in the settings of Obsidian |
 | `embedDirs` | Folders of all files embedded in the note, as a list for `--resource-path` |

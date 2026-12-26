@@ -1,8 +1,9 @@
-import { Modal, Setting } from 'obsidian';
+import { Setting } from 'obsidian';
 
 import { createCommandLine, createTextField, showProblems } from './controls';
 import { renderPandocRows } from './PandocCommandRows';
 import { refreshTemplateDisplays } from './PandocTemplateValueInput';
+import { PresetModal } from './presetModal';
 import { noticeErrors, PresetOptions } from './PresetOptions';
 import {
     buildCommandLine,
@@ -23,10 +24,11 @@ import type { ObsidianPandocGuiDependencies } from '../dependencies';
 import type { PandocExportPlugin } from '../exportPlugin';
 
 /** Edits the export presets in the settings, with example values instead of those of one note. */
-export class PandocProfileEditorModal extends Modal {
+export class PandocProfileEditorModal extends PresetModal {
     private readonly plugin: PandocExportPlugin;
     private readonly dependencies: ObsidianPandocGuiDependencies;
     private readonly presets: PandocPresetManager;
+    private catalog?: PandocOptionCatalog;
     private commandOptionsOpen = true;
 
     constructor(plugin: PandocExportPlugin, dependencies: ObsidianPandocGuiDependencies) {
@@ -41,12 +43,26 @@ export class PandocProfileEditorModal extends Modal {
         this.contentEl.addClass('pem-pandoc-command-builder');
         this.titleEl.setText('Pandoc export command');
         this.contentEl.createEl('p', { text: 'Loading pandoc options...' });
-        void loadPandocCatalog(this.plugin, this.dependencies).then(catalog => this.render(catalog));
+        void loadPandocCatalog(this.plugin, this.dependencies).then(catalog => {
+            this.catalog = catalog;
+            this.render(catalog);
+        });
     }
 
     onClose(): void {
         this.modalEl.removeClass('pem-pandoc-command-modal');
         this.contentEl.empty();
+    }
+
+    protected editedPresets(): PandocPresetManager {
+        return this.presets;
+    }
+
+    protected async saveChanges(): Promise<boolean> {
+        const { catalog, presets } = this;
+        if (!catalog || !noticeErrors(presets.validateUnsaved(catalog, this.variableNames(catalog)))) return false;
+        await this.writeSettings(presets.saveAll(catalog));
+        return true;
     }
 
     /** Draws everything. After changes of single values only what depends on them is drawn anew. */
@@ -72,7 +88,8 @@ export class PandocProfileEditorModal extends Modal {
             saveSelected: () => presets.saveSelected(catalog),
             writeSettings: profiles => this.writeSettings(profiles),
             render,
-            onNameChange: update
+            onNameChange: update,
+            offersBuiltIns: true
         });
         if (draft.type === 'pandoc') {
             renderPandocRows(contentEl, draft, {
@@ -132,7 +149,7 @@ export class PandocProfileEditorModal extends Modal {
                 .onClick(async () => {
                     if (!noticeErrors(this.presets.validateAll(catalog, this.variableNames(catalog)))) return;
                     await this.writeSettings(this.presets.saveAll(catalog));
-                    this.close();
+                    this.closeWithoutAsking();
                 }));
     }
 
@@ -146,14 +163,14 @@ export class PandocProfileEditorModal extends Modal {
             this.templateContext(compileProfileDraft(this.presets.selectedDraft(), catalog)));
     }
 
-    private templateContext({ extension }: ExportProfile): TemplateVariableContext {
+    private templateContext(profile: ExportProfile): TemplateVariableContext {
         const { system, runtimeEnv } = this.dependencies;
         const settings = this.plugin.settings.pandocExport;
         const variables = buildExampleVariables({
             app: this.app,
             manifest: this.plugin.manifest,
             settings,
-            extension,
+            profile,
             system
         });
 

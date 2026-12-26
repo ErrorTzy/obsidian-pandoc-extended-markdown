@@ -5,6 +5,7 @@ import type {
     PandocPreviewConversion
 } from '../export/types';
 import type { PandocPreviewRendererPort } from '../ports';
+import type { PandocProblem } from '../problems/types';
 import type { PandocPreviewRun, PandocPreviewSession } from './previewSession';
 
 export interface PandocPreviewExportPort {
@@ -43,6 +44,8 @@ export interface PandocPreviewResult {
         /** The user, another preview or the end of the dialog has stopped it. */
         'superseded';
     error?: string;
+    /** Explains `error`, or what the shown file lacks. */
+    problem?: PandocProblem;
 }
 
 /** Exports to a temporary file and shows it. */
@@ -59,10 +62,10 @@ export class PandocPreviewWorkflowService {
         const result = await exportManager.previewFile(request.request, run.outputPath, run.signal);
 
         if (await session.removeIfStale(run)) return { status: 'superseded' };
-        if (!result.ok) return { status: 'failed', error: result.error };
+        if (!result.ok) return { status: 'failed', error: result.error, problem: result.problem };
 
         try {
-            return await this.showOutput(request, run);
+            return { ...await this.showOutput(request, run), problem: result.problem };
         } catch (error) {
             // The end of a preview also makes its conversion fail.
             if (run.signal.aborted) return { status: 'superseded' };

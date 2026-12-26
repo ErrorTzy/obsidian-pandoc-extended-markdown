@@ -2,7 +2,16 @@
  * @jest-environment node
  */
 import { execFileSync } from 'child_process';
-import { copyFileSync, cpSync, mkdtempSync, readFileSync, rmSync } from 'fs';
+import {
+    copyFileSync,
+    cpSync,
+    existsSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    symlinkSync,
+    writeFileSync
+} from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 import type { App, PluginManifest } from 'obsidian';
@@ -25,14 +34,8 @@ describe('Pandoc export conversion', () => {
         try {
             copyFileSync(join(fixtures, 'extended-syntax.md'), join(vaultDir, 'note.md'));
             cpSync(luaFilters, join(vaultDir, pluginDir, 'lua_filter'), { recursive: true });
-            const manager = new PandocExportManager({
-                app: createApp(vaultDir),
-                manifest: { id: 'pandoc-extended-markdown', dir: pluginDir } as PluginManifest,
-                settings: { pandocExport: normalizePandocExportSettings({ enabled: true, openOutputFile: false }) },
-                saveSettings: async () => undefined
-            }, createPandocDependencies());
 
-            const result = await manager.exportFile({
+            const result = await createManager(vaultDir).exportFile({
                 currentFile: { path: 'note.md', name: 'note.md', basename: 'note' },
                 outputFolder: join(vaultDir, 'out'),
                 profile: createHtmlProfile()
@@ -45,7 +48,52 @@ describe('Pandoc export conversion', () => {
             rmSync(vaultDir, { recursive: true, force: true });
         }
     });
+
+    itWithPandoc.each([
+        ['its folder', { folder: '.' }, 'note (export).md'],
+        ['a link to its folder', { folder: 'link' }, 'link/note (export).md'],
+        ['the file which the preset names', { folder: '.', outputPath: 'note-link.md' }, undefined],
+        ['the file which a defaults file names', { folder: 'out', extraArgs: ['--defaults=d.yaml'] }, 'out/note.md']
+    ])('never writes to the note: %s', async (_name, { folder, ...profile }, output) => {
+        const vaultDir = mkdtempSync(join(tmpdir(), 'pandoc export '));
+        try {
+            const text = '---\ntitle: Kept\n---\n\nText with a [[link]] and #tag\n';
+            writeFileSync(join(vaultDir, 'note.md'), text);
+            writeFileSync(join(vaultDir, 'd.yaml'), 'output-file: note.md\n');
+            symlinkSync(vaultDir, join(vaultDir, 'link'));
+            symlinkSync(join(vaultDir, 'note.md'), join(vaultDir, 'note-link.md'));
+            cpSync(luaFilters, join(vaultDir, pluginDir, 'lua_filter'), { recursive: true });
+
+            const result = await createManager(vaultDir).exportFile({
+                currentFile: { path: 'note.md', name: 'note.md', basename: 'note' },
+                outputFolder: join(vaultDir, folder),
+                profile: { id: 'md', name: 'Markdown', type: 'pandoc', to: 'commonmark', extension: '.md', ...profile }
+            });
+
+            expect(readFileSync(join(vaultDir, 'note.md'), 'utf8')).toBe(text);
+            expect(result.ok).toBe(output !== undefined);
+            if (output) expect(existsSync(join(vaultDir, output))).toBe(true);
+        } finally {
+            rmSync(vaultDir, { recursive: true, force: true });
+        }
+    });
 });
+
+/** Replaces files without a question, which needs a window. */
+function createManager(vaultDir: string): PandocExportManager {
+    return new PandocExportManager({
+        app: createApp(vaultDir),
+        manifest: { id: 'pandoc-extended-markdown', dir: pluginDir } as PluginManifest,
+        settings: {
+            pandocExport: normalizePandocExportSettings({
+                enabled: true,
+                openOutputFile: false,
+                showOverwriteConfirmation: false
+            })
+        },
+        saveSettings: async () => undefined
+    }, createPandocDependencies());
+}
 
 function hasPandoc(): boolean {
     try {

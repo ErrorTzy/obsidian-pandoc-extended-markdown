@@ -8,6 +8,7 @@ import {
     deleteFileIfExists,
     openFileInActiveLeaf
 } from '../helpers/pandocSyntaxParity';
+import { closeOpenModals } from '../helpers/pandocPresetUi';
 
 const outputDir = resolve('tests/e2e/.tmp/pandoc-export-modal-close');
 const vaultNotePath = 'pandoc-export-modal-close.md';
@@ -358,14 +359,6 @@ async function waitForExportModal(expected: boolean): Promise<void> {
     await browser.waitUntil(async () => expected ? await hasExportModalReady() : !await hasExportModal(), {
         timeout: 5000,
         timeoutMsg: expected ? 'Expected Pandoc export modal to open' : 'Expected Pandoc export modal to close'
-    });
-}
-
-async function closeOpenModals(): Promise<void> {
-    await browser.execute(() => {
-        for (const button of Array.from(document.querySelectorAll('.modal-close-button'))) {
-            (button as HTMLButtonElement).click();
-        }
     });
 }
 

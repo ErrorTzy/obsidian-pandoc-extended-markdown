@@ -1,3 +1,4 @@
+import { namesOutputFile } from './args/outputOption';
 import { parsePandocFormatValue } from './catalog/formatExtensions';
 import { findOptionSpec } from './catalog/optionSpecs';
 import { looksLikePathValue, looksLikeUrlValue } from './catalog/valueWidgets';
@@ -14,11 +15,21 @@ import type {
     ValidationIssue
 } from './types';
 
-const CORE_FIELDS: Partial<Record<OptionField, { row: string; label: string }>> = {
-    from: { row: '-f input format', label: 'Input format (-f/--from)' },
-    to: { row: '-t output format', label: 'Output format (-t/--to)' },
-    output: { row: '-o output file', label: 'Output file (-o/--output)' }
+const CORE_FIELDS: Partial<Record<OptionField, { missing: string; label: string }>> = {
+    from: { missing: 'Add the option -f with the format of the note.', label: 'Input format (-f/--from)' },
+    to: { missing: 'Choose an output format.', label: 'Output format (-t/--to)' },
+    output: { missing: 'Choose where to save the file.', label: 'Output file (-o/--output)' }
 };
+const MISSING_INPUT = 'Choose the file to export.';
+
+/** The errors as a message which starts with `introduction`, or nothing if there are none. */
+export function describeErrors(introduction: string, issues: ValidationIssue[]): string | undefined {
+    const messages = issues
+        .filter(({ severity }) => severity === 'error')
+        .map(({ message }) => message);
+
+    return messages.length > 0 ? [introduction, ...messages.map(message => `• ${message}`)].join('\n') : undefined;
+}
 
 /** Finds the problems of one preset, except for those of its name. */
 export function validateProfileDraft(
@@ -26,18 +37,18 @@ export function validateProfileDraft(
     catalog: PandocOptionCatalog,
     knownVariables: string[]
 ): ValidationIssue[] {
-    const issues = draft.extension.trim() ? [] : [error('Output extension is required.')];
+    const issues = draft.extension.trim() ? [] : [error('Enter the extension of the output file, such as .pdf.')];
     if (draft.type === 'custom') {
         return draft.customCommandTemplate.trim() ?
             issues :
-            [...issues, error('Custom command template is required.')];
+            [...issues, error('Enter the command to run.')];
     }
 
     const { from = '', to = '' } = readDraftCommandRows(draft.optionRows, catalog);
     return [
         ...issues,
         ...(from ? validateFormat('from', from, catalog.inputFormats, knownVariables) : []),
-        ...(to ? validateFormat('to', to, catalog.outputFormats, knownVariables) : [error('to format is required.')]),
+        ...(to ? validateFormat('to', to, catalog.outputFormats, knownVariables) : [error(CORE_FIELDS.to!.missing)]),
         ...validateRequiredRows(draft.optionRows, catalog),
         ...validateRows(draft.optionRows, catalog, knownVariables)
     ];
@@ -51,9 +62,9 @@ export function validateProfileDraftNames(drafts: ProfileDraft[]): ValidationIss
         const name = draft.name.trim();
         const normalized = name.toLowerCase();
         if (!name) {
-            issues.push(error('Preset name is required.'));
+            issues.push(error('Give the preset a name.'));
         } else if (seen.has(normalized)) {
-            issues.push(error(`Preset name "${name}" is already used.`));
+            issues.push(error(`Another preset is already called "${name}". Choose another name.`));
         }
         seen.add(normalized);
     }
@@ -80,10 +91,11 @@ function validateRequiredRows(rows: ProfileOptionRow[], catalog: PandocOptionCat
         .filter(row => row.role !== 'input')
         .map(row => findOptionSpec(catalog, row.key)?.mapsTo);
     const missing = Object.entries(CORE_FIELDS)
-        .filter(([field]) => !fields.includes(field as OptionField))
-        .map(([, { row }]) => error(`${row} row is required.`));
+        // An output format which has no row is also empty, which is reported already.
+        .filter(([field]) => field !== 'to' && !fields.includes(field as OptionField))
+        .map(([, core]) => error(core.missing));
 
-    return rows.some(row => row.role === 'input') ? missing : [error('Input file row is required.'), ...missing];
+    return rows.some(row => row.role === 'input') ? missing : [error(MISSING_INPUT), ...missing];
 }
 
 function validateRows(
@@ -109,19 +121,21 @@ function validateRows(
 function validateInputRow(value: string, knownVariables: string[]): ValidationIssue[] {
     return value ?
         validateVariables('input file', value, knownVariables) :
-        [error('input file requires a value.')];
+        [error(MISSING_INPUT)];
 }
 
 function validateValue(value: string, spec: OptionSpec, knownVariables: string[]): ValidationIssue[] {
+    if (spec.mapsTo === 'output' && !namesOutputFile(value)) return [error(CORE_FIELDS.output!.missing)];
     if (!value) {
         // An empty format is a problem of the whole command.
         const isOptional = spec.valueKind === 'none' || spec.mapsTo === 'from' || spec.mapsTo === 'to';
-        return isOptional ? [] : [error(`${spec.key} requires a value.`)];
+        if (isOptional) return [];
+        return [error(`Enter a value for ${spec.key}, or remove this option.`)];
     }
 
     const issues: ValidationIssue[] = [];
     if (takesOnlyNumbers(spec) && !/^-?\d+$/.test(value)) {
-        issues.push(error(`${spec.key} requires a number.`));
+        issues.push(error(`Enter a whole number for ${spec.key}.`));
     }
     const { valueKind, values } = selectedAlternative(value, spec) ?? spec;
     if (valueKind === 'enum' && values?.length && !values.includes(value)) {

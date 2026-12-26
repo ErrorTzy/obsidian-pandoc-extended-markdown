@@ -1,6 +1,7 @@
 import { Notice } from 'obsidian';
 
 import { createButton, createSelect, createTextField } from './controls';
+import { describeErrors } from '../../../core';
 import type { ExportProfile, PandocPresetManager, ValidationIssue } from '../../../core';
 
 export interface PresetOptionsContext {
@@ -9,6 +10,10 @@ export interface PresetOptionsContext {
     saveSelected: () => ExportProfile[];
     /** Saves the presets without the deleted ones at once. Without it, deletions wait for the dialog. */
     saveDeletions?: () => ExportProfile[];
+    /** Asks whether to delete the selected preset. Needed where this cannot be cancelled later. */
+    confirmDeletion?: () => Promise<boolean>;
+    /** Whether there is a button which brings back deleted built-in presets. */
+    offersBuiltIns?: boolean;
     writeSettings: (profiles: ExportProfile[]) => Promise<void>;
     /** Draws the dialog anew, after a change of more than the name. */
     render: () => void;
@@ -39,11 +44,15 @@ export class PresetOptions {
         createButton(actions, 'Save current', () => {
             void this.saveSelected();
         });
-        this.resetButton = this.createAction(actions, 'Reset current', () => presets.resetSelected());
+        this.resetButton = this.createAction(actions, 'Discard unsaved changes', () => presets.resetSelected());
         createButton(actions, 'Delete current', () => {
             void this.deleteSelected();
         }).disabled = !presets.canDeleteSelected();
-        this.restoreButton = this.createAction(actions, 'Restore preset', () => presets.restoreSelected());
+        this.restoreButton = this.createAction(actions, 'Restore built-in version', () => presets.restoreSelected());
+        if (context.offersBuiltIns) {
+            createButton(actions, 'Bring back built-in presets', () => this.addBuiltIns())
+                .disabled = !presets.canAddBuiltIns();
+        }
         this.updateButtons();
     }
 
@@ -76,6 +85,12 @@ export class PresetOptions {
         });
     }
 
+    private addBuiltIns(): void {
+        const names = this.context.presets.addBuiltIns();
+        this.context.render();
+        new Notice(`Brought back: ${names.join(', ')}.`);
+    }
+
     private async saveSelected(): Promise<void> {
         const { context } = this;
         const canSave = noticeErrors(context.validate());
@@ -88,7 +103,8 @@ export class PresetOptions {
     }
 
     private async deleteSelected(): Promise<void> {
-        const { presets, saveDeletions, writeSettings, render } = this.context;
+        const { presets, saveDeletions, confirmDeletion, writeSettings, render } = this.context;
+        if (confirmDeletion && !await confirmDeletion()) return;
         const wasSaved = presets.selectedIsSaved();
         presets.deleteSelected();
         render();
@@ -98,9 +114,7 @@ export class PresetOptions {
 
 /** Tells the user if there are errors, and returns whether there are none. */
 export function noticeErrors(issues: ValidationIssue[]): boolean {
-    const errors = issues.filter(issue => issue.severity === 'error');
-    if (errors.length > 0) {
-        new Notice(`Fix ${errors.length} Pandoc preset error(s) before saving.`);
-    }
-    return errors.length === 0;
+    const error = describeErrors('Before the preset can be saved:', issues);
+    if (error) new Notice(error);
+    return !error;
 }

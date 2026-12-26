@@ -4,8 +4,8 @@ import { askToConfirm } from '../modals/confirmModal';
 import { PandocExportAdvancedSettingsModal } from './PandocExportAdvancedSettingsModal';
 import { PandocProfileEditorModal } from '../modals/PandocProfileEditorModal';
 import { addBrowseButton } from '../modals/PandocPathBrowse';
-import { findPandocVersion, joinPath } from '../../../core';
-import { getPandocCallOptions } from '../pandocCalls';
+import { renderPandocStatus } from './pandocStatus';
+import { joinPath } from '../../../core';
 import { getVaultDir } from '../workspace/exportVariables';
 import { WEBODF_ADDON_VERSION } from '../workspace/odtPreviewAddon';
 import type { App } from 'obsidian';
@@ -29,17 +29,27 @@ export function renderPandocExportSettingsSection(
         return;
     }
 
-    renderEnablePandocExportSetting(plugin, containerEl);
-    renderPandocPathSetting(plugin, containerEl, dependencies);
-    renderOutputFolderSettings(plugin, containerEl, dependencies);
-    renderOdtAddonSettings(plugin, containerEl, dependencies);
-    renderAdvancedSettings(plugin, containerEl, dependencies);
-    renderProfileSettings(plugin, containerEl, dependencies);
+    const detailsEl = document.createElement('div');
+    const renderDetails = (): void => {
+        detailsEl.innerHTML = '';
+        if (!plugin.settings.pandocExport.enabled) return;
+        const check = renderPandocStatus(plugin, detailsEl, dependencies, renderDetails);
+        renderPandocPathSetting(plugin, detailsEl, check);
+        renderOutputFolderSettings(plugin, detailsEl, dependencies);
+        renderOdtAddonSettings(plugin, detailsEl, dependencies);
+        renderAdvancedSettings(plugin, detailsEl, dependencies);
+        renderProfileSettings(plugin, detailsEl, dependencies);
+    };
+
+    renderEnablePandocExportSetting(plugin, containerEl, renderDetails);
+    containerEl.appendChild(detailsEl);
+    renderDetails();
 }
 
 function renderEnablePandocExportSetting(
     plugin: PandocExportPlugin,
-    containerEl: HTMLElement
+    containerEl: HTMLElement,
+    onToggle: () => void
 ): void {
     new Setting(containerEl)
         .setName('Enable pandoc export')
@@ -47,6 +57,7 @@ function renderEnablePandocExportSetting(
             .setValue(plugin.settings.pandocExport.enabled)
             .onChange(async value => {
                 plugin.settings.pandocExport.enabled = value;
+                onToggle();
                 await plugin.saveSettings();
             }));
 }
@@ -54,11 +65,11 @@ function renderEnablePandocExportSetting(
 function renderPandocPathSetting(
     plugin: PandocExportPlugin,
     containerEl: HTMLElement,
-    dependencies: ObsidianPandocGuiDependencies
+    check: () => Promise<void>
 ): void {
     new Setting(containerEl)
         .setName('Pandoc path')
-        .setDesc('Leave blank to use pandoc from path.')
+        .setDesc('Leave blank to find pandoc automatically.')
         .addText(text => text
             .setPlaceholder('Pandoc')
             .setValue(plugin.settings.pandocExport.pandocPath)
@@ -68,13 +79,7 @@ function renderPandocPathSetting(
             }))
         .addButton(button => button
             .setButtonText('Check')
-            .onClick(async () => {
-                const version = await findPandocVersion(
-                    dependencies.system,
-                    getPandocCallOptions(plugin, dependencies)
-                );
-                new Notice(version ? `Pandoc ${version} found` : 'Pandoc was not found');
-            }));
+            .onClick(() => check()));
 }
 
 function renderOutputFolderSettings(

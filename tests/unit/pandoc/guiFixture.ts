@@ -1,6 +1,8 @@
 import { jest } from '@jest/globals';
+import * as obsidian from 'obsidian';
 import { App, Modal } from 'obsidian';
 
+import { PdfFontLibrary } from '../../../src/pandoc/core/pdf/fontLibrary';
 import type { PandocRunRequest, PandocRunResult } from '../../../src/pandoc/core/export/types';
 import type { PandocDesktopPort, PandocSystemPort } from '../../../src/pandoc/core/ports';
 import type { ObsidianPandocGuiDependencies } from '../../../src/pandoc/gui/obsidian/dependencies';
@@ -10,9 +12,11 @@ import type { PreviewArea } from '../../../src/pandoc/gui/obsidian/renderers/typ
 export function createDependencies(
     overrides: Partial<ObsidianPandocGuiDependencies> = {}
 ): ObsidianPandocGuiDependencies {
+    const system = overrides.system ?? createSystem();
     return {
-        system: createSystem(),
+        system,
         desktop: createDesktop(),
+        fontLibrary: new PdfFontLibrary(system, { listFonts: async () => [] }),
         platformEnvDefaults: {},
         runtimeEnv: {},
         installOdtPreviewAddon: jest.fn(async () => ({
@@ -34,6 +38,9 @@ export function createSystem(overrides: Partial<PandocSystemPort> = {}): PandocS
         runProcess: async () => createRunResult(),
         runShell: async () => createRunResult(),
         exists: async () => false,
+        isSameFile: async () => false,
+        // All programs are installed.
+        findProgram: async name => name,
         ensureParentDir: async () => undefined,
         readText: async () => '',
         readBinary: async () => new Uint8Array(),
@@ -85,6 +92,39 @@ export function createApp() {
             getFirstLinkpathDest: () => null
         }
     } as never;
+}
+
+/** The question which is shown on top of a dialog, if there is one. */
+export function recordQuestions() {
+    const questions: Modal[] = [];
+    const open = Modal.prototype.open;
+    jest.spyOn(Modal.prototype, 'open').mockImplementation(function (this: Modal) {
+        open.call(this);
+        if (this.modalEl.classList.contains('pem-pandoc-question-modal')) questions.push(this);
+    });
+
+    return {
+        questions,
+        answer: async (text: string) => {
+            clickButton(questions[questions.length - 1].contentEl, text);
+            await Promise.resolve();
+        }
+    };
+}
+
+export function clickButton(container: ParentNode, text: string): void {
+    Array.from(container.querySelectorAll('button')).find(({ textContent }) => textContent === text)!.click();
+}
+
+/** The content of all notices from now on. */
+export function recordNotices(): Array<string | DocumentFragment> {
+    const notices: Array<string | DocumentFragment> = [];
+    jest.spyOn(obsidian, 'Notice').mockImplementation(((content: string | DocumentFragment) => {
+        notices.push(content);
+        return { hide: () => undefined };
+    }) as never);
+
+    return notices;
 }
 
 /** An element with the methods which Obsidian adds to all elements. */

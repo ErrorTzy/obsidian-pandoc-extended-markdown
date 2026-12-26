@@ -1,5 +1,6 @@
 import { createButton } from './controls';
-import type { PandocPreviewResult } from '../../../core';
+import { renderProblem } from './problemView';
+import type { PandocPreviewResult, PandocProblem, PandocProblemAction } from '../../../core';
 import type { PreviewArea } from '../renderers/types';
 
 export interface ExportPreviewPaneConfig {
@@ -7,6 +8,8 @@ export interface ExportPreviewPaneConfig {
     refresh(): Promise<PandocPreviewResult>;
     /** Ends the preview which runs, so that `refresh` returns soon. */
     stop(): void;
+    /** Does what the user has chosen after a problem. */
+    solve?(action: PandocProblemAction): void;
     /** How long to wait after a change of the command. */
     debounceMs(): number;
 }
@@ -26,6 +29,8 @@ export class ExportPreviewPane implements PreviewArea {
 
     private readonly config: ExportPreviewPaneConfig;
     private readonly statusEl: HTMLElement;
+    /** For problems of a file which can be shown. */
+    private readonly remarkEl: HTMLElement;
     private readonly refreshButton: HTMLButtonElement;
     private timer?: number;
     private isRunning = false;
@@ -46,6 +51,7 @@ export class ExportPreviewPane implements PreviewArea {
             attr: { 'aria-live': 'polite' }
         });
         this.refreshButton = createButton(right, 'Refresh', () => this.refreshAfter(0));
+        this.remarkEl = pane.createDiv({ cls: 'pem-pandoc-preview-remark' });
         this.container = pane.createDiv({ cls: 'pem-pandoc-preview-body' });
     }
 
@@ -78,11 +84,13 @@ export class ExportPreviewPane implements PreviewArea {
         this.showStatus('Refreshing...', true);
         this.showMessage('Rendering preview...');
         createButton(this.container, 'Stop', () => this.config.stop());
-        const { status, error } = await this.runRefresh();
+        const { status, error, problem } = await this.runRefresh();
         this.isRunning = false;
 
         this.showStatus(STATUS_TEXTS[status]);
-        if (error) this.showMessage(error);
+        if (problem && status === 'ready') this.showProblem(this.remarkEl, problem);
+        else if (problem) this.showProblem(this.clear(), problem);
+        else if (error) this.showMessage(error);
         if (status === 'superseded') this.showMessage('The preview was stopped.');
         if (this.isQueued) {
             this.isQueued = false;
@@ -108,9 +116,15 @@ export class ExportPreviewPane implements PreviewArea {
 
     /** Replaces the preview, and the controls which belong to it. */
     private showMessage(text: string): void {
-        this.toolbar.left.empty();
-        this.toolbar.center.empty();
-        this.container.empty();
-        this.container.createEl('p', { cls: 'pem-pandoc-preview-message', text });
+        this.clear().createEl('p', { cls: 'pem-pandoc-preview-message', text });
+    }
+
+    private showProblem(container: HTMLElement, problem: PandocProblem): void {
+        renderProblem(container, problem, action => this.config.solve?.(action));
+    }
+
+    private clear(): HTMLElement {
+        [this.toolbar.left, this.toolbar.center, this.remarkEl, this.container].forEach(element => element.empty());
+        return this.container;
     }
 }
