@@ -1,29 +1,41 @@
 import { createButton, createInput, createSelect } from './controls';
 import { PandocFormatEditorModal } from './PandocFormatEditorModal';
 import { addFieldTools } from './fieldTools';
-import { addBrowseButton, browseKindForValue } from './PandocPathBrowse';
+import { browseKindForValue } from './PandocPathBrowse';
 import { createTemplateValueInput } from './PandocTemplateValueInput';
 import {
     basename,
     dirname,
     joinPath,
-    looksLikePathValue,
-    looksLikeUrlValue,
     namesOutputFile,
     resolvePandocValueWidget
 } from '../../../core';
-import type { PandocCommandRowsHost } from './PandocCommandRows';
+import type { BrowseKind } from './PandocPathBrowse';
+import type { App } from 'obsidian';
 import type {
     OptionValueAlternative,
     OptionSpec,
-    ProfileOptionRow
+    PandocDesktopPort,
+    PandocOptionCatalog,
+    ProfileOptionRow,
+    TemplateVariableContext
 } from '../../../core';
 
-/**
- * The type which the user chose for the value of an option like `--syntax-highlighting`, which takes
- * several. It is not a field of the row: that would count as an unsaved change of the preset.
- */
-const chosenAlternatives = new WeakMap<ProfileOptionRow, OptionValueAlternative['id']>();
+/** The dialog which shows the values. */
+export interface PandocValueHost {
+    app: App;
+    catalog: PandocOptionCatalog;
+    desktop: Pick<PandocDesktopPort, 'chooseFile' | 'chooseFolder'>;
+    getTemplateContext(): TemplateVariableContext;
+    /** What an empty field says, instead of the type of the value. */
+    unsetText?: string;
+    /** What to browse for if the option does not say it, as it takes more than paths. */
+    browse?: BrowseKind;
+    /** Draws the dialog anew, after a change of more than one value. */
+    render: () => void;
+    /** Updates everything which depends on a value, after a change of it. */
+    onChange: () => void;
+}
 
 /** Is no value of any option. */
 const CHOOSE_FILE = 'choose a file';
@@ -33,30 +45,21 @@ interface EditedValue {
     spec: OptionSpec | undefined;
     /** What the value is: the option itself, or one of the types which it takes. */
     source: OptionSpec | OptionValueAlternative | undefined;
-    host: PandocCommandRowsHost;
+    host: PandocValueHost;
     onInput: (value: string) => void;
-}
-
-export function optionHasValueControl(spec: OptionSpec | undefined): boolean {
-    return resolvePandocValueWidget(spec).type !== 'noneWidget' || Boolean(hybridAlternatives(spec));
 }
 
 export function renderValueControl(
     container: HTMLElement,
     row: ProfileOptionRow,
     spec: OptionSpec | undefined,
-    host: PandocCommandRowsHost
+    host: PandocValueHost
 ): void {
     const alternatives = hybridAlternatives(spec);
-    if (alternatives && host.hasFieldTools) {
+    if (alternatives) {
         renderMergedValueControl(container, row, alternatives, host);
         return;
     }
-    if (spec && alternatives) {
-        renderHybridValueControl(container, row, spec, alternatives, host);
-        return;
-    }
-
     renderValueWidget(container, {
         row,
         spec,
@@ -69,47 +72,12 @@ export function renderValueControl(
     });
 }
 
-function renderHybridValueControl(
-    container: HTMLElement,
-    row: ProfileOptionRow,
-    spec: OptionSpec,
-    alternatives: OptionValueAlternative[],
-    host: PandocCommandRowsHost
-): void {
-    const selected = selectedAlternative(row, spec, alternatives);
-    const typeSelect = createSelect(
-        container,
-        alternatives.map(({ id, label }) => ({ value: id, text: label })),
-        { frameClass: 'pem-pandoc-value-type-select-frame' }
-    );
-    typeSelect.addClass('pem-pandoc-value-type-select');
-    typeSelect.value = selected.id;
-    typeSelect.onchange = () => {
-        const next = alternatives.find(alternative => alternative.id === typeSelect.value) ?? alternatives[0];
-        chosenAlternatives.set(row, next.id);
-        if (!valueBelongsToAlternative(row.value, next, alternatives)) row.value = '';
-        host.render();
-    };
-
-    renderValueWidget(container.createDiv({ cls: 'pem-pandoc-hybrid-value' }), {
-        row,
-        spec,
-        source: selected,
-        host,
-        onInput: value => {
-            row.value = value;
-            chosenAlternatives.set(row, selected.id);
-            host.onChange();
-        }
-    });
-}
-
 /** One control for all types: a list if there are known values, and else a field which takes any text. */
 function renderMergedValueControl(
     container: HTMLElement,
     row: ProfileOptionRow,
     alternatives: OptionValueAlternative[],
-    host: PandocCommandRowsHost
+    host: PandocValueHost
 ): void {
     const values = alternatives.flatMap(alternative => alternative.values ?? []);
     const withFile = alternatives.find(({ valueKind }) => browseKindForValue(valueKind));
@@ -118,7 +86,11 @@ function renderMergedValueControl(
         host.onChange();
     };
     if (values.length === 0 || (row.value && !values.includes(row.value))) {
-        renderValueWidget(container, { row, spec: undefined, source: withFile ?? alternatives[0], host, onInput });
+        // A field for one number cannot show a list of them.
+        const withText = alternatives.find(alternative =>
+            !['noneWidget', 'numberWidget'].includes(resolvePandocValueWidget(alternative).type));
+        const source = withFile ?? withText ?? alternatives[0];
+        renderValueWidget(container, { row, spec: undefined, source, host, onInput });
         return;
     }
     const select = createSelect(container, [
@@ -175,11 +147,8 @@ function renderValueWidget(container: HTMLElement, value: EditedValue): void {
                 }).open();
             }, 'Edit pandoc format');
             return;
-        default: {
-            const input = createRowInput(container, value, widget.placeholder);
-            const browseKind = browseKindForValue(source?.valueKind);
-            if (browseKind && !host.hasFieldTools) addBrowseButton(container, browseKind, input, onInput, host.desktop);
-        }
+        default:
+            createRowInput(container, value, widget.placeholder);
     }
 }
 
@@ -187,19 +156,15 @@ function createRowInput(
     container: HTMLElement,
     { row, source, host, onInput }: EditedValue,
     placeholder: string
-): HTMLInputElement {
+): void {
     const input = createTemplateValueInput(container, {
         placeholder: host.unsetText ?? placeholder,
         getValue: () => row.value,
         onInput,
-        getTemplateContext: () => host.getTemplateContext(),
-        fadeVaultDir: host.fadeVaultDir
+        getTemplateContext: () => host.getTemplateContext()
     });
-    if (host.hasFieldTools) {
-        const browse = browseKindForValue(source?.valueKind) ?? host.browse;
-        addFieldTools(input, { browse, browser: host.desktop, onChoose: onInput });
-    }
-    return input;
+    const browse = browseKindForValue(source?.valueKind) ?? host.browse;
+    addFieldTools(input, { browse, browser: host.desktop, onChoose: onInput });
 }
 
 function renderValueSelect(
@@ -246,8 +211,7 @@ function renderOutputFileControl(container: HTMLElement, { row, host, onInput }:
             placeholder,
             getValue: () => parts[part],
             onInput: value => setPart(part, value),
-            getTemplateContext: () => host.getTemplateContext(),
-            fadeVaultDir: host.fadeVaultDir
+            getTemplateContext: () => host.getTemplateContext()
         });
         input.addClass(`pem-pandoc-output-${cls}-input`);
         return input;
@@ -258,13 +222,11 @@ function renderOutputFileControl(container: HTMLElement, { row, host, onInput }:
     };
 
     const folderInput = createPart('folder', 'folder', 'Folder');
-    const onChoose = (folder: string) => setPart('folder', folder);
-    if (!host.hasFieldTools) addBrowseButton(control, 'folder', folderInput, onChoose, host.desktop);
+    addFieldTools(folderInput, {
+        browse: 'folder', browser: host.desktop, onChoose: folder => setPart('folder', folder)
+    });
     const nameInput = createPart('fileName', 'file-name', 'File name');
-    if (host.hasFieldTools) {
-        addFieldTools(folderInput, { browse: 'folder', browser: host.desktop, onChoose });
-        addFieldTools(nameInput, { browser: host.desktop, onChoose: name => setPart('fileName', name) });
-    }
+    addFieldTools(nameInput, { browser: host.desktop, onChoose: name => setPart('fileName', name) });
 }
 
 function splitOutputFileValue(value: string): { folder: string; fileName: string } {
@@ -306,63 +268,4 @@ function hybridAlternatives(spec: OptionSpec | undefined): OptionValueAlternativ
     const alternatives = spec?.valueAlternatives?.filter(alternative =>
         alternative.valueKind !== 'enum' || alternative.values?.length);
     return alternatives && alternatives.length > 1 ? alternatives : undefined;
-}
-
-/**
- * The type to edit the value with. A value which is in none of the lists gets a text field, also where
- * `validateProfileDraft` calls it an unknown enum value: a dropdown could not show it.
- */
-function selectedAlternative(
-    row: ProfileOptionRow,
-    spec: OptionSpec,
-    alternatives: OptionValueAlternative[]
-): OptionValueAlternative {
-    const { value } = row;
-    const belongs = (alternative: OptionValueAlternative) =>
-        valueBelongsToAlternative(value, alternative, alternatives);
-    const chosen = alternatives.find(alternative => alternative.id === chosenAlternatives.get(row));
-    if (chosen && belongs(chosen)) return chosen;
-
-    const listed = alternatives.find(alternative => alternative.values?.includes(value));
-    if (listed) return listed;
-
-    if (value) {
-        const freeText = alternatives.filter(isFreeTextAlternative);
-        const paths = alternatives.filter(alternative =>
-            resolvePandocValueWidget(alternative).type === 'pathWidget');
-        const editable = freeText.find(belongs) ?? paths.find(belongs) ?? freeText[0] ?? paths[0];
-        if (editable) return editable;
-    }
-
-    return alternatives.find(alternative => alternative.valueKind === spec.valueKind) ?? alternatives[0];
-}
-
-function valueBelongsToAlternative(
-    value: string,
-    alternative: OptionValueAlternative,
-    alternatives: OptionValueAlternative[]
-): boolean {
-    const widget = resolvePandocValueWidget(alternative);
-    if (!value) return true;
-    if (widget.type === 'noneWidget') return false;
-    if (alternative.values) return alternative.values.includes(value);
-    if (alternatives.some(item => item.values?.includes(value))) return false;
-    if (alternative.id === 'URL') return looksLikeUrlValue(value);
-    if (widget.type === 'numberWidget') return !Number.isNaN(Number(value));
-    if (widget.type === 'keyValueWidget') return true;
-    if (widget.type === 'keyWidget') return !knownKeyValueSeparators(alternatives)
-        .some(separator => value.includes(separator));
-    if (widget.type === 'pathWidget') return looksLikePathValue(value);
-    return true;
-}
-
-function isFreeTextAlternative(alternative: OptionValueAlternative): boolean {
-    return !['noneWidget', 'selectWidget', 'pathWidget']
-        .includes(resolvePandocValueWidget(alternative).type);
-}
-
-function knownKeyValueSeparators(alternatives: OptionValueAlternative[]): string[] {
-    return alternatives
-        .map(alternative => resolvePandocValueWidget(alternative).separator)
-        .filter((separator): separator is string => Boolean(separator));
 }

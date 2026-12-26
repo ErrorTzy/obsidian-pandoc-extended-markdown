@@ -42,17 +42,10 @@ export class PandocPresetManager {
         }
     }
 
-    addPreset(): ProfileDraft {
-        const name = uniqueName('New preset', this.visibleDrafts().map(draft => draft.name));
-        const draft = createProfileDraft({
-            id: uniqueId(name, this.entries.map(entry => entry.draft.id)),
-            name,
-            type: 'pandoc',
-            extension: '.html',
-            from: 'markdown',
-            to: 'html',
-            standalone: true
-        });
+    /** Adds a preset which starts as a copy of a built-in one, as that is what its type of file needs. */
+    addPreset(builtInId: string): ProfileDraft {
+        const name = this.freeName('New preset');
+        const draft = { ...createBuiltInDraft(builtInId)!, id: uniqueId(name, this.takenIds()), name };
         this.entries.push({ draft, deleted: false });
         this.selectedId = draft.id;
         return draft;
@@ -104,6 +97,22 @@ export class PandocPresetManager {
         return true;
     }
 
+    /** The saved presets which are only gone once the deletion is saved. */
+    deletedDrafts(): ProfileDraft[] {
+        return this.entries.filter(({ deleted }) => deleted).map(({ draft }) => draft);
+    }
+
+    /** Takes back a deletion which is not saved, and selects the preset. */
+    undelete(id: string): void {
+        const entry = this.entries.find(({ draft }) => draft.id === id);
+        if (!entry) return;
+        entry.deleted = false;
+        entry.draft.name = this.visibleDrafts().some(({ id: other, name }) => other !== id && name === entry.draft.name) ?
+            this.freeName(entry.draft.name) :
+            entry.draft.name;
+        this.selectedId = id;
+    }
+
     /** Drops the unsaved changes. */
     resetSelected(): void {
         const entry = this.selectedEntry();
@@ -146,6 +155,11 @@ export class PandocPresetManager {
         return findBuiltInProfile(this.selectedId) !== undefined;
     }
 
+    /** Whether a preset is new or has changes which are not saved. */
+    isUnsaved(id: string): boolean {
+        return this.unsavedDrafts().some(draft => draft.id === id);
+    }
+
     /** The names of the presets with changes which are not saved, also of new and deleted ones. */
     unsavedNames(): string[] {
         return this.entries.filter(isUnsaved).map(({ draft, savedDraft }) => savedDraft?.name ?? draft.name);
@@ -177,14 +191,6 @@ export class PandocPresetManager {
         return [
             ...validateProfileDraftNames(this.visibleDrafts()),
             ...validateProfileDraft(this.selectedDraft(), catalog, variableNames)
-        ];
-    }
-
-    validateAll(catalog: PandocOptionCatalog, variableNames: string[]): ValidationIssue[] {
-        const drafts = this.visibleDrafts();
-        return [
-            ...validateProfileDraftNames(drafts),
-            ...drafts.flatMap(draft => validateNamedDraft(draft, catalog, variableNames))
         ];
     }
 

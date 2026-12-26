@@ -309,7 +309,7 @@ export class PandocExportController {
         this.cancellation?.abort();
     }
 
-    private typeOf(draft: ProfileDraft): FileType {
+    typeOf(draft: ProfileDraft): FileType {
         return profileFileType(compileProfileDraft(draft, this.config.catalog));
     }
 

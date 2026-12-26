@@ -7,26 +7,35 @@ import { keepFocus } from './elements';
 import { PresetBar } from './presetBar';
 import { SimpleOptions } from './simpleOptions';
 import type { CitationPlan, PdfPlan, ValidationIssue } from '../../../core';
-import type { ExportDialog, ExportDialogPart } from './dialog';
+import type { ExportDialog, ExportDialogPart, PresetEditorDialog } from './dialog';
 
 type View = 'simple' | 'all';
+
+export interface OptionsColumnConfig {
+    onViewChange?: () => void;
+    /** For dialogs with a preview which can be hidden. */
+    showPreview?: () => void;
+}
 
 /** The options of the export, as a few plain ones or as all of Pandoc. Both views change the same preset. */
 export class OptionsColumn implements ExportDialogPart {
     readonly element: HTMLElement;
     /** They are above the options of both views, and do not scroll with them. */
     private readonly warnings: PdfWarnings;
-    private readonly dialog: ExportDialog;
-    private readonly onViewChange: () => void;
+    private readonly dialog: ExportDialog | PresetEditorDialog;
+    private readonly config: OptionsColumnConfig;
     private readonly folds = new Map<string, boolean>();
-    private readonly allState = createAllOptionsState(this.folds);
+    private allState = createAllOptionsState(this.folds);
     private readonly headPresetsEl: HTMLElement;
-    private readonly showPreviewButton: HTMLElement;
     private readonly issuesEl: HTMLElement;
     private readonly bodyEl: HTMLElement;
+    private readonly headEl: HTMLElement;
+    private readonly switcherEl: HTMLElement;
     private readonly viewButtons: Record<View, HTMLElement>;
     private readonly countEl: HTMLElement;
-    private view: View = 'simple';
+    private chosenView: View = 'simple';
+    /** The preset whose options were drawn last. */
+    private shownPreset = '';
     /** The type of file and the view for which the options were drawn last. */
     private shown = '';
     private simple?: SimpleOptions;
@@ -35,22 +44,27 @@ export class OptionsColumn implements ExportDialogPart {
     private plan?: PdfPlan;
     private citations?: CitationPlan;
 
-    constructor(parent: HTMLElement, dialog: ExportDialog, config: { onViewChange: () => void; showPreview: () => void }) {
+    constructor(parent: HTMLElement, dialog: ExportDialog | PresetEditorDialog, config: OptionsColumnConfig = {}) {
         this.dialog = dialog;
-        this.onViewChange = config.onViewChange;
+        this.config = config;
         this.element = parent.createDiv({ cls: 'pem-export-options' });
         const head = this.element.createDiv({ cls: 'pem-export-options-head' });
-        const switcher = head.createDiv({ cls: 'pem-export-views', attr: { role: 'group', 'aria-label': 'Options' } });
+        this.headEl = head;
+        this.switcherEl = head.createDiv({ cls: 'pem-export-views', attr: { role: 'group', 'aria-label': 'Options' } });
         this.viewButtons = {
-            simple: createButton(switcher, 'Simple', () => this.showView('simple')),
-            all: createButton(switcher, 'All options', () => this.showView('all'))
+            simple: createButton(this.switcherEl, 'Simple', () => this.showView('simple')),
+            all: createButton(this.switcherEl, 'All options', () => this.showView('all'))
         };
         this.viewButtons.all.removeAttribute('aria-label');
         this.countEl = this.viewButtons.all.createSpan({ cls: 'pem-export-count' });
         this.headPresetsEl = head.createDiv({ cls: 'pem-export-head-presets' });
-        this.showPreviewButton = createButton(head, 'Show preview', config.showPreview);
-        this.showPreviewButton.addClass('pem-export-show-preview');
-        this.warnings = new PdfWarnings(this.element.createDiv({ cls: 'pem-export-warnings' }), dialog.solve);
+        if (config.showPreview) {
+            createButton(head, 'Show preview', config.showPreview).addClass('pem-export-show-preview');
+        }
+        this.warnings = new PdfWarnings(
+            this.element.createDiv({ cls: 'pem-export-warnings' }),
+            action => dialog.kind === 'export' && dialog.solve(action)
+        );
         this.issuesEl = this.element.createDiv({ cls: 'pem-export-issues' });
         this.bodyEl = this.element.createDiv({ cls: 'pem-export-options-body' });
     }
@@ -58,7 +72,15 @@ export class OptionsColumn implements ExportDialogPart {
     /** Draws the options anew, for another preset or after a change of several values. */
     render(): void {
         keepFocus(this.element, () => {
-            const shown = `${this.dialog.controller.fileType().id} ${this.view}`;
+            const { dialog } = this;
+            const presetId = dialog.controller.presets.selectedDraft().id;
+            // What was opened or half typed belongs to another preset.
+            if (presetId !== this.shownPreset) {
+                const { page, query } = this.allState;
+                this.allState = { ...createAllOptionsState(this.folds), page, query };
+            }
+            this.shownPreset = presetId;
+            const shown = `${dialog.controller.fileType().id} ${this.view}`;
             // Other options start at their top.
             const scrollTop = shown === this.shown ? this.bodyEl.scrollTop : 0;
             this.shown = shown;
@@ -68,16 +90,17 @@ export class OptionsColumn implements ExportDialogPart {
             this.all = undefined;
             if (this.view === 'simple') {
                 this.simple = new SimpleOptions(this.bodyEl, {
-                    dialog: this.dialog,
+                    dialog,
                     folds: this.folds,
+                    commandNote: this.commandNote(),
                     renderPresets: container => {
-                        this.presetBar = new PresetBar(container, this.dialog);
+                        if (dialog.kind === 'export') this.presetBar = new PresetBar(container, dialog);
                     }
                 });
                 this.simple.showPlans(this.plan, this.citations);
             } else {
-                this.presetBar = new PresetBar(this.headPresetsEl, this.dialog);
-                this.all = new AllOptions(this.bodyEl, this.dialog, this.allState);
+                if (dialog.kind === 'export') this.presetBar = new PresetBar(this.headPresetsEl, dialog);
+                this.all = new AllOptions(this.bodyEl, dialog, this.allState, this.commandNote());
             }
             this.bodyEl.scrollTop = scrollTop;
         });
@@ -125,22 +148,37 @@ export class OptionsColumn implements ExportDialogPart {
 
     private showView(view: View): void {
         if (this.view === view) return;
-        this.view = view;
-        this.onViewChange();
+        this.chosenView = view;
+        this.config.onViewChange?.();
         this.render();
     }
 
     private updateHead(): void {
         const { controller } = this.dialog;
-        const draft = controller.presets.selectedDraft();
         const issues = controller.presetIssues();
         const errors = issues.filter(({ severity }) => severity === 'error').length;
-        // A command of the user has no options which the plugin knows.
-        const hasOptions = draft.type === 'pandoc';
-        this.viewButtons.all.classList.toggle('is-hidden', !hasOptions);
+        this.switcherEl.classList.toggle('is-hidden', !this.hasOptions());
+        // Without the switch, only the preview button of the export dialog is left there.
+        this.headEl.classList.toggle('is-hidden', !this.hasOptions() && !this.config.showPreview);
         this.countEl.setText(errors > 0 ? `${errors} to correct` : '');
         this.countEl.classList.toggle('is-error', errors > 0);
         showProblems(this.issuesEl, this.view === 'all' ? this.withoutShownIssues(issues) : issues);
+    }
+
+    /** A command of the user has no options which the plugin knows. */
+    private hasOptions(): boolean {
+        return this.dialog.controller.presets.selectedDraft().type === 'pandoc';
+    }
+
+    private get view(): View {
+        return this.hasOptions() ? this.chosenView : 'simple';
+    }
+
+    private commandNote(): string | undefined {
+        const { dialog } = this;
+        return dialog.kind === 'presets' ?
+            `An example for the note “${dialog.noteName}”. An export adds what its note needs, such as fonts.` :
+            undefined;
     }
 
     /** “All options” shows most problems at the option which has them. */

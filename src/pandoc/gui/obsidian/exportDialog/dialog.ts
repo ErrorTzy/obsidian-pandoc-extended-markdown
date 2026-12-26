@@ -7,18 +7,28 @@ import type {
     PandocProblemAction,
     PdfFontLibrary
 } from '../../../core';
-import type { PandocCommandRowsHost } from '../modals/PandocCommandRows';
+import type { PandocValueHost } from '../modals/PandocCommandValueControls';
 import type { CitationFiles } from '../workspace/citationFiles';
 
-/** The export dialog, as its parts see it. `render` draws the left column anew, `onChange` updates it. */
-export interface ExportDialog extends PandocCommandRowsHost {
+/**
+ * A dialog with the options of a preset, as its parts see it. `render` draws the options anew, `onChange`
+ * updates them.
+ */
+export interface OptionsDialog extends PandocValueHost {
     controller: PandocExportController;
     render: (previewDelayMs?: number) => void;
     entries: OptionEntry[];
     /** Such as `3.14`, if it is known. */
     pandocVersion?: string;
-    fontLibrary: PdfFontLibrary;
     citationFiles: CitationFiles;
+    /** Goes to an option of “All options”. */
+    showOption: (id: string) => void;
+}
+
+/** Exports one note. */
+export interface ExportDialog extends OptionsDialog {
+    kind: 'export';
+    fontLibrary: PdfFontLibrary;
     /** What happens after an export, unless the preset says something else. */
     getAfterExport: () => AfterExport;
     setAfterExport: (value: AfterExport) => void;
@@ -30,8 +40,13 @@ export interface ExportDialog extends PandocCommandRowsHost {
     confirmDeletion: () => Promise<boolean>;
     /** Opens the editor of all presets. */
     managePresets: () => void;
-    /** Goes to an option of “All options”. */
-    showOption: (id: string) => void;
+}
+
+/** Edits all presets, for no note in particular. */
+export interface PresetEditorDialog extends OptionsDialog {
+    kind: 'presets';
+    /** The note whose names and folders are shown as examples. */
+    noteName: string;
 }
 
 /** A part of the dialog which shows the current state after a change of single values. */

@@ -51,7 +51,7 @@ export async function openExportDialog(request: ExportDialogRequest = {}) {
 export type ExportDialogDriver = ReturnType<typeof createExportDialogDriver>;
 
 /** Finds and uses the controls as people see them. */
-export function createExportDialogDriver({ contentEl }: PandocExportModal) {
+export function createExportDialogDriver({ contentEl }: Pick<PandocExportModal, 'contentEl'>) {
     const find = <T extends HTMLElement = HTMLElement>(selector: string) => contentEl.querySelector<T>(selector);
     const all = (selector: string) => Array.from(contentEl.querySelectorAll<HTMLElement>(selector));
     const texts = (selector: string) => all(selector).map(({ textContent }) => textContent ?? '');

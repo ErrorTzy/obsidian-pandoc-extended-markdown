@@ -2,8 +2,8 @@ import { Notice, Platform, Setting } from 'obsidian';
 
 import { askToConfirm } from '../modals/confirmModal';
 import { PandocExportAdvancedSettingsModal } from './PandocExportAdvancedSettingsModal';
-import { PandocProfileEditorModal } from '../modals/PandocProfileEditorModal';
 import { addBrowseButton } from '../modals/PandocPathBrowse';
+import { PresetEditorModal } from '../presetEditor/presetEditorModal';
 import { renderCitationSettings } from './citationSettings';
 import { renderPandocStatus } from './pandocStatus';
 import { joinPath } from '../../../core';
@@ -256,8 +256,8 @@ function renderProfileSettings(
 ): void {
     new Setting(containerEl)
         .setName('Export presets')
-        .setDesc('Edit the presets which the export dialog offers.')
+        .setDesc('The options for each kind of file. The export dialog starts with them.')
         .addButton(button => button
-            .setButtonText('Edit pandoc export')
-            .onClick(() => new PandocProfileEditorModal(plugin, dependencies).open()));
+            .setButtonText('Manage presets')
+            .onClick(() => new PresetEditorModal(plugin, dependencies).open()));
 }

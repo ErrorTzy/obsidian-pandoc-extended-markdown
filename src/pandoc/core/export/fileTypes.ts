@@ -122,6 +122,16 @@ export function findFileType(id: string): FileType | undefined {
     return FILE_TYPES.find(type => type.id === id);
 }
 
+/** The types by the heading above them in lists of all types. `others` are types without a built-in preset. */
+export function groupFileTypes(others: FileType[] = []): Array<{ name: string; types: FileType[] }> {
+    const groups = new Map<string, FileType[]>();
+    for (const type of new Map([...FILE_TYPES, ...others].map(item => [item.id, item])).values()) {
+        const name = type.group ?? (type.tile === 'slides' ? 'Slides' : 'Documents');
+        groups.set(name, [...(groups.get(name) ?? []), type]);
+    }
+    return [...groups].map(([name, types]) => ({ name, types }));
+}
+
 export function fileTypesOfTile(tile: FileTypeTile): FileType[] {
     return FILE_TYPES.filter(type => type.tile === tile);
 }

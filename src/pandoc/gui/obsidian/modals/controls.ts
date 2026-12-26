@@ -39,24 +39,6 @@ export function createSelect(
     return select;
 }
 
-export function createTextField(
-    container: HTMLElement,
-    label: string,
-    value: string,
-    onInput: (value: string) => void
-): void {
-    const field = container.createDiv({ cls: 'pem-pandoc-preset-field' });
-    field.createEl('label', { text: label });
-    createInput(field, value, onInput);
-}
-
-/** Returns the element whose text is the command. */
-export function createCommandLine(container: HTMLElement): HTMLElement {
-    const panel = container.createDiv({ cls: 'pem-pandoc-command-panel' });
-    panel.createEl('div', { cls: 'pem-pandoc-command-label', text: 'Preview command:' });
-    return panel.createEl('code', { cls: 'pem-pandoc-command-preview' });
-}
-
 /** Fills `container` with the list of problems, and leaves it empty if there are none. */
 export function showProblems(container: HTMLElement, issues: ValidationIssue[]): void {
     container.empty();

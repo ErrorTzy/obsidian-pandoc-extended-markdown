@@ -10,7 +10,7 @@ import { createSelect } from '../modals/controls';
 import { createSwitch, keepFocus, setFocusKey } from './elements';
 import { createSettingRow } from './settingRow';
 import type { SimpleControl, SimpleValue } from '../../../core';
-import type { ExportDialog, ExportDialogPart } from './dialog';
+import type { ExportDialogPart, OptionsDialog } from './dialog';
 import type { SettingRow } from './settingRow';
 
 const CUSTOM = 'custom';
@@ -21,10 +21,10 @@ const CHOOSE_FILE = 'choose-file';
 export class SimpleControlView implements ExportDialogPart {
     private readonly row: SettingRow;
     private readonly control: SimpleControl;
-    private readonly dialog: ExportDialog;
+    private readonly dialog: OptionsDialog;
     private shown = '';
 
-    constructor(parent: HTMLElement, control: SimpleControl, dialog: ExportDialog) {
+    constructor(parent: HTMLElement, control: SimpleControl, dialog: OptionsDialog) {
         this.control = control;
         this.dialog = dialog;
         this.row = createSettingRow(parent, control.label, control.description);

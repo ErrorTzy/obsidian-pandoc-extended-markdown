@@ -16,23 +16,24 @@ import {
 } from '../helpers/exportDialogUi';
 import {
     answerQuestion,
-    clickCancel,
-    clickPresetAction,
     closeOpenModals,
     defaultDocxProfile,
     deleteVaultFileIfExists,
     getPersistedProfiles,
-    getPresetPanelState,
     getQuestionText,
-    openCommandPresetPanel,
-    renamePreset,
     researchHtmlProfile,
-    seedPandocExportSettings,
-    selectPreset
+    seedPandocExportSettings
 } from '../helpers/pandocPresetUi';
+import {
+    getPresetEditorState,
+    openPresetEditor,
+    renamePreset,
+    selectPreset,
+    waitForPresetEditor
+} from '../helpers/presetEditorUi';
 import type { E2ePandocProfile } from '../helpers/pandocPresetUi';
 
-const commandTitle = 'Pandoc export command';
+const editorTitle = 'Export presets';
 const exportTitle = 'Export “pandoc-export-safety”';
 const notePath = 'pandoc-export-safety.md';
 const exportPath = 'pandoc-export-safety (export).md';
@@ -123,35 +124,54 @@ describe('Pandoc export keeps the work of the user', () => {
     });
 
     it('brings back built-in presets in the preset editor', async () => {
-        await openCommandPresetPanel();
-        await clickPresetAction(commandTitle, 'Bring back built-in presets');
+        await openPresetEditor();
+        await clickInExportDialog('Bring back built-in presets');
 
-        const state = await getPresetPanelState(commandTitle);
-        expect(state.optionLabels).toEqual(expect.arrayContaining(['Markdown', 'DOCX', 'Research HTML', 'PDF', 'HTML']));
-        expect(state.selectedPresetName).toBe('Markdown Hugo');
-        expect(state.actionDisabled.bringBackBuiltInPresets).toBe(true);
+        const { canSave, presets } = await getPresetEditorState();
+        expect(presets).toEqual(expect.arrayContaining(['Markdown', 'DOCX', 'Research HTML', 'PDF', 'HTML']));
+        expect(canSave).toBe(true);
+        expect(await browser.$('button=Bring back built-in presets').isDisplayed()).toBe(false);
     });
 
     it('asks about unsaved changes however the user closes the editor of the presets', async () => {
-        await openCommandPresetPanel();
-        await selectPreset(commandTitle, 'Research HTML');
-        await renamePreset(commandTitle, 'Changed');
-        await tryToClose(commandTitle, () => clickCancel(commandTitle), async () => {
-            expect((await getPresetPanelState(commandTitle)).nameValue).toBe('Changed');
+        await openPresetEditor();
+        await selectPreset('Research HTML');
+        await renamePreset('Changed');
+        await tryToClose(editorTitle, () => clickInExportDialog('Cancel'), async () => {
+            expect((await getPresetEditorState()).name).toBe('Changed');
         });
 
         await browser.keys('Escape');
         await answerQuestion('Save');
-        await waitForModal(commandTitle, false);
+        await waitForPresetEditor(false);
         expect(await persistedNames()).toContain('Changed');
 
-        await openCommandPresetPanel();
-        await selectPreset(commandTitle, 'Changed');
-        await renamePreset(commandTitle, 'Dropped');
-        await clickCancel(commandTitle);
+        await openPresetEditor();
+        await selectPreset('Changed');
+        await renamePreset('Dropped');
+        await clickInExportDialog('Cancel');
         await answerQuestion('Discard');
-        await waitForModal(commandTitle, false);
+        await waitForPresetEditor(false);
         expect(await persistedNames()).toContain('Changed');
+    });
+
+    it('opens the editor from the export dialog, and goes back to the export', async () => {
+        await openExportDialog(notePath);
+        await chooseFileType('web');
+        await toggleOption('Numbered headings');
+        await choosePresetAction('Manage presets…');
+        await answerQuestion('Keep editing');
+        expect(await getQuestionText()).toBeFalsy();
+        await choosePresetAction('Manage presets…');
+        await answerQuestion('Discard');
+        await waitForPresetEditor(true);
+
+        expect((await getPresetEditorState()).selected).toBe('Research HTML');
+        await renamePreset('Web notes');
+        await clickInExportDialog('Save');
+        await waitForPresetEditor(false);
+        await browser.$('.pem-export-tile').waitForExist();
+        expect(await getExportDialogState()).toMatchObject({ title: exportTitle, tile: 'web', preset: 'Web notes' });
     });
 
     it('asks about unsaved changes however the user closes the export dialog', async () => {
@@ -234,19 +254,6 @@ async function clickInDialog(title: string, selector: string): Promise<void> {
             .find(element => element.textContent === dialogTitle)!;
         heading.closest('.modal-container')!.querySelector<HTMLElement>(elementSelector)!.click();
     }, title, selector);
-}
-
-async function hasModal(title: string): Promise<boolean> {
-    return browser.execute((dialogTitle: string) =>
-        Array.from(document.querySelectorAll('.modal-title')).some(({ textContent }) => textContent === dialogTitle),
-    title);
-}
-
-async function waitForModal(title: string, isOpen: boolean): Promise<void> {
-    await browser.waitUntil(async () => await hasModal(title) === isOpen, {
-        timeout: 10000,
-        timeoutMsg: `Expected “${title}” to be ${isOpen ? 'open' : 'closed'}`
-    });
 }
 
 async function waitForQuestion(isOpen: boolean, afterwards = ''): Promise<void> {

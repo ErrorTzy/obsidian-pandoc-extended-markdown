@@ -11,10 +11,35 @@ describe('Pandoc preset manager', () => {
             profile('new-preset', 'New preset')
         ]);
 
-        const draft = manager.addPreset();
+        const draft = manager.addPreset('html');
 
         expect(draft.name).toBe('New preset 2');
         expect(draft.id).toBe('new-preset-2');
+    });
+
+    it('starts a new preset with what its type of file needs', () => {
+        const manager = new PandocPresetManager([profile('html', 'HTML')]);
+        manager.addPreset('pdf-slides');
+
+        const { id, name, ...added } = manager.saveAll(BUNDLED_CATALOG)[1];
+        expect([id, name]).toEqual(['new-preset', 'New preset']);
+        const source = new PandocPresetManager(DEFAULT_EXPORT_PROFILES.filter(item => item.id === 'pdf-slides'));
+        source.copySelected('Copy');
+        expect(added).toEqual({ ...source.saveAll(BUNDLED_CATALOG)[1], id: undefined, name: undefined });
+    });
+
+    it('takes back a deletion which is not saved, with the changes of the preset', () => {
+        const manager = new PandocPresetManager([profile('a', 'A'), profile('b', 'B')]);
+        manager.select('b');
+        manager.selectedDraft().extension = '.htm';
+        manager.deleteSelected();
+        expect(manager.deletedDrafts().map(({ id }) => id)).toEqual(['b']);
+        manager.selectedDraft().name = 'B';
+
+        manager.undelete('b');
+        expect(manager.selectedDraft()).toMatchObject({ id: 'b', name: 'B 2', extension: '.htm' });
+        expect(manager.deletedDrafts()).toEqual([]);
+        expect(manager.isUnsaved('b')).toBe(true);
     });
 
     it('saves only the selected preset when saving current', () => {
@@ -53,7 +78,7 @@ describe('Pandoc preset manager', () => {
             profile('pdf', 'PDF')
         ]);
         manager.visibleDrafts()[0].name = '';
-        manager.addPreset();
+        manager.addPreset('html');
         manager.select('docx');
         manager.deleteSelected();
 
@@ -114,7 +139,7 @@ describe('Pandoc preset manager', () => {
         manager.saveSelected(BUNDLED_CATALOG);
         expect(manager.selectedIsOriginal()).toBe(false);
 
-        manager.addPreset();
+        manager.addPreset('html');
         expect(manager.selectedIsOriginal()).toBe(false);
     });
 
@@ -125,7 +150,7 @@ describe('Pandoc preset manager', () => {
         manager.selectedDraft().name = 'Renamed';
         manager.select('b');
         manager.deleteSelected();
-        manager.addPreset();
+        manager.addPreset('html');
         expect(manager.unsavedNames()).toEqual(['A', 'B', 'New preset']);
 
         manager.saveAll(BUNDLED_CATALOG);

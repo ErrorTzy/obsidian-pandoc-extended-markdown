@@ -71,7 +71,8 @@ ExportStatusBar      progress, or why the export has failed
 ExportFooter         the name and the folder of the file, and Export
 ```
 
-All parts get the same `ExportDialog`. `onChange()` updates them where they are, for example while the user
+All parts get the same `ExportDialog`. Those for the options of a preset only know the `OptionsDialog` in it, as the
+preset editor has them too. `onChange()` updates them where they are, for example while the user
 types. `render()` draws the options anew, for example when another preset is selected.
 
 Both views only read and write `optionRows` of the draft, so that they always agree. What the rows mean is in
@@ -94,6 +95,19 @@ scroll with them, and is kept when they are drawn anew. `SimpleOptions` has `Pdf
 "In use" lists the arguments of all plans like the rows of the preset. A planned row gets into the draft once the
 user changes it, and wins against the plan there. A removed one is kept in `withoutArgs` of the profile, and a removed
 bundled filter in `withoutPluginSyntax`, after which the profile names all of its filters.
+
+## The Preset Editor
+
+`PresetEditorModal` in `gui/obsidian/presetEditor/` edits all presets. `PresetList` and `PresetHead` are its own, and the
+options are the `OptionsColumn` of the export dialog, so that both always look and work the same. It gets a
+`PresetEditorDialog`, whose `kind` leaves out what belongs to one note: the fonts, the citations, and `PresetBar`.
+`PresetStyleOption` and `OwnCommandOptions` are only shown there.
+
+It has a `PandocExportController` too, but without the functions which plan for a note. `PandocPresetManager` keeps
+deleted drafts until `saveAll()`, so that the list can take a deletion back.
+
+Each dialog has its own drafts, so only one of them is open. `closeThen()` of `PresetModal` goes from the export dialog to
+the editor once the question about unsaved changes is answered, and the editor opens the export dialog again.
 
 ## An Export From Click To File
 
@@ -315,5 +329,5 @@ loads. If all Markdown exports need it, add it to `BUNDLED_SYNTAX_FILTERS` too.
   opens the export dialog and uses it like a person, `draftFixture.ts` is for drafts, and `catalogFixture.ts` for the catalog.
 - `tests/integration/pandoc/` calls the installed Pandoc with the built-in profiles and the filters.
 - `tests/e2e/specs/` tests dialogs and previews in Obsidian: `pandocExport*`, `pandocPreset*`,
-  `pandocPdfGuidance`, `pandocCitations`, `pandocProfileEditor*`, `pandocOdtPreviewImages` and `pandocPagePreviewShapes`. Run them after
+  `pandocPdfGuidance`, `pandocCitations`, `pandocOdtPreviewImages` and `pandocPagePreviewShapes`. Run them after
   changes of the layout, the renderers, or texts and class names which they look for.

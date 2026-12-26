@@ -1,8 +1,8 @@
 /*
  * Contents. Each part starts with its name between equals signs:
  *
- * - Pandoc Export: Preset Editor
  * - Pandoc Export: Dialog
+ * - Pandoc Export: Preset Editor
  * - Pandoc Export: File Types
  * - Pandoc Export: Layout Of The Options And The Preview
  * - Pandoc Export: Presets
@@ -35,24 +35,6 @@
  * - Highlight Of A Line After A Click
  * - Tables
  */
-
-/* === Pandoc Export: Preset Editor === */
-
-.pem-pandoc-command-modal {
-    max-width: calc(100vw - 48px);
-    width: min(1040px, calc(100vw - 48px));
-}
-
-.pem-pandoc-command-modal .modal-content {
-    overflow-x: hidden;
-}
-
-.pem-pandoc-command-builder {
-    box-sizing: border-box;
-    max-width: 100%;
-    min-width: 0;
-    width: 100%;
-}
 
 /* === Pandoc Export: Dialog === */
 
@@ -144,6 +126,198 @@
     list-style: none;
     margin: 4px 0 6px;
     padding: 0;
+}
+
+/* === Pandoc Export: Preset Editor === */
+
+.modal.pem-export-modal.pem-preset-editor {
+    width: min(1040px, calc(100vw - 48px));
+}
+
+.pem-preset-layout {
+    border-top: 1px solid var(--background-modifier-border);
+    display: grid;
+    flex: 1 1 0;
+    grid-template-columns: 250px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+}
+
+.pem-preset-list {
+    background: var(--background-secondary);
+    border-right: 1px solid var(--background-modifier-border);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+    padding: 10px 8px;
+}
+
+.pem-preset-list button.pem-preset-add {
+    flex: none;
+    gap: 7px;
+    justify-content: flex-start;
+}
+
+.pem-preset-rows {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.pem-preset-rows h3.pem-export-heading {
+    color: var(--text-muted);
+    font-size: var(--font-ui-smaller);
+    font-weight: var(--font-semibold);
+    margin: 12px 8px 4px;
+}
+
+.pem-preset-rows h3.pem-export-heading:first-child {
+    margin-top: 4px;
+}
+
+.pem-preset-rows .pem-preset-row {
+    align-items: center;
+    background: none;
+    border-radius: 6px;
+    box-shadow: none;
+    color: var(--text-normal);
+    display: flex;
+    font-size: var(--font-ui-small);
+    font-weight: var(--font-normal);
+    gap: 8px;
+    height: 30px;
+    justify-content: flex-start;
+    padding: 0 8px;
+    text-align: start;
+    width: 100%;
+}
+
+.pem-preset-rows button.pem-preset-row:hover {
+    background: var(--background-modifier-hover);
+}
+
+.pem-preset-rows button.pem-preset-row[aria-current="true"] {
+    background: var(--background-modifier-active-hover);
+    font-weight: var(--font-medium);
+}
+
+.pem-preset-row > .pem-export-icon {
+    color: var(--text-muted);
+}
+
+.pem-preset-name {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pem-preset-type {
+    color: var(--text-muted);
+    flex: 1 1 0;
+    font-size: var(--font-ui-smaller);
+    font-weight: var(--font-normal);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pem-preset-mark {
+    color: var(--text-warning);
+    display: inline-flex;
+    margin-inline-start: auto;
+}
+
+.pem-preset-row.is-deleted .pem-preset-name {
+    color: var(--text-muted);
+    text-decoration: line-through;
+}
+
+.pem-preset-row.is-deleted button {
+    margin-inline-start: auto;
+}
+
+.pem-preset-side {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+}
+
+.pem-preset-head {
+    align-items: center;
+    display: flex;
+    flex: none;
+    gap: 10px;
+    padding: 10px var(--pem-export-inset) 2px;
+}
+
+/* The name looks like a title until it is pointed at or edited. */
+.pem-preset-head input[type="text"] {
+    background: none;
+    border-color: transparent;
+    field-sizing: content;
+    flex: 0 1 auto;
+    font-size: var(--font-ui-larger);
+    font-weight: var(--font-semibold);
+    margin-inline-start: -9px;
+    max-width: 60%;
+    min-width: 60px;
+    padding: 0 8px;
+}
+
+.pem-preset-head input[type="text"]:hover,
+.pem-preset-head input[type="text"]:focus {
+    background: var(--background-modifier-form-field);
+    border-color: var(--background-modifier-border);
+}
+
+.pem-preset-side > .pem-export-options {
+    border-right: 0;
+    flex: 1 1 0;
+    height: auto;
+}
+
+/* Without a preview there is more room than a name and its control need. */
+.pem-preset-side .pem-export-simple {
+    max-width: 640px;
+}
+
+.pem-preset-status {
+    color: var(--text-muted);
+    flex: 1 1 auto;
+}
+
+.pem-export-setting.pem-export-preset-style {
+    align-items: flex-start;
+}
+
+.pem-export-preset-style .pem-export-setting-control,
+.pem-export-preset-style .pem-pandoc-style-picker {
+    flex: 0 0 340px;
+    min-width: 0;
+}
+
+.pem-export-setting.pem-export-own-command {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.pem-export-own-command .pem-export-setting-control {
+    display: block;
+    max-width: none;
+}
+
+.pem-export-own-command textarea {
+    font-family: var(--font-monospace);
+    font-size: var(--font-ui-small);
+    min-height: 90px;
+    resize: vertical;
+    width: 100%;
 }
 
 /* === Pandoc Export: File Types === */
@@ -1158,6 +1332,10 @@
     .pem-export-tile-description {
         display: none;
     }
+
+    .pem-preset-layout {
+        grid-template-columns: 180px minmax(0, 1fr);
+    }
 }
 
 /* === Pandoc Export: Preview === */
@@ -1571,13 +1749,6 @@
 
 /* === Pandoc Export: Options === */
 
-.pem-pandoc-command-panel {
-    border: 1px solid var(--background-modifier-border);
-    border-radius: 8px;
-    margin-bottom: 10px;
-    padding: 10px 12px;
-}
-
 .pem-pandoc-command-label {
     color: var(--text-muted);
     font-size: var(--font-ui-smaller);
@@ -1598,58 +1769,6 @@
     width: 100%;
     white-space: pre-wrap;
     word-break: break-all;
-}
-
-.pem-pandoc-preset-section,
-.pem-pandoc-option-section {
-    border-top: 1px solid var(--background-modifier-border);
-    margin-top: 12px;
-    padding-top: 8px;
-}
-
-.pem-pandoc-preset-section h3,
-.pem-pandoc-option-section h3 {
-    margin: 0 0 10px;
-}
-
-.pem-pandoc-option-summary {
-    cursor: pointer;
-    list-style-position: inside;
-}
-
-.pem-pandoc-option-summary h3 {
-    display: inline-block;
-    margin: 0;
-}
-
-.pem-pandoc-option-section[open] .pem-pandoc-option-summary h3 {
-    margin-bottom: 10px;
-}
-
-.pem-pandoc-preset-fields {
-    align-items: end;
-    display: grid;
-    gap: 10px;
-    grid-template-columns: minmax(180px, 1fr);
-    margin-bottom: 10px;
-}
-
-.pem-pandoc-preset-field {
-    display: grid;
-    gap: 6px;
-    min-width: 0;
-}
-
-.pem-pandoc-preset-field label,
-.pem-pandoc-row-type {
-    color: var(--text-muted);
-    font-size: var(--font-ui-smaller);
-}
-
-.pem-pandoc-preset-field input,
-.pem-pandoc-preset-field select {
-    min-width: 0;
-    width: 100%;
 }
 
 .pem-pandoc-select-frame {
@@ -1680,73 +1799,6 @@
     padding-right: 36px;
     position: relative;
     width: 100%;
-}
-
-.pem-pandoc-preset-select-frame select {
-    background-color: var(--background-secondary);
-    border-color: var(--interactive-accent);
-    font-weight: 500;
-}
-
-.pem-pandoc-preset-actions {
-    align-items: end;
-    display: grid;
-    gap: 10px;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-    margin-bottom: 10px;
-    min-width: 0;
-}
-
-.pem-pandoc-preset-actions .pem-pandoc-preset-field {
-    grid-column: 1 / -1;
-}
-
-.pem-pandoc-preset-actions button {
-    min-width: 0;
-    white-space: nowrap;
-    width: 100%;
-}
-
-.pem-pandoc-builder-row {
-    align-items: center;
-    display: grid;
-    gap: 8px;
-    grid-template-areas: "key separator value type actions";
-    grid-template-columns: minmax(108px, 160px) 10px minmax(60%, 1fr) minmax(44px, 76px) 24px;
-    margin-bottom: 8px;
-    max-width: 100%;
-}
-
-.pem-pandoc-key-input,
-.pem-pandoc-key-label,
-.pem-pandoc-value-cell input,
-.pem-pandoc-value-cell select {
-    width: 100%;
-}
-
-.pem-pandoc-key-cell {
-    display: grid;
-    gap: 4px;
-    grid-area: key;
-    grid-template-columns: minmax(0, 1fr) auto;
-    min-width: 0;
-    position: relative;
-}
-
-.pem-pandoc-key-cell .pem-pandoc-key-input {
-    min-width: 0;
-}
-
-.pem-pandoc-key-label {
-    color: var(--text-muted);
-    font-size: var(--font-ui-small);
-    line-height: var(--input-height);
-    min-width: 0;
-}
-
-.pem-pandoc-key-cell > button {
-    padding-left: 8px;
-    padding-right: 8px;
 }
 
 .pem-pandoc-key-suggestions {
@@ -1803,15 +1855,6 @@
     white-space: nowrap;
 }
 
-.pem-pandoc-value-cell {
-    align-items: center;
-    display: flex;
-    gap: 6px;
-    grid-area: value;
-    min-width: 0;
-    position: relative;
-}
-
 .pem-pandoc-string-input-frame {
     flex: 1 1 auto;
     isolation: isolate;
@@ -1865,10 +1908,10 @@
     color: var(--text-normal);
     display: none;
     font-size: var(--font-ui-small);
-    inset: 0;
+    inset: 0 1px;
     line-height: var(--input-height);
     overflow: hidden;
-    padding: 0 10px;
+    padding: 0 9px;
     position: absolute;
     white-space: nowrap;
     z-index: 1;
@@ -1903,25 +1946,6 @@
     text-align: right;
 }
 
-.pem-pandoc-value-cell input,
-.pem-pandoc-value-cell select {
-    min-width: 0;
-}
-
-.pem-pandoc-value-type-select-frame {
-    flex: 0 0 112px;
-    width: 112px;
-}
-
-.pem-pandoc-hybrid-value {
-    align-items: center;
-    display: flex;
-    flex: 1 1 auto;
-    gap: 6px;
-    min-width: 0;
-    position: relative;
-}
-
 .pem-pandoc-key-value-control {
     align-items: center;
     display: grid;
@@ -1949,47 +1973,6 @@
 .pem-pandoc-key-value-separator {
     color: var(--text-muted);
     text-align: center;
-}
-
-.pem-pandoc-row-type {
-    grid-area: type;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.pem-pandoc-row-separator {
-    color: var(--text-muted);
-    grid-area: separator;
-    text-align: center;
-}
-
-.pem-pandoc-row-actions {
-    grid-area: actions;
-    min-width: 24px;
-    width: 24px;
-}
-
-.pem-pandoc-value-cell button,
-.pem-pandoc-row-actions button,
-.pem-pandoc-option-section > button {
-    white-space: nowrap;
-}
-
-.pem-pandoc-row-actions button {
-    background: transparent;
-    border: 0;
-    box-shadow: none;
-    color: var(--text-faint);
-    height: var(--input-height, 32px);
-    padding: 0;
-    width: 100%;
-}
-
-.pem-pandoc-row-actions button:hover,
-.pem-pandoc-row-actions button:focus-visible {
-    background: var(--background-modifier-hover);
-    color: var(--text-muted);
 }
 
 .pem-pandoc-advanced-settings-modal .modal-content {
@@ -2049,10 +2032,6 @@
 }
 
 @media (max-width: 760px) {
-    .pem-pandoc-builder-row {
-        grid-template-columns: minmax(96px, 136px) 10px minmax(0, 1fr) minmax(40px, 64px) 24px;
-    }
-
     .pem-pandoc-env-row {
         grid-template-columns: minmax(96px, 0.4fr) minmax(0, 1fr) 24px;
     }
@@ -2485,80 +2464,6 @@
 
 /* === Pandoc Export: Option Search === */
 
-.pem-pandoc-option-search-modal {
-    max-width: calc(100vw - 48px);
-    width: min(820px, calc(100vw - 48px));
-}
-
-.pem-pandoc-option-search-box {
-    align-items: center;
-    display: grid;
-    gap: 8px;
-    grid-template-columns: minmax(0, 1fr) max-content;
-    margin-bottom: 10px;
-}
-
-.pem-pandoc-option-search-box input[type="search"] {
-    width: 100%;
-}
-
-.pem-pandoc-option-results {
-    border-top: 1px solid var(--background-modifier-border);
-    max-height: min(52vh, 460px);
-    overflow-y: auto;
-}
-
-.pem-pandoc-option-result,
-.pem-pandoc-option-result-header {
-    border-bottom: 1px solid var(--background-modifier-border);
-    display: grid;
-    gap: 12px;
-    grid-template-columns: minmax(140px, 220px) minmax(120px, 160px) minmax(0, 1fr);
-    padding: 8px 4px;
-}
-
-.pem-pandoc-option-result {
-    cursor: pointer;
-}
-
-.pem-pandoc-option-result-header {
-    background: var(--background-primary);
-    color: var(--text-muted);
-    font-size: var(--font-ui-smaller);
-    font-weight: var(--font-semibold);
-    position: sticky;
-    top: 0;
-    z-index: 1;
-}
-
-.pem-pandoc-option-result:hover,
-.pem-pandoc-option-result.is-selected {
-    background: var(--background-modifier-hover);
-}
-
-.pem-pandoc-option-result-key {
-    font-family: var(--font-monospace);
-}
-
-.pem-pandoc-option-search-highlight {
-    background: var(--text-highlight-bg);
-    color: inherit;
-    font: inherit;
-    padding: 0 1px;
-}
-
-.pem-pandoc-option-result-type {
-    color: var(--text-muted);
-    white-space: nowrap;
-}
-
-.pem-pandoc-option-result-desc {
-    color: var(--text-muted);
-    max-height: 8rem;
-    overflow-y: auto;
-    white-space: pre-wrap;
-}
-
 /* === Pandoc Export: Format === */
 
 .pem-pandoc-format-modal {
@@ -2711,38 +2616,12 @@
 /* === Pandoc Export: Narrow Windows === */
 
 @media (max-width: 720px) {
-    .pem-pandoc-preset-actions {
-        grid-template-columns: 1fr;
-    }
-
-    .pem-pandoc-preset-actions .pem-pandoc-preset-field {
-        width: 100%;
-    }
-
-    .pem-pandoc-builder-row {
-        grid-template-areas:
-            "key separator"
-            "value value"
-            "type type"
-            "actions actions";
-        grid-template-columns: minmax(96px, 1fr) 12px;
-    }
-
     .pem-pandoc-output-file-control {
         grid-template-columns: minmax(0, 1fr) max-content;
     }
 
     .pem-pandoc-output-file-name-part {
         grid-column: 1 / -1;
-    }
-
-    .pem-pandoc-option-search-box {
-        grid-template-columns: 1fr;
-    }
-
-    .pem-pandoc-option-result {
-        gap: 4px;
-        grid-template-columns: 1fr;
     }
 
     .pem-pandoc-format-panel {

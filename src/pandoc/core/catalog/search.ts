@@ -36,17 +36,6 @@ export function searchOptions(
     return rank(catalog, option => scoreOption(option, normalizedQuery), limit);
 }
 
-export function searchOptionKeys(
-    catalog: PandocOptionCatalog,
-    query: string,
-    limit: number
-): OptionSearchResult[] {
-    const normalizedQuery = normalize(query);
-    if (!normalizedQuery) return [];
-
-    return rank(catalog, option => scoreNames(namesOf(option), normalizedQuery), limit);
-}
-
 /** The words of a query as they are looked for: without the hyphens of options, and in the singular. */
 export function searchWords(query: string): string[] {
     return normalize(query).split(' ').filter(Boolean).map(singular);

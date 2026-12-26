@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import { DEFAULT_EXPORT_PROFILES } from '../../../../src/pandoc/core/settings/defaultProfiles';
-import { chooseFromMenu, menuTitles, openExportDialog, type } from '../exportDialogFixture';
+import { PandocExportModal } from '../../../../src/pandoc/gui/obsidian/modals/PandocExportModal';
+import { PresetEditorModal } from '../../../../src/pandoc/gui/obsidian/presetEditor/presetEditorModal';
+import { chooseFromMenu, createExportDialogDriver, menuTitles, openExportDialog, type } from '../exportDialogFixture';
 import { createRunResult, recordNotices, recordQuestions } from '../guiFixture';
 
 describe('the export dialog for people who do not know Pandoc', () => {
@@ -182,6 +184,28 @@ describe('the export dialog for people who do not know Pandoc', () => {
             await act('Restore built-in version');
             expect(ui.control('Table of contents').checked).toBe(false);
         });
+
+        it('keeps what is changed while the preset is still being saved', async () => {
+            const docx = DEFAULT_EXPORT_PROFILES.find(({ id }) => id === 'docx')!;
+            const own = { ...docx, id: 'own', name: 'Own', extraArgs: ['--toc'] } as never;
+            const { saveSettings, settings, ui } = await openExportDialog({
+                preset: 'own', settings: { profiles: [...DEFAULT_EXPORT_PROFILES, own] }
+            });
+            const save = () => {
+                ui.click('Preset actions');
+                chooseFromMenu('Save changes');
+            };
+            let finish = () => undefined as void;
+            saveSettings.mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve(undefined); }));
+            ui.toggle('Numbered headings');
+            save();
+            ui.toggle('Table of contents');
+            expect(ui.command()).not.toContain('--toc');
+            save();
+            finish();
+            await jest.advanceTimersByTimeAsync(1000);
+            expect(settings.profiles.find(({ id }) => id === 'own')).toMatchObject({ extraArgs: ['--number-sections'] });
+        });
     });
 
     describe('the footer', () => {
@@ -263,6 +287,8 @@ describe('the export dialog for people who do not know Pandoc', () => {
         const { modal, ui } = await openExportDialog({ preset: 'latex', settings: { profiles: [
             ...DEFAULT_EXPORT_PROFILES, { ...DEFAULT_EXPORT_PROFILES[0], id: 'own', name: 'Own', to: 'latex' } as never
         ] } });
+        const openEditor = jest.spyOn(PresetEditorModal.prototype, 'open');
+        const openExport = jest.spyOn(PandocExportModal.prototype, 'open');
         ui.toggle('Numbered headings');
         ui.click('Preset actions');
         chooseFromMenu('Manage presets…');
@@ -271,5 +297,15 @@ describe('the export dialog for people who do not know Pandoc', () => {
         await jest.advanceTimersByTimeAsync(0);
 
         expect(modal.contentEl.childElementCount).toBe(0);
+        const [opened] = openEditor.mock.contexts as PresetEditorModal[];
+        const editor = createExportDialogDriver(opened);
+        expect(editor.control('Name of the preset').value).toBe('LaTeX');
+
+        // The editor leads back to the export, with the preset which was selected there.
+        editor.find('[data-preset="own"]')!.click();
+        editor.click('Cancel');
+        await jest.advanceTimersByTimeAsync(1000);
+        const again = createExportDialogDriver(openExport.mock.contexts[0] as PandocExportModal);
+        expect(again.valueOf('Preset')).toBe('Own');
     });
 });

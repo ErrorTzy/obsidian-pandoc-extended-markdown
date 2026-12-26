@@ -39,6 +39,40 @@ describe('a field for a value with variables', () => {
         expect(names()).toEqual([]);
     });
 
+    it('shows a path with its variables filled in until it is edited, and can fade the vault', () => {
+        const container = new Modal({} as never).contentEl;
+        const input = createTemplateValueInput(container, {
+            placeholder: '',
+            getValue: () => '${currentDir}/a.md',
+            onInput: () => undefined,
+            getTemplateContext: () => buildTemplateVariableContext({ currentDir: '/vault/x', vaultDir: '/vault' } as never, {}),
+            fadeVaultDir: true
+        });
+        const parts = Array.from(container.querySelectorAll('.pem-pandoc-string-display-content > span'), span =>
+            [span.textContent, span.classList.contains('pem-pandoc-string-display-muted')]);
+        expect(parts).toEqual([['/vault/', true], ['x/a.md', false]]);
+        expect(input.value).toBe('/vault/x/a.md');
+        input.dispatchEvent(new FocusEvent('focus'));
+        expect(input.value).toBe('${currentDir}/a.md');
+    });
+
+    it('suggests variables of the system after its own, which win', () => {
+        const container = new Modal({} as never).contentEl;
+        document.body.appendChild(container);
+        const input = createTemplateValueInput(container, {
+            placeholder: '',
+            getValue: () => '',
+            onInput: () => undefined,
+            getTemplateContext: () => buildTemplateVariableContext(
+                { currentDir: '/vault', luaFilterDir: '/f' } as never, { PEM_DIR: '/env', currentDir: '/other' }
+            )
+        });
+        input.focus();
+        type(input, '$');
+        expect(Array.from(container.querySelectorAll('.pem-pandoc-variable-suggestion'), row => row.textContent))
+            .toEqual(['${currentDir}/vault', '${luaFilterDir}/f', '${PEM_DIR}/env']);
+    });
+
     it('suggests variables where the cursor is, with a button or keys', () => {
         const container = new Modal({} as never).contentEl;
         document.body.appendChild(container);

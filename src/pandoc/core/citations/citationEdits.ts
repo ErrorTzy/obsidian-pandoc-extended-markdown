@@ -37,6 +37,17 @@ export function changeDraftCitations(draft: ProfileDraft, change: CitationChange
     }
 }
 
+/** The style which a preset names, or nothing. */
+export function readDraftStyle({ optionRows }: ProfileDraft): string | undefined {
+    const arguments_ = optionRows.map(readRowArgument).filter(({ name }) => name === 'csl');
+    return arguments_[arguments_.length - 1]?.value;
+}
+
+/** Without a style, it is that of the note or of the settings. */
+export function setDraftStyle(draft: ProfileDraft, style: string | undefined): void {
+    replaceRows(draft, 'csl', style ? styleRows(style) : []);
+}
+
 /** Changes a copy of a stored preset. */
 export function changeCitations(profile: ExportProfile, change: CitationChange): ExportProfile {
     if (profile.type !== 'pandoc') return profile;
@@ -60,11 +71,15 @@ function replaceRows(draft: ProfileDraft, option: Option, rows: ProfileOptionRow
     draft.optionRows = [...draft.optionRows.filter(row => readRow(row) !== option), ...rows];
 }
 
-function readRow({ key, value }: ProfileOptionRow): Option {
+function readRow(row: ProfileOptionRow): Option {
+    return readRowArgument(row).name;
+}
+
+function readRowArgument({ key, value }: ProfileOptionRow): Pick<CitationArgument, 'name' | 'value'> {
     const name = key.trim();
-    if (!name.startsWith('-')) return 'other';
-    if (CITEPROC_KEYS.includes(name)) return 'citeproc';
-    return readCitationArgument(name.includes('=') ? [name] : [name, value.trim()], 0).name;
+    if (!name.startsWith('-')) return { name: 'other', value: '' };
+    if (CITEPROC_KEYS.includes(name)) return { name: 'citeproc', value: '' };
+    return readCitationArgument(name.includes('=') ? [name] : [name, value.trim()], 0);
 }
 
 function withRows(profile: PandocExportProfile, option: Option, rows: ProfileOptionRow[]): PandocExportProfile {

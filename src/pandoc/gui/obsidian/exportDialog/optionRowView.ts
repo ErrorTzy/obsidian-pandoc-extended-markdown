@@ -12,10 +12,10 @@ import { createButton, showProblems } from '../modals/controls';
 import { createIconButton, findControl, setFocusKey } from './elements';
 import { hasOptionalValue, renderOptionValue, unsetText } from './optionValue';
 import type { OptionEntry, ProfileDraft, ProfileOptionRow } from '../../../core';
-import type { ExportDialog, ExportDialogPart } from './dialog';
+import type { ExportDialogPart, OptionsDialog } from './dialog';
 
 export interface OptionRowConfig {
-    dialog: ExportDialog;
+    dialog: OptionsDialog;
     entry: OptionEntry;
     /** The rows of a switch, or one row, which does not need to be in the preset. */
     rows: ProfileOptionRow[];

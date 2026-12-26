@@ -21,7 +21,7 @@ import { renderOffer } from './optionOffer';
 import { OptionRowView } from './optionRowView';
 import { UnknownOptionView } from './unknownOptionView';
 import type { OptionEntry, PlannedRow, ProfileOptionRow } from '../../../core';
-import type { ExportDialog, ExportDialogPart } from './dialog';
+import type { ExportDialogPart, OptionsDialog } from './dialog';
 
 type PageId = 'set' | (typeof CATEGORIES)[number]['id'];
 
@@ -53,7 +53,7 @@ export function createAllOptionsState(folds: Map<string, boolean>): AllOptionsSt
 
 /** Every option of the installed Pandoc, in categories and with readable names. */
 export class AllOptions implements ExportDialogPart {
-    private readonly dialog: ExportDialog;
+    private readonly dialog: OptionsDialog;
     private readonly state: AllOptionsState;
     private readonly navEl: HTMLElement;
     private readonly listEl: HTMLElement;
@@ -67,7 +67,12 @@ export class AllOptions implements ExportDialogPart {
     /** The options which the export adds, as they were drawn. */
     private drawnPlan = '';
 
-    constructor(parent: HTMLElement, dialog: ExportDialog, state: AllOptionsState) {
+    constructor(
+        parent: HTMLElement,
+        dialog: OptionsDialog,
+        state: AllOptionsState,
+        private readonly commandNote?: string
+    ) {
         this.dialog = dialog;
         this.state = state;
         const container = parent.createDiv({ cls: 'pem-export-all' });
@@ -239,7 +244,7 @@ export class AllOptions implements ExportDialogPart {
         this.renderUnknownRows();
         this.renderNote('To add an option, search for it above, or choose a category and give the option a value.');
         this.renderRestoreButton();
-        this.parts.push(new CommandView(listEl, dialog, state.folds));
+        this.parts.push(new CommandView(listEl, dialog, state.folds, this.commandNote));
     }
 
     /** For options which the plugin adds for a note, and which the user has removed. */

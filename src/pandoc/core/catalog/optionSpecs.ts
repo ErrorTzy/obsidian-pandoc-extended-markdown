@@ -87,17 +87,6 @@ export function findOptionSpec(catalog: PandocOptionCatalog, key: string): Optio
     return catalog.options.find(spec => optionNames(spec).includes(name));
 }
 
-export function optionLabel(option: OptionSpec): string {
-    return optionNames(option).join(', ');
-}
-
-export function optionValueTypeText(spec: OptionSpec | undefined): string {
-    if (!spec) return 'unknown';
-    return spec.valueAlternatives?.map(alternative => alternative.label).join(' | ') ??
-        spec.valuePlaceholder ??
-        '';
-}
-
 export function optionNames(spec: OptionSpec): string[] {
     return [spec.key, ...spec.aliases];
 }

@@ -11,10 +11,10 @@ import {
 } from '../../../core';
 import { createButton } from '../modals/controls';
 import type { PastedArguments, ProfileOptionRow } from '../../../core';
-import type { ExportDialog } from './dialog';
+import type { OptionsDialog } from './dialog';
 
 export interface OptionOfferConfig {
-    dialog: ExportDialog;
+    dialog: OptionsDialog;
     /** What the user has typed or pasted into the search. */
     query: string;
     hasResults: boolean;
@@ -68,7 +68,7 @@ function canSet({ rows, unknown }: PastedArguments, { dialog, hasResults, query 
     return !rows.some(row => validateOptionRow(row, dialog.catalog, variables).some(({ severity }) => severity === 'error'));
 }
 
-function offerTitle(rows: ProfileOptionRow[], { catalog, entries }: ExportDialog): string {
+function offerTitle(rows: ProfileOptionRow[], { catalog, entries }: OptionsDialog): string {
     if (rows.length > 1) return `Set ${rows.length} options`;
     const [row] = rows;
     const entry = findEntry(entries, catalog, row);

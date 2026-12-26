@@ -1,6 +1,11 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { changeCitations, changeDraftCitations } from '../../../../src/pandoc/core/citations/citationEdits';
+import {
+    changeCitations,
+    changeDraftCitations,
+    readDraftStyle,
+    setDraftStyle
+} from '../../../../src/pandoc/core/citations/citationEdits';
 import { bundledStyleValue, PANDOC_STYLE } from '../../../../src/pandoc/core/citations/styles';
 import { compileProfileDraft, createProfileDraft } from '../../../../src/pandoc/core/profileDraft';
 import { BUNDLED_CATALOG } from '../catalogFixture';
@@ -47,6 +52,16 @@ describe('changes of citations', () => {
         expect(on.keepsCitations).toBeUndefined();
         expect(on.extraArgs).toEqual([]);
         expect((await change({ isOn: true }, { settings: {} })).extraArgs).toEqual(['--citeproc']);
+    });
+
+    it('set the style of a preset without a note', () => {
+        const draft = createProfileDraft({ ...BASE, metadata: { csl: 'a.csl' }, extraArgs: ['--csl', 'b.csl'] });
+        expect(readDraftStyle(draft)).toBe('b.csl');
+        setDraftStyle(draft, PANDOC_STYLE);
+        expect(readDraftStyle(draft)).toBe(PANDOC_STYLE);
+        expect(compileProfileDraft(draft, BUNDLED_CATALOG)).toMatchObject({ metadata: { csl: 'false' }, extraArgs: [] });
+        setDraftStyle(draft, '');
+        expect(readDraftStyle(draft)).toBeUndefined();
     });
 
     it('do the same to a copy of a stored preset', () => {

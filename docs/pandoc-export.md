@@ -162,11 +162,19 @@ A preset is a set of options for one kind of file. The plugin has one for each k
 - If a kind of file has several presets, or one which you have changed, the dialog shows them. The menu next to them can save, rename, duplicate, and delete the preset, or restore the version of the plugin.
 - The dialog asks before it deletes a preset, and then deletes it immediately.
 
-**Edit pandoc export** in the settings opens an editor for all presets, with one row for each option. There, deletions wait for **Save and close**, and **Bring back built-in presets** adds the presets of the plugin which you have deleted.
+**Manage presets** in the settings, or **Manage presets…** in the menu of the export dialog, opens an editor for all presets. It lists them by their kind of file, and has the same **Simple** and **All options** as the export dialog.
+
+- **New preset** asks for the kind of file, and starts with the options which it needs.
+- Click the name above the options to change it. The menu next to it can undo your changes, duplicate or delete the preset, or restore the version of the plugin.
+- **Citation style** and **After the export** are only for this preset. Leave them as they are to use what the note, the settings, or your last export say.
+- Nothing changes before you click **Save**, which saves all presets. A deleted preset stays in the list until then, with **Undo**.
+- **Bring back built-in presets** is there if you have deleted presets of the plugin.
+
+The paths and the command are examples for the note which is open. If you came from the export dialog, it opens again when you close the editor.
 
 Both dialogs ask before they close with unsaved changes.
 
-A preset can also run a command of your own. It can only be added in `data.json` in the folder of the plugin, in `profiles` of `pandocExport`:
+A preset can also run a command of your own. The editor can change it, but it can only be added in `data.json` in the folder of the plugin, in `profiles` of `pandocExport`:
 
 ```json
 {

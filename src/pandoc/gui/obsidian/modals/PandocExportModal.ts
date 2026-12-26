@@ -2,11 +2,9 @@ import type { TFile } from 'obsidian';
 
 import { askQuestion } from './choiceModal';
 import { ExportPreviewPane } from './ExportPreviewPane';
-import { PandocProfileEditorModal } from './PandocProfileEditorModal';
 import { PresetModal } from './presetModal';
-import { noticeErrors } from './PresetOptions';
+import { noticeErrors } from './noticeErrors';
 import {
-    buildTemplateVariableContext,
     dirname,
     findPandocVersion,
     listOptionEntries,
@@ -25,9 +23,10 @@ import { OptionsColumn } from '../exportDialog/optionsColumn';
 import { obsidianPandocNotices } from '../notices';
 import { getPandocCallOptions, loadPandocCatalog } from '../pandocCalls';
 import { PandocExportManager } from '../PandocExportManager';
+import { PresetEditorModal } from '../presetEditor/presetEditorModal';
 import { ObsidianPandocPreviewRendererPort } from '../renderers/rendererPort';
 import { solveCitations } from '../solveCitations';
-import { buildFileVariables, getDefaultOutputFolder, getFullPath, getVaultDir } from '../workspace/exportVariables';
+import { createTemplateContext, getDefaultOutputFolder, getFullPath, getVaultDir } from '../workspace/exportVariables';
 import { findWebOdfScript } from '../workspace/odtPreviewAddon';
 import type {
     PandocExportSettings,
@@ -48,6 +47,7 @@ export class PandocExportModal extends PresetModal {
     private readonly currentFile: TFile;
     private readonly dependencies: ObsidianPandocGuiDependencies;
     private readonly manager: PandocExportManager;
+    private readonly presetId?: string;
     private readonly disposers: Array<() => void> = [];
     private source?: string;
     private catalog?: PandocOptionCatalog;
@@ -62,9 +62,12 @@ export class PandocExportModal extends PresetModal {
     constructor(
         plugin: PandocExportPlugin,
         currentFile: TFile,
-        dependencies: ObsidianPandocGuiDependencies
+        dependencies: ObsidianPandocGuiDependencies,
+        /** The preset to start with, instead of the last one. */
+        presetId?: string
     ) {
         super(plugin.app);
+        this.presetId = presetId;
         this.plugin = plugin;
         this.currentFile = currentFile;
         this.dependencies = dependencies;
@@ -139,7 +142,7 @@ export class PandocExportModal extends PresetModal {
         const answer = await askQuestion(this.app, {
             title: 'Delete preset?',
             text: `The preset “${presets.selectedDraft().name}” will be deleted. ` + (presets.selectedIsBuiltIn() ?
-                'You can bring back its built-in version with “Edit pandoc export” in the settings.' :
+                'You can bring back its built-in version with “Manage presets” in the settings.' :
                 'This cannot be undone.'),
             choices: [
                 { value: true, text: 'Delete', kind: 'mod-warning' },
@@ -199,11 +202,11 @@ export class PandocExportModal extends PresetModal {
     ): ExportDialog {
         const { desktop, fontLibrary } = this.dependencies;
         const dialog: ExportDialog = {
+            kind: 'export',
             app: this.app,
             catalog,
             controller,
             desktop,
-            hasFieldTools: true,
             fontLibrary,
             citationFiles: this.manager.citationFiles,
             entries: listOptionEntries(catalog),
@@ -239,7 +242,7 @@ export class PandocExportModal extends PresetModal {
                 pane.refreshAfter(0);
             }),
             confirmDeletion: () => this.confirmDeletion(controller),
-            managePresets: () => void this.managePresets(),
+            managePresets: () => this.managePresets(),
             showOption: id => this.column?.showOption(id)
         };
         return dialog;
@@ -275,10 +278,14 @@ export class PandocExportModal extends PresetModal {
         });
     }
 
-    /** The editor in the settings has its own copy of the presets, so that only one can be open. */
-    private async managePresets(): Promise<void> {
-        this.close();
-        if (this.isClosed) new PandocProfileEditorModal(this.plugin, this.dependencies).open();
+    /** The editor has its own copy of the presets, so that only one can be open. It leads back to the export. */
+    private managePresets(): void {
+        const { currentFile, dependencies, plugin } = this;
+        const presetId = this.controller?.presets.selectedDraft().id;
+        this.closeThen(() => new PresetEditorModal(plugin, dependencies, {
+            presetId,
+            onClosed: lastId => new PandocExportModal(plugin, currentFile, dependencies, lastId).open()
+        }).open());
     }
 
     private createController(
@@ -307,7 +314,9 @@ export class PandocExportModal extends PresetModal {
 
         const controller: PandocExportController = new PandocExportController({
             profiles: this.settings.profiles,
-            initialProfileId: selectExportProfile(this.settings)?.id,
+            initialProfileId: this.settings.profiles.some(({ id }) => id === this.presetId) ?
+                this.presetId :
+                selectExportProfile(this.settings)?.id,
             lastProfileIds: this.settings.lastProfileIds,
             catalog,
             currentFile: this.currentFile,
@@ -315,7 +324,8 @@ export class PandocExportModal extends PresetModal {
             outputFolder: getDefaultOutputFolder(this.app, this.settings, this.currentFile.path),
             platform: system.platform(),
             notices,
-            createTemplateContext: outputPath => this.createTemplateContext(outputPath),
+            createTemplateContext: outputPath =>
+                createTemplateContext(this.plugin, this.dependencies, this.currentFile, outputPath),
             renderPreview: request => previews.refresh(request),
             stopPreview,
             runExport: (request, signal) => this.manager.exportFile(request, signal),
@@ -337,14 +347,6 @@ export class PandocExportModal extends PresetModal {
             onSolvedExport: () => this.closeAfterExport()
         });
         return controller;
-    }
-
-    private createTemplateContext(outputPath: string): TemplateVariableContext {
-        const { system, runtimeEnv } = this.dependencies;
-        return buildTemplateVariableContext(
-            buildFileVariables(this.plugin, this.currentFile, outputPath, system.pathDelimiter()),
-            this.settings.suggestRuntimeEnvVariables ? runtimeEnv : {}
-        );
     }
 
     private get settings(): PandocExportSettings {

@@ -3,10 +3,10 @@ import { createButton, createInput } from '../modals/controls';
 import { createIconButton, setFocusKey } from './elements';
 import { renderUnknownValue } from './optionValue';
 import type { ProfileOptionRow } from '../../../core';
-import type { ExportDialog, ExportDialogPart } from './dialog';
+import type { ExportDialogPart, OptionsDialog } from './dialog';
 
 export interface UnknownOptionConfig {
-    dialog: ExportDialog;
+    dialog: OptionsDialog;
     row: ProfileOptionRow;
     id: string;
     renderList: () => void;

@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 
 import { getFormatExtensionChoices, parsePandocFormatValue } from '../../../src/pandoc/core/catalog/formatExtensions';
 import { loadPandocOptionCatalog } from '../../../src/pandoc/core/catalog/loadCatalog';
-import { findOptionSpec, optionLabel, optionValueTypeText } from '../../../src/pandoc/core/catalog/optionSpecs';
-import { searchOptionKeys, searchOptions } from '../../../src/pandoc/core/catalog/search';
+import { findOptionSpec, optionNames } from '../../../src/pandoc/core/catalog/optionSpecs';
+import { searchOptions } from '../../../src/pandoc/core/catalog/search';
 import { resolvePandocValueWidget } from '../../../src/pandoc/core/catalog/valueWidgets';
 import type { OptionSpec, PandocOptionCatalog } from '../../../src/pandoc/core/types';
 import { parseExtensionList } from '../../../src/pandoc/core/catalog/formatExtensions';
@@ -184,11 +184,12 @@ describe('bundled catalog', () => {
         ['--syntax-highlighting', '--syntax-highlighting', 'ENUM | STYLE | FILE'],
         ['-M', '-M', 'KEY | KEY=VAL'],
         ['--metadata', '--metadata', 'KEY | KEY:VAL']
-    ])('shows %s as "%s" with the value "%s"', (key, label, valueType) => {
+    ])('reads %s as "%s" with the value "%s"', (key, label, valueType) => {
         const option = findOptionSpec(BUNDLED_CATALOG, key)!;
 
-        expect(optionLabel(option)).toBe(label);
-        expect(optionValueTypeText(option)).toBe(valueType);
+        expect(optionNames(option).join(', ')).toBe(label);
+        expect(option.valueAlternatives?.map(alternative => alternative.label).join(' | ') ?? option.valuePlaceholder ?? '')
+            .toBe(valueType);
     });
 
     it.each([
@@ -331,12 +332,6 @@ describe('option search', () => {
         ['citations', '-C']
     ])('knows what newcomers mean with %s', (query, key) => {
         expect(search(query)[0]).toBe(key);
-    });
-
-    it('suggests by name only', () => {
-        expect(searchOptionKeys(BUNDLED_CATALOG, 'fr', 6)[0].option.key).toBe('-f');
-        expect(searchOptionKeys(BUNDLED_CATALOG, 'number sections', 6)[0].option.key).toBe('--number-sections');
-        expect(searchOptionKeys(BUNDLED_CATALOG, 'table contents', 6)).toEqual([]);
     });
 });
 

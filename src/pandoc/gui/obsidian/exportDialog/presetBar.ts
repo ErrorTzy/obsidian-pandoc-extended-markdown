@@ -1,7 +1,7 @@
 import { Menu, Notice } from 'obsidian';
 
 import { createButton, createInput, createSelect } from '../modals/controls';
-import { noticeErrors } from '../modals/PresetOptions';
+import { noticeErrors } from '../modals/noticeErrors';
 import { createIcon, createIconButton } from './elements';
 import { showMenuBelow } from './fileTypeTiles';
 import type { PandocPresetManager, ProfileDraft } from '../../../core';

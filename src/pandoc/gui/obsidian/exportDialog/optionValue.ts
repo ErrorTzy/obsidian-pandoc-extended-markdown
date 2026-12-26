@@ -5,7 +5,7 @@ import { renderValueControl } from '../modals/PandocCommandValueControls';
 import { createTemplateValueInput } from '../modals/PandocTemplateValueInput';
 import { createSwitch } from './elements';
 import type { OptionEntry, ProfileOptionRow } from '../../../core';
-import type { ExportDialog } from './dialog';
+import type { OptionsDialog } from './dialog';
 
 export interface OptionValueConfig {
     entry: OptionEntry;
@@ -13,7 +13,7 @@ export interface OptionValueConfig {
     rows: ProfileOptionRow[];
     /** Whether the export adds the option for the note. */
     isPlanned: boolean;
-    dialog: ExportDialog;
+    dialog: OptionsDialog;
     /** Puts the row into the preset, or takes it out if the value is empty. */
     setValue: (value: string) => void;
     /** Is called after the value was changed in the row itself. */
@@ -108,7 +108,7 @@ function renderTextField(
     placeholder: string,
     getValue: () => string,
     onInput: (value: string) => void,
-    dialog: ExportDialog
+    dialog: OptionsDialog
 ): void {
     const input = createTemplateValueInput(container, {
         placeholder, getValue, onInput, getTemplateContext: () => dialog.getTemplateContext()
@@ -117,7 +117,7 @@ function renderTextField(
 }
 
 /** An option which Pandoc does not know has nothing but its text. */
-export function renderUnknownValue(container: HTMLElement, row: ProfileOptionRow, dialog: ExportDialog): void {
+export function renderUnknownValue(container: HTMLElement, row: ProfileOptionRow, dialog: OptionsDialog): void {
     const input = createInput(container, row.value, value => {
         row.value = value;
         dialog.onChange();

@@ -194,6 +194,12 @@ async function typeInto(selector: string, value: string): Promise<void> {
     }, DIALOG, selector, value);
 }
 
+/** Adds a preset for a type of file in the editor of the presets. */
+export async function addPreset(fileType: string): Promise<void> {
+    await clickInExportDialog('New preset');
+    await chooseMenuItem(fileType);
+}
+
 async function chooseMenuItem(title: string): Promise<void> {
     await browser.$('.menu').waitForExist();
     await browser.execute((text: string) => {

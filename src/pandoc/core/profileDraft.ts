@@ -63,10 +63,6 @@ export function compileProfileDraft(
     };
 }
 
-export function addEmptyOptionRow(draft: ProfileDraft): void {
-    draft.optionRows.push({ key: '', value: '' });
-}
-
 export interface DraftCommandRows {
     inputPath?: string;
     from?: string;

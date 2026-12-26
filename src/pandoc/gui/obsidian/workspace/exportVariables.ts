@@ -1,13 +1,22 @@
 import type { App, PluginManifest } from 'obsidian';
 
-import { buildExportVariables, joinPath, planOutput, resolveDefaultOutputFolder } from '../../../core';
+import {
+    buildExportVariables,
+    buildTemplateVariableContext,
+    joinPath,
+    planOutput,
+    resolveDefaultOutputFolder
+} from '../../../core';
+import type { ObsidianPandocGuiDependencies } from '../dependencies';
+import type { PandocExportPlugin } from '../exportPlugin';
 import type {
     ExportProfile,
     ExportVariables,
     ExportVariableVault,
     PandocCurrentFile,
     PandocExportSettings,
-    PandocSystemPort
+    PandocSystemPort,
+    TemplateVariableContext
 } from '../../../core';
 
 export interface ExportVariableHost {
@@ -21,7 +30,8 @@ export interface ExampleVariablesRequest extends ExportVariableHost {
     system: Pick<PandocSystemPort, 'pathDelimiter' | 'platform'>;
 }
 
-const EXAMPLE_FILE: PandocCurrentFile = {
+/** Stands for a note where there is none. */
+export const EXAMPLE_FILE: PandocCurrentFile = {
     path: 'Untitled.md',
     name: 'Untitled.md',
     basename: 'Untitled'
@@ -42,6 +52,19 @@ export function buildFileVariables(
         pluginDir: getPluginDir(host),
         pathDelimiter
     });
+}
+
+/** What the fields of the dialogs suggest, and show instead of variables. */
+export function createTemplateContext(
+    plugin: PandocExportPlugin,
+    { runtimeEnv, system }: Pick<ObsidianPandocGuiDependencies, 'runtimeEnv' | 'system'>,
+    currentFile: PandocCurrentFile,
+    outputPath: string
+): TemplateVariableContext {
+    return buildTemplateVariableContext(
+        buildFileVariables(plugin, currentFile, outputPath, system.pathDelimiter()),
+        plugin.settings.pandocExport.suggestRuntimeEnvVariables ? runtimeEnv : {}
+    );
 }
 
 /** The variables which do not depend on a file. */

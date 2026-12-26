@@ -2,15 +2,15 @@ import { findOptionSpec, isCoreOption } from '../../../core';
 import { renderValueControl } from '../modals/PandocCommandValueControls';
 import { setFocusKey } from './elements';
 import type { OptionField, ProfileOptionRow } from '../../../core';
-import type { ExportDialog, ExportDialogPart } from './dialog';
+import type { ExportDialogPart, OptionsDialog } from './dialog';
 
 const NAMES: Partial<Record<OptionField, string>> = { from: 'Read the note as', to: 'Write as', output: 'Save to' };
 
 /** The files and formats of the command. Unlike other options, they are always there. */
 export class FileOptions implements ExportDialogPart {
-    private readonly dialog: ExportDialog;
+    private readonly dialog: OptionsDialog;
 
-    constructor(parent: HTMLElement, dialog: ExportDialog) {
+    constructor(parent: HTMLElement, dialog: OptionsDialog) {
         this.dialog = dialog;
         const container = parent.createDiv({ cls: 'pem-export-files' });
         for (const row of dialog.controller.presets.selectedDraft().optionRows) this.renderRow(container, row);

@@ -8,6 +8,7 @@ import type { PandocPresetManager } from '../../../core';
 export abstract class PresetModal extends Modal {
     private isAsking = false;
     private releaseEscape?: () => void;
+    private next?: () => void;
 
     /** Nothing while the dialog has no presets yet. */
     protected abstract editedPresets(): PandocPresetManager | undefined;
@@ -27,14 +28,23 @@ export abstract class PresetModal extends Modal {
         else void this.askThenClose(names);
     }
 
+    /** Goes on with `next` if the dialog closes, which the user may not want because of unsaved changes. */
+    protected closeThen(next: () => void): void {
+        this.next = next;
+        this.close();
+    }
+
     protected closeWithoutAsking(): void {
         // An open question already decides about the changes.
         if (!this.isAsking) this.closeNow();
     }
 
     private closeNow(): void {
+        const { next } = this;
+        this.next = undefined;
         this.releaseEscape?.();
         super.close();
+        next?.();
     }
 
     private async askThenClose(names: string[]): Promise<void> {
@@ -53,5 +63,6 @@ export abstract class PresetModal extends Modal {
         this.isAsking = false;
 
         if (answer === 'discard' || (answer === 'save' && await this.saveChanges())) this.closeWithoutAsking();
+        else this.next = undefined;
     }
 }
