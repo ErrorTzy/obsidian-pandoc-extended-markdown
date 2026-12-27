@@ -85,3 +85,26 @@ Obsidian publishes for this. `npm run lint:obsidian:all` also shows the warnings
   things ([above](#the-build)), but it is not the review. Before a release, run the review on the branch with
   **Review branch** on the page of the plugin in the dashboard of the directory.
 - Before a new dependency, check what it does with scripts, `eval`, WebAssembly, and the network.
+
+### The Stylesheet
+
+`npm run lint:obsidian` also checks `styles.css` with Stylelint (`stylelint.config.mjs`). It has the rules of
+Obsidian and the generic rules of `stylelint-config-standard`, which the configuration of Obsidian extends.
+
+- **A more specific selector comes later** (`no-descending-specificity`). Stylelint compares all selectors which end
+  in the same element or class, such as `.a button` and `.b button:hover`, also if they belong to different
+  sections. A rule which a later section would have to precede is in the last section, **Rules Which Follow The
+  Others**, under the name of the section which it comes from. Write a new rule into the section of its part, and
+  move it there only if Stylelint asks for it.
+- Moving a rule changes what an element looks like if another rule has the same specificity, sets the same
+  property, and matches the same element. The order in the stylesheet decides many such cases, for example between
+  a control and the place which it is in. So check this before you move a rule, and keep the order which the rules
+  of the last section have.
+- A class of Obsidian or CodeMirror with a capital letter is written as an attribute:
+  `[class~="HyperMD-list-line"]`. It matches the same elements with the same specificity, and
+  `selector-class-pattern` only allows names in kebab-case.
+- Properties with a prefix are not allowed (`property-no-vendor-prefix`). So the fade at the end of a preview in
+  the panels uses `mask-image`. An Obsidian whose installer has an Electron before 28 does not know it, and cuts
+  the text off without a fade.
+- Stylelint writes a media query for a width as `(width <= 720px)`. iOS before 16.4 does not understand this form,
+  so only the export has such queries, as it is for desktop only.

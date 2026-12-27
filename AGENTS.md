@@ -68,6 +68,7 @@
 - Do not add `eslint-disable` comments to `src/`. The review rejects them without a description, and for many rules even with one.
 - Do not use lookbehinds (`(?<!a)`, `(?<=a)`) in regular expressions, as iOS before 16.4 does not support them. The linter does not see those in template strings.
 - Do not use `window.alert`, `window.confirm`, or `window.prompt`. `askToConfirm` in `src/pandoc/gui/obsidian/modals/confirmModal.ts` asks in a dialog.
+- In `styles.css`, a more specific selector comes after the less specific ones which end in the same element or class, also across sections. [The stylesheet](docs/development.md#the-stylesheet) tells where a rule goes, and what else Stylelint wants.
 - Do not use `eval` or `new Function`, assign to `innerHTML` anything but an empty string, or create `script` or `style` elements. CSS belongs in `styles.css`.
 - The review also reads the built `main.js`, so a new runtime dependency can fail it. Check what the dependency does with scripts, `eval`, WebAssembly, and the network before adding it. `npm run review:bundle` finds such code. A place which is there on purpose is in `ALLOWED` in `build/reviewBundle.mjs`, with the reason.
 - Follow the [developer policies](https://docs.obsidian.md/Developer+policies): no telemetry, and nothing which updates the plugin or installs its dependencies. The README must disclose network use and access to files outside of the vault, and say why they are needed.

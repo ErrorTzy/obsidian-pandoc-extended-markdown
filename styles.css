@@ -34,6 +34,7 @@
  * - Hover Popovers
  * - Highlight Of A Line After A Click
  * - Tables
+ * - Rules Which Follow The Others
  */
 
 /* === Pandoc Export: Dialog === */
@@ -41,6 +42,7 @@
 .modal.pem-export-modal {
     --pem-export-inset: 18px;
     --pem-export-side: 440px;
+
     display: flex;
     flex-direction: column;
     height: min(776px, calc(100vh - 76px));
@@ -117,17 +119,6 @@
     color: var(--text-error);
 }
 
-.pem-export-modal .pem-pandoc-select-frame {
-    min-width: 0;
-}
-
-.pem-export-modal .pem-pandoc-validation {
-    font-size: var(--font-ui-smaller);
-    list-style: none;
-    margin: 4px 0 6px;
-    padding: 0;
-}
-
 /* === Pandoc Export: Preset Editor === */
 
 .modal.pem-export-modal.pem-preset-editor {
@@ -170,10 +161,6 @@
     font-size: var(--font-ui-smaller);
     font-weight: var(--font-semibold);
     margin: 12px 8px 4px;
-}
-
-.pem-preset-rows h3.pem-export-heading:first-child {
-    margin-top: 4px;
 }
 
 .pem-preset-rows .pem-preset-row {
@@ -236,10 +223,6 @@
     text-decoration: line-through;
 }
 
-.pem-preset-row.is-deleted button {
-    margin-inline-start: auto;
-}
-
 .pem-preset-side {
     display: flex;
     flex-direction: column;
@@ -269,23 +252,6 @@
     padding: 0 8px;
 }
 
-.pem-preset-head input[type="text"]:hover,
-.pem-preset-head input[type="text"]:focus {
-    background: var(--background-modifier-form-field);
-    border-color: var(--background-modifier-border);
-}
-
-.pem-preset-side > .pem-export-options {
-    border-right: 0;
-    flex: 1 1 0;
-    height: auto;
-}
-
-/* Without a preview there is more room than a name and its control need. */
-.pem-preset-side .pem-export-simple {
-    max-width: 640px;
-}
-
 .pem-preset-status {
     color: var(--text-muted);
     flex: 1 1 auto;
@@ -295,21 +261,10 @@
     align-items: flex-start;
 }
 
-.pem-export-preset-style .pem-export-setting-control,
-.pem-export-preset-style .pem-pandoc-style-picker {
-    flex: 0 0 340px;
-    min-width: 0;
-}
-
 .pem-export-setting.pem-export-own-command {
     align-items: stretch;
     flex-direction: column;
     gap: 8px;
-}
-
-.pem-export-own-command .pem-export-setting-control {
-    display: block;
-    max-width: none;
 }
 
 .pem-export-own-command textarea {
@@ -351,7 +306,7 @@
 }
 
 .pem-export-tiles button.pem-export-tile[aria-pressed="true"] {
-    background: hsla(var(--interactive-accent-hsl), 0.1);
+    background: hsl(var(--interactive-accent-hsl), 0.1);
     border-color: var(--interactive-accent);
     box-shadow: inset 0 0 0 1px var(--interactive-accent);
 }
@@ -363,16 +318,6 @@
 
 .pem-export-tile .pem-export-icon {
     color: var(--text-muted);
-}
-
-.pem-export-tile .pem-export-icon:not(.pem-export-chevron) svg {
-    height: 24px;
-    stroke-width: 1.5px;
-    width: 24px;
-}
-
-.pem-export-tile[aria-pressed="true"] .pem-export-icon {
-    color: var(--text-accent);
 }
 
 .pem-export-chevron {
@@ -419,12 +364,6 @@
 
 .pem-export-layout.hides-preview {
     grid-template-columns: minmax(0, 1fr);
-}
-
-.pem-export-layout.hides-preview .pem-pandoc-preview-pane,
-.pem-export-layout:not(.shows-all) .pem-pandoc-preview-hide,
-.pem-export-layout:not(.hides-preview) .pem-export-show-preview {
-    display: none;
 }
 
 .pem-export-options-side {
@@ -479,12 +418,6 @@
     min-width: 0;
 }
 
-.pem-export-head-presets .pem-export-presets {
-    justify-content: flex-end;
-    margin: 0;
-    padding: 0;
-}
-
 .pem-export-issues:not(:empty) {
     flex: none;
     padding: 0 var(--pem-export-inset);
@@ -497,43 +430,6 @@
     margin: 0 var(--pem-export-inset) 8px;
     max-height: 45%;
     overflow-y: auto;
-}
-
-.pem-export-warnings .pem-pandoc-problem {
-    background: var(--background-secondary);
-    border: 1px solid var(--background-modifier-border);
-    border-radius: 8px;
-    margin: 0;
-    max-width: none;
-    padding: 9px 12px;
-}
-
-/* A note about a decision of the plugin, with the way back next to it. */
-.pem-export-warnings .pem-pandoc-problem.is-notice {
-    align-items: center;
-    column-gap: 12px;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    padding: 7px 12px;
-}
-
-.pem-export-warnings .is-notice > * {
-    grid-column: 1;
-    margin: 0;
-}
-
-.pem-export-warnings .is-notice > .pem-pandoc-problem-actions {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-}
-
-.pem-export-warnings .pem-pandoc-problem.is-warning {
-    background: rgba(var(--color-orange-rgb), 0.1);
-    border-color: rgba(var(--color-orange-rgb), 0.4);
-}
-
-.pem-export-warnings .pem-pandoc-problem p {
-    margin: 2px 0 7px;
 }
 
 .pem-export-options-body {
@@ -562,15 +458,6 @@
     display: none;
 }
 
-.pem-export-presets .pem-pandoc-select-frame {
-    flex: 0 1 auto;
-    max-width: 190px;
-}
-
-.pem-export-presets .pem-pandoc-select-frame select {
-    max-width: 100%;
-}
-
 .pem-export-presets > input {
     flex: 1 1 140px;
     min-width: 0;
@@ -581,10 +468,6 @@
     color: var(--text-warning);
     display: inline-flex;
     font-size: var(--font-ui-smaller);
-}
-
-.pem-export-simple .pem-export-presets > button.clickable-icon {
-    margin-left: auto;
 }
 
 /* === Pandoc Export: Simple Options === */
@@ -671,7 +554,7 @@
 }
 
 .pem-export-kind.is-selected {
-    background: hsla(var(--interactive-accent-hsl), 0.1);
+    background: hsl(var(--interactive-accent-hsl), 0.1);
     border-color: var(--interactive-accent);
 }
 
@@ -704,14 +587,6 @@
 
 .pem-export-fold > summary::-webkit-details-marker {
     display: none;
-}
-
-.pem-export-fold > summary:hover {
-    color: var(--text-normal);
-}
-
-.pem-export-fold > summary:focus-visible {
-    outline: 2px solid var(--background-modifier-border-focus);
 }
 
 .pem-export-fold-icon {
@@ -753,6 +628,7 @@
 .pem-export-all {
     --pem-export-actions: 60px;
     --pem-export-value: 230px;
+
     display: flex;
     flex-direction: column;
     height: 100%;
@@ -810,19 +686,6 @@
     width: 100%;
 }
 
-.pem-export-nav button:hover {
-    background: var(--background-modifier-hover);
-}
-
-.pem-export-nav button[aria-current="true"] {
-    background: hsla(var(--interactive-accent-hsl), 0.15);
-    font-weight: var(--font-medium);
-}
-
-.pem-export-nav button:first-child {
-    margin-bottom: 14px;
-}
-
 .pem-export-list {
     overflow-y: auto;
     padding: 6px 18px 16px;
@@ -857,11 +720,6 @@
     position: relative;
 }
 
-.pem-export-option.is-open .pem-export-option-line {
-    align-items: start;
-    padding-top: 2px;
-}
-
 .pem-export-option.is-open {
     box-shadow: 0 0 0 1px var(--background-modifier-border-hover), var(--shadow-s);
     margin-bottom: 7px;
@@ -880,6 +738,11 @@
     min-height: 32px;
 }
 
+.pem-export-option.is-open .pem-export-option-line {
+    align-items: start;
+    padding-top: 2px;
+}
+
 .pem-export-option button.pem-export-option-name {
     background: none;
     box-shadow: none;
@@ -892,12 +755,6 @@
     padding: 3px 0;
     text-align: start;
     white-space: normal;
-}
-
-/* Tells the options in use from the others, which step back. */
-.pem-export-list.is-mixed .pem-export-option.is-set button.pem-export-option-name {
-    color: var(--text-normal);
-    font-weight: var(--font-bold);
 }
 
 .pem-export-option:not(.is-set, .is-open) button.pem-export-option-name {
@@ -913,6 +770,12 @@
     box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
 }
 
+/* Tells the options in use from the others, which step back. */
+.pem-export-list.is-mixed .pem-export-option.is-set button.pem-export-option-name {
+    color: var(--text-normal);
+    font-weight: var(--font-bold);
+}
+
 .pem-export-option-value {
     align-items: center;
     display: flex;
@@ -921,28 +784,6 @@
     min-height: 28px;
     min-width: 0;
     position: relative;
-}
-
-.pem-export-option-value > input,
-.pem-export-option-value > .pem-pandoc-select-frame,
-.pem-export-option-value > .pem-pandoc-string-input-frame,
-.pem-export-option-value > .pem-pandoc-key-value-control {
-    flex: 1 1 100%;
-    min-width: 0;
-}
-
-.pem-export-option-value > .checkbox-container ~ .pem-pandoc-string-input-frame {
-    flex: 1 1 0;
-}
-
-.pem-export-option-value input:not([type="checkbox"]),
-.pem-export-option-value select {
-    height: 28px;
-    width: 100%;
-}
-
-.pem-export-option-value .pem-pandoc-string-display {
-    line-height: 28px;
 }
 
 /* The tools are the same whether the field is pointed at, used, or its line is open. */
@@ -971,10 +812,6 @@
     width: 22px;
 }
 
-.pem-export-option-value .pem-pandoc-field-tools button.clickable-icon:hover {
-    color: var(--text-normal);
-}
-
 .pem-pandoc-field-tools svg {
     height: 14px;
     width: 14px;
@@ -990,50 +827,15 @@
     padding-right: 52px;
 }
 
-/* The start of a long value fades into the field, which has no border at rest. */
-.pem-export-option:not(.is-open) .pem-pandoc-string-input-frame::before {
-    background: var(--background-secondary);
-    border-radius: var(--input-radius);
-    height: 100%;
-    left: 0;
-    top: 0;
-}
-
 /* The field is too narrow for the names of variables and their values. */
 .pem-export-option-value .pem-pandoc-variable-suggestions {
     left: auto;
     width: 340px;
 }
 
-.pem-export-option-value .pem-pandoc-variable-suggestions button {
-    height: auto;
-    padding: 6px 8px;
-}
-
-.pem-export-option:not(.is-open) .pem-export-option-value input:not([type="checkbox"], :focus),
-.pem-export-option:not(.is-open) .pem-export-option-value select:not(:focus) {
-    background-color: var(--background-secondary);
-    border-color: transparent;
-    box-shadow: none;
-}
-
-.pem-export-option:not(.is-open, .is-set) .pem-export-option-value input:not([type="checkbox"], :focus, :hover),
-.pem-export-option:not(.is-open, .is-set) .pem-export-option-value select:not(:focus, :hover) {
-    background-color: transparent;
-}
-
-.pem-export-option:not(.is-set) .pem-export-option-value select,
-.pem-export-option-value input::placeholder {
-    color: var(--text-muted);
-}
-
 /* The field itself is transparent while its value is shown on top of it. */
 .pem-export-option-value .pem-pandoc-string-input::placeholder {
     -webkit-text-fill-color: var(--text-muted);
-}
-
-.pem-export-option:not(.is-open, .is-set, :hover) .pem-pandoc-select-frame:not(:focus-within)::after {
-    opacity: 0;
 }
 
 .pem-export-option-actions {
@@ -1048,17 +850,6 @@
     height: 26px;
     opacity: 0;
     padding: 0 7px;
-}
-
-.pem-export-option:hover .pem-export-option-actions button,
-.pem-export-option:focus-within .pem-export-option-actions button,
-.pem-export-option.is-open .pem-export-option-actions button {
-    opacity: 1;
-}
-
-.pem-export-option-actions button:hover {
-    background: var(--background-modifier-hover);
-    color: var(--text-normal);
 }
 
 .pem-export-option-problems {
@@ -1087,7 +878,6 @@
     display: none;
 }
 
-.pem-export-option-tools button:not(.clickable-icon),
 .pem-export-option-value button {
     font-size: var(--font-ui-smaller);
     height: 28px;
@@ -1104,7 +894,6 @@
     overflow-wrap: anywhere;
     padding: 0;
     user-select: text;
-    -webkit-user-select: text;
 }
 
 .pem-export-list button.pem-export-add {
@@ -1131,7 +920,7 @@
 
 .pem-export-offer {
     align-items: center;
-    background: hsla(var(--interactive-accent-hsl), 0.1);
+    background: hsl(var(--interactive-accent-hsl), 0.1);
     border: 1px solid var(--interactive-accent);
     border-radius: 8px;
     display: flex;
@@ -1173,10 +962,6 @@
     flex-wrap: nowrap;
 }
 
-.pem-export-file .pem-pandoc-output-file-control {
-    grid-template-columns: minmax(0, 1fr) max-content;
-}
-
 .pem-export-file .pem-pandoc-output-file-name-part {
     grid-column: 1 / -1;
 }
@@ -1207,19 +992,11 @@
 }
 
 .pem-export-strip.is-error {
-    background: rgba(var(--color-red-rgb), 0.1);
+    background: rgb(var(--color-red-rgb), 0.1);
 }
 
 .pem-export-strip.is-error > .pem-export-icon {
     color: var(--text-error);
-}
-
-.pem-export-strip .pem-pandoc-problem {
-    max-width: none;
-}
-
-.pem-export-strip .pem-pandoc-problem p {
-    margin: 2px 0 6px;
 }
 
 .pem-export-status-text {
@@ -1304,7 +1081,7 @@
     white-space: nowrap;
 }
 
-@media (max-width: 1180px) {
+@media (width <= 1180px) {
     .modal.pem-export-modal {
         --pem-export-side: 400px;
     }
@@ -1322,7 +1099,7 @@
     }
 }
 
-@media (max-width: 860px) {
+@media (width <= 860px) {
     .pem-export-layout,
     .pem-export-layout.shows-all {
         grid-template-columns: minmax(0, 1fr);
@@ -1437,8 +1214,7 @@
 .pem-pandoc-preview-body {
     background: var(--background-primary);
     min-width: 0;
-    overflow-x: hidden;
-    overflow-y: auto;
+    overflow: hidden auto;
     position: relative;
 }
 
@@ -1592,7 +1368,7 @@
 
 .pem-pandoc-scrollable-page {
     background: white;
-    box-shadow: 0 1px 8px rgba(0, 0, 0, 0.18);
+    box-shadow: 0 1px 8px rgb(0 0 0 / 18%);
     box-sizing: border-box;
     max-width: none;
     overflow: auto;
@@ -1707,7 +1483,7 @@
 .pem-pandoc-docx-page-shell,
 .pem-pandoc-pptx-page-shell {
     background: white;
-    box-shadow: 0 1px 8px rgba(0, 0, 0, 0.18);
+    box-shadow: 0 1px 8px rgb(0 0 0 / 18%);
     display: block;
 }
 
@@ -1756,7 +1532,6 @@
     overflow: auto;
     overflow-wrap: anywhere;
     user-select: text;
-    -webkit-user-select: text;
     width: 100%;
     white-space: pre-wrap;
     word-break: break-all;
@@ -1821,11 +1596,6 @@
     width: 100%;
 }
 
-.pem-pandoc-key-suggestions button.is-active,
-.pem-pandoc-key-suggestions button:hover {
-    background: var(--background-modifier-hover);
-}
-
 .pem-pandoc-key-suggestions .pem-pandoc-variable-suggestion {
     align-items: baseline;
     display: grid;
@@ -1853,8 +1623,16 @@
     position: relative;
 }
 
+/* The dots at the start of a long value. Their background ends softly, so that the value seems to go on below them. */
 .pem-pandoc-string-input-frame::before {
-    background: var(--background-primary);
+    --pem-pandoc-string-start-color: var(--background-primary);
+
+    background: linear-gradient(
+        to right,
+        var(--pem-pandoc-string-start-color) 0,
+        var(--pem-pandoc-string-start-color) 22px,
+        transparent 42px
+    );
     color: var(--text-muted);
     content: "...";
     display: none;
@@ -1864,8 +1642,6 @@
     height: calc(100% - 2px);
     left: 1px;
     line-height: normal;
-    -webkit-mask-image: linear-gradient(to right, #000 0, #000 22px, transparent 42px);
-    mask-image: linear-gradient(to right, #000 0, #000 22px, transparent 42px);
     padding-left: 7px;
     pointer-events: none;
     position: absolute;
@@ -1906,15 +1682,6 @@
     position: absolute;
     white-space: nowrap;
     z-index: 1;
-}
-
-.pem-pandoc-string-input-frame.is-display-mode .pem-pandoc-string-display {
-    display: flex;
-    justify-content: flex-start;
-}
-
-.pem-pandoc-string-input-frame.is-display-mode.is-overflowing .pem-pandoc-string-display {
-    justify-content: flex-end;
 }
 
 .pem-pandoc-string-display-content {
@@ -2016,13 +1783,7 @@
     width: 24px;
 }
 
-.pem-pandoc-env-row-actions button:hover,
-.pem-pandoc-env-row-actions button:focus-visible {
-    background: var(--background-modifier-hover);
-    color: var(--text-muted);
-}
-
-@media (max-width: 760px) {
+@media (width <= 760px) {
     .pem-pandoc-env-row {
         grid-template-columns: minmax(96px, 0.4fr) minmax(0, 1fr) 24px;
     }
@@ -2049,12 +1810,6 @@
     line-height: var(--line-height-normal);
     max-width: 560px;
     user-select: text;
-    -webkit-user-select: text;
-}
-
-.pem-pandoc-problem.is-warning {
-    border-left: 3px solid var(--color-orange);
-    padding-left: 10px;
 }
 
 .pem-pandoc-problem.is-notice {
@@ -2112,17 +1867,6 @@
     overflow: auto;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
-}
-
-.pem-pandoc-preview-body > .pem-pandoc-problem {
-    margin: auto;
-    padding: 24px;
-}
-
-.pem-pandoc-preview-remark > .pem-pandoc-problem {
-    border-bottom: 1px solid var(--background-modifier-border);
-    max-width: none;
-    padding: 10px 14px;
 }
 
 /* === Pandoc Export: Fonts === */
@@ -2234,14 +1978,6 @@
     flex-wrap: wrap;
 }
 
-.pem-pandoc-citation-start > .setting-item-info,
-.pem-pandoc-citation-settings > .setting-item-info,
-.pem-pandoc-citation-settings > .pem-pandoc-citation-details,
-.pem-pandoc-citation-start > .pem-pandoc-citation-buttons,
-.pem-pandoc-citation-start > .pem-pandoc-citation-note {
-    flex: 1 0 100%;
-}
-
 .pem-pandoc-citation-start > .setting-item-control,
 .pem-pandoc-citation-settings > .setting-item-control {
     display: none;
@@ -2267,6 +2003,14 @@
     margin-top: 8px;
     min-width: 0;
     padding-inline-start: 12px;
+}
+
+.pem-pandoc-citation-start > .setting-item-info,
+.pem-pandoc-citation-settings > .setting-item-info,
+.pem-pandoc-citation-settings > .pem-pandoc-citation-details,
+.pem-pandoc-citation-start > .pem-pandoc-citation-buttons,
+.pem-pandoc-citation-start > .pem-pandoc-citation-note {
+    flex: 1 0 100%;
 }
 
 .pem-pandoc-citation-row {
@@ -2537,12 +2281,12 @@
     padding: 4px 8px;
 }
 
-.pem-pandoc-format-extension-section:last-child .pem-pandoc-format-extension:last-child {
-    border-bottom: 0;
-}
-
 .pem-pandoc-format-extension:not(:has(input:disabled)) {
     cursor: pointer;
+}
+
+.pem-pandoc-format-extension-section:last-child .pem-pandoc-format-extension:last-child {
+    border-bottom: 0;
 }
 
 .pem-pandoc-format-extension input {
@@ -2606,7 +2350,7 @@
 
 /* === Pandoc Export: Narrow Windows === */
 
-@media (max-width: 720px) {
+@media (width <= 720px) {
     .pem-pandoc-output-file-control {
         grid-template-columns: minmax(0, 1fr) max-content;
     }
@@ -2627,15 +2371,19 @@
 }
 
 /* List Line Indentation - Matching Obsidian's default list behavior */
+
 /* Obsidian already handles text-indent for HyperMD-list-line */
+
 /* We only need to ensure proper padding for alignment */
-.HyperMD-list-line.pem-list-line {
+
+/* Stylelint only allows class names in kebab-case, so a class of CodeMirror with capitals is written as an attribute. */
+[class~="HyperMD-list-line"].pem-list-line {
     /* Only padding needed - Obsidian handles text-indent internally */
     padding-inline-start: 29px;
 }
 
 /* For nested lists */
-.HyperMD-list-line-2.pem-list-line {
+[class~="HyperMD-list-line-2"].pem-list-line {
     padding-inline-start: var(--list-indent-editing, 30px);
 }
 
@@ -2658,35 +2406,21 @@
     display: none !important;
 }
 
-.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list .cm-formatting-list,
-.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list .cm-formatting-list .list-bullet {
-    color: inherit !important;
-    font-size: inherit !important;
-}
-
-.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list .cm-formatting-list::before,
-.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list .cm-formatting-list::after,
-.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list .cm-formatting-list .list-bullet::before,
-.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list .cm-formatting-list .list-bullet::after {
-    content: none !important;
-    display: none !important;
-}
-
 /* === Unordered List Markers === */
 
-.HyperMD-list-line:not(.cm-active).pem-unordered-list-marker-plus .cm-formatting-list-ul:not(:has(.list-bullet)),
-.HyperMD-list-line:not(.cm-active).pem-unordered-list-marker-star .cm-formatting-list-ul:not(:has(.list-bullet)) {
+[class~="HyperMD-list-line"]:not(.cm-active).pem-unordered-list-marker-plus .cm-formatting-list-ul:not(:has(.list-bullet)),
+[class~="HyperMD-list-line"]:not(.cm-active).pem-unordered-list-marker-star .cm-formatting-list-ul:not(:has(.list-bullet)) {
     color: transparent;
     font-size: 0;
 }
 
-.HyperMD-list-line.pem-unordered-list-marker-plus .cm-formatting-list-ul .list-bullet,
-.HyperMD-list-line.pem-unordered-list-marker-star .cm-formatting-list-ul .list-bullet {
+[class~="HyperMD-list-line"].pem-unordered-list-marker-plus .cm-formatting-list-ul .list-bullet,
+[class~="HyperMD-list-line"].pem-unordered-list-marker-star .cm-formatting-list-ul .list-bullet {
     color: transparent !important;
 }
 
-.HyperMD-list-line:not(.cm-active).pem-unordered-list-marker-plus .cm-formatting-list-ul:not(:has(.list-bullet))::before,
-.HyperMD-list-line:not(.cm-active).pem-unordered-list-marker-star .cm-formatting-list-ul:not(:has(.list-bullet))::before {
+[class~="HyperMD-list-line"]:not(.cm-active).pem-unordered-list-marker-plus .cm-formatting-list-ul:not(:has(.list-bullet))::before,
+[class~="HyperMD-list-line"]:not(.cm-active).pem-unordered-list-marker-star .cm-formatting-list-ul:not(:has(.list-bullet))::before {
     content: "";
     display: inline-block;
     font-size: var(--font-text-size, 16px);
@@ -2698,16 +2432,16 @@
     vertical-align: middle;
 }
 
-.HyperMD-list-line:not(.cm-active).pem-unordered-list-marker-plus .cm-formatting-list-ul:not(:has(.list-bullet))::before,
-.HyperMD-list-line.pem-unordered-list-marker-plus .cm-formatting-list-ul .list-bullet::after {
+[class~="HyperMD-list-line"]:not(.cm-active).pem-unordered-list-marker-plus .cm-formatting-list-ul:not(:has(.list-bullet))::before,
+[class~="HyperMD-list-line"].pem-unordered-list-marker-plus .cm-formatting-list-ul .list-bullet::after {
     content: "";
     display: inline-block;
     background-color: var(--list-marker-color, var(--text-muted, #8a8a8a));
     border-radius: 1px;
 }
 
-.HyperMD-list-line:not(.cm-active).pem-unordered-list-marker-star .cm-formatting-list-ul:not(:has(.list-bullet))::before,
-.HyperMD-list-line.pem-unordered-list-marker-star .cm-formatting-list-ul .list-bullet::after {
+[class~="HyperMD-list-line"]:not(.cm-active).pem-unordered-list-marker-star .cm-formatting-list-ul:not(:has(.list-bullet))::before,
+[class~="HyperMD-list-line"].pem-unordered-list-marker-star .cm-formatting-list-ul .list-bullet::after {
     content: "";
     display: inline-block;
     background-color: transparent;
@@ -2750,6 +2484,10 @@
     content: counter(list-item) ") ";
 }
 
+.pem-list-two-parens > li::marker {
+    content: "(" counter(list-item) ") ";
+}
+
 .pem-list-paren.pem-list-lower-alpha > li::marker {
     content: counter(list-item, lower-alpha) ") ";
 }
@@ -2764,10 +2502,6 @@
 
 .pem-list-paren.pem-list-upper-roman > li::marker {
     content: counter(list-item, upper-roman) ") ";
-}
-
-.pem-list-two-parens > li::marker {
-    content: "(" counter(list-item) ") ";
 }
 
 .pem-list-two-parens.pem-list-lower-alpha > li::marker {
@@ -2874,7 +2608,7 @@
     text-decoration: var(--pem-definition-desc-text-decoration);
 }
 
-.cm-pem-definition-paragraph:not(.HyperMD-list-line) {
+.cm-pem-definition-paragraph:not([class~="HyperMD-list-line"]) {
     text-indent: 0 !important;
 }
 
@@ -3083,6 +2817,7 @@
             var(--pem-fenced-div-inner-bg) 100%
         );
     --pem-fenced-div-surface: var(--pem-fenced-div-bg);
+
     border-inline-end: var(--pem-fenced-div-border-width) var(--pem-fenced-div-border-style) var(--pem-fenced-div-border-color);
     border-inline-start: var(--pem-fenced-div-border-width) var(--pem-fenced-div-border-style) var(--pem-fenced-div-border-color);
     box-shadow: inset var(--pem-fenced-div-rail-width) 0 0 var(--pem-fenced-div-accent) !important;
@@ -3140,12 +2875,7 @@
     z-index: var(--layer-popover, 31);
 }
 
-.pem-fenced-div-drop-indicator.is-invalid {
-    background: var(--text-error);
-    opacity: 0.72;
-}
-
-.cm-pem-fenced-div-line:not(.HyperMD-list-line) {
+.cm-pem-fenced-div-line:not([class~="HyperMD-list-line"]) {
     padding-inline-start: var(--pem-fenced-div-content-indent) !important;
 }
 
@@ -3155,17 +2885,17 @@
     --pem-fenced-div-surface: var(--pem-fenced-div-rail-1), var(--pem-fenced-div-bg);
 }
 
-.cm-pem-fenced-div-inner:not(.HyperMD-list-line) {
+.cm-pem-fenced-div-inner:not([class~="HyperMD-list-line"]) {
     padding-inline-start: calc(var(--pem-fenced-div-current-indent) + var(--pem-fenced-div-content-indent)) !important;
 }
 
 /* Keep the fenced-div rail aligned when themes translate live-preview list lines. */
-.cm-pem-fenced-div-line.HyperMD-list-line {
+.cm-pem-fenced-div-line[class~="HyperMD-list-line"] {
     transform: none !important;
 }
 
 /* Preserve Obsidian's native list padding/text-indent and prepend only the fenced-div content offset. */
-.cm-pem-fenced-div-line.HyperMD-list-line::before {
+.cm-pem-fenced-div-line[class~="HyperMD-list-line"]::before {
     content: "";
     display: inline-block;
     width: calc(
@@ -3215,7 +2945,8 @@
     padding-bottom: 0;
 }
 
-.cm-line.cm-pem-fenced-div-close:not(.cm-active):not(.cm-pem-fenced-div-rail-hover) {
+/* A closing line is also a line of the div. Naming both keeps the weight which this rule had with two :not(). */
+.cm-line.cm-pem-fenced-div-line.cm-pem-fenced-div-close:not(.cm-active, .cm-pem-fenced-div-rail-hover) {
     cursor: text;
     height: 0.7em !important;
     line-height: 0.7;
@@ -3238,8 +2969,7 @@
     background: var(--pem-fenced-div-surface) !important;
     margin: 0;
     padding-bottom: 0.2em !important;
-    padding-inline-start: calc(var(--pem-fenced-div-current-indent) + var(--pem-fenced-div-content-indent)) !important;
-    padding-inline-end: 1em !important;
+    padding-inline: calc(var(--pem-fenced-div-current-indent) + var(--pem-fenced-div-content-indent)) 1em !important;
     padding-top: 0.1em !important;
 }
 
@@ -3357,12 +3087,6 @@ sub.pem-subscript {
 
 /* === Underline And Small Caps === */
 
-/* The elements with the classes of Pandoc come from HTML spans, in the text or in tables. */
-.pem-underline,
-.pem-underline-enabled :is(.cm-html-embed, .cm-callout, .cm-table-widget, .pem-table-widget) span:is(.underline, .ul) {
-    text-decoration-line: underline;
-}
-
 .pem-smallcaps,
 .pem-smallcaps-enabled :is(.cm-html-embed, .cm-callout, .cm-table-widget, .pem-table-widget) span.smallcaps {
     font-variant-caps: small-caps;
@@ -3381,14 +3105,18 @@ sub.pem-subscript {
     text-decoration-line: none;
 }
 
+/* The elements with the classes of Pandoc come from HTML spans, in the text or in tables. */
+.pem-underline,
+.pem-underline-enabled :is(.cm-html-embed, .cm-callout, .cm-table-widget, .pem-table-widget) span:is(.underline, .ul) {
+    text-decoration-line: underline;
+}
+
 /*
  * The editor styles all text in brackets as a link. Its elements are outside those
  * of styled text, or inside them for text with several formats. The text of citations
  * is also styled text, but without a style of its own.
  */
-.markdown-source-view.mod-cm6 span.cm-link:not(.cm-hmd-internal-link, .cm-footref):has(> .pem-styled-text:not(.pem-styled-in-link)),
-.markdown-source-view.mod-cm6 span.cm-link:not(.cm-hmd-internal-link, .cm-footref):has(> .cm-pem-definition-term > .pem-styled-text:not(.pem-styled-in-link)),
-.markdown-source-view.mod-cm6 .pem-styled-text:not(.pem-styled-in-link) span.cm-link:not(.cm-hmd-internal-link, .cm-footref) {
+.markdown-source-view.mod-cm6 span.cm-link:not(.cm-hmd-internal-link, .cm-footref):has(> .pem-styled-text:not(.pem-styled-in-link)), .markdown-source-view.mod-cm6 .pem-styled-text:not(.pem-styled-in-link) span.cm-link:not(.cm-hmd-internal-link, .cm-footref), .markdown-source-view.mod-cm6 span.cm-link:not(.cm-hmd-internal-link, .cm-footref):has(> .cm-pem-definition-term > .pem-styled-text:not(.pem-styled-in-link)) {
     color: inherit;
     cursor: text;
 }
@@ -3461,13 +3189,6 @@ button.pem-list-panel-icon-button:hover {
     background-color: var(--background-modifier-hover);
 }
 
-.pem-list-panel-icon-button:focus-visible,
-.pem-panel-action:focus-visible,
-.pem-panel-item-navigable:focus-visible {
-    outline: 2px solid var(--interactive-accent);
-    outline-offset: 2px;
-}
-
 button.pem-list-panel-icon-button.is-active {
     background-color: var(--interactive-accent);
     box-shadow: none;
@@ -3513,8 +3234,7 @@ button.pem-list-panel-icon-button.is-active {
     flex: 1;
     min-height: 0;
     min-width: 0;
-    overflow-x: hidden;
-    overflow-y: auto;
+    overflow: hidden auto;
     scrollbar-gutter: stable;
 }
 
@@ -3550,11 +3270,6 @@ button.pem-list-panel-icon-button.is-active {
     display: flex;
     align-items: center;
     gap: 8px;
-}
-
-.pem-panel-order-item.is-selected {
-    background-color: var(--interactive-accent);
-    color: var(--text-on-accent);
 }
 
 .pem-list-panel-order-marker {
@@ -3624,6 +3339,7 @@ button.pem-list-panel-icon-button.is-active {
 .pem-panel-collection {
     --pem-panel-preview-lines: 3;
     --pem-panel-preview-fade-height: 1.6em;
+
     width: 100%;
     min-width: 0;
     color: var(--text-normal);
@@ -3681,16 +3397,16 @@ button.pem-panel-action {
     transform: none;
 }
 
+button.pem-panel-action:disabled {
+    cursor: default;
+    opacity: 0.45;
+}
+
 button.pem-panel-action:hover:not(:disabled) {
     color: var(--text-accent);
     background-color: var(--background-modifier-hover);
     box-shadow: none;
     transform: none;
-}
-
-button.pem-panel-action:disabled {
-    cursor: default;
-    opacity: 0.45;
 }
 
 .pem-panel-expand-all,
@@ -3786,12 +3502,6 @@ button.pem-panel-identity-token {
 }
 
 .pem-panel-item-preview.is-collapsed.is-overflowing {
-    -webkit-mask-image: linear-gradient(
-        to bottom,
-        #000 0,
-        #000 calc(100% - var(--pem-panel-preview-fade-height)),
-        transparent 100%
-    );
     mask-image: linear-gradient(
         to bottom,
         #000 0,
@@ -3823,12 +3533,6 @@ button.pem-panel-identity-token {
 .pem-panel-item-preview ol {
     margin-top: 0;
     margin-bottom: 0.45em;
-}
-
-.pem-panel-item-preview p:last-child,
-.pem-panel-item-preview ul:last-child,
-.pem-panel-item-preview ol:last-child {
-    margin-bottom: 0;
 }
 
 .pem-panel-item-preview ul,
@@ -3868,7 +3572,7 @@ button.pem-panel-identity-token {
     background-color: var(--background-primary);
     border: 1px solid var(--background-modifier-border);
     border-radius: 4px;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 10%);
     font-size: 0.9em;
 }
 
@@ -3877,7 +3581,7 @@ button.pem-panel-identity-token {
     max-height: 300px;
     overflow: auto;
     white-space: pre-wrap;
-    word-break: break-word;
+    overflow-wrap: anywhere;
 }
 
 /* Fix excessive line height in popover paragraphs */
@@ -3898,11 +3602,6 @@ button.pem-panel-identity-token {
     line-height: 1.5;
 }
 
-.pem-hover-popover ul:not(:last-child),
-.pem-hover-popover ol:not(:last-child) {
-    margin-bottom: 0.5em;
-}
-
 .pem-hover-popover li {
     margin: 0;
     line-height: 1.5;
@@ -3912,8 +3611,9 @@ button.pem-panel-identity-token {
 
 @keyframes custom-label-highlight-fade {
     0% {
-        background-color: rgba(255, 213, 0, 0.4);
+        background-color: rgb(255 213 0 / 40%);
     }
+
     100% {
         background-color: transparent;
     }
@@ -3958,10 +3658,6 @@ button.pem-panel-identity-token {
 
 :is(.pem-table-widget, .pem-table) :is(th, td) > :first-child {
     margin-block-start: 0;
-}
-
-:is(.pem-table-widget, .pem-table) :is(th, td) > :last-child {
-    margin-block-end: 0;
 }
 
 :is(.pem-table-widget, .pem-table) tfoot {
@@ -4009,7 +3705,7 @@ button.pem-panel-identity-token {
     width: auto;
 }
 
-.pem-table-widget .table-cell-wrapper .cm-content.cm-lineWrapping {
+.pem-table-widget .table-cell-wrapper .cm-content[class~="cm-lineWrapping"] {
     overflow-wrap: normal;
     white-space: var(--table-white-space);
     word-break: normal;
@@ -4053,4 +3749,370 @@ button.pem-panel-identity-token {
 .cm-line.cm-pem-table-source .cm-indent::before,
 .cm-line.cm-pem-table-source .cm-fold-indicator {
     display: none;
+}
+
+/* === Rules Which Follow The Others === */
+
+/*
+ * Stylelint wants each selector below the less specific ones which end in the same element or class, also
+ * those of other sections (no-descending-specificity). A rule which a later section would have to precede is
+ * here, under the name of its section. Keep the order of the rules here, as it decides which one wins.
+ */
+
+/* From "Pandoc Export: Dialog" */
+
+.pem-export-modal .pem-pandoc-select-frame {
+    min-width: 0;
+}
+
+.pem-export-modal .pem-pandoc-validation {
+    font-size: var(--font-ui-smaller);
+    list-style: none;
+    margin: 4px 0 6px;
+    padding: 0;
+}
+
+/* From "Pandoc Export: Preset Editor" */
+
+.pem-preset-rows h3.pem-export-heading:first-child {
+    margin-top: 4px;
+}
+
+.pem-preset-row.is-deleted button {
+    margin-inline-start: auto;
+}
+
+.pem-preset-head input[type="text"]:hover,
+.pem-preset-head input[type="text"]:focus {
+    background: var(--background-modifier-form-field);
+    border-color: var(--background-modifier-border);
+}
+
+.pem-preset-side > .pem-export-options {
+    border-right: 0;
+    flex: 1 1 0;
+    height: auto;
+}
+
+/* Without a preview there is more room than a name and its control need. */
+.pem-preset-side .pem-export-simple {
+    max-width: 640px;
+}
+
+.pem-export-preset-style .pem-export-setting-control,
+.pem-export-preset-style .pem-pandoc-style-picker {
+    flex: 0 0 340px;
+    min-width: 0;
+}
+
+.pem-export-own-command .pem-export-setting-control {
+    display: block;
+    max-width: none;
+}
+
+/* From "Pandoc Export: File Types" */
+
+.pem-export-tile .pem-export-icon:not(.pem-export-chevron) svg {
+    height: 24px;
+    stroke-width: 1.5px;
+    width: 24px;
+}
+
+.pem-export-tile[aria-pressed="true"] .pem-export-icon {
+    color: var(--text-accent);
+}
+
+/* From "Pandoc Export: Layout Of The Options And The Preview" */
+
+.pem-export-layout.hides-preview .pem-pandoc-preview-pane,
+.pem-export-layout:not(.shows-all) .pem-pandoc-preview-hide,
+.pem-export-layout:not(.hides-preview) .pem-export-show-preview {
+    display: none;
+}
+
+.pem-export-head-presets .pem-export-presets {
+    justify-content: flex-end;
+    margin: 0;
+    padding: 0;
+}
+
+.pem-export-warnings .pem-pandoc-problem {
+    background: var(--background-secondary);
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 8px;
+    margin: 0;
+    max-width: none;
+    padding: 9px 12px;
+}
+
+/* A note about a decision of the plugin, with the way back next to it. */
+.pem-export-warnings .pem-pandoc-problem.is-notice {
+    align-items: center;
+    column-gap: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 7px 12px;
+}
+
+.pem-export-warnings .is-notice > * {
+    grid-column: 1;
+    margin: 0;
+}
+
+.pem-export-warnings .is-notice > .pem-pandoc-problem-actions {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+}
+
+.pem-export-warnings .pem-pandoc-problem p {
+    margin: 2px 0 7px;
+}
+
+/* From "Pandoc Export: Presets" */
+
+.pem-export-presets .pem-pandoc-select-frame {
+    flex: 0 1 auto;
+    max-width: 190px;
+}
+
+.pem-export-simple .pem-export-presets > button.clickable-icon {
+    margin-left: auto;
+}
+
+/* From "Pandoc Export: Parts Which Open" */
+
+.pem-export-fold > summary:hover {
+    color: var(--text-normal);
+}
+
+.pem-export-fold > summary:focus-visible {
+    outline: 2px solid var(--background-modifier-border-focus);
+}
+
+/* From "Pandoc Export: All Options" */
+
+.pem-export-nav button:hover {
+    background: var(--background-modifier-hover);
+}
+
+.pem-export-nav button[aria-current="true"] {
+    background: hsl(var(--interactive-accent-hsl), 0.15);
+    font-weight: var(--font-medium);
+}
+
+.pem-export-nav button:first-child {
+    margin-bottom: 14px;
+}
+
+.pem-export-option-value > input,
+.pem-export-option-value > .pem-pandoc-select-frame,
+.pem-export-option-value > .pem-pandoc-string-input-frame,
+.pem-export-option-value > .pem-pandoc-key-value-control {
+    flex: 1 1 100%;
+    min-width: 0;
+}
+
+.pem-export-option-value > .checkbox-container ~ .pem-pandoc-string-input-frame {
+    flex: 1 1 0;
+}
+
+.pem-export-option-value input:not([type="checkbox"]),
+.pem-export-option-value select {
+    height: 28px;
+    width: 100%;
+}
+
+/* From "Pandoc Export: Presets" */
+
+.pem-export-presets .pem-pandoc-select-frame select {
+    max-width: 100%;
+}
+
+/* From "Pandoc Export: All Options" */
+
+.pem-export-option-value .pem-pandoc-string-display {
+    line-height: 28px;
+}
+
+.pem-export-option-value .pem-pandoc-field-tools button.clickable-icon:hover {
+    color: var(--text-normal);
+}
+
+/* The start of a long value fades into the field, which has no border at rest. */
+.pem-export-option:not(.is-open) .pem-pandoc-string-input-frame::before {
+    --pem-pandoc-string-start-color: var(--background-secondary);
+
+    border-radius: var(--input-radius);
+    height: 100%;
+    left: 0;
+    top: 0;
+}
+
+.pem-export-option-value .pem-pandoc-variable-suggestions button {
+    height: auto;
+    padding: 6px 8px;
+}
+
+.pem-export-option:not(.is-set) .pem-export-option-value select,
+.pem-export-option-value input::placeholder {
+    color: var(--text-muted);
+}
+
+.pem-export-option:not(.is-open) .pem-export-option-value input:not([type="checkbox"], :focus),
+.pem-export-option:not(.is-open) .pem-export-option-value select:not(:focus) {
+    background-color: var(--background-secondary);
+    border-color: transparent;
+    box-shadow: none;
+}
+
+.pem-export-option:not(.is-open, .is-set) .pem-export-option-value input:not([type="checkbox"], :focus, :hover),
+.pem-export-option:not(.is-open, .is-set) .pem-export-option-value select:not(:focus, :hover) {
+    background-color: transparent;
+}
+
+.pem-export-option:not(.is-open, .is-set, :hover) .pem-pandoc-select-frame:not(:focus-within)::after {
+    opacity: 0;
+}
+
+.pem-export-option-actions button:hover {
+    background: var(--background-modifier-hover);
+    color: var(--text-normal);
+}
+
+/* The same as above. It is a rule of its own, as the buttons of the suggestions come between the two. */
+.pem-export-option-tools button:not(.clickable-icon) {
+    font-size: var(--font-ui-smaller);
+    height: 28px;
+    padding: 2px 10px;
+}
+
+.pem-export-file .pem-pandoc-output-file-control {
+    grid-template-columns: minmax(0, 1fr) max-content;
+}
+
+/* From "Pandoc Export: Footer And Status" */
+
+.pem-export-strip .pem-pandoc-problem {
+    max-width: none;
+}
+
+.pem-export-strip .pem-pandoc-problem p {
+    margin: 2px 0 6px;
+}
+
+/* From "Pandoc Export: Options" */
+
+.pem-pandoc-key-suggestions button.is-active,
+.pem-pandoc-key-suggestions button:hover {
+    background: var(--background-modifier-hover);
+}
+
+.pem-pandoc-string-input-frame.is-display-mode .pem-pandoc-string-display {
+    display: flex;
+    justify-content: flex-start;
+}
+
+.pem-pandoc-string-input-frame.is-display-mode.is-overflowing .pem-pandoc-string-display {
+    justify-content: flex-end;
+}
+
+.pem-pandoc-env-row-actions button:hover,
+.pem-pandoc-env-row-actions button:focus-visible {
+    background: var(--background-modifier-hover);
+    color: var(--text-muted);
+}
+
+/* From "Pandoc Export: All Options" */
+
+.pem-export-option:hover .pem-export-option-actions button,
+.pem-export-option:focus-within .pem-export-option-actions button,
+.pem-export-option.is-open .pem-export-option-actions button {
+    opacity: 1;
+}
+
+/* From "Pandoc Export: Problems" */
+
+.pem-pandoc-problem.is-warning {
+    border-left: 3px solid var(--color-orange);
+    padding-left: 10px;
+}
+
+/* From "Pandoc Export: Layout Of The Options And The Preview" */
+
+.pem-export-warnings .pem-pandoc-problem.is-warning {
+    background: rgb(var(--color-orange-rgb), 0.1);
+    border-color: rgb(var(--color-orange-rgb), 0.4);
+}
+
+/* From "Pandoc Export: Problems" */
+
+.pem-pandoc-preview-body > .pem-pandoc-problem {
+    margin: auto;
+    padding: 24px;
+}
+
+.pem-pandoc-preview-remark > .pem-pandoc-problem {
+    border-bottom: 1px solid var(--background-modifier-border);
+    max-width: none;
+    padding: 10px 14px;
+}
+
+/* From "Lists" */
+
+.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list .cm-formatting-list,
+.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list .cm-formatting-list .list-bullet {
+    color: inherit !important;
+    font-size: inherit !important;
+}
+
+.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list .cm-formatting-list::before,
+.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list .cm-formatting-list::after,
+.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list .cm-formatting-list .list-bullet::before,
+.markdown-source-view.mod-cm6 .cm-line.pem-pandoc-invalid-native-list .cm-formatting-list .list-bullet::after {
+    content: none !important;
+    display: none !important;
+}
+
+/* From "Fenced Divs" */
+
+.pem-fenced-div-drop-indicator.is-invalid {
+    background: var(--text-error);
+    opacity: 0.72;
+}
+
+/* From "List Panel: Tabs" */
+
+.pem-list-panel-icon-button:focus-visible,
+.pem-panel-action:focus-visible,
+.pem-panel-item-navigable:focus-visible {
+    outline: 2px solid var(--interactive-accent);
+    outline-offset: 2px;
+}
+
+/* From "Settings: Orders Of Panels And Markers" */
+
+.pem-panel-order-item.is-selected {
+    background-color: var(--interactive-accent);
+    color: var(--text-on-accent);
+}
+
+/* From "List Panel: Items" */
+
+.pem-panel-item-preview p:last-child,
+.pem-panel-item-preview ul:last-child,
+.pem-panel-item-preview ol:last-child {
+    margin-bottom: 0;
+}
+
+/* From "Hover Popovers" */
+
+.pem-hover-popover ul:not(:last-child),
+.pem-hover-popover ol:not(:last-child) {
+    margin-bottom: 0.5em;
+}
+
+/* From "Tables" */
+
+:is(.pem-table-widget, .pem-table) :is(th, td) > :last-child {
+    margin-block-end: 0;
 }
