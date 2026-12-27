@@ -10,6 +10,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # For the attestations.
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v4
 
@@ -30,6 +33,14 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run review:bundle
+
+      # Proves that the files come from this repository: gh attestation verify main.js -R <owner>/<repository>
+      - uses: actions/attest@v4
+        with:
+          subject-path: |
+            main.js
+            manifest.json
+            styles.css
 
       - name: Create release
         env:

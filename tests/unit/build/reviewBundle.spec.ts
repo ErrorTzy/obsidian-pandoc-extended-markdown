@@ -69,11 +69,25 @@ describe('reviewBundle', () => {
             .toContain('cdn.example.net');
     });
 
-    it('does not review the text of files which the bundle has as text', () => {
-        const text = 'var a = eval("1");\nnew Function(`${a}`);';
+    it('reviews the text of files which the bundle has as text only for code which the plugin could run', () => {
+        const text = 'a.innerHTML = `${b}`;\nb = fetch(c);';
         const code = `var a=${JSON.stringify(text)},b=\`${text.replace(/[`$\\]/g, '\\$&')}\`;`;
 
         expect(review(code, { texts: [text] })).toEqual([]);
-        expect(review(code).map(problem => problem.split(':')[0])).toEqual(['eval', 'eval', 'new Function', 'new Function']);
+        expect(review(code).map(problem => problem.split(':')[0]))
+            .toEqual(['HTML from text', 'HTML from text', 'network', 'network']);
+    });
+
+    // The review of Obsidian does not know that such a text is a file for a browser, and rejected 1.8.10.
+    it.each([
+        ['script element', 'var a = document.createElement(`script`);'],
+        ['script element', 'var a = document.createElement("script");'],
+        ['eval', 'var a = eval(b);'],
+        ['new Function', 'var a = new Function(b);'],
+    ])('finds %s also in the text of a file', (rule, text) => {
+        const problems = review(`var a=${JSON.stringify(text)};`, { texts: [text] });
+
+        expect(problems).toHaveLength(1);
+        expect(problems[0]).toContain(`${rule}:`);
     });
 });

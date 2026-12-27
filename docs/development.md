@@ -44,7 +44,8 @@ ln -s "$PWD" /path/to/vault/.obsidian/plugins/pandoc-extended-markdown
   Pandoc 3.14, and no LaTeX, so the tests which need LaTeX only run on your computer
   ([tests/README.md](../tests/README.md#what-the-pandoc-specs-need)).
 - A tag makes a release (`release.yml`). It runs the same commands first, so a release is built from
-  `package-lock.json` and has passed the checks. It makes a draft with `main.js`, `manifest.json`, and `styles.css`.
+  `package-lock.json` and has passed the checks. It makes a draft with `main.js`, `manifest.json`, and `styles.css`,
+  and attests that GitHub has built them from this repository.
 - Update the documents if they say something else than the code. Tests run the examples in
   [List editing](list-editing.md) and the tables in [Fenced divs](fenced-divs.md).
 - Commit messages have one short line which starts with a verb, like `Fix fenced div reference rendering`.
@@ -57,17 +58,22 @@ the text of the manual of Pandoc are in it as text. `npm run build` minifies it,
 - The bundle has `build/chartStub.js` in the place of chart.js. pptxviewjs draws the charts of a PowerPoint file with
   chart.js, and Pandoc writes none.
 - The build removes code of pptxviewjs which could load JSZip from a server.
+- The build takes out code which the plugin never runs, and which the review of Obsidian rejects (`build/patches.mjs`):
+  the script elements in JSZip and in reveal.js, and a `new Function` in JSZip. So web slides ignore the old option
+  `dependencies` of reveal.js, which the templates of Pandoc do not use.
 - `npm run build` fails in these cases. The message says what to do:
     - A package is in the bundle twice, in two versions or two builds.
     - `THIRD-PARTY-NOTICES.md` does not name what the bundle has. `npm run notices` writes it anew from the list of
       the bundled files and the licenses in `node_modules/` and `build/licenses/`. Read what has changed, as it is
       what the plugin tells its users about the works of others.
     - pptxviewjs has changed the code for JSZip or for chart.js. Update the pattern in `esbuild.config.mjs`.
+    - JSZip or reveal.js has changed the code which the build takes out. Update `build/patches.mjs`.
 - After the build, `main.js` only has characters of Latin-1. Others are written as escapes.
 - `npm run review:bundle` reads `main.js` after a build (`build/reviewBundle.mjs`). It searches for what the review
   of Obsidian forbids, and which a library can bring without the lint seeing it: `eval`, `new Function`,
   lookbehinds, `script` and `style` elements, HTML from text, network calls, WebAssembly, workers, and the dialogs of
-  the browser. A place which is there on purpose is in the list `ALLOWED` of this file, with the reason. Add a
+  the browser. It searches the files which are in the bundle as text only for `eval`, `new Function`, and `script`
+  elements. A place which is there on purpose is in the list `ALLOWED` of this file, with the reason. Add a
   place only after you have read the code around it.
 
 ## The Review Of Obsidian
@@ -81,7 +87,8 @@ Obsidian publishes for this. `npm run lint:obsidian:all` also shows the warnings
 - Regular expressions cannot have lookbehinds, such as `(?<!a)`, as iOS before 16.4 does not support them. The rule
   does not see those in template strings.
 - GitHub checks each week with the latest rules (`obsidian-review.yml`), as they can change between releases.
-- The review also reads the built `main.js`, and searches for malware. `npm run review:bundle` looks for the same
+- The review also reads the built `main.js`, and searches for malware. It does not know what is a text or never runs:
+  it rejected 1.8.10 for `createElement('script')`, which only JSZip and reveal.js had. `npm run review:bundle` looks for the same
   things ([above](#the-build)), but it is not the review. Before a release, run the review on the branch with
   **Review branch** on the page of the plugin in the dashboard of the directory.
 - Before a new dependency, check what it does with scripts, `eval`, WebAssembly, and the network.

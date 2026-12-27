@@ -4,6 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { builtinModules } from "node:module";
 import { resolve } from "node:path";
 import { checkInputs, escapeRegExps } from "./build/bundleChecks.mjs";
+import { applyPatches, PATCHED_FILES } from "./build/patches.mjs";
 import { areNoticesCurrent, makeNotices, NOTICES_FILE } from "./build/thirdPartyNotices.mjs";
 
 const banner = `/*
@@ -36,6 +37,17 @@ const removeJsZipDownload = {
 			checkChartUses(contents);
 			return { contents, loader: "js" };
 		});
+	},
+};
+
+/** Takes code which the plugin never runs, and which the review of Obsidian rejects, out of works of others. */
+const patchWorks = {
+	name: "patch-works",
+	setup(build) {
+		build.onLoad({ filter: PATCHED_FILES }, async ({ path }) => ({
+			contents: applyPatches(path, await readFile(path, "utf8")),
+			loader: path.endsWith(".txt") ? "text" : "js",
+		}));
 	},
 };
 
@@ -127,7 +139,7 @@ const context = await esbuild.context({
 		".lua": "text",
 		".txt": "text",
 	},
-	plugins: [removeJsZipDownload, stubChartJs, finishBundle],
+	plugins: [removeJsZipDownload, patchWorks, stubChartJs, finishBundle],
 	metafile: true,
 	minify: prod,
 	logLevel: "info",

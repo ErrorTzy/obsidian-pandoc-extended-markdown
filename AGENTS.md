@@ -7,7 +7,7 @@
 - `tests/` is split into `unit/`, `integration/`, and `e2e/` suites (see `tests/README.md`); shared Jest mocks live in `__mocks__/`.
 - `lua_filter/` contains the Pandoc Lua filters for custom label lists, fenced divs, citations, and slides.
 - `csl/` and `reveal/` hold works of others which the build puts into `main.js` as text: citation styles, and reveal.js. See the README in each, and do not edit their files.
-- `build/` has what `esbuild.config.mjs` checks after a build, the review of the bundle, and the licenses for `THIRD-PARTY-NOTICES.md`.
+- `build/` has the code which the build takes out of works of others (`patches.mjs`), what `esbuild.config.mjs` checks after a build, the review of the bundle, and the licenses for `THIRD-PARTY-NOTICES.md`.
 - Root assets/config include `styles.css`, `manifest.json`, `esbuild.config.mjs`, and `tsconfig.json`.
 
 ## Build, Test, and Development Commands
@@ -63,14 +63,14 @@
 - Reproduce the bug in failing test first, and then fix the bug, and then refactor the fix to make the code look more organized if needed
 
 ## Staying In The Obsidian Community Directory
-- Obsidian reviews each release automatically, and delists the plugin if there are errors. Version 1.8.9 was delisted on 2026-11-30, most likely for its `eslint-disable` comments. Warnings do not delist a plugin.
+- Obsidian reviews each release automatically, and delists the plugin if there are errors. Version 1.8.9 was delisted on 2026-11-30, most likely for its `eslint-disable` comments. Version 1.8.10 was rejected for `createElement('script')` in `main.js`, in code of JSZip and reveal.js which never ran. Warnings do not delist a plugin.
 - `npm run lint:obsidian` must have no errors. Fix the code instead of relaxing `eslint.obsidian.config.mjs` or `stylelint.config.mjs`, which only follow what Obsidian publishes.
 - Do not add `eslint-disable` comments to `src/`. The review rejects them without a description, and for many rules even with one.
 - Do not use lookbehinds (`(?<!a)`, `(?<=a)`) in regular expressions, as iOS before 16.4 does not support them. The linter does not see those in template strings.
 - Do not use `window.alert`, `window.confirm`, or `window.prompt`. `askToConfirm` in `src/pandoc/gui/obsidian/modals/confirmModal.ts` asks in a dialog.
 - In `styles.css`, a more specific selector comes after the less specific ones which end in the same element or class, also across sections. [The stylesheet](docs/development.md#the-stylesheet) tells where a rule goes, and what else Stylelint wants.
 - Do not use `eval` or `new Function`, assign to `innerHTML` anything but an empty string, or create `script` or `style` elements. CSS belongs in `styles.css`.
-- The review also reads the built `main.js`, so a new runtime dependency can fail it. Check what the dependency does with scripts, `eval`, WebAssembly, and the network before adding it. `npm run review:bundle` finds such code. A place which is there on purpose is in `ALLOWED` in `build/reviewBundle.mjs`, with the reason.
+- The review also reads the built `main.js`, so a new runtime dependency can fail it. Check what the dependency does with scripts, `eval`, WebAssembly, and the network before adding it. `npm run review:bundle` finds such code. A place which is there on purpose is in `ALLOWED` in `build/reviewBundle.mjs`, with the reason. Do not allow `script` elements, `eval`, or `new Function` there: take them out in `build/patches.mjs`, as the review rejects or reports them even if they never run.
 - Follow the [developer policies](https://docs.obsidian.md/Developer+policies): no telemetry, and nothing which updates the plugin or installs its dependencies. The README must disclose network use and access to files outside of the vault, and say why they are needed.
 - Before a release, ask the user to run **Review branch** in the dashboard of [community.obsidian.md](https://community.obsidian.md), which is the real review. After it, check that **Add to Obsidian** on the [page of the plugin](https://community.obsidian.md/plugins/pandoc-extended-markdown) is not greyed out.
 

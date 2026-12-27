@@ -5,17 +5,22 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'acorn';
+import { applyPatches } from './patches.mjs';
 
 /** How much of the bundle is shown and compared around a place. */
 const CONTEXT = 120;
 
+/**
+ * `inTexts` rules also search the files which the bundle has as text. The review of Obsidian reads `main.js` without
+ * knowing what a text is for, and it rejected version 1.8.10, whose only script elements were in JSZip and reveal.js.
+ */
 const RULES = [
     // Also as `(0, eval)(code)`, and after `\n` in a text, where no word starts for a regular expression.
-    { name: 'eval', pattern: /(?:\b|\\n)eval\s*\(|,\s*eval\s*\)/g },
-    { name: 'new Function', pattern: /(?:\b|\\n)new Function\b/g },
+    { name: 'eval', inTexts: true, pattern: /(?:\b|\\n)eval\s*\(|,\s*eval\s*\)/g },
+    { name: 'new Function', inTexts: true, pattern: /(?:\b|\\n)new Function\b/g },
     // iOS before 16.4 cannot read them, and fails to load the whole plugin.
     { name: 'lookbehind', pattern: /\(\?<[=!]/g },
-    { name: 'script element', pattern: /\bcreateElement(?:NS)?\((?:[^(),]{1,40},)?\s*["'`]script["'`]/g },
+    { name: 'script element', inTexts: true, pattern: /\bcreateElement(?:NS)?\((?:[^(),]{1,40},)?\s*\\?["'`]script\\?["'`]/g },
     { name: 'style element', pattern: /\bcreateElement(?:NS)?\((?:[^(),]{1,40},)?\s*["'`]style["'`]/g },
     { name: 'HTML from text', pattern: /\.(?:inner|outer)HTML\s*\+?=(?!=)(?!\s*(?:""|''|``))|\binsertAdjacentHTML\b|\bdocument\.write(?:ln)?\b/g },
     { name: 'network', pattern: /\bfetch\(|\bXMLHttpRequest\b|\bWebSocket\b|\bsendBeacon\b|\bEventSource\b|\bimportScripts\b/g },
@@ -26,7 +31,7 @@ const REMOTE_ADDRESS = /\bhttps?:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)/gi;
 
 /**
  * Files which the bundle has as text (`loader` in esbuild.config.mjs). The plugin writes them to the disk
- * for Pandoc or for a browser, or shows them, and runs none of them itself. They are not reviewed.
+ * for Pandoc or for a browser, or shows them, and runs none of them itself. Only the rules with `inTexts` read them.
  */
 const TEXT_FOLDERS = [
     // reveal.js, which web slides load in a browser. The plugin shows them in a frame only.
@@ -44,18 +49,6 @@ const TEXT_FOLDERS = [
  * `times` says how many such places there are (1 unless given), and `why` it is no harm.
  */
 const ALLOWED = [
-    {
-        rule: 'new Function',
-        near: /setImmediate=function\(\w+\)\{typeof \w+!="function"/,
-        why: 'setimmediate inside JSZip: only for a call with a text in place of a function, and JSZip passes functions.',
-    },
-    {
-        rule: 'script element',
-        near: /"onreadystatechange"\s*in\b/,
-        times: 4,
-        why: 'setimmediate and immediate inside JSZip: a timer for Internet Explorer, which other browsers do not reach. ' +
-            'The element gets no code and no address.',
-    },
     {
         rule: 'network',
         near: /postMessage&&!\w+\.importScripts/,
@@ -119,9 +112,9 @@ export function reviewBundle(code, { allowed = ALLOWED, hosts = HOSTS, texts = r
     const isText = findTexts(code, texts);
     const problems = [];
     const uses = new Map(allowed.map(entry => [entry, 0]));
-    for (const { name, pattern } of RULES) {
+    for (const { name, pattern, inTexts } of RULES) {
         for (const { index, 0: found } of code.matchAll(pattern)) {
-            if (isText(index)) continue;
+            if (!inTexts && isText(index)) continue;
             const context = code.slice(Math.max(0, index - CONTEXT), index + found.length + CONTEXT);
             const entry = allowed.find(({ rule, near }) => rule === name && near.test(context));
             if (entry) uses.set(entry, uses.get(entry) + 1);
@@ -169,7 +162,7 @@ function readTexts(root = fileURLToPath(new URL('..', import.meta.url))) {
         for (const entry of readdirSync(join(root, folder), { withFileTypes: true })) {
             const path = `${folder}/${entry.name}`;
             if (entry.isDirectory()) visit(path);
-            else texts.add(readFileSync(join(root, path), 'utf8'));
+            else texts.add(applyPatches(path, readFileSync(join(root, path), 'utf8')));
         }
     };
     TEXT_FOLDERS.forEach(visit);
