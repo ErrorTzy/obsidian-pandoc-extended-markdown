@@ -1,7 +1,7 @@
 {
 	"id": "pandoc-extended-markdown",
 	"name": "Pandoc Extended Markdown",
-	"version": "1.8.10",
+	"version": "1.8.11",
 	"minAppVersion": "1.4.11",
 	"description": "Render Pandoc extended Markdown syntax: fancy lists, definition lists, example lists with cross-references, superscripts, and subscripts.",
 	"author": "ErrorTzy",

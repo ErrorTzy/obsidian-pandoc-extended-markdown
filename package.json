@@ -1,6 +1,6 @@
 {
   "name": "obsidian-pandoc-extended-markdown",
-  "version": "1.8.10",
+  "version": "1.8.11",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",
