@@ -10,6 +10,8 @@ interface PresetEntry {
     draft: ProfileDraft;
     /** A new preset has none. */
     savedDraft?: ProfileDraft;
+    /** The preset as the settings have it. It is saved like this again while its draft is unchanged. */
+    savedProfile?: ExportProfile;
     deleted: boolean;
     /** Is set for a built-in preset which the user has deleted, and which is only used in this dialog. */
     borrowedDraft?: ProfileDraft;
@@ -19,10 +21,12 @@ interface PresetEntry {
 export class PandocPresetManager {
     private entries: PresetEntry[];
     private selectedId: string;
+    private readonly catalog: PandocOptionCatalog;
 
-    /** There must be at least one profile, as in the normalized settings. */
-    constructor(profiles: ExportProfile[]) {
-        this.entries = profiles.map(createSavedEntry);
+    /** There must be at least one profile, as in the normalized settings. The catalog reads their arguments. */
+    constructor(profiles: ExportProfile[], catalog: PandocOptionCatalog) {
+        this.catalog = catalog;
+        this.entries = profiles.map(profile => createSavedEntry(profile, catalog));
         this.selectedId = profiles[0].id;
     }
 
@@ -45,7 +49,7 @@ export class PandocPresetManager {
     /** Adds a preset which starts as a copy of a built-in one, as that is what its type of file needs. */
     addPreset(builtInId: string): ProfileDraft {
         const name = this.freeName('New preset');
-        const draft = { ...createBuiltInDraft(builtInId)!, id: uniqueId(name, this.takenIds()), name };
+        const draft = { ...this.createBuiltInDraft(builtInId)!, id: uniqueId(name, this.takenIds()), name };
         this.entries.push({ draft, deleted: false });
         this.selectedId = draft.id;
         return draft;
@@ -56,7 +60,7 @@ export class PandocPresetManager {
         if (!this.visibleDrafts().some(draft => draft.id === id)) {
             const profile = findBuiltInProfile(id);
             if (!profile) return;
-            const draft = createProfileDraft(profile);
+            const draft = createProfileDraft(profile, this.catalog);
             draft.name = uniqueName(draft.name, this.visibleDrafts().map(({ name }) => name));
             this.entries = this.entries.filter(entry => entry.draft.id !== id);
             this.entries.push({ draft, borrowedDraft: copyDraft(draft), deleted: false });
@@ -64,25 +68,32 @@ export class PandocPresetManager {
         this.selectedId = id;
     }
 
-    /** Makes a new preset of the selected one, which loses its unsaved changes if `movesChanges` is set. */
-    copySelected(name: string, movesChanges = false): void {
+    /** Makes a new preset of the selected one, with its unsaved changes, and selects it. */
+    copySelected(name: string): void {
         const { draft } = this.selectedEntry();
         const copy = { ...copyDraft(draft), id: uniqueId(name, this.takenIds()), name: this.freeName(name) };
-        if (movesChanges) this.resetSelected();
         this.entries.push({ draft: copy, deleted: false });
         this.selectedId = copy.id;
     }
 
-    /** Gives the preset another name at once. Its other changes stay unsaved. */
-    renameSelected(name: string): void {
-        const { draft, savedDraft } = this.selectedEntry();
-        draft.name = name.trim();
-        if (savedDraft) savedDraft.name = draft.name;
+    /** For “Save as”: the copy takes the unsaved changes with it, so that the selected preset loses them. */
+    moveChangesToCopy(name: string): void {
+        const original = this.selectedEntry();
+        this.copySelected(name);
+        dropChanges(original);
     }
 
-    /** The name itself, or with a number if another preset has it. */
-    freeName(name: string): string {
-        return uniqueName(name.trim(), this.visibleDrafts().map(draft => draft.name));
+    /**
+     * Gives the preset another name at once, with a number if another preset has it. Its other changes
+     * stay unsaved.
+     */
+    renameSelected(name: string): void {
+        const entry = this.selectedEntry();
+        const { draft, savedDraft, savedProfile } = entry;
+        const others = this.visibleDrafts().filter(other => other !== draft).map(other => other.name);
+        draft.name = uniqueName(name.trim(), others);
+        if (savedDraft) savedDraft.name = draft.name;
+        if (savedProfile) entry.savedProfile = { ...savedProfile, name: draft.name };
     }
 
     deleteSelected(): boolean {
@@ -115,15 +126,13 @@ export class PandocPresetManager {
 
     /** Drops the unsaved changes. */
     resetSelected(): void {
-        const entry = this.selectedEntry();
-        const original = entry.savedDraft ?? entry.borrowedDraft;
-        if (original) entry.draft = copyDraft(original);
+        dropChanges(this.selectedEntry());
     }
 
     /** Makes a built-in preset what it was at first. */
     restoreSelected(): void {
         const entry = this.selectedEntry();
-        entry.draft = createBuiltInDraft(entry.draft.id) ?? entry.draft;
+        entry.draft = this.createBuiltInDraft(entry.draft.id) ?? entry.draft;
     }
 
     canResetSelected(): boolean {
@@ -138,7 +147,7 @@ export class PandocPresetManager {
 
     canRestoreSelected(): boolean {
         const draft = this.selectedDraft();
-        const builtIn = createBuiltInDraft(draft.id);
+        const builtIn = this.createBuiltInDraft(draft.id);
         return builtIn !== undefined && !sameDraft(draft, builtIn);
     }
 
@@ -146,7 +155,7 @@ export class PandocPresetManager {
     selectedIsOriginal(): boolean {
         const { savedDraft, borrowedDraft } = this.selectedEntry();
         const saved = savedDraft ?? borrowedDraft;
-        const builtIn = createBuiltInDraft(this.selectedId);
+        const builtIn = this.createBuiltInDraft(this.selectedId);
         return saved !== undefined && builtIn !== undefined &&
             sameDraft({ ...saved, name: '' }, { ...builtIn, name: '' });
     }
@@ -173,7 +182,7 @@ export class PandocPresetManager {
     addBuiltIns(): string[] {
         const missing = this.missingBuiltIns();
         for (const profile of missing) {
-            const draft = createProfileDraft(profile);
+            const draft = createProfileDraft(profile, this.catalog);
             draft.name = uniqueName(draft.name, this.visibleDrafts().map(({ name }) => name));
             const deletedEntry = this.entries.find(entry => entry.draft.id === draft.id);
             if (deletedEntry) Object.assign(deletedEntry, { draft, deleted: false });
@@ -205,25 +214,32 @@ export class PandocPresetManager {
     /** Saves the selected preset, and returns all presets as they are saved now. */
     saveSelected(catalog: PandocOptionCatalog): ExportProfile[] {
         const entry = this.selectedEntry();
-        Object.assign(entry, { borrowedDraft: undefined }, createSavedEntry(compilePreset(entry.draft, catalog)));
-        return this.savedProfiles(catalog);
+        Object.assign(entry, { borrowedDraft: undefined }, createSavedEntry(savedOrCompiled(entry, catalog), catalog));
+        return this.savedProfiles();
     }
 
     /** Returns the saved presets without the deleted ones; other unsaved changes stay unsaved. */
-    saveDeletions(catalog: PandocOptionCatalog): ExportProfile[] {
+    saveDeletions(): ExportProfile[] {
         this.entries = this.entries.filter(entry => !entry.deleted);
-        return this.savedProfiles(catalog);
+        return this.savedProfiles();
     }
 
+    /**
+     * For the preset editor: saves all presets as they are now, without the deleted ones and without a
+     * built-in one which was only borrowed.
+     */
     saveAll(catalog: PandocOptionCatalog): ExportProfile[] {
         const profiles = this.entries
             .filter(entry => !entry.deleted && !(entry.borrowedDraft && !isUnsaved(entry)))
-            .map(({ draft }) => compilePreset(draft, catalog));
-        this.entries = profiles.map(createSavedEntry);
+            .map(entry => savedOrCompiled(entry, catalog));
+        this.entries = profiles.map(profile => createSavedEntry(profile, catalog));
         return profiles;
     }
 
-    /** Puts the changed and new presets into `profiles`, which can be newer than those of the dialog. */
+    /**
+     * Puts the changed and new presets into `profiles`, which can be newer than those of the dialog. It
+     * does not mark them as saved, so it is for a dialog which closes.
+     */
     saveUnsavedInto(profiles: ExportProfile[], catalog: PandocOptionCatalog): ExportProfile[] {
         const merged = new Map(profiles.map(profile => [profile.id, profile]));
         for (const draft of this.unsavedDrafts()) merged.set(draft.id, compilePreset(draft, catalog));
@@ -231,9 +247,8 @@ export class PandocPresetManager {
     }
 
     /** The presets as they are saved, also those whose deletion is not saved yet. */
-    savedProfiles(catalog: PandocOptionCatalog): ExportProfile[] {
-        return this.entries.flatMap(({ savedDraft }) =>
-            savedDraft ? [compilePreset(savedDraft, catalog)] : []);
+    savedProfiles(): ExportProfile[] {
+        return this.entries.flatMap(({ savedProfile }) => savedProfile ? [savedProfile] : []);
     }
 
     private unsavedDrafts(): ProfileDraft[] {
@@ -252,6 +267,21 @@ export class PandocPresetManager {
     private selectedEntry(): PresetEntry {
         return this.entries.find(entry => !entry.deleted && entry.draft.id === this.selectedId)!;
     }
+
+    /** The name itself, or with a number if another preset has it. */
+    private freeName(name: string): string {
+        return uniqueName(name.trim(), this.visibleDrafts().map(draft => draft.name));
+    }
+
+    private createBuiltInDraft(id: string): ProfileDraft | undefined {
+        const profile = findBuiltInProfile(id);
+        return profile && createProfileDraft(profile, this.catalog);
+    }
+}
+
+function dropChanges(entry: PresetEntry): void {
+    const original = entry.savedDraft ?? entry.borrowedDraft;
+    if (original) entry.draft = copyDraft(original);
 }
 
 function isUnsaved({ draft, savedDraft, borrowedDraft, deleted }: PresetEntry): boolean {
@@ -274,12 +304,21 @@ function validateNamedDraft(
         .map(issue => ({ ...issue, message: `${draft.name.trim() || 'Preset'}: ${issue.message}` }));
 }
 
-function createSavedEntry(profile: ExportProfile): PresetEntry {
+function createSavedEntry(profile: ExportProfile, catalog: PandocOptionCatalog): PresetEntry {
     return {
-        draft: createProfileDraft(profile),
-        savedDraft: createProfileDraft(profile),
+        draft: createProfileDraft(profile, catalog),
+        savedDraft: createProfileDraft(profile, catalog),
+        savedProfile: profile,
         deleted: false
     };
+}
+
+/**
+ * A preset without changes stays as the settings have it. Its draft would write some arguments in
+ * another way, and so every save would change all presets.
+ */
+function savedOrCompiled(entry: PresetEntry, catalog: PandocOptionCatalog): ExportProfile {
+    return entry.savedProfile && !isUnsaved(entry) ? entry.savedProfile : compilePreset(entry.draft, catalog);
 }
 
 /**
@@ -289,14 +328,9 @@ function createSavedEntry(profile: ExportProfile): PresetEntry {
 function compilePreset(draft: ProfileDraft, catalog: PandocOptionCatalog): ExportProfile {
     const builtIn = findBuiltInProfile(draft.id);
 
-    return builtIn && sameDraft(draft, createProfileDraft(builtIn)) ?
+    return builtIn && sameDraft(draft, createProfileDraft(builtIn, catalog)) ?
         clone(builtIn) :
         compileProfileDraft(draft, catalog);
-}
-
-function createBuiltInDraft(id: string): ProfileDraft | undefined {
-    const profile = findBuiltInProfile(id);
-    return profile && createProfileDraft(profile);
 }
 
 function findBuiltInProfile(id: string): ExportProfile | undefined {

@@ -30,6 +30,8 @@ export class PdfFontLibrary {
     private readonly system: Pick<PandocSystemPort, 'platform' | 'runProcess'>;
     private readonly port: PandocFontPort;
     private readonly infos = new Map<string, Promise<FontFileInfo | undefined>>();
+    /** By the name in small letters, as the user writes it. */
+    private readonly mathFonts = new Map<string, Promise<FontFileInfo | undefined>>();
     private list?: Promise<FontFaceList>;
 
     constructor(system: Pick<PandocSystemPort, 'platform' | 'runProcess'>, port: PandocFontPort) {
@@ -37,9 +39,11 @@ export class PdfFontLibrary {
         this.port = port;
     }
 
-    /** Makes it find fonts which were installed meanwhile. */
+    /** Makes it find fonts which were installed or replaced meanwhile. */
     refresh(): void {
         this.list = undefined;
+        this.infos.clear();
+        this.mathFonts.clear();
     }
 
     /** Whether it knows all installed fonts, and not only those of the system. */
@@ -100,8 +104,15 @@ export class PdfFontLibrary {
         return info && missingCharacters(info.characters, characters);
     }
 
-    /** What is known about a font for formulas, or nothing if the font is not known. */
-    async readMathFont(family: string): Promise<FontFileInfo | undefined> {
+    /** What is known about a font for formulas, or nothing if the font is not known. Each plan asks for it. */
+    readMathFont(family: string): Promise<FontFileInfo | undefined> {
+        const name = family.trim().toLowerCase();
+        const known = this.mathFonts.get(name) ?? this.findMathFont(family);
+        this.mathFonts.set(name, known);
+        return known;
+    }
+
+    private async findMathFont(family: string): Promise<FontFileInfo | undefined> {
         const { faces, isAssumed } = await this.load();
         if (isAssumed) return undefined;
         const info = await this.readNamed(faces, family);

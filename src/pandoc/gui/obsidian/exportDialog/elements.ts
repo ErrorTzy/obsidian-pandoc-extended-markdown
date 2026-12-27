@@ -1,16 +1,14 @@
 import { setIcon } from 'obsidian';
 
-import { createButton } from '../modals/controls';
+import { focusedIn } from '../modals/ownWindow';
 
 const FOCUS_KEY = 'data-focus-key';
-const COPIED_DURATION_MS = 2000;
 
 /** Draws a part anew without taking the focus from the control which has the same key afterwards. */
 export function keepFocus(container: HTMLElement, draw: () => void): void {
-    const active = container.contains(document.activeElement) ? document.activeElement : null;
-    const key = active?.closest(`[${FOCUS_KEY}]`)?.getAttribute(FOCUS_KEY);
+    const key = focusedIn(container)?.closest(`[${FOCUS_KEY}]`)?.getAttribute(FOCUS_KEY);
     draw();
-    if (key === null || key === undefined || container.contains(document.activeElement)) return;
+    if (key === null || key === undefined || focusedIn(container)) return;
     const target = Array.from(container.querySelectorAll<HTMLElement>(`[${FOCUS_KEY}]`))
         .find(element => element.getAttribute(FOCUS_KEY) === key);
     findControl(target)?.focus({ preventScroll: true });
@@ -67,15 +65,6 @@ export function createSwitch(
     };
     show();
     return input;
-}
-
-export function createCopyButton(container: HTMLElement, getText: () => string): void {
-    const button = createButton(container, 'Copy', () => {
-        void navigator.clipboard.writeText(getText()).then(() => {
-            button.setText('Copied');
-            window.setTimeout(() => button.setText('Copy'), COPIED_DURATION_MS);
-        });
-    }, 'Copy the command');
 }
 
 export interface Fold {

@@ -1,6 +1,5 @@
 import type {
     CitationLibrary,
-    OdtPreviewAddonSettings,
     PandocDesktopPort,
     PandocSystemPort,
     PdfFontLibrary
@@ -18,6 +17,4 @@ export interface ObsidianPandocGuiDependencies {
     platformEnvDefaults: Record<string, string>;
     /** The environment of Obsidian. */
     runtimeEnv: Record<string, string>;
-    installOdtPreviewAddon(installDir: string): Promise<OdtPreviewAddonSettings>;
-    removeOdtPreviewAddon(settings: OdtPreviewAddonSettings): Promise<OdtPreviewAddonSettings>;
 }

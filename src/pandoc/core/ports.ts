@@ -12,11 +12,20 @@ export interface PandocPlatformInfo {
     os: 'linux' | 'mac' | 'windows' | 'unknown';
 }
 
+export interface PandocFileStat {
+    /** In bytes. */
+    size: number;
+    /** When the file last changed, in milliseconds. */
+    modified: number;
+}
+
 /** Processes, files and platform of the computer. Implemented in `os`. */
 export interface PandocSystemPort {
     runProcess(request: PandocRunRequest): Promise<PandocRunResult>;
     runShell(request: PandocShellRequest): Promise<PandocRunResult>;
     exists(path: string): Promise<boolean>;
+    /** Tells whether a file has changed without reading it. Nothing if there is no file, or if this is not known. */
+    statFile(path: string): Promise<PandocFileStat | undefined>;
     /** Whether both paths lead to one existing file, also through links or with other upper and lower case. */
     isSameFile(a: string, b: string): Promise<boolean>;
     /**
@@ -30,6 +39,8 @@ export interface PandocSystemPort {
     readBinary(path: string): Promise<Uint8Array>;
     /** Also creates the folder of the file. */
     writeFile(path: string, data: Uint8Array | string): Promise<void>;
+    /** Gives a file another path, in place of a file which is there. */
+    renameFile(from: string, to: string): Promise<void>;
     /** Removes a file, or a folder with everything in it. */
     remove(path: string): Promise<void>;
     /** A path for a file which only a preview needs. */

@@ -1,18 +1,7 @@
 import { browser, expect } from '@wdio/globals';
 import { execFileSync } from 'child_process';
-import { createHash } from 'crypto';
-import { unzipSync } from 'fflate';
-import {
-    access,
-    mkdir,
-    rm,
-    writeFile
-} from 'fs/promises';
-import {
-    dirname,
-    resolve,
-    sep
-} from 'path';
+import { mkdir, readFile, rm } from 'fs/promises';
+import { join, resolve } from 'path';
 
 import {
     createOrReplaceFile,
@@ -20,20 +9,12 @@ import {
     openFileInActiveLeaf
 } from '../helpers/pandocSyntaxParity';
 
-const vaultDir = resolve('tests/e2e/vaults/test-vault');
 const outputDir = resolve('tests/e2e/.tmp/pandoc-page-preview-shapes');
 const vaultNotePath = 'pandoc-page-preview-shapes.md';
 const vaultImagePath = 'pandoc-page-preview-shapes.png';
+const vaultPdfPath = 'pandoc-page-preview-shapes.pdf';
+const archiveFrameSelector = '.pem-pandoc-flow-preview-viewport iframe.pem-pandoc-flow-preview-frame';
 const profileBaseId = 'e2e-page-preview-shapes';
-const webOdfVersion = '0.5.9';
-const webOdfUrl = 'https://webodf.org/download/webodf.js-0.5.9.zip';
-const webOdfSha256 = '115d5994f23b6d1503559c7f4e982555ad3f3b6a52383ac8a311d536cb9ad6ca';
-const addonInstallPath = resolve(
-    vaultDir,
-    '.obsidian',
-    'pandoc-preview-addons',
-    `webodf-${webOdfVersion}`
-);
 const embeddedPngBase64 = [
     'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAZElEQVR4nO3RwQkAIBDAQHX9',
     'd24I0kPBBQKZfXnWnPMDQE7OTgAAgDAAAEDf+q1zAgAAAACA3QMAAAAAAAAgAQAA',
@@ -41,7 +22,18 @@ const embeddedPngBase64 = [
     '0xbUiQAAAABJRU5ErkJggg=='
 ].join('');
 
-type PreviewKind = 'docx' | 'markdown' | 'odt' | 'pdf' | 'pptx';
+type PreviewKind = 'chunkedhtml' | 'docx' | 'docx-unsafe' | 'epub' | 'markdown' | 'odt' | 'pdf' | 'pptx' | 'revealjs';
+
+/** What the frame of an EPUB or chunked HTML preview shows. */
+interface ArchiveFrameState {
+    headings: string[];
+    headingMargin: string;
+    imageWidth: number;
+    cells: string[];
+    hasMath: boolean;
+    text: string;
+    scrollTop: number;
+}
 
 interface PageShapeState {
     status: string;
@@ -77,34 +69,31 @@ interface PageShapeState {
     html: string;
 }
 
-interface OdtTextClipState {
+/** The page of a DOCX preview which is shown, and the one document in the frame behind it. */
+interface DocxPageState {
     pageCount: number;
-    clippedLines: Array<{
-        pageIndex: number;
-        text: string;
-        rectTop: number;
-        rectBottom: number;
-        viewportTop: number;
-        viewportBottom: number;
-    }>;
-    html: string;
-}
-
-interface OdtFrameArchitectureState {
-    previewFrameCount: number;
-    obsoleteWrapperCount: number;
-    internalPageCount: number;
-    internalVisiblePageCount: number;
-    internalShadowedPageCount: number;
-    internalGrayPageCount: number;
-    html: string;
-}
-
-interface OdtPageSwitchState {
-    pageCount: number;
-    visiblePageIndex: number;
-    visiblePageCount: number;
+    pageNumber: number;
+    frameCount: number;
+    sandbox: string;
+    sectionCount: number;
+    /** Sections, styles and links of the file which are in the document of the app. */
+    leakedElementCount: number;
+    notice: string;
+    noticeHeight: number;
     visibleText: string;
+    clippedLines: Array<{ text: string; top: number; bottom: number; pageTop: number; pageBottom: number }>;
+}
+
+/** What is left of a link with a script and of markup in a symbol, in a DOCX preview. */
+interface DocxSafetyState {
+    sandbox: string;
+    links: Array<{ text: string; href: string | null }>;
+    markerElementCount: number;
+    markerInFrameMarkup: boolean;
+    symbolText: string;
+    /** Set by the handlers of the note, and by one which the test puts into the frame itself. */
+    ranHandlers: string[];
+    pointerEvents: string;
 }
 
 interface SideNavState {
@@ -154,7 +143,7 @@ interface NonPagedTextPreviewState {
     html: string;
 }
 
-interface OdtFallbackNoticeLayoutState {
+interface FlowNoticeLayoutState {
     status: string;
     noticeText: string;
     noticeHeight: number;
@@ -201,6 +190,7 @@ describe('Pandoc page-based preview shapes', () => {
     after(async () => {
         await deleteFileIfExists(vaultNotePath);
         await deleteFileIfExists(vaultImagePath);
+        await deleteFileIfExists(vaultPdfPath);
         await rm(outputDir, { recursive: true, force: true });
     });
 
@@ -242,14 +232,14 @@ describe('Pandoc page-based preview shapes', () => {
         expect(state.text).toContain('Markdown text preview');
     });
 
-    it('keeps the ODT fallback notice compact above the unpaged preview', async function () {
-        await openOdtFallbackPreview(this);
-        const state = await waitForOdtFallbackNoticeLayout();
+    it('keeps the notice of a preview without pages compact above it', async function () {
+        await openPreviewFor('revealjs', this);
+        const state = await waitForFlowNoticeLayout();
 
         expect(state.flowPreviewCount).toBe(1);
         expect(state.pagedPreviewCount).toBe(0);
         expect(state.frameCount).toBe(1);
-        expect(state.noticeText).toContain('This preview is a fallback.');
+        expect(state.noticeText).toContain('All slides, one below the other.');
         expect(state.noticeHeight).toBeGreaterThan(0);
         expect(state.noticeHeight).toBeLessThan(56);
         expect(state.bodyHeight).toBeGreaterThan(state.paneHeight * 0.65);
@@ -273,59 +263,81 @@ describe('Pandoc page-based preview shapes', () => {
         expect(framework.bodyHeight).toBeGreaterThan(framework.paneHeight * 0.65);
     });
 
-    it('renders WebODF preview inside a page-shaped canvas', async function () {
-        this.timeout(120000);
-        await openPreviewFor('odt', this);
-        const state = await waitForPageShape('odt');
+    it('keeps one copy of a DOCX file in a frame which cannot run scripts', async function () {
+        await openPreviewFor('docx', this);
+        const state = await getDocxPageState();
 
         expect(state.pageCount).toBeGreaterThan(1);
-        expect(state.page.ratio).toBeCloseTo(8.5 / 11, 1);
-        expect(state.page.background).toBe('rgb(255, 255, 255)');
-        expect(state.page.shadow).not.toBe('none');
-        expect(state.content?.leftInset).toBeGreaterThan(state.page.width * 0.07);
-        expect(state.content?.topInset).toBeGreaterThan(state.page.height * 0.05);
+        expect(state.frameCount).toBe(1);
+        expect(state.sandbox).toBe('allow-same-origin');
+        expect(state.sectionCount).toBe(1);
+        expect(state.leakedElementCount).toBe(0);
+        expect(state.notice).toBe('');
     });
 
-    it('renders WebODF preview with one outer frame and no nested page chrome', async function () {
-        await openPreviewFor('odt', this);
-        const state = await getOdtFrameArchitectureState();
+    it('shows nothing active of a link with a script and of markup in a DOCX file', async function () {
+        await openPreviewFor('docx-unsafe', this);
+        const state = await getDocxSafetyState();
 
-        expect(state.previewFrameCount).toBe(1);
-        expect(state.obsoleteWrapperCount).toBe(0);
-        expect(state.internalPageCount).toBeGreaterThan(1);
-        expect(state.internalVisiblePageCount).toBe(1);
-        if (state.internalShadowedPageCount > 0 || state.internalGrayPageCount > 0) {
-            throw new Error(`Expected ODT iframe pages to be layout slices, not nested visual frames.\n${JSON.stringify(state, null, 2)}`);
-        }
+        expect(state.sandbox).toBe('allow-same-origin');
+        expect(state.links).toEqual([
+            { text: 'Script link', href: null },
+            { text: 'Web link', href: 'https://example.com/' }
+        ]);
+        expect(state.markerElementCount).toBe(0);
+        expect(state.markerInFrameMarkup).toBe(false);
+        expect(state.symbolText).toBe('\uFFFD');
+        expect(state.ranHandlers).toEqual([]);
+        expect(state.pointerEvents).toBe('none');
     });
 
-    it('switches visible WebODF content when the preview page changes', async function () {
+    it('renders ODT preview as pages, with a note about LibreOffice', async function () {
         await openPreviewFor('odt', this);
-        const firstPage = await getOdtPageSwitchState();
+        const shape = await waitForPageShape('odt');
+        const state = await getDocxPageState();
+
+        expect(shape.pageCount).toBeGreaterThan(1);
+        expect(shape.visiblePageCount).toBe(1);
+        expect(shape.page.ratio).toBeCloseTo(8.5 / 11, 1);
+        expect(shape.page.background).toBe('rgb(255, 255, 255)');
+        expect(shape.page.shadow).not.toBe('none');
+        expect(shape.content?.leftInset).toBeGreaterThan(shape.page.width * 0.07);
+        expect(shape.content?.topInset).toBeGreaterThan(shape.page.height * 0.05);
+        expect(state.notice).toBe('LibreOffice can break lines and pages at other places.');
+        expect(state.noticeHeight).toBeGreaterThan(0);
+        expect(state.noticeHeight).toBeLessThan(56);
+        expect(state.frameCount).toBe(1);
+        expect(state.sandbox).toBe('allow-same-origin');
+        expect(state.visibleText).toContain('Case 1.1');
+    });
+
+    it('switches visible ODT content when the preview page changes', async function () {
+        await openPreviewFor('odt', this);
+        const firstPage = await getDocxPageState();
 
         expect(firstPage.pageCount).toBeGreaterThan(1);
-        expect(firstPage.visiblePageCount).toBe(1);
-        expect(firstPage.visiblePageIndex).toBe(0);
+        expect(firstPage.pageNumber).toBe(1);
 
         await setPreviewPage(2);
         await browser.waitUntil(async () => {
-            const state = await getOdtPageSwitchState();
-            return state.visiblePageIndex === 1 && state.visibleText !== firstPage.visibleText;
+            const state = await getDocxPageState();
+            return state.pageNumber === 2 && state.visibleText !== firstPage.visibleText;
         }, {
             timeout: 5000,
             timeoutMsg: 'Expected ODT preview page 2 to show different visible content'
         });
-        const secondPage = await getOdtPageSwitchState();
-        expect(secondPage.visiblePageCount).toBe(1);
-        expect(secondPage.visiblePageIndex).toBe(1);
+        const secondPage = await getDocxPageState();
+        expect(secondPage.visibleText).not.toBe('');
+        expect(secondPage.frameCount).toBe(1);
+        expect(secondPage.sectionCount).toBe(firstPage.sectionCount);
     });
 
-    it('shows shared side navigation over the WebODF iframe preview', async function () {
+    it('shows shared side navigation over the frame of an ODT preview', async function () {
         await openPreviewFor('odt', this);
-        const firstPage = await getOdtPageSwitchState();
+        const firstPage = await getDocxPageState();
 
         expect(firstPage.pageCount).toBeGreaterThan(1);
-        expect(firstPage.visiblePageIndex).toBe(0);
+        expect(firstPage.pageNumber).toBe(1);
 
         await hoverPreviewSide('right');
         await waitForSideNavButton('next', 'Expected ODT next page button to become visible on right hover');
@@ -333,33 +345,29 @@ describe('Pandoc page-based preview shapes', () => {
         const nextButton = await browser.$('.pem-pandoc-paged-preview-side-nav.is-right');
         await nextButton.click();
         await browser.waitUntil(async () => {
-            const state = await getOdtPageSwitchState();
-            return state.visiblePageIndex === 1 && state.visibleText !== firstPage.visibleText;
+            const state = await getDocxPageState();
+            return state.pageNumber === 2 && state.visibleText !== firstPage.visibleText;
         }, {
             timeout: 5000,
             timeoutMsg: 'Expected ODT next page button to show page 2'
         });
     });
 
-    it('does not clip WebODF text lines across page boundaries', async function () {
+    it('does not clip the text lines of an ODT preview across page boundaries', async function () {
         await openPreviewFor('odt', this);
-        let state = await getOdtTextClipState();
+        const { pageCount } = await getDocxPageState();
 
-        expect(state.pageCount).toBeGreaterThan(1);
-        if (state.clippedLines.length > 0) {
-            throw new Error(`Expected ODT page breaks not to clip text lines.\n${JSON.stringify(state, null, 2)}`);
-        }
-
-        await setPreviewPage(2);
-        await browser.waitUntil(async () => {
-            return (await getOdtPageSwitchState()).visiblePageIndex === 1;
-        }, {
-            timeout: 5000,
-            timeoutMsg: 'Expected ODT preview to switch to page 2 before clip inspection'
-        });
-        state = await getOdtTextClipState();
-        if (state.clippedLines.length > 0) {
-            throw new Error(`Expected ODT page 2 not to clip text lines.\n${JSON.stringify(state, null, 2)}`);
+        expect(pageCount).toBeGreaterThan(2);
+        for (const pageNumber of [1, 2, pageCount]) {
+            await setPreviewPage(pageNumber);
+            await browser.waitUntil(async () => (await getDocxPageState()).pageNumber === pageNumber, {
+                timeout: 5000,
+                timeoutMsg: `Expected ODT preview to switch to page ${pageNumber} before clip inspection`
+            });
+            const state = await getDocxPageState();
+            if (state.visibleText === '' || state.clippedLines.length > 0) {
+                throw new Error(`Expected ODT page ${pageNumber} to show whole text lines.\n${JSON.stringify(state, null, 2)}`);
+            }
         }
     });
 
@@ -408,9 +416,84 @@ describe('Pandoc page-based preview shapes', () => {
         expect(Math.abs(pinned.next.rect.right - (pinned.viewportRect.right - 8))).toBeLessThan(3);
     });
 
+    it('lets Obsidian show a PDF file of the vault after a PDF preview', async function () {
+        await openPreviewFor('pdf', this);
+        await waitForPageShape('pdf');
+        // The PDF viewer of Obsidian fails once a second pdf.js has set this.
+        expect(await browser.execute(() => 'pdfjsWorker' in window)).toBe(false);
+        await closePandocExportModal();
+
+        const pdfPath = join(outputDir, 'vault.pdf');
+        execFileSync(getPandocPath() ?? 'pandoc', ['-f', 'markdown', '-o', pdfPath, '--pdf-engine=pdflatex'], {
+            input: '# A PDF file of the vault\n\nShown by Obsidian itself.\n'
+        });
+        await createOrReplaceBinaryFile(vaultPdfPath, (await readFile(pdfPath)).toString('base64'));
+        await browser.waitUntil(() => browser.execute((path: string) => {
+            // @ts-ignore
+            return Boolean(app.vault.getAbstractFileByPath(path));
+        }, vaultPdfPath), { timeout: 10000, timeoutMsg: 'Expected the vault to know the PDF file' });
+        await openFileInActiveLeaf(vaultPdfPath);
+
+        await browser.waitUntil(async () => /Shown\s*by\s*Obsidian\s*itself/.test(await getObsidianPdfText()), {
+            timeout: 30000,
+            interval: 500,
+            timeoutMsg: 'Expected the PDF viewer of Obsidian to show the text of the file'
+        });
+        await openFileInActiveLeaf(vaultNotePath);
+    });
+
+    it('shows an EPUB file in a frame without scripts, with its styles, image, table, formula and footnote', async function () {
+        await openPreviewFor('epub', this);
+        const book = await readArchiveFrame();
+
+        expect(await browser.$(archiveFrameSelector).getAttribute('sandbox')).toBe('');
+        expect(book.headings).toEqual(expect.arrayContaining(['First chapter', 'Second chapter']));
+        // The style sheet of Pandoc for EPUB: three lines above a heading, where a browser has two thirds of one.
+        expect(book.headingMargin).toBe('96px');
+        expect(book.imageWidth).toBeGreaterThan(0);
+        expect(book.cells).toEqual(['a', '1']);
+        expect(book.hasMath).toBe(true);
+        expect(book.text).toContain('The text of the footnote.');
+        expect(book.scrollTop).toBe(0);
+    });
+
+    it('follows the links of an EPUB preview within the book only', async function () {
+        await openPreviewFor('epub', this);
+        const windows = (await browser.getWindowHandles()).length;
+
+        await clickInArchiveFrame('a[href^="https://example.com"]');
+        await browser.pause(500);
+        expect((await browser.getWindowHandles()).length).toBe(windows);
+        expect((await readArchiveFrame()).headings).toContain('First chapter');
+
+        await clickInArchiveFrame('a[href="#second-chapter"]');
+        await browser.waitUntil(async () => (await readArchiveFrame()).scrollTop > 0, {
+            timeout: 5000,
+            timeoutMsg: 'Expected the link to the second chapter to scroll the book'
+        });
+    });
+
+    it('shows all pages of chunked HTML one below the other', async function () {
+        await openPreviewFor('chunkedhtml', this);
+        const site = await readArchiveFrame();
+
+        expect(site.headings).toEqual(expect.arrayContaining(['First chapter', 'Second chapter']));
+        expect(site.imageWidth).toBeGreaterThan(0);
+        expect(site.cells).toEqual(['a', '1']);
+        expect(site.text).toContain('The text of the footnote.');
+        expect(await browser.$('.pem-pandoc-flow-preview-notice').getText()).toContain('All pages, one below the other.');
+    });
+
     it('renders PPTX preview using the slide aspect ratio without shrinking the render canvas first', async function () {
+        const globals = await getWindowGlobals();
         await openPreviewFor('pptx', this);
         const state = await waitForPageShape('pptx');
+
+        // The library of the preview sets about 70 globals while it works, and takes them away again.
+        expect(await getNewWindowGlobals(globals)).toEqual([]);
+        await browser.pause(500);
+        expect(await getNewWindowGlobals(globals)).toEqual([]);
+        expect(await browser.execute(() => String(window.FileReader))).toContain('[native code]');
 
         expect(state.pageCount).toBeGreaterThan(0);
         expect(state.page.ratio).toBeCloseTo(16 / 9, 1);
@@ -433,19 +516,13 @@ async function openPreviewFor(kind: PreviewKind, context: Mocha.Context): Promis
         return;
     }
 
-    const addonPath = kind === 'odt' ? await installWebOdfAddonForE2E() : undefined;
-    if (kind === 'odt' && !addonPath) {
-        context.skip();
-        return;
-    }
-
     await rm(outputDir, { recursive: true, force: true });
     await mkdir(outputDir, { recursive: true });
     await createOrReplaceBinaryFile(vaultImagePath, embeddedPngBase64);
     await createOrReplaceFile(vaultNotePath, markdownForPreview(kind));
     await openFileInActiveLeaf(vaultNotePath);
     await waitForActiveFile(vaultNotePath);
-    await configurePandocExport(pandocPath, kind, addonPath);
+    await configurePandocExport(pandocPath, kind);
 
     await executeCommandBySuffix('pandoc-export');
     await waitForExportModal();
@@ -453,27 +530,15 @@ async function openPreviewFor(kind: PreviewKind, context: Mocha.Context): Promis
         await waitForTextPreviewReady();
         return;
     }
-    await waitForPreviewReady(kind);
-}
-
-async function openOdtFallbackPreview(context: Mocha.Context): Promise<void> {
-    const pandocPath = getPandocPath();
-    if (!pandocPath) {
-        context.skip();
+    if (kind === 'revealjs') {
+        await waitForFlowNoticeLayout();
         return;
     }
-
-    await rm(outputDir, { recursive: true, force: true });
-    await mkdir(outputDir, { recursive: true });
-    await createOrReplaceBinaryFile(vaultImagePath, embeddedPngBase64);
-    await createOrReplaceFile(vaultNotePath, markdownForPreview('odt'));
-    await openFileInActiveLeaf(vaultNotePath);
-    await waitForActiveFile(vaultNotePath);
-    await configurePandocExport(pandocPath, 'odt');
-
-    await executeCommandBySuffix('pandoc-export');
-    await waitForExportModal();
-    await waitForOdtFallbackNoticeLayout();
+    if (kind === 'epub' || kind === 'chunkedhtml') {
+        await waitForArchivePreviewReady();
+        return;
+    }
+    await waitForPreviewReady(kind);
 }
 
 function markdownForPreview(kind: PreviewKind): string {
@@ -487,6 +552,51 @@ function markdownForPreview(kind: PreviewKind): string {
                 `This is Markdown preview line ${index + 1}. It should stay readable at the initial fitted zoom.`,
                 ''
             ]).flat()
+        ].join('\n');
+    }
+
+    if (kind === 'docx-unsafe') {
+        // What a note of somebody else can do: a link which is a script, and markup where docx-preview
+        // expects the code of a character. Both only set a property of the window.
+        return [
+            '# Preview safety',
+            '',
+            '[Script link](javascript:void(top.pemDocxLinkRan=1))',
+            '',
+            '[Web link](https://example.com/)',
+            '',
+            '```{=openxml}',
+            '<w:p><w:r><w:sym w:font="Wingdings" w:char="41;&lt;img class=&quot;pem-docx-marker&quot; ' +
+                'src=&quot;x&quot; onerror=&quot;top.pemDocxMarkerRan=1&quot;&gt;"/></w:r></w:p>',
+            '```',
+            '',
+            'Text after the raw block.'
+        ].join('\n');
+    }
+
+    if (kind === 'revealjs') {
+        return ['# First slide', '', 'Text of the first slide.', '', '# Second slide', '', 'Text.'].join('\n');
+    }
+
+    if (kind === 'epub' || kind === 'chunkedhtml') {
+        return [
+            '# First chapter',
+            '',
+            'Text with a footnote.[^1] A formula: $e^{i\\pi} + 1 = 0$. See [the second chapter](#second-chapter)',
+            'and [a site](https://example.com/).',
+            '',
+            `![[${vaultImagePath}]]`,
+            '',
+            '| Left | Right |',
+            '|:-----|------:|',
+            '| a    |     1 |',
+            '',
+            ...Array.from({ length: 60 }, (_value, index) => [`Paragraph ${index + 1} of the first chapter.`, '']).flat(),
+            '# Second chapter',
+            '',
+            'More text.',
+            '',
+            '[^1]: The text of the footnote.'
         ].join('\n');
     }
 
@@ -558,20 +668,13 @@ function getPdfEnginePath(): string | undefined {
     }
 }
 
-async function configurePandocExport(
-    pandocPath: string,
-    kind: PreviewKind,
-    addonPath?: string
-): Promise<void> {
+async function configurePandocExport(pandocPath: string, kind: PreviewKind): Promise<void> {
     await browser.execute(async (
         executable: string,
         folder: string,
         profileId: string,
         toFormat: string,
-        extension: string,
-        addonInstallPath: string | undefined,
-        addonVersion: string,
-        addonChecksum: string
+        extension: string
     ) => {
         // @ts-ignore
         const plugin = app.plugins.plugins['pandoc-extended-markdown'];
@@ -594,14 +697,7 @@ async function configurePandocExport(
             preview: {
                 ...(previous.preview ?? {}),
                 enabled: true,
-                debounceMs: 250,
-                odtAddon: {
-                    enabled: Boolean(addonInstallPath),
-                    status: addonInstallPath ? 'installed' : 'not-installed',
-                    version: addonInstallPath ? addonVersion : undefined,
-                    checksum: addonInstallPath ? addonChecksum : undefined,
-                    installPath: addonInstallPath
-                }
+                debounceMs: 250
             },
             profiles: [{
                 id: profileId,
@@ -625,15 +721,79 @@ async function configurePandocExport(
         };
 
         await plugin.saveSettings();
-    }, pandocPath, outputDir, `${profileBaseId}-${kind}`, toFormatForPreview(kind), extensionForPreview(kind), addonPath, webOdfVersion, webOdfSha256);
+    }, pandocPath, outputDir, `${profileBaseId}-${kind}`, toFormatForPreview(kind), extensionForPreview(kind));
 }
 
 function toFormatForPreview(kind: PreviewKind): string {
+    if (kind === 'docx-unsafe') return 'docx';
     return kind === 'markdown' ? 'commonmark' : kind;
 }
 
 function extensionForPreview(kind: PreviewKind): string {
-    return kind === 'markdown' ? '.md' : `.${kind}`;
+    if (kind === 'revealjs' || kind === 'chunkedhtml') return '.html';
+    return kind === 'markdown' ? '.md' : `.${toFormatForPreview(kind)}`;
+}
+
+async function waitForArchivePreviewReady(): Promise<void> {
+    const readStatus = () => browser.execute(() => document.querySelector('.pem-pandoc-preview-status')?.textContent ?? '');
+    try {
+        await browser.waitUntil(async () => await readStatus() === 'Preview ready' &&
+            await browser.$(archiveFrameSelector).isExisting() &&
+            (await readArchiveFrame()).headings.length > 0, {
+            timeout: 30000,
+            interval: 500
+        });
+    } catch (error) {
+        const pane = await browser.execute(() => document.querySelector('.pem-pandoc-preview-pane')?.textContent?.slice(0, 600) ?? '');
+        throw new Error(`Expected the preview to show the documents of the archive in a frame.\n${await readStatus()}\n${pane}`, {
+            cause: error
+        });
+    }
+}
+
+/** Reads the frame through WebDriver: the page of the plugin cannot, as the frame has another origin. */
+async function readArchiveFrame(): Promise<ArchiveFrameState> {
+    await browser.switchFrame(await browser.$(archiveFrameSelector));
+    try {
+        return await browser.execute(() => {
+            const heading = document.querySelector('h1:not(.title)');
+            return {
+                headings: Array.from(document.querySelectorAll('h1'), ({ textContent }) => textContent?.trim() ?? ''),
+                headingMargin: heading ? window.getComputedStyle(heading).marginTop : '',
+                imageWidth: document.querySelector('img')?.naturalWidth ?? 0,
+                cells: Array.from(document.querySelectorAll('td'), ({ textContent }) => textContent?.trim() ?? ''),
+                hasMath: Boolean(document.querySelector('math')),
+                text: document.body.textContent ?? '',
+                scrollTop: document.scrollingElement?.scrollTop ?? 0
+            };
+        });
+    } finally {
+        await browser.switchFrame(null);
+    }
+}
+
+async function clickInArchiveFrame(selector: string): Promise<void> {
+    await browser.switchFrame(await browser.$(archiveFrameSelector));
+    try {
+        await browser.$(selector).click();
+    } finally {
+        await browser.switchFrame(null);
+    }
+}
+
+async function getObsidianPdfText(): Promise<string> {
+    return browser.execute(() => Array.from(
+        document.querySelectorAll('.workspace-leaf-content[data-type="pdf"] .textLayer'),
+        ({ textContent }) => textContent ?? ''
+    ).join('\n'));
+}
+
+async function getWindowGlobals(): Promise<string[]> {
+    return browser.execute(() => Object.getOwnPropertyNames(window));
+}
+
+async function getNewWindowGlobals(before: string[]): Promise<string[]> {
+    return browser.execute((known: string[]) => Object.getOwnPropertyNames(window).filter(name => !known.includes(name)), before);
 }
 
 async function waitForPreviewReady(kind: PreviewKind): Promise<void> {
@@ -708,10 +868,10 @@ async function waitForNonPagedTextPreview(): Promise<NonPagedTextPreviewState> {
     return getNonPagedTextPreviewState();
 }
 
-async function waitForOdtFallbackNoticeLayout(): Promise<OdtFallbackNoticeLayoutState> {
+async function waitForFlowNoticeLayout(): Promise<FlowNoticeLayoutState> {
     try {
         await browser.waitUntil(async () => {
-            const state = await getOdtFallbackNoticeLayoutState();
+            const state = await getFlowNoticeLayoutState();
             return (
                 state.status === 'Preview ready' &&
                 state.flowPreviewCount === 1 &&
@@ -728,16 +888,16 @@ async function waitForOdtFallbackNoticeLayout(): Promise<OdtFallbackNoticeLayout
         }, {
             timeout: 30000,
             interval: 500,
-            timeoutMsg: 'Expected ODT fallback notice to stay compact above the unpaged preview'
+            timeoutMsg: 'Expected the notice to stay compact above the unpaged preview'
         });
     } catch (error) {
-        const state = await getOdtFallbackNoticeLayoutState();
-        throw new Error(`Expected compact ODT fallback notice layout.\n${JSON.stringify(state, null, 2)}`, {
+        const state = await getFlowNoticeLayoutState();
+        throw new Error(`Expected compact notice layout.\n${JSON.stringify(state, null, 2)}`, {
             cause: error
         });
     }
 
-    return getOdtFallbackNoticeLayoutState();
+    return getFlowNoticeLayoutState();
 }
 
 async function getNonPagedTextPreviewState(): Promise<NonPagedTextPreviewState> {
@@ -763,7 +923,7 @@ async function getNonPagedTextPreviewState(): Promise<NonPagedTextPreviewState> 
     });
 }
 
-async function getOdtFallbackNoticeLayoutState(): Promise<OdtFallbackNoticeLayoutState> {
+async function getFlowNoticeLayoutState(): Promise<FlowNoticeLayoutState> {
     return browser.execute(() => {
         const pane = document.querySelector<HTMLElement>('.pem-pandoc-preview-pane');
         const header = document.querySelector<HTMLElement>('.pem-pandoc-preview-header');
@@ -823,33 +983,13 @@ async function getPageShapeState(kind: PreviewKind): Promise<PageShapeState> {
     return browser.execute((previewKind: PreviewKind) => {
         const status = document.querySelector('.pem-pandoc-preview-status')?.textContent ?? '';
 
-        if (previewKind === 'docx') {
-            const pages = Array.from(document.querySelectorAll<HTMLElement>(
-                '.pem-pandoc-docx-page-shell'
-            ));
-            return shapeState(status, pages, '', docxContentState(pages));
-        }
-
-        if (previewKind === 'odt') {
-            const frame = document.querySelector('iframe.pem-pandoc-odt-preview') as HTMLIFrameElement | null;
-            const frameDocument = frame?.contentDocument;
-            const pages = Array.from(frameDocument?.querySelectorAll<HTMLElement>('.odf-page-shell') ?? []);
-            const visiblePages = pages.filter(isVisiblePage);
-            const frameRect = frame?.getBoundingClientRect();
-            const frameStyle = frame ? window.getComputedStyle(frame) : undefined;
+        if (previewKind === 'docx' || previewKind === 'docx-unsafe' || previewKind === 'odt') {
+            // One page element shows all pages, one after the other.
+            const pages = Array.from(document.querySelectorAll<HTMLElement>('.pem-pandoc-docx-page-shell'));
+            const total = document.querySelector('.pem-pandoc-paged-preview-page-total')?.textContent ?? '';
             return {
-                status,
-                pageCount: pages.length,
-                visiblePageCount: visiblePages.length,
-                page: {
-                    width: frameRect?.width ?? 0,
-                    height: frameRect?.height ?? 0,
-                    ratio: frameRect && frameRect.height > 0 ? frameRect.width / frameRect.height : 0,
-                    background: frameStyle?.backgroundColor ?? '',
-                    shadow: frameStyle?.boxShadow ?? ''
-                },
-                content: odtContentState(visiblePages[0] ?? pages[0]),
-                html: frameDocument?.body.outerHTML ?? ''
+                ...shapeState(status, pages, '', docxContentState(pages)),
+                pageCount: pages.length === 1 ? Number.parseInt(total.replace(/\D+/g, '') || '0', 10) : 0
             };
         }
 
@@ -907,210 +1047,111 @@ async function getPageShapeState(kind: PreviewKind): Promise<PageShapeState> {
 
         function docxContentState(pages: HTMLElement[]): PageShapeState['content'] {
             const page = pages.find(isVisiblePage) ?? pages[0];
-            if (!page) return undefined;
+            const viewport = page?.querySelector<HTMLElement>('.pem-pandoc-docx-page-viewport');
+            if (!page || !viewport) return undefined;
 
-            const viewport = page.querySelector<HTMLElement>('.pem-pandoc-docx-page-viewport');
-            const text = page.querySelector<HTMLElement>('p, h1, h2, h3, span');
             const pageRect = page.getBoundingClientRect();
-            const textRect = (viewport ?? text)?.getBoundingClientRect();
-            const style = text ? window.getComputedStyle(text) : undefined;
+            const viewportRect = viewport.getBoundingClientRect();
             return {
-                leftInset: textRect ? textRect.left - pageRect.left : 0,
-                topInset: textRect ? textRect.top - pageRect.top : 0,
-                background: style?.backgroundColor ?? ''
-            };
-        }
-
-        function odtContentState(page: HTMLElement | undefined): PageShapeState['content'] {
-            if (!page) return undefined;
-
-            const pageDocument = page.ownerDocument;
-            const pageWindow = pageDocument.defaultView ?? window;
-            const pageRect = page.getBoundingClientRect();
-            const viewport = page.querySelector<HTMLElement>('.odf-page-content-viewport');
-            const content = page.querySelector<HTMLElement>('.odf-page-content');
-            const contentRect = viewport?.getBoundingClientRect();
-            const target = viewport ?? content ?? page;
-            const style = pageWindow.getComputedStyle(target);
-            return {
-                leftInset: contentRect ? contentRect.left - pageRect.left : 0,
-                topInset: contentRect ? contentRect.top - pageRect.top : 0,
-                background: style.backgroundColor,
-                ...paintedBackgroundAt(
-                    page,
-                    pageRect.left + pageRect.width * 0.5,
-                    pageRect.top + pageRect.height * 0.08
-                )
-            };
-        }
-
-        function paintedBackgroundAt(
-            page: HTMLElement,
-            x: number,
-            y: number
-        ): Pick<NonNullable<PageShapeState['content']>, 'paintedBackground' | 'paintedElement'> {
-            const pageDocument = page.ownerDocument;
-            const pageWindow = pageDocument.defaultView ?? window;
-            let element = pageDocument.elementFromPoint(x, y) as HTMLElement | null;
-            while (element && element !== page.parentElement) {
-                const background = pageWindow.getComputedStyle(element).backgroundColor;
-                if (background && background !== 'rgba(0, 0, 0, 0)') {
-                    return {
-                        paintedBackground: background,
-                        paintedElement: `${element.tagName}.${Array.from(element.classList).join('.')}`,
-                        paintedLocalName: element.localName,
-                        paintedNamespace: element.namespaceURI ?? '',
-                        paintedNodeName: element.nodeName,
-                        paintedStyle: element.getAttribute('style') ?? ''
-                    };
-                }
-                element = element.parentElement;
-            }
-            return {
-                paintedBackground: '',
-                paintedElement: ''
+                leftInset: viewportRect.left - pageRect.left,
+                topInset: viewportRect.top - pageRect.top,
+                background: window.getComputedStyle(viewport).backgroundColor
             };
         }
     }, kind);
 }
 
-async function getOdtFrameArchitectureState(): Promise<OdtFrameArchitectureState> {
+async function getDocxPageState(): Promise<DocxPageState> {
     return browser.execute(() => {
-        const frame = document.querySelector('iframe.pem-pandoc-odt-preview') as HTMLIFrameElement | null;
+        const frames = Array.from(document.querySelectorAll<HTMLIFrameElement>('iframe.pem-pandoc-docx-frame'));
+        const frame = frames[0];
         const frameDocument = frame?.contentDocument;
-        const pages = Array.from(frameDocument?.querySelectorAll<HTMLElement>('.odf-page-shell') ?? []);
-        const obsoleteWrapperCount = document.querySelectorAll(
-            '.pem-pandoc-scrollable-page.pem-pandoc-odt-page-preview'
-        ).length;
-        const internalShadowedPageCount = pages.filter(page => {
-            const style = frameDocument?.defaultView?.getComputedStyle(page);
-            return Boolean(style?.boxShadow && style.boxShadow !== 'none');
-        }).length;
-        const internalGrayPageCount = pages.filter(page => {
-            const style = frameDocument?.defaultView?.getComputedStyle(page);
-            return Boolean(style?.backgroundColor && ![
-                'rgba(0, 0, 0, 0)',
-                'transparent'
-            ].includes(style.backgroundColor));
-        }).length;
-        const visiblePages = pages.filter(page => {
-            const style = frameDocument?.defaultView?.getComputedStyle(page);
-            const rect = page.getBoundingClientRect();
-            return !page.hidden && style?.display !== 'none' && rect.width > 0 && rect.height > 0;
-        });
+        const viewport = frame?.parentElement;
+        const notice = document.querySelector<HTMLElement>('.pem-pandoc-paged-preview-notice');
+        const total = document.querySelector('.pem-pandoc-paged-preview-page-total')?.textContent ?? '';
+        const pageInput = document.querySelector<HTMLInputElement>('.pem-pandoc-paged-preview-page-controls input');
+        const lines = frameDocument && viewport ? visibleLines(frame, frameDocument, viewport) : [];
 
         return {
-            previewFrameCount: document.querySelectorAll('iframe.pem-pandoc-odt-preview').length,
-            obsoleteWrapperCount,
-            internalPageCount: pages.length,
-            internalVisiblePageCount: visiblePages.length,
-            internalShadowedPageCount,
-            internalGrayPageCount,
-            html: frameDocument?.body.outerHTML.slice(0, 3000) ?? ''
+            pageCount: Number.parseInt(total.replace(/\D+/g, '') || '0', 10),
+            pageNumber: Number.parseInt(pageInput?.value ?? '0', 10),
+            frameCount: frames.length,
+            sandbox: frame?.getAttribute('sandbox') ?? '',
+            sectionCount: frameDocument?.querySelectorAll('section.pem-pandoc-docx').length ?? 0,
+            leakedElementCount: document.querySelectorAll(
+                '.pem-pandoc-preview-pane section, .pem-pandoc-preview-pane style, .pem-pandoc-preview-pane a'
+            ).length,
+            notice: notice?.textContent ?? '',
+            noticeHeight: notice?.getBoundingClientRect().height ?? 0,
+            visibleText: lines.map(line => line.text).join(' ').replace(/\s+/g, ' ').slice(0, 500),
+            clippedLines: lines.filter(line => line.top < line.pageTop - 0.5 || line.bottom > line.pageBottom + 0.5)
+                .slice(0, 10)
         };
+
+        /** The lines of text which are in the part of the document which the page shows. */
+        function visibleLines(
+            previewFrame: HTMLIFrameElement,
+            previewDocument: Document,
+            pageViewport: HTMLElement
+        ): DocxPageState['clippedLines'] {
+            // The frame is moved up and to the left by the place of the page in its document.
+            const moved = new DOMMatrixReadOnly(window.getComputedStyle(previewFrame).transform);
+            const pageTop = -moved.m42;
+            const pageBottom = pageTop + Number.parseFloat(pageViewport.style.height);
+            const walker = previewDocument.createTreeWalker(previewDocument.body, NodeFilter.SHOW_TEXT);
+            const found: DocxPageState['clippedLines'] = [];
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                const text = node.textContent?.trim() ?? '';
+                if (!text || node.parentElement?.closest('style')) continue;
+                const range = previewDocument.createRange();
+                range.selectNodeContents(node);
+                for (const rect of Array.from(range.getClientRects())) {
+                    if (rect.width <= 1 || rect.height <= 3) continue;
+                    if (rect.bottom <= pageTop + 0.5 || rect.top >= pageBottom - 0.5) continue;
+                    found.push({
+                        text: text.slice(0, 80),
+                        top: Math.round(rect.top * 100) / 100,
+                        bottom: Math.round(rect.bottom * 100) / 100,
+                        pageTop,
+                        pageBottom
+                    });
+                }
+            }
+            return found;
+        }
     });
 }
 
-async function getOdtPageSwitchState(): Promise<OdtPageSwitchState> {
-    return browser.execute(() => {
-        const frame = document.querySelector('iframe.pem-pandoc-odt-preview') as HTMLIFrameElement | null;
+async function getDocxSafetyState(): Promise<DocxSafetyState> {
+    return browser.executeAsync((done: (state: DocxSafetyState) => void) => {
+        const frame = document.querySelector<HTMLIFrameElement>('iframe.pem-pandoc-docx-frame');
         const frameDocument = frame?.contentDocument;
-        const pages = Array.from(frameDocument?.querySelectorAll<HTMLElement>('.odf-page-shell') ?? []);
-        const visiblePages = pages
-            .map((page, index) => ({ page, index }))
-            .filter(({ page }) => {
-                const style = frameDocument?.defaultView?.getComputedStyle(page);
-                const rect = page.getBoundingClientRect();
-                return !page.hidden && style?.display !== 'none' && rect.width > 0 && rect.height > 0;
+        if (!frame || !frameDocument) throw new Error('The frame of the DOCX preview was not found.');
+
+        // What the sandbox has to stop, also if markup of a file should get into the frame.
+        const probe = frameDocument.createElement('div');
+        probe.innerHTML = '<img src="x" onerror="top.pemDocxProbeRan=1">';
+        frameDocument.body.appendChild(probe);
+
+        // Handlers of images which do not load run a moment later.
+        window.setTimeout(() => {
+            const flags = window as unknown as Record<string, unknown>;
+            const symbol = Array.from(frameDocument.querySelectorAll<HTMLElement>('span'))
+                .find(span => span.style.fontFamily.includes('Wingdings'));
+            done({
+                sandbox: frame.getAttribute('sandbox') ?? '',
+                links: Array.from(frameDocument.querySelectorAll('a')).map(link => ({
+                    text: link.textContent ?? '',
+                    href: link.getAttribute('href')
+                })),
+                markerElementCount: document.querySelectorAll('.pem-docx-marker').length +
+                    frameDocument.querySelectorAll('.pem-docx-marker').length,
+                markerInFrameMarkup: frameDocument.body.innerHTML.includes('pem-docx-marker'),
+                symbolText: symbol?.textContent ?? '',
+                ranHandlers: ['pemDocxLinkRan', 'pemDocxMarkerRan', 'pemDocxProbeRan'].filter(name => name in flags),
+                pointerEvents: window.getComputedStyle(frame).pointerEvents
             });
-        const visiblePage = visiblePages[0]?.page;
-
-        return {
-            pageCount: pages.length,
-            visiblePageIndex: visiblePages[0]?.index ?? -1,
-            visiblePageCount: visiblePages.length,
-            visibleText: visiblePage && frameDocument ? renderedTextInPageSlice(frameDocument, visiblePage) : ''
-        };
-
-        function renderedTextInPageSlice(pageDocument: Document, page: HTMLElement): string {
-            const viewport = page.querySelector<HTMLElement>('.odf-page-content-viewport');
-            const content = page.querySelector<HTMLElement>('.odf-page-content');
-            if (!viewport || !content) return '';
-
-            const viewportRect = viewport.getBoundingClientRect();
-            const walker = pageDocument.createTreeWalker(content, NodeFilter.SHOW_TEXT);
-            const values: string[] = [];
-            let node = walker.nextNode();
-            while (node) {
-                const text = node.textContent?.trim() ?? '';
-                if (text) {
-                    const range = pageDocument.createRange();
-                    range.selectNodeContents(node);
-                    const isVisible = Array.from(range.getClientRects()).some(rect => (
-                        rect.width > 1 &&
-                        rect.height > 3 &&
-                        rect.bottom > viewportRect.top &&
-                        rect.top < viewportRect.bottom
-                    ));
-                    if (isVisible) values.push(text);
-                    range.detach();
-                }
-                node = walker.nextNode();
-            }
-            return values.join(' ').replace(/\s+/g, ' ').slice(0, 500);
-        }
-    });
-}
-
-async function getOdtTextClipState(): Promise<OdtTextClipState> {
-    return browser.execute(() => {
-        const frame = document.querySelector('iframe.pem-pandoc-odt-preview') as HTMLIFrameElement | null;
-        const frameDocument = frame?.contentDocument;
-        const pages = Array.from(frameDocument?.querySelectorAll<HTMLElement>('.odf-page-shell') ?? []);
-        const clippedLines: OdtTextClipState['clippedLines'] = [];
-
-        for (const [pageIndex, page] of pages.entries()) {
-            const viewport = page.querySelector<HTMLElement>('.odf-page-content-viewport');
-            const content = page.querySelector<HTMLElement>('.odf-page-content');
-            if (!viewport || !content) continue;
-
-            const viewportRect = viewport.getBoundingClientRect();
-            const walker = frameDocument?.createTreeWalker(content, NodeFilter.SHOW_TEXT);
-            let node = walker?.nextNode();
-            while (node) {
-                const text = node.textContent?.trim() ?? '';
-                if (text) {
-                    const range = frameDocument?.createRange();
-                    range?.selectNodeContents(node);
-                    for (const rect of Array.from(range?.getClientRects() ?? [])) {
-                        if (isClippedLineRect(rect, viewportRect)) {
-                            clippedLines.push({
-                                pageIndex,
-                                text: text.slice(0, 80),
-                                rectTop: Math.round(rect.top * 100) / 100,
-                                rectBottom: Math.round(rect.bottom * 100) / 100,
-                                viewportTop: Math.round(viewportRect.top * 100) / 100,
-                                viewportBottom: Math.round(viewportRect.bottom * 100) / 100
-                            });
-                        }
-                    }
-                    range?.detach();
-                }
-                node = walker?.nextNode();
-            }
-        }
-
-        return {
-            pageCount: pages.length,
-            clippedLines: clippedLines.slice(0, 10),
-            html: frameDocument?.body.outerHTML.slice(0, 3000) ?? ''
-        };
-
-        function isClippedLineRect(rect: DOMRect, viewportRect: DOMRect): boolean {
-            if (rect.width <= 1 || rect.height <= 3) return false;
-            if (rect.bottom <= viewportRect.top + 0.5 || rect.top >= viewportRect.bottom - 0.5) return false;
-            return rect.top < viewportRect.top - 0.5 || rect.bottom > viewportRect.bottom + 0.5;
-        }
+        }, 1000);
     });
 }
 
@@ -1370,65 +1411,4 @@ async function createOrReplaceBinaryFile(path: string, base64: string): Promise<
         // @ts-ignore
         await app.vault.adapter.writeBinary(filePath, binary.buffer);
     }, path, base64);
-}
-
-async function installWebOdfAddonForE2E(): Promise<string | undefined> {
-    const scriptPath = resolve(addonInstallPath, `webodf.js-${webOdfVersion}`, 'webodf.js');
-    try {
-        await access(scriptPath);
-        return addonInstallPath;
-    } catch {
-        // Continue with install.
-    }
-
-    try {
-        const archive = await downloadWebOdfArchive();
-        const checksum = createHash('sha256').update(archive).digest('hex');
-        if (checksum !== webOdfSha256) {
-            throw new Error('Downloaded WebODF archive checksum did not match.');
-        }
-
-        await rm(addonInstallPath, { recursive: true, force: true });
-        await extractWebOdfArchive(archive);
-        return addonInstallPath;
-    } catch (error) {
-        console.warn(`Skipping ODT page preview E2E: ${error instanceof Error ? error.message : String(error)}`);
-        return undefined;
-    }
-}
-
-async function downloadWebOdfArchive(): Promise<Uint8Array> {
-    const response = await fetch(webOdfUrl);
-    if (!response.ok) {
-        throw new Error(`WebODF download failed with status ${response.status}.`);
-    }
-
-    return new Uint8Array(await response.arrayBuffer());
-}
-
-async function extractWebOdfArchive(archive: Uint8Array): Promise<void> {
-    const entries = unzipSync(archive);
-    for (const [entryPath, content] of Object.entries(entries)) {
-        if (entryPath.endsWith('/')) continue;
-
-        const outputPath = safeAddonEntryPath(entryPath);
-        if (!outputPath) continue;
-
-        await mkdir(dirname(outputPath), { recursive: true });
-        await writeFile(outputPath, content);
-    }
-}
-
-function safeAddonEntryPath(entryPath: string): string | undefined {
-    const parts = entryPath
-        .split(/[\\/]/)
-        .filter(part => part.length > 0 && part !== '.' && part !== '..');
-    if (parts.length === 0) return undefined;
-
-    const outputPath = resolve(addonInstallPath, ...parts);
-    if (outputPath !== addonInstallPath && !outputPath.startsWith(`${addonInstallPath}${sep}`)) {
-        throw new Error(`Unsafe WebODF archive path: ${entryPath}`);
-    }
-
-    return outputPath;
 }

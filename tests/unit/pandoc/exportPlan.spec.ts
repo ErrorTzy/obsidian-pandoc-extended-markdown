@@ -38,6 +38,22 @@ describe('pandoc export planning core', () => {
     });
 
     it.each([
+        ['~/Desktop/exports', { HOME: '/home/me' }, '/home/me/Desktop/exports'],
+        ['~', { HOME: '/home/me' }, '/home/me'],
+        ['~\\exports', { USERPROFILE: 'C:\\Users\\me' }, 'C:\\Users\\me\\exports'],
+        // Only the shell knows the folders of other users, and a folder can be named like this.
+        ['~other/exports', { HOME: '/home/me' }, '/vault/~other/exports'],
+        ['./~/exports', { HOME: '/home/me' }, '/vault/./~/exports'],
+        ['~/exports', {}, '/vault/~/exports']
+    ])('reads the custom folder %s as a terminal does, in the home folder', (customOutputFolder, runtimeEnv, expected) => {
+        const settings = normalizePandocExportSettings({ defaultOutputFolderMode: 'custom', customOutputFolder });
+
+        expect(resolveDefaultOutputFolder({
+            settings, runtimeEnv, currentFilePath: 'folder/note.md', vaultDir: '/vault'
+        })).toBe(expected);
+    });
+
+    it.each([
         ['custom' as const, { customOutputFolder: 'exports' }],
         ['last' as const, { lastOutputFolder: 'exports' }]
     ])('resolves a relative %s folder against the vault', (mode, folder) => {

@@ -2,6 +2,7 @@ import { setIcon } from 'obsidian';
 
 import { BUNDLED_STYLES, bundledStyleValue, CHINESE_STYLE_ID } from '../../../core';
 import { createButton, createInput } from './controls';
+import { showFailure } from '../notices';
 import { renderStyleSample } from './styleSampleView';
 import type { SampleLanguage, StyleEntry } from '../../../core';
 import type { CitationFiles } from '../workspace/citationFiles';
@@ -19,6 +20,11 @@ export interface CitationStylePickerConfig {
     /** Offers to leave the choice to the plugin, with these words. */
     automatic?: string;
     onChoose: (value: string) => void;
+    /**
+     * Is called when the style of the settings has changed because its file was removed from the list or
+     * replaced there. Then `style` can be another one, which only the owner of the picker can tell.
+     */
+    onFilesChange?: () => void;
 }
 
 const STYLES_URL = 'https://www.zotero.org/styles';
@@ -172,10 +178,11 @@ export class CitationStylePicker {
 
     private listCommonStyles(): StyleEntry[] {
         const { automatic, defaultStyle, language } = this.config;
-        const isChinese = (id: string) => id.startsWith('china-');
-        const styles = language === 'zh' ?
-            [...BUNDLED_STYLES.filter(({ id }) => isChinese(id)), ...BUNDLED_STYLES.filter(({ id }) => !isChinese(id))] :
-            BUNDLED_STYLES;
+        // Those for the language of the note come first.
+        const styles = [
+            ...BUNDLED_STYLES.filter(style => style.language === language),
+            ...BUNDLED_STYLES.filter(style => style.language !== language)
+        ];
         const entries = styles.map(({ id, name, use }) => {
             const value = bundledStyleValue(id);
             const remark = value !== defaultStyle || automatic ? '' :
@@ -224,15 +231,27 @@ export class CitationStylePicker {
         this.renderEntry(element, entry);
         const actions = element.createDiv({ cls: 'pem-pandoc-style-actions' });
         if (entry.isMissing) {
-            createButton(actions, 'Find it…', () => void files.addStyle(entry.value).then(() => this.loadOwnStyles()),
+            createButton(actions, 'Find it…', () => this.changeFiles(() => files.addStyle(entry.value)),
                 `Find the file of ${entry.name}`);
         }
-        const remove = createButton(actions, '', () => void files.removeStyle(entry.value).then(async () => {
-            await this.loadOwnStyles();
-            this.search?.focus();
-        }), `Remove ${entry.name} from the list`);
+        const remove = createButton(actions, '', () => this.changeFiles(() => files.removeStyle(entry.value)),
+            `Remove ${entry.name} from the list`);
         remove.addClass('clickable-icon');
         setIcon(remove, 'trash-2');
+    }
+
+    /** Changes the list of own files, with which the style of the settings changes if it is one of them. */
+    private changeFiles(change: () => Promise<unknown>): void {
+        const { files, onFilesChange } = this.config;
+        const before = files.settings.style;
+        showFailure(change().then(async () => {
+            if (files.settings.style !== before && onFilesChange) {
+                onFilesChange();
+                return;
+            }
+            await this.loadOwnStyles();
+            this.search?.focus();
+        }), 'The list of styles could not be changed');
     }
 
     private renderSample(container: HTMLElement, value: string, isShort = false): void {

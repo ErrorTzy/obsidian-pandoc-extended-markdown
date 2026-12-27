@@ -8,6 +8,9 @@ import type { PandocDesktopPort, PandocSystemPort } from '../../../src/pandoc/co
 import { createApp, createDependencies, createDesktop, createRunResult, createSystem } from './guiFixture';
 import { createFace, createLibrary, HAN } from './pdf/pdfFixture';
 
+/** After this, “All options” searches for what was typed. */
+const SEARCH_DELAY_MS = 100;
+
 export interface ExportDialogRequest {
     /** Stands for the calls of Pandoc which write a file, unlike those for the list of options. */
     run?: (request: PandocRunRequest) => Promise<PandocRunResult>;
@@ -76,7 +79,11 @@ export function createExportDialogDriver({ contentEl }: Pick<PandocExportModal, 
         showAll: () => all('.pem-export-views button')[1].click(),
         showSimple: () => all('.pem-export-views button')[0].click(),
         showPage: (page: string) => find(`[data-page="${page}"]`)!.click(),
-        search: (text: string) => type(control('Search all options'), text),
+        /** Types a word, and waits until the list shows what was found. */
+        search: (text: string) => {
+            type(control('Search all options'), text);
+            jest.advanceTimersByTime(SEARCH_DELAY_MS);
+        },
         select: (label: string, text: string) => {
             const select = control<HTMLSelectElement>(label);
             select.value = Array.from(select.options).find(item => item.text === text)!.value;

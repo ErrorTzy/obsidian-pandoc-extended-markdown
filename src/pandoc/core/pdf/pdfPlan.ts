@@ -25,7 +25,7 @@ export interface PdfPlanRequest {
 }
 
 export interface PdfPlanPorts {
-    system: Pick<PandocSystemPort, 'findProgram' | 'pathDelimiter' | 'platform'>;
+    system: Pick<PandocSystemPort, 'findProgram' | 'pathDelimiter' | 'platform' | 'readText'>;
     library: PdfFontLibrary;
 }
 
@@ -49,8 +49,11 @@ export interface PdfPlan {
 type UnicodeEngine = Exclude<LatexEngine, 'pdflatex'>;
 
 const FONT_VARIABLES = ['mainfont', 'sansfont', 'monofont', 'mathfont', 'CJKmainfont'];
-const FONT_PACKAGES = /fontspec|xecjk|ctex|luatexja|\\set(?:main|cjk)/i;
+/** Packages which set fonts, and their commands. `\setmainlanguage` of polyglossia is none of them. */
+const FONT_PACKAGES = /fontspec|xecjk|ctex|luatexja|\\set(?:main|sans|mono|cjk\w*)font/i;
 const FONT_CHOOSERS = { xelatex: chooseXelatexFonts, lualatex: chooseLualatexFonts };
+/** What the choosers have answered to the request of a plan. */
+const CHOSEN_FONTS = new WeakMap<PdfFontRequest, Partial<Record<UnicodeEngine, Promise<PdfFontPlan>>>>();
 
 /** Chooses the engine and the fonts for a PDF, or nothing for other files. The user’s own choice always wins. */
 export async function planPdf(request: PdfPlanRequest, ports: PdfPlanPorts): Promise<PdfPlan | undefined> {
@@ -96,9 +99,11 @@ async function planAutomatic(
 ): Promise<PdfPlan> {
     const installed = await findLatexEngines(system, env);
     const needsUnicode = !fonts.characters.isBasic || hasOwnFonts(fonts.options);
-    if (!needsUnicode && installed.pdflatex) return createPlan('pdflatex', { args: [], fonts: [] });
-
     const engine = chooseUnicodeEngine(installed, fonts.characters);
+    // A file with properties may name fonts, which pdfLaTeX does not use. It is not a reason to stop.
+    const prefersUnicode = needsUnicode || (fonts.options.hasMetadataFile && engine !== undefined);
+    if (!prefersUnicode && installed.pdflatex) return createPlan('pdflatex', { args: [], fonts: [] });
+
     if (!engine) {
         const reason = installed.pdflatex && 'Your LaTeX lacks XeLaTeX, which the characters or fonts of this note need.';
         return { args: [], fonts: [], problem: await describeMissingLatex(system, env, reason) };
@@ -161,9 +166,16 @@ function lostWithoutLualatex(lualatex: PdfFontChoice[], xelatex: PdfFontChoice[]
     return [...new Set(xelatex.flatMap(({ missing }) => missing))].filter(code => !lacking.has(code));
 }
 
-/** A note which loads its own font packages does not need ours. */
-async function chooseFonts(engine: UnicodeEngine, request: PdfFontRequest): Promise<PdfFontPlan> {
-    return loadsFontPackages(request.options) ? { args: [], fonts: [] } : FONT_CHOOSERS[engine](request);
+/**
+ * A note which loads its own font packages does not need ours. With a file of properties, ours would
+ * replace the fonts which it names. A plan asks several times for the same engine.
+ */
+function chooseFonts(engine: UnicodeEngine, request: PdfFontRequest): Promise<PdfFontPlan> {
+    const { options } = request;
+    if (loadsFontPackages(options) || options.hasMetadataFile) return Promise.resolve({ args: [], fonts: [] });
+    const chosen = CHOSEN_FONTS.get(request) ?? {};
+    CHOSEN_FONTS.set(request, chosen);
+    return chosen[engine] ??= FONT_CHOOSERS[engine](request);
 }
 
 function hasOwnFonts(options: PdfOptions): boolean {

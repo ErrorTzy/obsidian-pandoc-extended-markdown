@@ -22,16 +22,6 @@ export function createDependencies(
         citationLibrary: new CitationLibrary(system, load),
         platformEnvDefaults: {},
         runtimeEnv: {},
-        installOdtPreviewAddon: jest.fn(async () => ({
-            enabled: true,
-            status: 'installed' as const,
-            version: 'test',
-            installPath: '/addons/webodf-test'
-        })),
-        removeOdtPreviewAddon: jest.fn(async () => ({
-            enabled: false,
-            status: 'not-installed' as const
-        })),
         ...overrides
     };
 }
@@ -41,12 +31,15 @@ export function createSystem(overrides: Partial<PandocSystemPort> = {}): PandocS
         runProcess: async () => createRunResult(),
         runShell: async () => createRunResult(),
         exists: async () => false,
+        statFile: async () => undefined,
         isSameFile: async () => false,
         // All programs are installed.
         findProgram: async name => name,
         ensureParentDir: async () => undefined,
         readText: async () => '',
         readBinary: async () => new Uint8Array(),
+        writeFile: async () => undefined,
+        renameFile: async () => undefined,
         remove: async () => undefined,
         makeTempPath: async extension => `/tmp/preview${extension}`,
         platform: () => ({ os: 'linux' }),
@@ -86,7 +79,11 @@ export function createApp() {
         vault: {
             adapter: {
                 getBasePath: () => '/vault',
-                getFullPath: (path: string) => `/vault/${path}`
+                getFullPath: (path: string) => `/vault/${path}`,
+                // The files of the plugin are there.
+                exists: async () => true,
+                read: async () => '',
+                write: async () => undefined
             },
             config: {},
             configDir: '.obsidian',

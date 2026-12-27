@@ -1,0 +1,22 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "skipLibCheck": true,
+    "target": "ES2022",
+    "lib": ["DOM", "DOM.Iterable", "ES2022"],
+    "types": ["node", "jest"]
+  },
+  "include": [
+    "unit/**/*.ts",
+    "integration/**/*.ts",
+    "helpers/**/*.ts",
+    "fixtures/**/*.ts",
+    "types/**/*.d.ts",
+    "jestSetup.ts",
+    "../src/**/*.d.ts"
+  ],
+  "exclude": ["unit/reading-mode", "unit/editor-extensions"]
+}

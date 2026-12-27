@@ -2,7 +2,7 @@ import { openSettingTab } from './settingTabHarness';
 
 describe('panel order settings', () => {
     const LIST = 'list-panel';
-    const PANELS = ['custom-labels', 'example-lists', 'definition-lists', 'fenced-divs', 'footnotes'];
+    const PANELS = ['custom-labels', 'example-lists', 'definition-lists', 'fenced-divs', 'footnotes'] as const;
     // Its panel is hidden, but keeps its place in the order.
     const HIDDEN = { enableDefinitionLists: false };
 

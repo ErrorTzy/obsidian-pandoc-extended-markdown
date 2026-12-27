@@ -19,8 +19,20 @@ export const PDF_OPTION_PLACES: Record<PdfOptionSource, string> = {
     preset: 'in this preset'
 };
 
+/** What LaTeX has left out of a PDF. */
+export interface LostCharacters {
+    characters: string[];
+    /** Whether it has left out others, which it does not name. */
+    hasUnnamed: boolean;
+}
+
 /** What LaTeX writes in its log for each character which it leaves out. */
-export const MISSING_CHARACTER = /Missing character: There is no (\S+)/g;
+const MISSING_CHARACTER = /Missing character: There is no (\S+)(?:[^\n]*? in font ([^\n]*))?/g;
+/**
+ * The old fonts of TeX, which pdfLaTeX uses, are named without options. For them, LaTeX names a
+ * place in the font instead of the character of the note.
+ */
+const OLD_FONT = /^[\w.+-]+!$/;
 const MAX_LISTED = 8;
 const GROUPS: Array<[RegExp, string]> = [[/^[a-z]$/i, 'Latin letters'], [/^[0-9]$/, 'digits']];
 
@@ -69,12 +81,24 @@ export function describeChosenEngine(lost: number[]): PandocProblem | undefined 
     } : undefined;
 }
 
+/** Reads the characters which are missing from what Pandoc writes of the log of LaTeX. */
+export function readLostCharacters(log: string): LostCharacters {
+    const lines = Array.from(log.matchAll(MISSING_CHARACTER), ([, character, font = '']) => ({
+        character,
+        isPlace: OLD_FONT.test(font.trim())
+    }));
+    return {
+        characters: [...new Set(lines.filter(({ isPlace }) => !isPlace).map(({ character }) => character))],
+        hasUnnamed: lines.some(({ isPlace }) => isPlace)
+    };
+}
+
 /** Whether the plan has already warned of all characters which LaTeX reports in `problem`. */
 export function isForeseen(problem: PandocProblem | undefined, plan: PdfPlan | undefined): boolean {
     if (problem?.id !== 'characters-missing' || !plan?.warning) return false;
     const foreseen = new Set(plan.fonts.flatMap(({ missing }) => missing));
-    return Array.from((problem.details ?? '').matchAll(MISSING_CHARACTER))
-        .every(([, character]) => foreseen.has(character.codePointAt(0)!));
+    const { characters, hasUnnamed } = readLostCharacters(problem.details ?? '');
+    return !hasUnnamed && characters.every(character => foreseen.has(character.codePointAt(0)!));
 }
 
 function explainFont({ family, missing, setBy }: PdfFontChoice): string {

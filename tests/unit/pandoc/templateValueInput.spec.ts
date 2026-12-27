@@ -2,13 +2,19 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { Modal } from 'obsidian';
 
 import { buildTemplateVariableContext } from '../../../src/pandoc/core';
-import { createTemplateValueInput } from '../../../src/pandoc/gui/obsidian/modals/PandocTemplateValueInput';
+import {
+    createTemplateValueInput,
+    refreshTemplateDisplays
+} from '../../../src/pandoc/gui/obsidian/modals/PandocTemplateValueInput';
 import { addFieldTools } from '../../../src/pandoc/gui/obsidian/modals/fieldTools';
 import { type } from './exportDialogFixture';
 import { createDesktop } from './guiFixture';
+import { moveToPopout } from './popoutFixture';
 
 describe('a field for a value with variables', () => {
-    beforeEach(() => jest.useFakeTimers());
+    beforeEach(() => {
+        jest.useFakeTimers();
+    });
 
     afterEach(() => {
         jest.useRealTimers();
@@ -73,6 +79,52 @@ describe('a field for a value with variables', () => {
             .toEqual(['${currentDir}/vault', '${luaFilterDir}/f', '${PEM_DIR}/env']);
     });
 
+    it('starts the choice of a file where the value points to, also while the field shows its variables', async () => {
+        const container = new Modal({} as never).contentEl;
+        document.body.appendChild(container);
+        const chooseFile = jest.fn(async (_start?: string) => undefined);
+        const input = createTemplateValueInput(container, {
+            placeholder: '',
+            getValue: () => '${currentDir}/img',
+            onInput: () => undefined,
+            getTemplateContext: () => buildTemplateVariableContext({ currentDir: '/vault/x' } as never, {})
+        });
+        addFieldTools(input, { browse: 'file', browser: createDesktop({ chooseFile }), onChoose: () => undefined });
+        const choose = () => container.querySelector<HTMLElement>('[aria-label="Choose a file"]')!.click();
+
+        choose();
+        input.focus();
+        expect(input.value).toBe('${currentDir}/img');
+        choose();
+        expect(chooseFile.mock.calls).toEqual([['/vault/x/img'], ['/vault/x/img']]);
+    });
+
+    it('only draws a field anew if what it shows has changed', () => {
+        const container = new Modal({} as never).contentEl;
+        document.body.appendChild(container);
+        let folder = '/a';
+        const input = createTemplateValueInput(container, {
+            placeholder: '',
+            getValue: () => '${currentDir}/img',
+            onInput: () => undefined,
+            getTemplateContext: () => buildTemplateVariableContext({ currentDir: folder } as never, {})
+        });
+        const shown = () => container.querySelector('.pem-pandoc-string-display-content');
+        const first = shown();
+
+        refreshTemplateDisplays(container);
+        expect(shown()).toBe(first);
+
+        folder = '/b';
+        refreshTemplateDisplays(container);
+        expect([shown() === first, input.value]).toEqual([false, '/b/img']);
+
+        // What was typed and left again is shown as a value again.
+        input.focus();
+        input.blur();
+        expect(input.value).toBe('/b/img');
+    });
+
     it('suggests variables where the cursor is, with a button or keys', () => {
         const container = new Modal({} as never).contentEl;
         document.body.appendChild(container);
@@ -105,5 +157,39 @@ describe('a field for a value with variables', () => {
 
         type(input, '$');
         expect([count(), press('Escape'), count(), press('Escape')]).toEqual([2, true, 0, false]);
+    });
+
+    it('works in a popout window, where the main window does not know what has the focus', () => {
+        const container = new Modal({} as never).contentEl;
+        moveToPopout(container);
+        let value = '${currentDir}/out';
+        const input = createTemplateValueInput(container, {
+            placeholder: '',
+            getValue: () => value,
+            // The dialogs update all fields after each change.
+            onInput: text => {
+                value = text;
+                refreshTemplateDisplays(container);
+            },
+            getTemplateContext: () => buildTemplateVariableContext({ currentDir: '/vault' } as never, { TOKEN: 'secret' })
+        });
+        addFieldTools(input, { browser: createDesktop(), onChoose: () => undefined });
+        const names = () => Array.from(
+            container.querySelectorAll('.pem-pandoc-variable-suggestion-name'), ({ textContent }) => textContent
+        );
+        input.focus();
+
+        type(input, `${input.value}a`);
+        type(input, `${input.value}b`);
+        expect(value).toBe('${currentDir}/outab');
+
+        input.setSelectionRange(0, 0);
+        container.querySelector<HTMLElement>('[aria-label="Insert a variable"]')!.click();
+        expect(input.selectionStart).toBe(0);
+        input.blur();
+        input.focus();
+        type(input, `${input.value}$`);
+        jest.advanceTimersByTime(500);
+        expect(names()).toEqual(['${currentDir}', '${TOKEN}']);
     });
 });

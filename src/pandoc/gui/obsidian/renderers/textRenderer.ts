@@ -12,6 +12,6 @@ export async function renderTextPreview({ container, artifact, readText }: Previ
 export async function renderUnsupportedPreview({ container }: PreviewRenderRequest): Promise<void> {
     container.createEl('p', {
         cls: 'pem-pandoc-preview-message',
-        text: 'Preview unavailable. Export still works; use an external app to inspect this format.'
+        text: 'There is no preview for this format. The export works.'
     });
 }

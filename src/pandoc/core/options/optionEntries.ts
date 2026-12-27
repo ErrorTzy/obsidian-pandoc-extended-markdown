@@ -40,8 +40,8 @@ const FILE_OPTIONS = ['--from', '--to', '--output'];
 /** What the search finds later, as few people need it. */
 const RARE_CATEGORIES: OptionCategory[] = ['old', 'print'];
 const MAX_RESULTS = 40;
-/** Options of a repeatable kind which `REPEATABLE_OPTIONS` of the catalog lacks. */
-const ALSO_REPEATABLE = ['--metadata-file', '--defaults', '--typst-input'];
+/** The score of an option which has the words in what is written for it here. More is worse. */
+const OWN_TEXT_SCORE = 1;
 
 /** All options of the catalog except for those of the files. What most people need comes first. */
 export function listOptionEntries(catalog: PandocOptionCatalog): OptionEntry[] {
@@ -124,20 +124,29 @@ export function searchEntries(
     const isFlag = text.startsWith('-');
     const words = searchWords(text);
     if (words.length === 0) return [];
-    // Also knows synonyms, words of the manual, and names with missing letters.
+    // Also knows words of the manual, and names with missing letters.
     const others = searchOptions(catalog, text, MAX_RESULTS)
         .map(({ option }) => longOptionName(catalog, option.key));
 
     return entries
         .map(entry => {
             const score = isFlag ? scoreFlag(entry, text) : scoreWords(entry, words, others);
-            const isRare = RARE_CATEGORIES.includes(entry.category);
-            return { entry, score: score + (isRare ? 3 : 0) + (isUsedFor(entry.usedFor, type) ? 0 : 1.5) };
+            return { entry, score: score + (isUsedFor(entry.usedFor, type) ? 0 : 1.5), group: searchGroup(entry, score) };
         })
         .filter(({ score }) => score < Infinity)
-        .sort((a, b) => a.score - b.score)
+        .sort((a, b) => a.group - b.group || a.score - b.score)
         .slice(0, MAX_RESULTS)
         .map(({ entry }) => entry);
+}
+
+/**
+ * Who types the name of an option, or a word which is written for it here, means that one, whatever the
+ * file is. So it comes before the options whose text in the manual only has the words. What few
+ * people need comes last.
+ */
+function searchGroup(entry: OptionEntry, score: number): number {
+    if (RARE_CATEGORIES.includes(entry.category)) return 2;
+    return score > OWN_TEXT_SCORE ? 1 : 0;
 }
 
 /** A known option whose name is almost the one which was typed. */
@@ -165,7 +174,7 @@ function createEntry(option: string, spec: OptionSpec): Omit<OptionEntry, 'flags
         option,
         spec,
         isSwitch,
-        isRepeatable: spec.repeatable === true || ALSO_REPEATABLE.includes(option)
+        isRepeatable: spec.repeatable === true
     };
 }
 
@@ -198,9 +207,9 @@ function scoreWords({ option, variable, ...info }: OptionEntry, words: string[],
     const name = info.name.toLowerCase();
     if (words.every(word => hasWord(name, word))) return 0;
     const text = [name, option, variable, info.description, info.words].join(' ').toLowerCase();
-    if (words.every(word => hasWord(text, word))) return 1;
+    if (words.every(word => hasWord(text, word))) return OWN_TEXT_SCORE;
     const index = variable ? -1 : others.indexOf(option);
-    return index < 0 ? Infinity : 1.1 + index / MAX_RESULTS;
+    return index < 0 ? Infinity : OWN_TEXT_SCORE + 0.1 + index / MAX_RESULTS;
 }
 
 /** Whether a word of the text starts like this. */

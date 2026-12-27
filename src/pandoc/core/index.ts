@@ -17,6 +17,7 @@ export type {
     CitationSource,
     CitationStyle
 } from './citations/citationPlan';
+export { SourceSuggestions } from './citations/sourceSuggestion';
 export { BUNDLED_STYLES, bundledStyleValue, CHINESE_STYLE_ID, PANDOC_STYLE } from './citations/styles';
 export type { SampleLanguage } from './citations/styles';
 export { SAMPLE_NOTES } from './citations/styleSample';
@@ -29,14 +30,14 @@ export { runExportWithNotices } from './export/exportNotices';
 export { resolveDefaultOutputFolder } from './export/exportPlan';
 export { selectExportProfile } from './export/profileChoice';
 export { planOutput } from './export/outputPlan';
-export { PandocExportWorkflowService } from './export/exportWorkflow';
+export { planExport } from './export/plans';
+export { listKeptFiles, PandocExportWorkflowService } from './export/exportWorkflow';
 export { readNoteSource } from './export/noteSource';
 export type { SaveAsTarget } from './export/saveAs';
 export type {
     AfterExport,
     ExportProfile,
     ExportVariables,
-    OdtPreviewAddonSettings,
     PandocCurrentFile,
     PandocExportRequest,
     PandocExportResult,
@@ -50,6 +51,7 @@ export type {
 export { applyFormatPlan, planFormat, REVEAL_FOLDER } from './formats/formatPlan';
 export type { FormatPlan } from './formats/formatPlan';
 export { drawFormulas } from './formats/htmlMath';
+export type { FormulaMemory } from './formats/htmlMath';
 export { embedMathFonts } from './formats/mathStyles';
 export { addTableLines } from './formats/wordTemplate';
 export { buildExportVariables } from './export/variables';
@@ -88,7 +90,7 @@ export { SIMPLE_CONTROLS } from './options/simpleControls';
 export type { SimpleControl } from './options/simpleControls';
 export { canUseSimpleControl, readSimpleValue, writeSimpleValue } from './options/simpleValues';
 export type { SimpleValue } from './options/simpleValues';
-export { findPandoc, findPandocVersion, runPandoc } from './pandocCall';
+export { findPandoc, findPandocVersion, QUERY_TIMEOUT_MS, runPandoc } from './pandocCall';
 export type { InstalledPandoc, PandocCallOptions } from './pandocCall';
 export { readFontFile } from './pdf/fontFile';
 export type { FontFace } from './pdf/fontFaces';
@@ -105,6 +107,7 @@ export type {
     PandocCatalogCachePort,
     PandocDesktopPort,
     PandocFileKind,
+    PandocFileStat,
     PandocFontPort,
     PandocNoticePort,
     PandocPlatformInfo,
@@ -124,6 +127,7 @@ export { PandocPreviewWorkflowService } from './preview/previewWorkflow';
 export type { PandocPreviewResult } from './preview/previewWorkflow';
 export type { PandocPreviewArtifact, PandocPreviewRendererId } from './preview/types';
 export { compileProfileDraft } from './profileDraft';
+export { describeUnreadProfiles } from './settings/settings';
 export { TEMPLATE_VARIABLE, renderExportTemplate } from './templates/template';
 export {
     TEMPLATE_VARIABLE_NAME,
@@ -143,4 +147,4 @@ export type {
     ValidationIssue
 } from './types';
 export { basename, dirname, joinPath } from './utils/pathUtils';
-export { describeErrors, validateOptionRow } from './validation';
+export { describeErrors, unknownOptionMessage, validateOptionRow } from './validation';

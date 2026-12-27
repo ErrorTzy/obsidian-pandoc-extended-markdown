@@ -10,6 +10,8 @@ export interface BundledStyle {
     name: string;
     /** Who uses it. */
     use: string;
+    /** For styles which are made for texts in one language. */
+    language?: SampleLanguage;
 }
 
 /** The style which Pandoc uses without a file. In settings it stands where others have the path of a file. */
@@ -35,21 +37,24 @@ export const BUNDLED_STYLES: BundledStyle[] = [
     { id: 'american-medical-association', name: 'AMA', use: 'American Medical Association' },
     { id: 'american-chemical-society', name: 'ACS', use: 'American Chemical Society' },
     { id: 'american-mathematical-society-numeric', name: 'AMS', use: 'American Mathematical Society, numbers' },
-    { id: CHINESE_STYLE_ID, name: 'GB/T 7714—2025, numbers', use: CHINESE_STANDARD },
+    { id: CHINESE_STYLE_ID, name: 'GB/T 7714—2025, numbers', use: CHINESE_STANDARD, language: 'zh' },
     {
         id: 'china-national-standard-gb-t-7714-2025-author-date',
         name: 'GB/T 7714—2025, author and date',
-        use: CHINESE_STANDARD
+        use: CHINESE_STANDARD,
+        language: 'zh'
     },
     {
         id: 'china-national-standard-gb-t-7714-2015-numeric',
         name: 'GB/T 7714—2015, numbers',
-        use: OLD_CHINESE_STANDARD
+        use: OLD_CHINESE_STANDARD,
+        language: 'zh'
     },
     {
         id: 'china-national-standard-gb-t-7714-2015-author-date',
         name: 'GB/T 7714—2015, author and date',
-        use: OLD_CHINESE_STANDARD
+        use: OLD_CHINESE_STANDARD,
+        language: 'zh'
     }
 ];
 

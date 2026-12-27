@@ -1,7 +1,7 @@
+import { renderChunkedHtmlPreview } from './chunkedHtmlRenderer';
 import { renderDocxPreview } from './docxRenderer';
 import { renderEpubPreview } from './epubRenderer';
 import { renderHtmlPreview } from './htmlRenderer';
-import { renderOdtPreview } from './odtRenderer';
 import { renderPdfPreview } from './pdfRenderer';
 import { renderPptxPreview } from './pptxRenderer';
 import { renderTextPreview, renderUnsupportedPreview } from './textRenderer';
@@ -15,12 +15,12 @@ import type { PreviewArea, PreviewRenderer } from './types';
 
 const RENDERERS: Record<PandocPreviewRendererId, PreviewRenderer> = {
     html: renderHtmlPreview,
+    chunkedhtml: renderChunkedHtmlPreview,
     text: renderTextPreview,
     pdf: renderPdfPreview,
     docx: renderDocxPreview,
     epub: renderEpubPreview,
     pptx: renderPptxPreview,
-    'odt-webodf': renderOdtPreview,
     unsupported: renderUnsupportedPreview
 };
 

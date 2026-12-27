@@ -9,6 +9,7 @@ import {
     validateOptionRow
 } from '../../../core';
 import { createButton, showProblems } from '../modals/controls';
+import { focusedIn } from '../modals/ownWindow';
 import { createIconButton, findControl, setFocusKey } from './elements';
 import { hasOptionalValue, renderOptionValue, unsetText } from './optionValue';
 import type { OptionEntry, ProfileDraft, ProfileOptionRow } from '../../../core';
@@ -80,7 +81,7 @@ export class OptionRowView implements ExportDialogPart {
         const { catalog } = dialog;
         const planned = this.findPlanned();
         // A field stays as it is while the user types into it.
-        if (planned !== this.planned && !this.valueEl.contains(document.activeElement)) {
+        if (planned !== this.planned && !focusedIn(this.valueEl)) {
             this.planned = planned;
             this.renderValue();
         }
@@ -169,7 +170,7 @@ export class OptionRowView implements ExportDialogPart {
 
     private renderActions(isSet: boolean): void {
         const { entry, planned } = this.config;
-        const hadFocus = this.actionsEl.contains(document.activeElement);
+        const hadFocus = focusedIn(this.actionsEl) !== null;
         this.actionsEl.empty();
         if (hadFocus) this.nameButton.focus();
         const isPlanned = planned && !this.rows.some(row => this.draft.optionRows.includes(row));

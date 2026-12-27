@@ -1,5 +1,6 @@
 import { readDraftStyle, setDraftStyle } from '../../../core';
 import { CitationStylePicker } from '../modals/CitationStylePicker';
+import { focusedIn } from '../modals/ownWindow';
 import { createSettingRow } from './settingRow';
 import type { FileType } from '../../../core';
 import type { ExportDialogPart, OptionsDialog } from './dialog';
@@ -38,7 +39,7 @@ export class PresetStyleOption implements ExportDialogPart {
         // Meanwhile the user may have chosen another one.
         if (style !== this.shown) return;
         const { control } = this.row;
-        const hadFocus = control.contains(document.activeElement);
+        const hadFocus = focusedIn(control) !== null;
         control.empty();
         const picker = new CitationStylePicker(control, {
             label: 'Citation style',

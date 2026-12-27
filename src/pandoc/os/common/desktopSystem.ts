@@ -1,9 +1,11 @@
-import { dirname, joinPath } from '../../core';
+import { dirname } from '../../core';
 import { getPlatformInfo, getProcessEnv } from './environment';
-import { importDesktopModule } from './nodeModule';
+import { loadDesktopModule } from './nodeModule';
 import { runProcess, runShellCommand } from './processes';
 import { findProgramFile } from './programs';
+import { TempFolder } from './tempFolder';
 import type {
+    PandocFileStat,
     PandocPlatformInfo,
     PandocRunRequest,
     PandocRunResult,
@@ -11,12 +13,8 @@ import type {
     PandocSystemPort
 } from '../../core';
 
-type CryptoModule = typeof import('crypto');
-type FsModule = typeof import('fs');
-type OsModule = typeof import('os');
-
 export class DesktopPandocSystem implements PandocSystemPort {
-    private tempFileCount = 0;
+    private readonly tempFolder = new TempFolder();
 
     runProcess(request: PandocRunRequest): Promise<PandocRunResult> {
         return runProcess(request);
@@ -27,68 +25,64 @@ export class DesktopPandocSystem implements PandocSystemPort {
     }
 
     async exists(path: string): Promise<boolean> {
-        const fs = await importFs();
-        return fs.existsSync(path);
+        return files().access(path).then(() => true, () => false);
+    }
+
+    async statFile(path: string): Promise<PandocFileStat | undefined> {
+        const stat = await files().stat(path).catch(() => undefined);
+        return stat && { size: stat.size, modified: stat.mtimeMs };
     }
 
     async isSameFile(a: string, b: string): Promise<boolean> {
-        const fs = await importFs();
-        const [first, second] = [a, b].map(path => fs.statSync(path, { bigint: true, throwIfNoEntry: false }));
+        // A path which cannot be looked up, such as one which is too long, is not known to be the same file.
+        const [first, second] = await Promise.all([a, b].map(path =>
+            files().stat(path, { bigint: true }).catch(() => undefined)));
         // Some network drives have no numbers for files.
         return Boolean(first?.ino && first.ino === second?.ino && first.dev === second.dev);
     }
 
-    async findProgram(name: string, searchPath?: string): Promise<string | undefined> {
-        const fs = await importFs();
+    findProgram(name: string, searchPath?: string): Promise<string | undefined> {
         return findProgramFile(name, searchPath, {
             os: this.platform().os,
             env: getProcessEnv(),
-            isProgram: path => isProgram(fs, path),
-            listFolders: path => listFolders(fs, path)
+            isProgram,
+            listFolders
         });
     }
 
     async ensureParentDir(path: string): Promise<void> {
-        const fs = await importFs();
         const dir = dirname(path);
-        if (dir) fs.mkdirSync(dir, { recursive: true });
+        if (dir) await files().mkdir(dir, { recursive: true });
     }
 
-    async readText(path: string): Promise<string> {
-        const fs = await importFs();
-        return fs.readFileSync(path, 'utf8');
+    readText(path: string): Promise<string> {
+        return files().readFile(path, 'utf8');
     }
 
     async readBinary(path: string): Promise<Uint8Array> {
-        const fs = await importFs();
-        return new Uint8Array(fs.readFileSync(path));
+        return new Uint8Array(await files().readFile(path));
     }
 
     async writeFile(path: string, data: Uint8Array | string): Promise<void> {
-        const fs = await importFs();
         await this.ensureParentDir(path);
-        fs.writeFileSync(path, data);
+        await files().writeFile(path, data);
     }
 
-    async remove(path: string): Promise<void> {
-        const fs = await importFs();
-        fs.rmSync(path, { recursive: true, force: true });
+    renameFile(from: string, to: string): Promise<void> {
+        return files().rename(from, to);
     }
 
-    async makeTempPath(extension: string): Promise<string> {
-        const os = await importDesktopModule<OsModule>('os');
-        this.tempFileCount += 1;
-
-        return joinPath(
-            os.tmpdir(),
-            'obsidian-pandoc-extended-markdown',
-            `pandoc-preview-${Date.now()}-${this.tempFileCount}${extension}`
-        );
+    remove(path: string): Promise<void> {
+        return files().rm(path, { recursive: true, force: true });
     }
 
-    async sha256(data: Uint8Array): Promise<string> {
-        const crypto = await importDesktopModule<CryptoModule>('crypto');
-        return crypto.createHash('sha256').update(data).digest('hex');
+    makeTempPath(extension: string): Promise<string> {
+        return this.tempFolder.makePreviewPath(extension);
+    }
+
+    /** Removes the files of the previews. For the end of the plugin. */
+    dispose(): void {
+        this.tempFolder.dispose();
     }
 
     platform(): PandocPlatformInfo {
@@ -100,23 +94,23 @@ export class DesktopPandocSystem implements PandocSystemPort {
     }
 }
 
-function isProgram(fs: FsModule, path: string): boolean {
+async function isProgram(path: string): Promise<boolean> {
     try {
-        fs.accessSync(path, fs.constants.X_OK);
-        return fs.statSync(path).isFile();
+        await files().access(path, loadDesktopModule('fs').constants.X_OK);
+        return (await files().stat(path)).isFile();
     } catch {
         return false;
     }
 }
 
-function listFolders(fs: FsModule, path: string): string[] {
-    try {
-        return fs.readdirSync(path);
-    } catch {
-        return [];
-    }
+function listFolders(path: string): Promise<string[]> {
+    return files().readdir(path).catch(() => []);
 }
 
-function importFs(): Promise<FsModule> {
-    return importDesktopModule<FsModule>('fs');
+/**
+ * The file functions of Node which do not make the window wait for the disk. A folder in the cloud or on
+ * a network can take long to answer.
+ */
+function files(): typeof import('fs').promises {
+    return loadDesktopModule('fs').promises;
 }

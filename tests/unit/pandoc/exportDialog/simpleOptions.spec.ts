@@ -55,7 +55,7 @@ describe('the export dialog for people who do not know Pandoc', () => {
 
         it('has the others in a menu, with the commands of the user', async () => {
             const command = {
-                id: 'own', name: 'My script', type: 'custom' as const, extension: '.txt', commandTemplate: 'cat', shell: true
+                id: 'own', name: 'My script', type: 'custom' as const, extension: '.txt', commandTemplate: 'cat', shell: true as const
             };
             const { ui } = await openExportDialog({ settings: { profiles: [...DEFAULT_EXPORT_PROFILES, command] } });
             ui.chooseType('more');

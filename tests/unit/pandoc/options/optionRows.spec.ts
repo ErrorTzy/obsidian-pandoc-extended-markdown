@@ -4,7 +4,6 @@ import { fileTypeOf, isAlwaysComplete } from '../../../../src/pandoc/core/export
 import { listOptionEntries } from '../../../../src/pandoc/core/options/optionEntries';
 import { describeRow, longOptionName, readNamedValue } from '../../../../src/pandoc/core/options/optionRows';
 import { BUNDLED_CATALOG } from '../catalogFixture';
-import { createDraft } from '../draftFixture';
 
 describe('rows of options', () => {
     it.each([

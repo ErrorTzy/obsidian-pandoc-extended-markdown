@@ -31,7 +31,23 @@ describe('buildCommandLine', () => {
     it.each([
         ['C:\\Notes\\note.md', 'C:\\Notes\\note.md'],
         ['C:\\My Notes\\note.md', '"C:\\My Notes\\note.md"'],
-        ['C:\\Images;D:\\Shared', '"C:\\Images;D:\\Shared"']
+        ['C:\\Images;D:\\Shared', '"C:\\Images;D:\\Shared"'],
+        ['C:\\Vault\\笔记-2.md', 'C:\\Vault\\笔记-2.md'],
+        // A backslash before the last quote would make the quote a part of the value.
+        ['C:\\My Vault\\', '"C:\\My Vault\\\\"'],
+        ['C:\\Vault\\', 'C:\\Vault\\'],
+        // The Command Prompt does not know `\"`. For it the quote would end there, and `&` would start a command.
+        ['title=Say "hi" & bye', '^"title=Say \\^"hi\\^" ^& bye^"'],
+        ['a\\"b', '^"a\\\\\\^"b^"'],
+        ['"100%" (a^b) <|> !', '^"\\^"100^%\\^" ^(a^^b^) ^<^|^> ^!^"'],
+        // In quotes, it would put the value of the variable `OS` there.
+        ['title=100%OS%', '^"title=100^%OS^%^"'],
+        ['author=O\'Brien', '"author=O\'Brien"'],
+        ['C:\\a(1)\\s.css', '"C:\\a(1)\\s.css"'],
+        ['x=a,b', '"x=a,b"'],
+        ['k=@x', '"k=@x"'],
+        ['x=a`b$c{1}', '"x=a`b$c{1}"'],
+        ['a!b', '"a!b"']
     ])('quotes %j for Windows', (arg, quoted) => {
         expect(lastToken(arg, 'windows')).toBe(quoted);
     });

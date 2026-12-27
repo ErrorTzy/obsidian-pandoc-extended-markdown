@@ -2,7 +2,7 @@ import type {
     App,
     PluginManifest
 } from 'obsidian';
-import { normalizePath } from 'obsidian';
+import { normalizePath, Platform } from 'obsidian';
 
 import acs from '../../../../../csl/american-chemical-society.csl';
 import ams from '../../../../../csl/american-mathematical-society-numeric.csl';
@@ -60,24 +60,61 @@ const STYLE_RESOURCES = [
     ['sample-zh.md', SAMPLE_NOTES.zh]
 ] as const;
 
-export async function releaseBundledPandocLuaFilters(plugin: ResourcePlugin): Promise<void> {
-    const filterDir = normalizePath(`${getVaultRelativePluginDir(plugin)}/lua_filter`);
-    const adapter = plugin.app.vault.adapter;
-    await ensureDirectory(plugin.app, filterDir);
+type Resources = ReadonlyArray<readonly [fileName: string, content: string]>;
 
-    for (const [fileName, content] of LUA_FILTER_RESOURCES) {
-        await adapter.write(normalizePath(`${filterDir}/${fileName}`), content);
-    }
+/** What was written since the plugin was loaded, by folder. Each start of Obsidian has another plugin object. */
+const released = new WeakMap<ResourcePlugin, Map<string, Promise<void>>>();
+
+/** They are also for Pandoc on the command line, so they are there whether the export is on or off. */
+export function releaseBundledPandocLuaFilters(plugin: ResourcePlugin): Promise<void> {
+    return releaseOnce(plugin, 'lua_filter', LUA_FILTER_RESOURCES);
 }
 
-/** Writes the citation styles for Pandoc, but only those which are missing or have changed. */
-export async function releaseBundledStyles(plugin: ResourcePlugin): Promise<void> {
-    const styleDir = normalizePath(`${getVaultRelativePluginDir(plugin)}/csl`);
-    const { adapter } = plugin.app.vault;
-    await ensureDirectory(plugin.app, styleDir);
+/** Writes the citation styles for Pandoc. */
+export function releaseBundledStyles(plugin: ResourcePlugin): Promise<void> {
+    return releaseOnce(plugin, 'csl', STYLE_RESOURCES);
+}
 
-    await Promise.all(STYLE_RESOURCES.map(async ([fileName, content]) => {
-        const path = normalizePath(`${styleDir}/${fileName}`);
+/** Writes what an export reads in the folder of the plugin. The first export waits for this. */
+export async function releaseExportFiles(plugin: ResourcePlugin): Promise<void> {
+    await Promise.all([releaseBundledPandocLuaFilters(plugin), releaseBundledStyles(plugin)]);
+}
+
+/**
+ * Starts to write the files, without making the start of Obsidian wait for the disk. The styles are
+ * only for the export, so they are written later if it is off: once it is used.
+ */
+export function releaseFilesAtStart(plugin: ResourcePlugin, isExportOn: boolean): void {
+    if (!Platform.isDesktop) return;
+
+    const release = isExportOn ? releaseExportFiles : releaseBundledPandocLuaFilters;
+    release(plugin).catch(error => console.warn('Failed to write the files of the plugin for Pandoc.', error));
+}
+
+/** A failure is not kept, so that the next export tries again. */
+function releaseOnce(plugin: ResourcePlugin, folder: string, resources: Resources): Promise<void> {
+    const folders = released.get(plugin) ?? new Map<string, Promise<void>>();
+    released.set(plugin, folders);
+
+    const running = folders.get(folder) ?? writeChanged(plugin, folder, resources).catch(error => {
+        folders.delete(folder);
+        throw error;
+    });
+    folders.set(folder, running);
+    return running;
+}
+
+/**
+ * Writes only the files which are missing or have changed. Files which are written at every start
+ * look new each time to tools which sync or back up the vault.
+ */
+async function writeChanged(plugin: ResourcePlugin, folder: string, resources: Resources): Promise<void> {
+    const dir = normalizePath(`${getVaultRelativePluginDir(plugin)}/${folder}`);
+    const { adapter } = plugin.app.vault;
+    await ensureDirectory(plugin.app, dir);
+
+    await Promise.all(resources.map(async ([fileName, content]) => {
+        const path = normalizePath(`${dir}/${fileName}`);
         const current = await adapter.exists(path) ? await adapter.read(path) : undefined;
         if (current !== content) await adapter.write(path, content);
     }));

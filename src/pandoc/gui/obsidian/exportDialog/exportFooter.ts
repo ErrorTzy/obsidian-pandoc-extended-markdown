@@ -2,6 +2,7 @@ import { Menu } from 'obsidian';
 
 import { basename } from '../../../core';
 import { createButton } from '../modals/controls';
+import { hasFocus } from '../modals/ownWindow';
 import { createIcon } from './elements';
 import { showMenuBelow } from './fileTypeTiles';
 import type { PandocDesktopPort, PandocExportController } from '../../../core';
@@ -70,7 +71,7 @@ export class ExportFooter implements ExportDialogPart {
         const problem = controller.targetProblem();
         if (!this.hasChosenFolder) this.standardFolder = folder;
         // The text which the user is typing should stay as it is.
-        if (document.activeElement !== this.nameInput) this.nameInput.value = name;
+        if (!hasFocus(this.nameInput)) this.nameInput.value = name;
         this.nameInput.setAttribute('aria-invalid', String(problem !== undefined));
         this.extensionEl.setText(extension);
         this.folderEl.setText(this.folderName(folder));

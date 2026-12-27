@@ -66,7 +66,7 @@ describe('Pandoc values', () => {
         expect(inputs()[0].value).toBe('markdown');
 
         const open = jest.spyOn(PandocFormatEditorModal.prototype, 'open');
-        container.querySelector<HTMLElement>('[aria-label="Edit pandoc format"]')!.click();
+        container.querySelector<HTMLElement>('[aria-label="Edit the format"]')!.click();
         const editor = open.mock.contexts[0] as PandocFormatEditorModal;
         const formatSelect = editor.contentEl.querySelector('select')!;
         formatSelect.value = 'commonmark_x';
@@ -77,6 +77,54 @@ describe('Pandoc values', () => {
         expect(row.value).toBe('commonmark_x');
         expect(host.render).toHaveBeenCalledTimes(1);
         open.mockRestore();
+    });
+
+    describe('the editor of a format', () => {
+        const WITH_WIKILINKS = { ...VARIABLES, fromFormat: 'markdown+wikilinks_title_after_pipe' };
+        const PLUGIN_FOLDER = { ...VARIABLES, luaFilterDir: '/vault/.obsidian/plugins/pandoc-extended-markdown/lua_filter' };
+
+        it.each([
+            ['markdown+wikilinks_title_after_pipe-smart', VARIABLES],
+            ['markdown-footnotes+wikilinks_title_before_pipe+wikilinks_title_after_pipe', VARIABLES],
+            ['${fromFormat}', VARIABLES],
+            // What was found in this note is not for all notes.
+            ['${fromFormat}', WITH_WIKILINKS],
+            ['${fromFormat}+wikilinks_title_before_pipe', WITH_WIKILINKS],
+            ['${luaFilterDir}/CustomLabelReader.lua-smart', PLUGIN_FOLDER],
+            ['/home/me/My Notes - copy/reader.lua', VARIABLES]
+        ])('keeps %s if nothing is changed', (value, variables) => {
+            expect(editFormat(value, variables).confirm()).toBe(value);
+        });
+
+        it('switches off an extension which the variable has, and on again', () => {
+            const editor = editFormat('${fromFormat}', WITH_WIKILINKS);
+            expect(editor.box('wikilinks_title_after_pipe')).toMatchObject({ checked: true, disabled: false });
+
+            editor.tick('wikilinks_title_after_pipe', false);
+            expect(editor.confirm()).toBe('${fromFormat}-wikilinks_title_after_pipe');
+
+            const again = editFormat('${fromFormat}-wikilinks_title_after_pipe', WITH_WIKILINKS);
+            expect(again.box('wikilinks_title_after_pipe').checked).toBe(false);
+            again.tick('wikilinks_title_after_pipe', true);
+            expect(again.confirm()).toBe('${fromFormat}');
+        });
+
+        it('adds and removes an extension after the variable', () => {
+            const editor = editFormat('${fromFormat}', WITH_WIKILINKS);
+            editor.tick('wikilinks_title_before_pipe', true);
+            expect(editor.preview()).toBe('${fromFormat}+wikilinks_title_before_pipe');
+
+            editor.tick('wikilinks_title_before_pipe', false);
+            expect(editor.confirm()).toBe('${fromFormat}');
+        });
+
+        it('shows the format of the variable, and what it includes', () => {
+            const editor = editFormat('${fromFormat}', WITH_WIKILINKS);
+
+            expect(editor.modal.contentEl.querySelector('select')!.value).toBe('markdown');
+            expect(editor.box('footnotes')).toMatchObject({ checked: true, disabled: true });
+            expect(editor.preview()).toBe('${fromFormat}');
+        });
     });
 
     it('opens an extension description panel from help buttons', () => {
@@ -102,6 +150,38 @@ describe('Pandoc values', () => {
         expect(detail?.textContent).toContain('Supports URL-first wikilinks.');
     });
 });
+
+function editFormat(value: string, variables = VARIABLES) {
+    let applied: string | undefined;
+    const modal = new PandocFormatEditorModal(new App(), {
+        row: { key: '-f', value },
+        field: 'from',
+        catalog: FORMAT_EXTENSION_CATALOG,
+        variables,
+        onApply: next => {
+            applied = next;
+        }
+    });
+    modal.open();
+    const box = (name: string) => Array.from(modal.contentEl.querySelectorAll('.pem-pandoc-format-extension'))
+        .find(row => row.querySelector('.pem-pandoc-format-extension-name')?.textContent === name)!
+        .querySelector('input')!;
+
+    return {
+        modal,
+        box,
+        preview: () => modal.contentEl.querySelector('.pem-pandoc-format-preview code')!.textContent,
+        tick: (name: string, checked: boolean) => {
+            const input = box(name);
+            input.checked = checked;
+            input.dispatchEvent(new Event('change'));
+        },
+        confirm: () => {
+            Array.from(modal.contentEl.querySelectorAll('button')).find(button => button.textContent === 'Confirm')!.click();
+            return applied;
+        }
+    };
+}
 
 function render(key: string, value: string, overrides: Partial<PandocValueHost> = {}) {
     const container = createContainer();

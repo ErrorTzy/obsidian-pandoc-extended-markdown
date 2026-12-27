@@ -43,8 +43,13 @@ export function readTextInMath(math: string): string {
     return Array.from(math.matchAll(TEXT_IN_MATH), ([, text]) => text).join(' ');
 }
 
+/** A formula without these parts. */
+export function removeTextInMath(math: string): string {
+    return math.replace(TEXT_IN_MATH, ' ');
+}
+
 export function readFormulaCharacters(formulas: readonly string[]): FormulaCharacters {
-    const math = formulas.join('\n').replace(TEXT_IN_MATH, ' ');
+    const math = removeTextInMath(formulas.join('\n'));
     const names = Array.from(math.matchAll(COMMAND), ([, name]) => name);
     const commands = names.flatMap(name => {
         const greek = GREEK_COMMANDS.indexOf(name);

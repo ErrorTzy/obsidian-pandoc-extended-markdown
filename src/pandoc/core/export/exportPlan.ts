@@ -4,6 +4,7 @@ import type {
 } from './types';
 import { outputPathTemplate } from '../args/profileArgs';
 import { getExportTemplateVariableNames } from '../templates/template';
+import { runtimeEnvVariables } from '../templates/templateVariables';
 import { dirname, toAbsolutePath } from '../utils/pathUtils';
 
 export interface ResolveDefaultOutputFolderRequest {
@@ -11,7 +12,12 @@ export interface ResolveDefaultOutputFolderRequest {
     currentFilePath: string;
     vaultDir: string;
     fullCurrentPath?: string;
+    /** The environment of the system, which knows the home folder. Without it, `~` is a folder of the vault. */
+    runtimeEnv?: Record<string, string>;
 }
+
+/** As in a terminal, where people copy such paths from: `~` alone, or before a separator. */
+const HOME_FOLDER = /^~(?=$|[\\/])/;
 
 /** The folder which "last used" offers for the next export. */
 export function outputFolderToRemember(
@@ -30,7 +36,9 @@ export function outputFolderToRemember(
 export function resolveDefaultOutputFolder(request: ResolveDefaultOutputFolderRequest): string {
     const { settings } = request;
     if (settings.defaultOutputFolderMode === 'custom' && settings.customOutputFolder) {
-        return toAbsolutePath(settings.customOutputFolder, request.vaultDir);
+        const home = runtimeEnvVariables(request.runtimeEnv ?? {}).HOME;
+        const folder = home ? settings.customOutputFolder.replace(HOME_FOLDER, () => home) : settings.customOutputFolder;
+        return toAbsolutePath(folder, request.vaultDir);
     }
     if (settings.defaultOutputFolderMode === 'last' && settings.lastOutputFolder) {
         return toAbsolutePath(settings.lastOutputFolder, request.vaultDir);

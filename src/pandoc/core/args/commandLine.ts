@@ -4,6 +4,9 @@ import { buildPandocProfileArgs } from './profileArgs';
 import type { ExportProfile, ExportVariables, PandocExportProfile } from '../export/types';
 import type { PandocPlatformInfo } from '../ports';
 
+/** What no shell of Windows reads as more than text, so that it needs no quotes. */
+const WINDOWS_PLAIN_TOKEN = /^[\p{L}\p{N}_.:\\/=+-]+$/u;
+
 /**
  * The command which an export runs, as text to read or to copy into a terminal. `source` is the text
  * of the note, if the command is for a certain one.
@@ -36,7 +39,15 @@ function quoteForPosix(token: string): string {
     return `'${token.replace(/'/g, `'\\''`)}'`;
 }
 
+/**
+ * For the Command Prompt, and for how the programs of Windows split their command line: `\"` is a quote
+ * for them, and backslashes before a quote count double. The Command Prompt does not know `\"`, so that
+ * the quotes would end there for it, and `&` after it would start a command. In quotes, it also puts
+ * the value of a variable in the place of `%name%`. Such a token is written without quotes for the
+ * Command Prompt, with `^` before all which has a meaning there. A batch file reads `%` in another way.
+ */
 function quoteForWindows(token: string): string {
-    if (token && !/[\s"&|<>^;]/.test(token)) return token;
-    return `"${token.replace(/"/g, '\\"')}"`;
+    if (WINDOWS_PLAIN_TOKEN.test(token)) return token;
+    const quoted = `"${token.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')}"`;
+    return /["%]/.test(token) ? quoted.replace(/[()%!^"<>&|]/g, '^$&') : quoted;
 }

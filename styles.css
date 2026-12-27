@@ -1449,6 +1449,14 @@
     min-height: 100%;
 }
 
+.pem-pandoc-paged-preview.has-notice {
+    grid-template-rows: auto minmax(0, 1fr);
+}
+
+.pem-pandoc-paged-preview-notice {
+    margin: 14px 14px 0;
+}
+
 .pem-pandoc-paged-preview-zoom,
 .pem-pandoc-paged-preview-page-controls {
     align-items: center;
@@ -1549,7 +1557,8 @@
     grid-template-rows: auto minmax(0, 1fr);
 }
 
-.pem-pandoc-flow-preview-notice {
+.pem-pandoc-flow-preview-notice,
+.pem-pandoc-paged-preview-notice {
     background: var(--background-primary-alt);
     border: 1px solid var(--text-warning);
     border-radius: 6px;
@@ -1702,49 +1711,31 @@
     display: block;
 }
 
-/* The style of docx-preview puts gray space around its pages. */
-.pem-pandoc-docx-preview .pem-pandoc-docx-wrapper {
-    background: transparent !important;
-    display: block !important;
-    padding: 0 !important;
-}
-
-.pem-pandoc-docx-preview section.pem-pandoc-docx {
-    box-sizing: border-box;
-}
-
 .pem-pandoc-docx-page-shell {
-    overflow: hidden;
-}
-
-.pem-pandoc-docx-page-fragment {
-    background: white;
-    box-sizing: border-box;
     overflow: hidden;
     position: relative;
 }
 
 .pem-pandoc-docx-page-viewport {
-    background: white;
-    box-sizing: border-box;
     overflow: hidden;
     position: absolute;
 }
 
-.pem-pandoc-docx-page-viewport > section.pem-pandoc-docx {
-    margin-bottom: 0 !important;
+/* Has the whole document, and is moved to the part which the page shows. Nothing in it takes the
+   pointer, so that no link of the file can be followed and the page buttons at the sides still appear. */
+.pem-pandoc-docx-frame {
+    border: 0;
+    display: block;
+    left: 0;
+    max-width: none;
+    pointer-events: none;
     position: absolute;
+    top: 0;
+    transform-origin: top left;
 }
 
 .pem-pandoc-pptx-canvas {
     display: block;
-}
-
-.pem-pandoc-epub-viewport,
-.pem-pandoc-odt-preview {
-    border: 0;
-    display: block;
-    overflow: hidden;
 }
 
 /* === Pandoc Export: Options === */

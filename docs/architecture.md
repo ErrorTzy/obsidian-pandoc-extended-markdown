@@ -27,8 +27,9 @@ graph LR
 | `src/editor-extensions/` | Keys in lists, formatting commands, and suggestions |
 | `src/views/` | The [list panel](list-panel.md) |
 | `src/pandoc/` | The optional export, which only exists on desktops. See [its own document](pandoc-architecture.md) |
-| `csl/` | [Citation styles](../csl/README.md) for exports, which are works of the CSL project |
+| `csl/`, `reveal/` | [Citation styles](../csl/README.md) and [reveal.js](../reveal/README.md) for exports, which are works of others |
 | `lua_filter/` | The same syntax for [exports](pandoc-export.md#lua-filters) |
+| `build/` | What the [build](development.md#the-build) checks |
 
 `shared` only imports constants from `core` and the settings of the export from `pandoc/core`. `live-preview` and
 `reading-mode` import nothing from each other. ESLint checks this with the rules in `eslint.config.mjs`.
@@ -373,6 +374,8 @@ A switch needs three things. A test fails if one of them is missing:
 
 Any other setting needs a field in `PandocExtendedMarkdownSettings`, a default in `DEFAULT_SETTINGS`, and a check of saved
 values in `normalizeSettings()`. Describe both in the [syntax reference](syntax-reference.md#settings).
+The settings of the export are under `pandocExport`, and have
+[their own rules](pandoc-architecture.md#stored-settings).
 
 ### Add a panel
 
@@ -393,7 +396,7 @@ values in `normalizeSettings()`. Describe both in the [syntax reference](syntax-
 | something wrong in Live Preview only | `DocumentLines`, and then the decorator or matcher |
 | something wrong in Reading mode only | whether `findSourceBlocks()` finds the block, and then `SourceBlockRenderer`. For everything else, the step in `ELEMENT_STEPS` |
 | something old after an edit in Reading mode | the module in [After An Edit](#after-an-edit) |
-| something wrong in exports only | `lua_filter/` |
+| something wrong in exports only | [Finding A Bug](pandoc-architecture.md#finding-a-bug). If the command which the dialog shows is right, `lua_filter/` |
 | something wrong in the export dialog | [The Export Dialog](pandoc-architecture.md#the-export-dialog). If both views are wrong, `src/pandoc/core/options/`, else the view |
 
 The folders in `tests/unit/` are those of `src/`. Start with a failing test there, or in

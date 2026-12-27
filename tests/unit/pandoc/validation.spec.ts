@@ -14,18 +14,32 @@ describe('validation of a preset', () => {
         ['--columns', 'wide', 'error', 'Enter a whole number for --columns.'],
         ['--columns', '1,4', 'error', 'Enter a whole number for --columns.'],
         ['--columns', '', 'error', 'Enter a value for --columns, or remove this option.'],
-        ['--not-real', '', 'warning', 'Unknown Pandoc option "--not-real".'],
-        ['--eol', 'windows', 'warning', '"windows" is not a known value for --eol.'],
-        ['--data-dir', '${missingDir}', 'warning', '--data-dir contains unresolved template variable(s): missingDir.'],
+        ['--not-real', '', 'warning', 'Unknown Pandoc option “--not-real”.'],
+        ['--eol', 'windows', 'warning', '“windows” is not a known value for --eol.'],
+        ['--data-dir', '${missingDir}', 'warning', '--data-dir has variables which do not exist: missingDir.'],
         ['--from', 'html', 'warning',
-            'Input format (-f/--from) is set more than once; Pandoc accepts this and the later value wins.'],
+            '“Read the note as” is there more than once. Pandoc uses the last one.'],
         ['--write', 'plain', 'warning',
-            'Output format (-t/--to) is set more than once; Pandoc accepts this and the later value wins.'],
+            '“Write as” is there more than once. Pandoc uses the last one.'],
         ['--output', '/other.txt', 'warning',
-            'Output file (-o/--output) is set more than once; Pandoc accepts this and the later value wins.']
+            '“Save to” is there more than once. Pandoc uses the last one.']
     ])('reports %s %s', (key, value, severity, message) => {
         expect(validate(createDraft([[key, value]])))
             .toEqual([{ severity, message }]);
+    });
+
+    it.each([
+        [[['-c', '']], ['Enter a value for -c, or remove this option.']],
+        [[['--css', '']], ['Enter a value for --css, or remove this option.']],
+        [[['-T', 'a'], ['--title-prefix', 'b']], ['--title-prefix is usually used only once.']],
+        [[['--table-of-contents', 'maybe']], ['“maybe” is not a known value for --table-of-contents.']],
+        [[['-H', '${missing}.tex']], ['-H has variables which do not exist: missing.']]
+    ])('names the option as it is written in %j', (rows, messages) => {
+        expect(validate(createDraft(rows as Array<[string, string]>)).map(({ message }) => message)).toEqual(messages);
+    });
+
+    it.each(['--metadata-file', '--defaults', '-d', '--typst-input', '--css'])('accepts %s several times', key => {
+        expect(validate(createDraft([[key, 'a=1'], [key, 'b=2']]))).toEqual([]);
     });
 
     it.each([
@@ -47,7 +61,7 @@ describe('validation of a preset', () => {
         expect(validate({ ...createDraft(), optionRows: [] }).map(({ message }) => message)).toEqual([
             'Choose an output format.',
             'Choose the file to export.',
-            'Add the option -f with the format of the note.',
+            'Choose a format in “Read the note as”.',
             'Choose where to save the file.'
         ]);
     });
@@ -74,15 +88,33 @@ describe('validation of a preset', () => {
 
         expect(validate(draft)).toEqual([{
             severity: 'warning',
-            message: '"html6+smart" is not in the installed Pandoc to format list.'
+            message: 'Your Pandoc does not know the format “html6” in “Write as”.'
         }]);
+
+        draft.optionRows.find(({ key }) => key === '-f')!.value = 'markdwon';
+        expect(validate(draft)[0].message).toBe('Your Pandoc does not know the format “markdwon” in “Read the note as”.');
+    });
+
+    it.each(['/home/me/my-writer.lua', '${luaFilterDir}/writer.lua-smart'])('accepts %s, a writer in Lua', value => {
+        const draft = createDraft();
+        draft.optionRows.find(({ key }) => key === '-t')!.value = value;
+
+        expect(validate(draft)).toEqual([]);
+    });
+
+    it('names the format with a variable which is not known', () => {
+        const draft = createDraft();
+        draft.optionRows.find(({ key }) => key === '-t')!.value = '${missing}';
+
+        expect(validate(draft).map(({ message }) => message))
+            .toEqual(['“Write as” has variables which do not exist: missing.']);
     });
 
     it('requires a name which no other preset has', () => {
         const names = ['HTML', ' html ', ''];
 
         expect(validateProfileDraftNames(names.map(name => ({ ...createDraft(), name })))).toEqual([
-            { severity: 'error', message: 'Another preset is already called "html". Choose another name.' },
+            { severity: 'error', message: 'Another preset is already called “html”. Choose another name.' },
             { severity: 'error', message: 'Give the preset a name.' }
         ]);
     });
@@ -90,6 +122,14 @@ describe('validation of a preset', () => {
     it('requires the command of a custom preset', () => {
         expect(validate({ ...createDraft(), type: 'custom' }))
             .toEqual([expect.objectContaining({ message: 'Enter the command to run.' })]);
+    });
+
+    it('warns about a command which is not allowed to run, as the export would fail', () => {
+        const draft = { ...createDraft(), type: 'custom' as const, customCommandTemplate: 'tool ${currentPath}' };
+        expect(validate(draft)).toEqual([
+            { severity: 'warning', message: 'The command does not run until “Allow this command to run” is on.' }
+        ]);
+        expect(validate({ ...draft, customShell: true })).toEqual([]);
     });
 });
 

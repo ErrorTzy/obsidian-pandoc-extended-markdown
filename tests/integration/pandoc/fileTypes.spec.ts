@@ -1,21 +1,16 @@
 /**
  * @jest-environment node
  */
-import { execFileSync } from 'child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
-import { join, resolve } from 'path';
+import { join } from 'path';
 import { strFromU8, unzipSync } from 'fflate';
-import type { App, PluginManifest } from 'obsidian';
 
 import { normalizePandocExportSettings } from '../../../src/pandoc/core/settings/settings';
-import { PandocExportManager } from '../../../src/pandoc/gui/obsidian/PandocExportManager';
-import { createPandocDependencies } from '../../../src/pandoc/obsidianDependencies';
+import { copyPluginFiles, createRealManager } from './managerFixture';
+import { itWithPandoc } from './tools';
 import type { ExportProfile } from '../../../src/pandoc/core/export/types';
 
-const ROOT = resolve(__dirname, '../../..');
-const PLUGIN_DIR = '.obsidian/plugins/pem';
-const itWithPandoc = hasPandoc() ? it : it.skip;
 /** Whatever is loaded from the internet fails with it. */
 const OFFLINE = Object.fromEntries(['http_proxy', 'https_proxy', 'HTTP_PROXY', 'HTTPS_PROXY', 'all_proxy']
     .map(name => [name, 'http://127.0.0.1:9']));
@@ -47,7 +42,7 @@ describe('export with the built-in presets', () => {
 
     beforeEach(() => {
         dir = mkdtempSync(join(tmpdir(), 'pandoc files '));
-        cpSync(join(ROOT, 'lua_filter'), join(dir, PLUGIN_DIR, 'lua_filter'), { recursive: true });
+        copyPluginFiles(dir, 'lua_filter');
     });
 
     afterEach(() => rmSync(dir, { recursive: true, force: true }));
@@ -92,6 +87,14 @@ describe('export with the built-in presets', () => {
         expect(slides.some(hasBoth)).toBe(false);
     }, 60_000);
 
+    itWithPandoc('starts it also if a lower heading is between them, which starts no slide', async () => {
+        const note = `## Slide\n\n${CODE}\n### Sub heading\n\n${PIPE_TABLE}\n## Next\n\ntext\n`;
+        const files = Object.entries(await exportFiles('pptx', '.pptx', note));
+        const slides = files.filter(([name]) => /slides\/slide\d+\.xml$/.test(name)).map(([, text]) => text);
+        expect(slides).toHaveLength(3);
+        expect(slides.some(text => text.includes('<a:tbl>') && text.includes('three'))).toBe(false);
+    }, 60_000);
+
     itWithPandoc('reads what Obsidian knows and Pandoc has switched off', async () => {
         const html = await exportNote('html', '.html', 'A ==marked== word:\n- item\n\nhttps://example.org and [[Other|this]]\n');
         expect(html).toMatch(/<mark>marked<\/mark>/);
@@ -110,22 +113,9 @@ describe('export with the built-in presets', () => {
         id: string, extension: string, text: string, args: string[] = []
     ): Promise<Record<string, string>> {
         writeFileSync(join(dir, 'note.md'), text);
-        const pandocExport = normalizePandocExportSettings({
-            enabled: true, afterExport: 'message', showOverwriteConfirmation: false, env: OFFLINE
-        });
-        const app = {
-            vault: {
-                adapter: { getBasePath: () => dir, getFullPath: (path: string) => join(dir, path) },
-                config: {}, configDir: '.obsidian', getFiles: () => []
-            },
-            metadataCache: { getCache: () => ({}), getFirstLinkpathDest: () => null }
-        } as unknown as App;
-        const plugin = {
-            app, manifest: { id: 'pem', dir: PLUGIN_DIR } as PluginManifest,
-            settings: { pandocExport }, saveSettings: async () => undefined
-        };
-        const stored = pandocExport.profiles.find(profile => profile.id === id) as Extract<ExportProfile, { type: 'pandoc' }>;
-        const result = await new PandocExportManager(plugin as never, createPandocDependencies()).exportFile({
+        const stored = normalizePandocExportSettings().profiles
+            .find(profile => profile.id === id) as Extract<ExportProfile, { type: 'pandoc' }>;
+        const result = await createRealManager(dir, { settings: { env: OFFLINE } }).exportFile({
             currentFile: { path: 'note.md', name: 'note.md', basename: 'note' },
             profile: { ...stored, extraArgs: [...(stored.extraArgs ?? []), ...args] },
             outputFolder: dir
@@ -139,12 +129,3 @@ describe('export with the built-in presets', () => {
             .filter(([name]) => name.endsWith('.xml')).map(([name, content]) => [name, strFromU8(content)]));
     }
 });
-
-function hasPandoc(): boolean {
-    try {
-        execFileSync('pandoc', ['--version']);
-        return true;
-    } catch {
-        return false;
-    }
-}

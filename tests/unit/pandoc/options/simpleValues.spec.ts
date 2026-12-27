@@ -98,12 +98,17 @@ describe('controls of the simple view', () => {
         expect(canUseToc([['-s']])).toBe(true);
         expect(canUseToc([['--standalone', 'false']])).toBe(false);
         expect(canUseToc([['--embed-resources']])).toBe(true);
+        // The manual says “Implies --standalone” for each of them.
+        for (const option of ['--template', '-H', '--include-before-body', '-A', '--title-prefix']) {
+            expect([option, canUseToc([[option, 'x']])]).toEqual([option, true]);
+        }
+        expect(canUseToc([['--css', 'x.css']])).toBe(false);
     });
 
     it('changes nothing but its own rows in the presets which come with the plugin', () => {
         for (const profile of DEFAULT_EXPORT_PROFILES) {
             const type = FILE_TYPES.find(({ builtInId }) => builtInId === profile.id)!;
-            const draft = createProfileDraft(profile);
+            const draft = createProfileDraft(profile, BUNDLED_CATALOG);
             const before = JSON.stringify(draft);
             for (const id of type.controls) {
                 const value = read(draft, id);
@@ -122,8 +127,12 @@ describe('controls of the simple view', () => {
 
         expect(compileProfileDraft(draft, BUNDLED_CATALOG)).toMatchObject({
             metadata: { title: '${currentFileName}' },
-            extraArgs: ['--variable=papersize=a4', '--extract-media=${outputDir}']
+            extraArgs: ['--variable=papersize=a4', '--extract-media=${outputDir}/${outputFileName}-media']
         });
+    });
+
+    it('still reads the folder of the output, which copied images were written to before', () => {
+        expect(read(createDraft([['--extract-media', '${outputDir}']]), 'media')).toEqual({ kind: 'choice', id: 'on' });
     });
 });
 

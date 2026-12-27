@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
 
 import { normalizePandocExportSettings } from '../../../src/pandoc/core/settings/settings';
 import {
@@ -9,10 +9,22 @@ import {
 } from '../../../src/pandoc/gui/obsidian/settings/PandocExportAdvancedSettingsModal';
 import type { PandocExportSettings, PandocRunRequest } from '../../../src/pandoc/core/export/types';
 import type { PandocDesktopPort, PandocSystemPort } from '../../../src/pandoc/core/ports';
-import { ConfirmModal } from '../../../src/pandoc/gui/obsidian/modals/confirmModal';
-import { createApp, createDependencies, createDesktop, createRunResult, createSystem } from './guiFixture';
+import {
+    createApp,
+    createDependencies,
+    createDesktop,
+    createRunResult,
+    createSystem,
+    recordNotices,
+    recordQuestions
+} from './guiFixture';
 
 describe('Pandoc export settings section', () => {
+    afterEach(() => {
+        jest.restoreAllMocks();
+        document.body.replaceChildren();
+    });
+
     it('shows the custom output folder setting only when custom output is selected', async () => {
         const settings = normalizePandocExportSettings({
             enabled: true,
@@ -75,7 +87,7 @@ describe('Pandoc export settings section', () => {
         const container = renderSection(settings);
         expect(findSettingRow(container, 'Pandoc path')).toBeUndefined();
 
-        const toggle = getSettingRow(container, 'Enable pandoc export').querySelector<HTMLInputElement>('input')!;
+        const toggle = getSettingRow(container, 'Enable Pandoc export').querySelector<HTMLInputElement>('input')!;
         toggle.checked = true;
         toggle.dispatchEvent(new Event('change'));
 
@@ -105,7 +117,7 @@ describe('Pandoc export settings section', () => {
         const pandoc = getSettingRow(container, 'Pandoc');
         expect(pandoc.textContent).toContain('Pandoc is needed to export.');
         expect(pandoc.textContent).toContain('sudo apt install pandoc');
-        expect(getSettingRow(container, 'PDF files').textContent).toContain('sudo apt install texlive-xetex lmodern');
+        expect(getSettingRow(container, 'PDF files').textContent).toContain('sudo apt install texlive-xetex texlive-luatex lmodern');
 
         isInstalled = true;
         clickButtonSync(pandoc, 'Check again');
@@ -186,74 +198,25 @@ describe('Pandoc export settings section', () => {
         expect(findSettingRow(container, 'Reveal output file after export')).toBeUndefined();
         expect(findSettingRow(container, 'Show progress notices')).toBeUndefined();
         expect(findSettingRow(container, 'Environment overrides')).toBeUndefined();
-        expect(findSettingRow(container, 'Suggest runtime environment variables')).toBeUndefined();
+        expect(findSettingRow(container, 'Use environment variables in presets')).toBeUndefined();
         expect(findSettingRow(container, 'Pandoc preview')).toBeUndefined();
         expect(findSettingRow(container, 'Preview refresh delay')).toBeUndefined();
         expect(container.querySelector('textarea')).toBeNull();
     });
 
-    it('updates ODT add-on settings through injected install and remove dependencies', async () => {
-        const settings = normalizePandocExportSettings({
-            enabled: true
-        });
-        const saveSettings = jest.fn(async () => undefined);
-        const dependencies = createDependencies();
-        const openDialog = jest.spyOn(ConfirmModal.prototype, 'open');
+    it('offers no download of a renderer for ODT files', () => {
         const container = document.createElement('div');
 
         renderPandocExportSettingsSection({
             app: createApp(),
             manifest: { id: 'pandoc-extended-markdown' } as never,
-            settings: { pandocExport: settings } as never,
-            saveSettings
-        }, container, dependencies);
+            settings: { pandocExport: normalizePandocExportSettings({ enabled: true }) } as never,
+            saveSettings: async () => undefined
+        }, container, createDependencies());
 
-        let odtRow = getSettingRow(container, 'ODT preview support');
-        expect(odtRow.textContent).toContain('Not installed');
-        expect(odtRow.querySelector('input[type="checkbox"]')).toBeNull();
-        expect(getButton(odtRow, 'Install').disabled).toBe(false);
-        expect(getButton(odtRow, 'Remove').disabled).toBe(true);
-
-        await clickButton(container, 'Install');
-        const declined = openDialog.mock.contexts[0] as ConfirmModal;
-        expect(declined.contentEl.textContent).toContain('AGPL');
-        await clickButton(declined.contentEl, 'Cancel');
-
-        expect(dependencies.installOdtPreviewAddon).not.toHaveBeenCalled();
-        expect(settings.preview.odtAddon.status).toBe('not-installed');
-
-        await clickButton(container, 'Install');
-        await clickButton((openDialog.mock.contexts[1] as ConfirmModal).contentEl, 'Install');
-        await flushPromises();
-
-        expect(dependencies.installOdtPreviewAddon).toHaveBeenCalledWith('/vault/.obsidian/pandoc-preview-addons');
-        expect(settings.preview.odtAddon).toMatchObject({
-            enabled: true,
-            status: 'installed',
-            installPath: '/addons/webodf-test'
-        });
-        expect(saveSettings).toHaveBeenCalledTimes(1);
-        odtRow = getSettingRow(container, 'ODT preview support');
-        expect(odtRow.textContent).toContain('Installed (test).');
-        expect(getButton(odtRow, 'Install').disabled).toBe(true);
-        expect(getButton(odtRow, 'Remove').disabled).toBe(false);
-
-        await clickButton(container, 'Remove');
-
-        expect(dependencies.removeOdtPreviewAddon).toHaveBeenCalledWith(expect.objectContaining({
-            installPath: '/addons/webodf-test'
-        }));
-        expect(settings.preview.odtAddon).toMatchObject({
-            enabled: false,
-            status: 'not-installed'
-        });
-        expect(saveSettings).toHaveBeenCalledTimes(2);
-        odtRow = getSettingRow(container, 'ODT preview support');
-        expect(odtRow.textContent).toContain('Not installed');
-        expect(getButton(odtRow, 'Install').disabled).toBe(false);
-        expect(getButton(odtRow, 'Remove').disabled).toBe(true);
-
-        openDialog.mockRestore();
+        expect(getSettingRow(container, 'Advanced Pandoc settings')).toBeTruthy();
+        expect(findSettingRow(container, 'ODT preview support')).toBeUndefined();
+        expect(container.textContent).not.toMatch(/WebODF|Install/);
     });
 
     it('saves and removes advanced environment rows from a local draft', async () => {
@@ -284,7 +247,7 @@ describe('Pandoc export settings section', () => {
         const blankInputs = getEnvRows(modal)[1].querySelectorAll<HTMLInputElement>('input');
         fireInput(blankInputs[0], 'EMPTY_VALUE');
         fireInput(blankInputs[1], '');
-        await clickButton(modal.contentEl, 'Save and close');
+        await clickButton(modal.contentEl, 'Save');
 
         expect(settings.env).toEqual({
             TEXINPUTS: '${currentDir}/tex:',
@@ -312,7 +275,7 @@ describe('Pandoc export settings section', () => {
         const inputs = getEnvRows(modal)[1].querySelectorAll<HTMLInputElement>('input');
         fireInput(inputs[0], 'NEW_VAR');
         fireInput(inputs[1], 'new');
-        await clickButton(modal.contentEl, 'Cancel changes');
+        await clickButton(modal.contentEl, 'Cancel');
 
         expect(settings.env).toEqual({ TEXINPUTS: '${pluginDir}/textemplate/:' });
         expect(saveSettings).not.toHaveBeenCalled();
@@ -334,7 +297,7 @@ describe('Pandoc export settings section', () => {
         clickButtonSync(validModal.contentEl, 'Add variable');
         fireInput(getEnvRows(validModal)[0].querySelectorAll<HTMLInputElement>('input')[0], 'PATH');
         fireInput(getEnvRows(validModal)[0].querySelectorAll<HTMLInputElement>('input')[1], '/bin');
-        await clickButton(validModal.contentEl, 'Save and close');
+        await clickButton(validModal.contentEl, 'Save');
 
         expect(settings.env).toEqual({ PATH: '/bin' });
         expect(saveSettings).toHaveBeenCalledTimes(1);
@@ -345,7 +308,7 @@ describe('Pandoc export settings section', () => {
         const duplicateInputs = getEnvRows(duplicateModal)[1].querySelectorAll<HTMLInputElement>('input');
         fireInput(duplicateInputs[0], 'PATH');
         fireInput(duplicateInputs[1], '/other');
-        await clickButton(duplicateModal.contentEl, 'Save and close');
+        await clickButton(duplicateModal.contentEl, 'Save');
 
         expect(settings.env).toEqual({ PATH: '/bin' });
         expect(saveSettings).toHaveBeenCalledTimes(1);
@@ -354,10 +317,101 @@ describe('Pandoc export settings section', () => {
         namelessModal.open();
         clickButtonSync(namelessModal.contentEl, 'Add variable');
         fireInput(getEnvRows(namelessModal)[1].querySelectorAll<HTMLInputElement>('input')[1], 'value');
-        await clickButton(namelessModal.contentEl, 'Save and close');
+        await clickButton(namelessModal.contentEl, 'Save');
 
         expect(settings.env).toEqual({ PATH: '/bin' });
         expect(saveSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it('says that the switch for the variables of the system is also for exports', () => {
+        const modal = openAdvanced(normalizePandocExportSettings()).modal;
+        const row = getSettingRow(modal.contentEl, 'Use environment variables in presets');
+
+        expect(row.querySelector('.setting-item-description')!.textContent).toBe(
+            'Presets can then contain variables of your system such as ${HOME}, and the fields suggest them with ' +
+            'their values, which can be secret. Without it, such a variable stays as it is written.'
+        );
+    });
+
+    it('closes only the suggestions with Escape, and asks before it drops changes', async () => {
+        const settings = normalizePandocExportSettings({ env: { TEXINPUTS: '' } });
+        const { modal, saveSettings } = openAdvanced(settings);
+        const { questions, answer } = recordQuestions();
+        const pressEscape = () => document.activeElement!.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+        );
+        const isOpen = () => modal.contentEl.childElementCount > 0;
+
+        typeEnvValueForSuggestions(modal, '${p');
+        expect(envSuggestionNames(modal)).toContain('${pluginDir}');
+        pressEscape();
+        expect([isOpen(), envSuggestionNames(modal), questions.length]).toEqual([true, [], 0]);
+
+        pressEscape();
+        expect(questions[0].contentEl.textContent).toContain('The advanced settings have changes which are not saved.');
+        await answer('Keep editing');
+        expect([isOpen(), settings.env]).toEqual([true, { TEXINPUTS: '' }]);
+
+        modal.close();
+        await answer('Save');
+        await flushPromises();
+        expect([isOpen(), settings.env, saveSettings.mock.calls.length]).toEqual([false, { TEXINPUTS: '${p' }, 1]);
+    });
+
+    it('closes without a question if nothing has changed, and drops changes if the user says so', async () => {
+        const settings = normalizePandocExportSettings({ env: { TEXINPUTS: '' } });
+        const { questions, answer } = recordQuestions();
+        const unchanged = openAdvanced(settings).modal;
+        unchanged.close();
+        expect([unchanged.contentEl.childElementCount, questions.length]).toEqual([0, 0]);
+
+        const { modal, saveSettings } = openAdvanced(settings);
+        typeEnvValueForSuggestions(modal, '/tex');
+        modal.close();
+        await answer('Discard');
+        expect([modal.contentEl.childElementCount, settings.env, saveSettings.mock.calls.length])
+            .toEqual([0, { TEXINPUTS: '' }, 0]);
+    });
+
+    it.each([['100', '250'], ['99999', '5000'], ['soon', '700'], ['1200', '1200']])(
+        'shows which delay of the preview is used for “%s”',
+        async (typed, used) => {
+            const settings = normalizePandocExportSettings();
+            const { modal } = openAdvanced(settings);
+            const input = getSettingRow(modal.contentEl, 'Preview refresh delay').querySelector<HTMLInputElement>('input')!;
+            expect(getSettingRow(modal.contentEl, 'Preview refresh delay').textContent)
+                .toContain('How long the preview waits after a change, in milliseconds (250 to 5000).');
+
+            fireInput(input, typed);
+            input.dispatchEvent(new FocusEvent('blur'));
+            expect(input.value).toBe(used);
+            await clickButton(modal.contentEl, 'Save');
+            expect(settings.preview.debounceMs).toBe(Number(used));
+        }
+    );
+
+    it.each([[':'], [';']])('shows an example of a list of folders with “%s”, as the system separates them', delimiter => {
+        const modal = new PandocExportAdvancedSettingsModal({
+            app: createApp(),
+            manifest: { id: 'pandoc-extended-markdown' } as never,
+            settings: { pandocExport: normalizePandocExportSettings({ env: { TEXINPUTS: '' } }) } as never,
+            saveSettings: async () => undefined
+        }, createDependencies({ system: createSystem({ pathDelimiter: () => delimiter }) }));
+        modal.open();
+
+        expect(getEnvRows(modal)[0].querySelectorAll('input')[1].placeholder).toBe(`\${pluginDir}/textemplate/${delimiter}`);
+    });
+
+    it('names what is wrong with a variable', async () => {
+        const notices = recordNotices();
+        const { modal } = openAdvanced(normalizePandocExportSettings({ env: { TEXINPUTS: '' } }));
+        expect(getEnvRows(modal)[0].querySelector('button')!.getAttribute('aria-label')).toBe('Remove variable');
+        expect(getEnvRows(modal)[0].querySelector('button')!.textContent).toBe('');
+
+        clickButtonSync(modal.contentEl, 'Add variable');
+        fireInput(getEnvRows(modal)[1].querySelectorAll<HTMLInputElement>('input')[1], 'value');
+        await clickButton(modal.contentEl, 'Save');
+        expect(notices).toEqual(['Give each value the name of its variable.']);
     });
 
     it('suggests runtime env variables only from the advanced opt-in toggle', () => {
@@ -376,7 +430,7 @@ describe('Pandoc export settings section', () => {
         typeEnvValueForSuggestions(modal, '${H');
         expect(envSuggestionNames(modal)).not.toContain('${HOME}');
 
-        const toggle = getSettingRow(modal.contentEl, 'Suggest runtime environment variables')
+        const toggle = getSettingRow(modal.contentEl, 'Use environment variables in presets')
             .querySelector<HTMLInputElement>('input[type="checkbox"]');
         if (!toggle) throw new Error('Runtime env toggle not found.');
         toggle.checked = true;
@@ -386,6 +440,20 @@ describe('Pandoc export settings section', () => {
         expect(envSuggestionNames(modal)).toContain('${HOME}');
     });
 });
+
+/** Opens the dialog in the document, so that keys reach it. */
+function openAdvanced(settings: PandocExportSettings) {
+    const saveSettings = jest.fn(async () => undefined);
+    const modal = new PandocExportAdvancedSettingsModal({
+        app: createApp(),
+        manifest: { id: 'pandoc-extended-markdown' } as never,
+        settings: { pandocExport: settings } as never,
+        saveSettings
+    }, createDependencies());
+    document.body.append(modal.containerEl);
+    modal.open();
+    return { modal, saveSettings };
+}
 
 function renderSection(
     settings: Partial<PandocExportSettings>,

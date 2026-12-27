@@ -1,8 +1,6 @@
-import { Plugin, Notice, Editor, WorkspaceLeaf, addIcon, Platform } from 'obsidian';
+import { Plugin, Notice, Editor, WorkspaceLeaf, addIcon } from 'obsidian';
 import { Prec } from '@codemirror/state';
 import { keymap } from '@codemirror/view';
-
-import type { ObsidianPandocGuiDependencies } from '../pandoc/gui/obsidian/dependencies';
 
 import {
     PandocExtendedMarkdownSettings,
@@ -36,28 +34,22 @@ import { PandocExtendedMarkdownSettingTab } from './settings';
 import { pluginStateManager } from './state/pluginStateManager';
 import { ListPanelView, VIEW_TYPE_LIST_PANEL } from '../views/panels/ListPanelView';
 import { registerPandocExportCommands } from '../pandoc/gui/obsidian/commands/registerPandocCommands';
-import { releaseBundledPandocLuaFilters, releaseBundledStyles } from '../pandoc/gui/obsidian/workspace/resources';
+import { releaseFilesAtStart } from '../pandoc/gui/obsidian/workspace/resources';
 import { createPandocDependencies } from '../pandoc/obsidianDependencies';
+import type { PandocDependencies } from '../pandoc/obsidianDependencies';
 
 export class PandocExtendedMarkdownPlugin extends Plugin {
     private listPanelRibbonIcon: HTMLElement | null = null;
     private settingsSavePending = false;
     private settingsSaveRunning = false;
     private settingsSavePromise = Promise.resolve();
-    private pandocDependencies: ObsidianPandocGuiDependencies | null = null;
+    private pandocDependencies: PandocDependencies | null = null;
     /** Stays the same object, as controls and views hold it while it changes. */
     settings: PandocExtendedMarkdownSettings;
 
     async onload() {
         await this.loadSettings();
-        await releaseBundledPandocLuaFilters(this).catch(error => {
-            console.warn('Failed to release bundled Pandoc Lua filters.', error);
-        });
-        if (Platform.isDesktop) {
-            await releaseBundledStyles(this).catch(error => {
-                console.warn('Failed to release bundled citation styles.', error);
-            });
-        }
+        releaseFilesAtStart(this, this.settings.pandocExport.enabled);
 
         addIcon(ICONS.LIST_PANEL_ID, ICONS.LIST_PANEL_SVG);
 
@@ -199,6 +191,8 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
     onunload() {
         pluginStateManager.clearAllStates();
         restoreScrollMethods(this.app);
+        // The files of the export previews, which are outside of the vault.
+        this.pandocDependencies?.dispose();
     }
 
     async activateListPanelView() {
@@ -257,7 +251,7 @@ export class PandocExtendedMarkdownPlugin extends Plugin {
     }
 
     /** Only create them if they are needed, as they read the environment of the computer. */
-    getPandocDependencies(): ObsidianPandocGuiDependencies {
+    getPandocDependencies(): PandocDependencies {
         this.pandocDependencies ??= createPandocDependencies();
         return this.pandocDependencies;
     }

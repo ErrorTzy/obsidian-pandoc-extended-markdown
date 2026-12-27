@@ -19,7 +19,7 @@ describe('PandocPreviewWorkflowService', () => {
 
         await workflow.cleanup();
 
-        expect(removed).toEqual(['/tmp/preview-1.html']);
+        expect(removed).toEqual(['/tmp/preview-1.html', '/tmp/pandoc-preview-files']);
     });
 
     it('reports a failed export', async () => {
@@ -66,7 +66,7 @@ describe('PandocPreviewWorkflowService', () => {
         expect(renderer.render).not.toHaveBeenCalled();
     });
 
-    it('shows ODT as HTML without the add-on', async () => {
+    it('shows the pages of an ODT file with the renderer for DOCX files', async () => {
         const conversions: PandocPreviewConversion[] = [];
         const { workflow, renderer } = createWorkflow({
             convertPreviewFile: async conversion => {
@@ -75,31 +75,60 @@ describe('PandocPreviewWorkflowService', () => {
             }
         });
 
-        await workflow.refresh(requestFor('odt', '.odt'));
+        await expect(workflow.refresh(requestFor('odt', '.odt'))).resolves.toMatchObject({ status: 'ready' });
 
         expect(renderer.render.mock.calls).toEqual([[{
-            rendererId: 'html',
-            filePath: '/tmp/preview-2.html',
-            notice: 'This preview is a fallback. Download odt support in plugin settings for the recommended renderer.'
+            rendererId: 'docx',
+            filePath: '/tmp/preview-2.docx',
+            notice: 'LibreOffice can break lines and pages at other places.'
         }]]);
         expect(conversions).toEqual([{
             inputPath: '/tmp/preview-1.odt',
-            outputPath: '/tmp/preview-2.html',
-            to: 'html',
-            extraArgs: ['--standalone', '--embed-resources']
+            outputPath: '/tmp/preview-2.docx',
+            to: 'docx',
+            extraArgs: ['--from', 'odt']
         }]);
     });
 
-    it('shows ODT as HTML if the add-on fails', async () => {
-        const { workflow, renderer } = createWorkflow({ webOdfPath: '/addons/webodf.js' });
-        renderer.render.mockRejectedValueOnce(new Error('WebODF failed'));
+    it.each([
+        ['Pandoc cannot make a DOCX file of it', { failsFor: 'docx', rendered: ['html'] }],
+        ['the DOCX file cannot be shown', { failsFor: undefined, rendered: ['docx', 'html'] }]
+    ])('shows ODT as HTML if %s', async (_name, { failsFor, rendered }) => {
+        const conversions: PandocPreviewConversion[] = [];
+        const { workflow, renderer } = createWorkflow({
+            convertPreviewFile: async conversion => {
+                conversions.push(conversion);
+                return conversion.to === failsFor ?
+                    { ok: false, error: 'No DOCX.' } :
+                    { ok: true, outputPath: conversion.outputPath };
+            }
+        });
+        renderer.render.mockImplementation(async ({ rendererId }) => {
+            if (rendererId === 'docx') throw new Error('Broken file');
+        });
 
-        await workflow.refresh(requestFor('odt', '.odt'));
+        await expect(workflow.refresh(requestFor('odt', '.odt'))).resolves.toMatchObject({ status: 'ready' });
 
-        expect(renderer.render.mock.calls.map(([artifact]) => [artifact.rendererId, artifact.filePath])).toEqual([
-            ['odt-webodf', '/tmp/preview-1.odt'],
-            ['html', '/tmp/preview-2.html']
-        ]);
+        expect(renderer.render.mock.calls.map(([artifact]) => artifact.rendererId)).toEqual(rendered);
+        expect(renderer.render.mock.lastCall).toEqual([{
+            rendererId: 'html',
+            filePath: '/tmp/preview-3.html',
+            notice: 'The pages could not be shown. This is the text as a web page.'
+        }]);
+        expect(conversions[1]).toEqual({
+            inputPath: '/tmp/preview-1.odt',
+            outputPath: '/tmp/preview-3.html',
+            to: 'html',
+            extraArgs: ['--from', 'odt', '--standalone', '--embed-resources']
+        });
+    });
+
+    it('reports an ODT file which Pandoc cannot read', async () => {
+        const { workflow } = createWorkflow({
+            convertPreviewFile: async () => ({ ok: false, error: 'Not an ODT file.' })
+        });
+
+        await expect(workflow.refresh(requestFor('odt', '.odt'))).rejects.toThrow('Not an ODT file.');
     });
 
     it('reports a renderer which fails without an alternative', async () => {
@@ -123,7 +152,6 @@ function requestFor(to: string, extension: string): PandocPreviewRequest {
 }
 
 function createWorkflow({
-    webOdfPath = undefined as string | undefined,
     previewFile = async (_: unknown, outputPath: string, _signal: AbortSignal): Promise<PandocExportResult> => ({ ok: true, outputPath }),
     convertPreviewFile = async ({ outputPath }: PandocPreviewConversion, _signal: AbortSignal): Promise<PandocExportResult> =>
         ({ ok: true, outputPath })
@@ -133,7 +161,6 @@ function createWorkflow({
     const renderer = { render: jest.fn(async (_artifact: PandocPreviewArtifact) => undefined as void) };
     const workflow = new PandocPreviewWorkflowService({
         exportManager: { previewFile, convertPreviewFile },
-        webOdfPath,
         renderer,
         session: new PandocPreviewSession({
             makeTempPath: async extension => {

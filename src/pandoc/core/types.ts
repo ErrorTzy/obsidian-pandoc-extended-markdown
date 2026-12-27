@@ -59,6 +59,10 @@ export interface FormatExtensionSpec {
     defaultEnabled: boolean;
 }
 
+/**
+ * The UI knows a row by the object, so change it in place. After a draft was replaced (`resetSelected()`,
+ * `restoreSelected()`, another preset), the dialog must draw its options anew with `render()`.
+ */
 export interface ProfileOptionRow {
     /** An option of Pandoc, or any text for the input file. */
     key: string;

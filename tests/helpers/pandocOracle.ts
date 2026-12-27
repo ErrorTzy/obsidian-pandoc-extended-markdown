@@ -4,8 +4,8 @@ import { expandTabs } from '../../src/shared/blocks/sourceLines';
 
 const CONVERTER = 'tests/fixtures/convertNotes.lua';
 
-/** Run a suite if Pandoc is installed, which only tests need. */
-export const describeWithPandoc = hasPandoc() ? describe : describe.skip;
+/** Runs a suite if Pandoc is installed, which only tests need. */
+export { describeWithPandoc } from '../integration/pandoc/tools';
 
 /**
  * Convert notes to HTML. One Pandoc process does this for all of them, as it takes long to start.
@@ -18,16 +18,4 @@ export function convertNotes(notes: readonly string[], format: string): string[]
         maxBuffer: 1 << 26,
         timeout: 20000
     })) as string[];
-}
-
-function hasPandoc(): boolean {
-    try {
-        execFileSync('pandoc', ['--version'], { timeout: 3000 });
-        return true;
-    } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-            return false;
-        }
-        throw error;
-    }
 }

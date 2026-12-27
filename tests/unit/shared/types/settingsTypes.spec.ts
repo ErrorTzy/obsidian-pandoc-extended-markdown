@@ -94,11 +94,12 @@ describe('Syntax feature settings', () => {
     it('fills pandoc export defaults without affecting rendering defaults', () => {
         const settings = normalizeSettings({
             enableCustomLabelLists: false,
+            // Settings which an older version has stored lack what was added since.
             pandocExport: {
                 enabled: true,
                 profiles: []
-            }
-        } as Partial<ReturnType<typeof normalizeSettings>>);
+            } as never
+        });
 
         expect(settings.enableCustomLabelLists).toBe(false);
         expect(settings.enableFencedDivs).toBe(true);

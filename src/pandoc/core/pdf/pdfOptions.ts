@@ -22,9 +22,12 @@ export interface PdfOptions {
     variables: Map<string, PdfOption>;
     /** The texts of the preset which are typeset, such as a title. */
     texts: string[];
+    /** Whether a file of the preset has properties, which are not read here and can name fonts. */
+    hasMetadataFile?: boolean;
 }
 
 const ENGINE_OPTION = '--pdf-engine';
+const METADATA_FILE_OPTION = '--metadata-file';
 /** Without an engine, Pandoc uses LaTeX for these. */
 const LATEX_FORMATS = ['pdf', 'latex', 'beamer'];
 /**
@@ -40,7 +43,7 @@ export function readPdfOptions(profile: ExportProfile, variables: ExportVariable
     const isPdf = to === 'pdf' || extname(resolveProfileOutputPath(profile, variables)).toLowerCase() === '.pdf';
     if (!isPdf) return undefined;
 
-    const options = readArguments(profile, variables);
+    const options = readPdfArguments(profile, variables);
     // A defaults file can set anything, which is not known here.
     if (options.hasDefaultsFile && !options.engine) return undefined;
     const noteEngine = variables.metadata?.['pdf-engine'];
@@ -72,7 +75,7 @@ export function setDraftPdfEngine(draft: ProfileDraft, engine?: LatexEngine): vo
     draft.optionRows = engine ? [...others, { key: ENGINE_OPTION, value: engine }] : others;
 }
 
-function readArguments(profile: PandocExportProfile, variables: ExportVariables) {
+function readPdfArguments(profile: PandocExportProfile, variables: ExportVariables) {
     const args = renderExportTemplates(profile.extraArgs, variables);
     const options: PdfOptions & { hasDefaultsFile: boolean } = {
         variables: new Map(),
@@ -94,9 +97,10 @@ function readArguments(profile: PandocExportProfile, variables: ExportVariables)
         if (!name) continue;
         const isVariable = ['-V', '--variable', '-M', '--metadata'].includes(name);
         const isDefaults = name === '-d' || name === '--defaults';
-        if (!isVariable && !isDefaults && name !== ENGINE_OPTION) continue;
+        if (!isVariable && !isDefaults && name !== ENGINE_OPTION && name !== METADATA_FILE_OPTION) continue;
         const value = attached ?? args[index += 1] ?? '';
         if (name === ENGINE_OPTION) options.engine = { value, source: 'preset' };
+        if (name === METADATA_FILE_OPTION) options.hasMetadataFile = true;
         if (isDefaults) options.hasDefaultsFile = true;
         if (isVariable) {
             const [, key, text] = /^([^=:]+)(?:[=:]([\s\S]*))?$/.exec(value) ?? [];

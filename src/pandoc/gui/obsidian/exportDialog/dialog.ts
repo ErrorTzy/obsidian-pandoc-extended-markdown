@@ -12,7 +12,8 @@ import type { CitationFiles } from '../workspace/citationFiles';
 
 /**
  * A dialog with the options of a preset, as its parts see it. `render` draws the options anew, `onChange`
- * updates them.
+ * updates them. Call `render()` after rows were added, removed or replaced, and `onChange()` after a
+ * value has changed: the parts know a row by its object, and one which is drawn keeps the rows it had.
  */
 export interface OptionsDialog extends PandocValueHost {
     controller: PandocExportController;

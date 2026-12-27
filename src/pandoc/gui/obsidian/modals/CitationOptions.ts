@@ -117,7 +117,7 @@ export class CitationOptions {
 
     private renderSources(container: HTMLElement, { defaultSource, sources }: CitationPlan): void {
         const { files } = this.config;
-        const row = this.renderRow(container, 'References from');
+        const row = this.renderRow(container, 'Sources from');
         const isDefaultUsed = defaultSource !== undefined &&
             sources.some(({ path }) => path !== undefined && files.toTemplate(path) === defaultSource);
         const select = createSelect(row, [
@@ -126,7 +126,7 @@ export class CitationOptions {
                 [{ value: defaultSource, text: `${basename(defaultSource)} (${ORIGINS.settings})` }] :
                 []),
             { value: BROWSE, text: 'Browse…' }
-        ], { label: 'References from' });
+        ], { label: 'Sources from' });
         select.setAttribute('data-control', 'source');
         select.title = sources.map(({ name, path }) => path ?? name).join('\n');
         select.onchange = () => {
@@ -171,7 +171,9 @@ export class CitationOptions {
             language,
             onChoose: value => {
                 if (value !== style.value) onChange({ style: value });
-            }
+            },
+            // The plan is made anew, as the export no longer uses the style which is shown.
+            onFilesChange: () => onChange({})
         });
         if (style.origin === 'note') this.renderNote(container, 'The note names this style in its property “csl”.');
         if (problem?.id !== 'style-missing' && problem?.id !== 'style-invalid') return;

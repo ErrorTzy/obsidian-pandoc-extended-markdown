@@ -2,6 +2,7 @@ import { load } from 'js-yaml';
 
 import { CitationLibrary } from '../../../../src/pandoc/core/citations/citationLibrary';
 import { planCitations } from '../../../../src/pandoc/core/citations/citationPlan';
+import { SourceSuggestions } from '../../../../src/pandoc/core/citations/sourceSuggestion';
 import { createSystem } from '../guiFixture';
 import type { CitationPlanContext, CitationSettings } from '../../../../src/pandoc/core/citations/citationPlan';
 import type { ExportVariables, PandocExportProfile } from '../../../../src/pandoc/core/export/types';
@@ -27,6 +28,8 @@ export function createFileSystem(
 ): PandocSystemPort {
     return createSystem({
         exists: async path => path in files,
+        // A file has changed if its text has.
+        statFile: async path => path in files ? { size: files[path].length, modified: checksum(files[path]) } : undefined,
         readText: async path => {
             if (!(path in files)) throw new Error(`No file ${path}`);
             return files[path];
@@ -40,21 +43,36 @@ export interface PlanOptions {
     metadata?: Record<string, unknown>;
     settings?: Partial<CitationSettings>;
     files?: Record<string, string>;
+    /** For several plans of one dialog. */
+    context?: CitationPlanContext;
 }
 
-export function plan(source: string, { files, metadata, profile, settings }: PlanOptions = {}) {
-    const system = createFileSystem(files);
-    const context: CitationPlanContext = {
+export const VAULT_SOURCES = ['/vault/data.json', '/vault/References.bib', '/vault/Papers/library.bib'];
+
+export function createContext(
+    system: PandocSystemPort = createFileSystem(),
+    settings: Partial<CitationSettings> = {},
+    listVaultSources = () => VAULT_SOURCES
+): CitationPlanContext {
+    const library = new CitationLibrary(system, load);
+    return {
         settings: { bibliography: '', style: '', styleFiles: [], ...settings },
-        library: new CitationLibrary(system, load),
+        library,
         pathDelimiter: ':',
-        listVaultSources: () => ['/vault/data.json', '/vault/References.bib', '/vault/Papers/library.bib']
+        suggestions: new SourceSuggestions(library, listVaultSources)
     };
+}
+
+export function plan(source: string, { context, files, metadata, profile, settings }: PlanOptions = {}) {
     return planCitations({
         profile: { id: 'x', name: 'X', type: 'pandoc', extension: '.docx', to: 'docx', ...profile },
         variables: VARIABLES(metadata),
         source
-    }, context);
+    }, context ?? createContext(createFileSystem(files), settings));
+}
+
+function checksum(text: string): number {
+    return Array.from(text).reduce((sum, character, index) => sum + character.charCodeAt(0) * (index + 1), 0);
 }
 
 const VARIABLES = (metadata?: Record<string, unknown>) => ({

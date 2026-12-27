@@ -1,32 +1,57 @@
-import { DEFAULT_DOCX_PAGE_SIZE, pageSizeAt } from './pageSizes';
+import { readDocxPageSize } from './pageSizes';
 import { calculateNaturalPageSlices, collectUnbreakableBoxes } from './shared/pageSlices';
-import type { PreviewPageSize } from './pageSizes';
+import type { PreviewPageMargins, PreviewPageSize } from './pageSizes';
+import type { PageSlice } from './shared/pageSlices';
 
-export interface DocxPreviewPage {
-    element: HTMLElement;
-    pageSize: PreviewPageSize;
-}
-
-interface PageContentRect {
+/** A part of a page, measured from the left and the top of the page. */
+export interface PageRect {
     left: number;
     top: number;
     width: number;
     height: number;
 }
 
-/**
- * Cuts the long sections which docx-preview makes into pages. The lines are measured in CSS pixels, so the
- * preview must not be scaled yet.
- */
-export function paginateDocxPreview(preview: HTMLElement, pageSizes: PreviewPageSize[]): DocxPreviewPage[] {
-    return Array.from(preview.querySelectorAll<HTMLElement>('section.pem-pandoc-docx'))
-        .flatMap((section, index) =>
-            paginateDocxSection(section, pageSizeAt(pageSizes, index, DEFAULT_DOCX_PAGE_SIZE)));
+/** One page of a DOCX preview: a part of the one document which docx-preview has made. */
+export interface DocxPreviewPage {
+    pageSize: PreviewPageSize;
+    /** Where the page shows its part of the document, between its margins. */
+    content: PageRect;
+    /** Where this part begins in the document. */
+    source: { left: number; top: number };
 }
 
-/** Each page shows its part of a whole copy of the section. */
-function paginateDocxSection(section: HTMLElement, pageSize: PreviewPageSize): DocxPreviewPage[] {
-    applyDocxPageSize(section, pageSize, true);
+interface CutSection {
+    section: HTMLElement;
+    pageSize: PreviewPageSize;
+    contentRect: PageRect;
+    slices: PageSlice[];
+}
+
+const NO_MARGINS: PreviewPageMargins = { top: 0, right: 0, bottom: 0, left: 0 };
+
+/**
+ * Cuts the long sections which docx-preview makes into pages. `container` has them, and nothing of them
+ * is copied or moved: a page says which part of the document it shows. The lines are measured in CSS
+ * pixels, so the document must not be scaled.
+ */
+export function paginateDocxPreview(container: HTMLElement): DocxPreviewPage[] {
+    const sections = Array.from(container.querySelectorAll<HTMLElement>('section.pem-pandoc-docx'))
+        .map(cutDocxSection);
+
+    // Only now, as a section moves down when one above it gets its height.
+    return sections.flatMap(({ section, pageSize, contentRect, slices }) => {
+        const { left, top } = section.getBoundingClientRect();
+        return slices.map(slice => ({
+            pageSize,
+            content: { ...contentRect, height: slice.height },
+            source: { left: left + Math.floor(contentRect.left), top: top + Math.floor(slice.start) }
+        }));
+    });
+}
+
+function cutDocxSection(section: HTMLElement): CutSection {
+    const pageSize = readDocxPageSize(section);
+    applyDocxPageSize(section, pageSize);
     const contentRect = docxContentRect(pageSize);
     const renderedHeight = Math.max(pageSize.heightPx, section.scrollHeight, section.offsetHeight);
     const slices = calculateNaturalPageSlices({
@@ -35,71 +60,25 @@ function paginateDocxSection(section: HTMLElement, pageSize: PreviewPageSize): D
         pageHeight: contentRect.height,
         unbreakableBoxes: collectUnbreakableBoxes(section)
     });
-    const parent = section.parentElement!;
-    const anchor = section.nextSibling;
+    // The section is as high as one page until here, and hides the rest.
+    section.style.minHeight = `${renderedHeight}px`;
 
-    return slices.map((slice, sliceIndex) => {
-        const copy = sliceIndex === 0 ? section : section.cloneNode(true) as HTMLElement;
-        const shell = createDocxPageShell(pageSize);
-        const fragment = document.createElement('div');
-        fragment.className = 'pem-pandoc-docx-page-fragment';
-        const viewport = createDocxPageViewport(contentRect, slice.height);
-
-        applyDocxPageSize(fragment, pageSize, false);
-        copy.style.minHeight = `${renderedHeight}px`;
-        copy.style.transform = `translate(-${Math.floor(contentRect.left)}px, -${Math.floor(slice.start)}px)`;
-        parent.insertBefore(shell, anchor);
-        viewport.appendChild(copy);
-        fragment.appendChild(viewport);
-        shell.appendChild(fragment);
-        return { element: shell, pageSize };
-    });
+    return { section, pageSize, contentRect, slices };
 }
 
-function createDocxPageShell(pageSize: PreviewPageSize): HTMLElement {
-    const shell = document.createElement('div');
-    shell.className = 'pem-pandoc-docx-page-shell';
-    shell.style.width = `${pageSize.widthPx}px`;
-    shell.style.height = `${pageSize.heightPx}px`;
-    return shell;
+function applyDocxPageSize(section: HTMLElement, pageSize: PreviewPageSize): void {
+    const margins = pageSize.marginsPx ?? NO_MARGINS;
+    section.style.width = `${pageSize.widthPx}px`;
+    section.style.minHeight = `${pageSize.heightPx}px`;
+    section.style.aspectRatio = `${pageSize.widthPx} / ${pageSize.heightPx}`;
+    section.style.paddingTop = `${margins.top}px`;
+    section.style.paddingRight = `${margins.right}px`;
+    section.style.paddingBottom = `${margins.bottom}px`;
+    section.style.paddingLeft = `${margins.left}px`;
 }
 
-function createDocxPageViewport(contentRect: PageContentRect, height: number): HTMLElement {
-    const viewport = document.createElement('div');
-    viewport.className = 'pem-pandoc-docx-page-viewport';
-    viewport.style.left = `${contentRect.left}px`;
-    viewport.style.top = `${contentRect.top}px`;
-    viewport.style.width = `${contentRect.width}px`;
-    viewport.style.height = `${height}px`;
-    return viewport;
-}
-
-function applyDocxPageSize(
-    page: HTMLElement,
-    pageSize: PreviewPageSize,
-    includeMargins: boolean
-): void {
-    page.style.width = `${pageSize.widthPx}px`;
-    page.style.minHeight = `${pageSize.heightPx}px`;
-    page.style.aspectRatio = `${pageSize.widthPx} / ${pageSize.heightPx}`;
-    if (!includeMargins) return;
-
-    const margins = pageSize.marginsPx ?? DEFAULT_DOCX_PAGE_SIZE.marginsPx;
-    if (!margins) return;
-
-    page.style.paddingTop = `${margins.top}px`;
-    page.style.paddingRight = `${margins.right}px`;
-    page.style.paddingBottom = `${margins.bottom}px`;
-    page.style.paddingLeft = `${margins.left}px`;
-}
-
-function docxContentRect(pageSize: PreviewPageSize): PageContentRect {
-    const margins = pageSize.marginsPx ?? DEFAULT_DOCX_PAGE_SIZE.marginsPx ?? {
-        top: 0,
-        right: 0,
-        bottom: 0,
-        left: 0
-    };
+function docxContentRect(pageSize: PreviewPageSize): PageRect {
+    const margins = pageSize.marginsPx ?? NO_MARGINS;
     const left = clampInset(margins.left, pageSize.widthPx);
     const right = clampInset(margins.right, pageSize.widthPx - left);
     const top = clampInset(margins.top, pageSize.heightPx);
@@ -119,7 +98,7 @@ function clampInset(value: number, available: number): number {
 function docxFlowEnd(
     renderedHeight: number,
     pageSize: PreviewPageSize,
-    contentRect: PageContentRect
+    contentRect: PageRect
 ): number {
     const bottomMargin = Math.max(0, pageSize.heightPx - contentRect.top - contentRect.height);
     return Math.max(contentRect.top + contentRect.height, renderedHeight - bottomMargin);

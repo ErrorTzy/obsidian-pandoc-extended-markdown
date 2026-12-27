@@ -1,6 +1,7 @@
 import { hasCharacter, parseCharacterRanges } from './characterRanges';
-import { readFormulaCharacters, readTextInMath } from './mathCharacters';
+import { readFormulaCharacters, readTextInMath, removeTextInMath } from './mathCharacters';
 import { findScript, isCjkCharacter, scriptInfo } from './scripts';
+import { normalizeNoteText, readNoteText } from '../utils/noteText';
 import type { FormulaCharacters } from './mathCharacters';
 import type { FontScript } from './scripts';
 
@@ -28,7 +29,7 @@ export interface NoteCharacters {
     rightToLeftLanguage?: string;
 }
 
-/** What pdfLaTeX of TeX Live 2026 typesets with the template of Pandoc. */
+/** What pdfLaTeX of TeX Live 2026 typesets in the text, with the template of Pandoc. */
 const PDFLATEX_CHARACTERS = parseCharacterRanges(
     '9-a d 20-7e a0-125 128-137 139-13e 141-148 14a-165 168-17e 192 1c4-1d4 1e2-1e3 1e6-1eb 1f0 1f4-1f5 218-21b ' +
     '232-233 237 2c6-2c7 2d8-2d9 2db-2dd 1e02-1e03 1e0d 1e1e-1e21 1e25 1e30-1e31 1e37 1e43 1e45 1e47 1e5b 1e63 ' +
@@ -36,8 +37,14 @@ const PDFLATEX_CHARACTERS = parseCharacterRanges(
     '2044 204e 2052 20a1 20a4 20a6 20a9 20ab-20ac 20b1 2103 2116-2117 211e 2120 2122 2126-2127 212e 2190-2193 ' +
     '2329-232a 25e6 25ef 266a 27e8-27e9 fb00-fb06'
 );
+/**
+ * Those of them which it does not typeset in code. Pandoc replaces the two spaces only in the text,
+ * and Latin Modern Mono lacks the others.
+ */
+const PDFLATEX_TEXT_ONLY = parseCharacterRanges('132-133 1e9e 200b 202f 2031 2120 2122');
+const LAST_ASCII = 0x7e;
 
-/** What both Latin Modern Roman and Latin Modern Mono have, the fonts of XeLaTeX and LuaLaTeX. */
+/** What Latin Modern Roman has, the font of XeLaTeX and LuaLaTeX for the text. */
 const LATIN_MODERN_CHARACTERS = parseCharacterRanges(
     '20-7e a0-131 134-137 139-148 14a-165 168-17f 18e 192 1a0-1a1 1af-1b0 1cd-1d4 1d7-1dd 1e6-1e7 1ea-1eb 1f0 ' +
     '1f4-1f5 1fa-201 204-205 208-209 20c-20d 210-211 214-215 218-21b 237 258-259 2be-2bf 2c6-2c7 2d8-2dd 300-304 ' +
@@ -47,11 +54,9 @@ const LATIN_MODERN_CHARACTERS = parseCharacterRanges(
     '2103 2116-2117 211e 2126-2127 212e 2190-2193 2212 2215 2217 221a 221e 2222 2300 2329-232a 2422-2423 25e6 266a ' +
     '26ad-26ae 27e6-27e7 fb00-fb04'
 );
+/** Those of them which Latin Modern Mono lacks, their font for code. */
+const LATIN_MODERN_TEXT_ONLY = parseCharacterRanges('fb00-fb04');
 
-const PROPERTIES = /^---[ \t]*\n[\s\S]*?\n(?:---|\.\.\.)[ \t]*(?:\n|$(?![\s\S]))/;
-const FENCED_CODE = /^[ \t>]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n[ \t>]*\1|$(?![\s\S]))/gm;
-const CODE_MARKS = /^[ \t>]*(?:`{3,}|~{3,})[^\n]*$|^`|`$/gm;
-const INLINE_CODE = /`[^`\n]+`/g;
 const MATH = /\$\$[\s\S]*?\$\$|\$[^\s$](?:[^$\n]*[^\s$])?\$(?!\d)/g;
 const CITATION_KEY = /@[^\s;,\]]+/g;
 /** Spaces and characters which only change how others look. */
@@ -63,20 +68,35 @@ const SAMPLE_LENGTH = 12;
 const SIMPLIFIED = '这国们个来时说为对会过发经现开关见长门问间书车东马鸟鱼师学么吗没谁让给红约级纪线练组细终结绝统继续维网罗义习乡买卖图标题记笔体';
 const TRADITIONAL = '這國們個來時說為對會過發經現開關見長門問間書車東馬鳥魚師學麼嗎沒誰讓給紅約級紀線練組細終結絕統繼續維網羅義習鄉買賣圖標題記筆體';
 
-/** Finds the characters of `text`, a note with its properties. `language` is a tag such as `zh-TW`. */
-export function readNoteCharacters(text: string, language = ''): NoteCharacters {
-    const note = text.replace(/^\ufeff/, '');
-    const code: string[] = [];
-    const takeCode = (match: string) => {
-        code.push(match);
-        return ' ';
+/**
+ * Finds the characters of `text`, a note with its properties. `language` is a tag such as `zh-TW`.
+ * The answer for the last text is kept, as a note is planned again after each change of an option.
+ */
+export const readNoteCharacters = rememberLast(findNoteCharacters);
+
+/** Whether a note is in Chinese by its property `lang`, or else by most of its text. */
+export const isChineseNote = rememberLast(findChineseNote);
+
+function rememberLast<T>(read: (text: string, language: string) => T): (text: string, language?: string) => T {
+    let last: { text: string; language: string; result: T } | undefined;
+    return (text, language = '') => {
+        if (last?.text !== text || last.language !== language) last = { text, language, result: read(text, language) };
+        return last.result;
     };
+}
+
+function findNoteCharacters(text: string, language: string): NoteCharacters {
+    const note = normalizeNoteText(text);
+    const { properties, prose: textWithMath, codeBlocks, inlineCode } = readNoteText(text);
+    const code = [...codeBlocks, ...inlineCode];
     const formulas: string[] = [];
     const takeMath = (match: string) => {
         formulas.push(match);
         return ` ${readTextInMath(match)} ${keepCjk(match)} `;
     };
-    const prose = note.replace(FENCED_CODE, takeCode).replace(INLINE_CODE, takeCode).replace(MATH, takeMath);
+    // A title in the properties can have a formula too.
+    const bodyText = textWithMath.replace(MATH, takeMath);
+    const prose = properties.replace(MATH, takeMath) + bodyText;
     const emoji = new Set((note.match(EMOJI) ?? []).map(match => match.codePointAt(0)!));
     const groups = new Map<FontScript, Set<number>>();
     const add = (script: FontScript, character: number) => {
@@ -94,38 +114,56 @@ export function readNoteCharacters(text: string, language = ''): NoteCharacters 
     for (const character of proseCharacters.filter(needsFont)) {
         add(findScript(String.fromCodePoint(character)), character);
     }
-    for (const character of codeCharacters.filter(needsFont)) add('code', character);
+    const needsCodeFont = (character: number) =>
+        needsFont(character) || hasCharacter(LATIN_MODERN_TEXT_ONLY, character);
+    for (const character of codeCharacters.filter(needsCodeFont)) add('code', character);
 
     const baseCharacters = proseCharacters.filter(character =>
         hasCharacter(LATIN_MODERN_CHARACTERS, character) && !INVISIBLE.test(String.fromCodePoint(character)));
-    const body = new Set(uniqueCharacters(prose.replace(PROPERTIES, '')));
+    const body = new Set(uniqueCharacters(bodyText));
+
+    const samples = findSamples(note, groups);
 
     return {
-        isBasic: uniqueCharacters(note).every(character => hasCharacter(PDFLATEX_CHARACTERS, character)),
+        isBasic: canPdflatexSet(prose, code, formulas),
         needs: Array.from(groups, ([script, characters]) => ({
             script,
             characters: [...characters].sort((a, b) => a - b),
-            sample: findSample(note, characters)
+            sample: samples.get(script) ?? ''
         })),
         baseCharacters,
         bodyCharacters: baseCharacters.filter(character =>
             body.has(character) && (character > 0x7e || /[0-9a-z]/i.test(String.fromCodePoint(character)))),
-        codeCharacters: uniqueCharacters(code.map(text => text.replace(CODE_MARKS, '')).join('')).filter(character =>
+        codeCharacters: codeCharacters.filter(character =>
             !isCjkCharacter(character) && !emoji.has(character) && !INVISIBLE.test(String.fromCodePoint(character))),
         formulas: formulas.length > 0 ? readFormulaCharacters(formulas) : undefined,
         rightToLeftLanguage: findRightToLeftLanguage(prose)
     };
 }
 
-/** Whether a note is in Chinese by its property `lang`, or else by most of its text. */
-export function isChineseNote(note: string, language = ''): boolean {
+function findChineseNote(note: string, language: string): boolean {
     if (language.trim()) return /^(?:zh|cmn|yue)\b/i.test(language.trim());
-    const prose = note.replace(/^\ufeff/, '').replace(PROPERTIES, '').replace(CITATION_KEY, ' ')
-        .replace(FENCED_CODE, ' ').replace(INLINE_CODE, ' ').replace(MATH, ' ');
+    const prose = readNoteText(note).prose.replace(CITATION_KEY, ' ').replace(MATH, ' ');
     const han = prose.match(/\p{Script=Han}/gu)?.length ?? 0;
     const words = prose.match(/\p{Script=Latin}+/gu)?.length ?? 0;
     // A word has about two characters.
     return han > 0 && han >= 2 * words && findCjkScript(prose, '').startsWith('zh');
+}
+
+/**
+ * Whether pdfLaTeX has all characters where they stand. `prose` also has the properties. Code and
+ * the text in formulas reach LaTeX as they are written. In the rest of a formula, pdfLaTeX stops at
+ * letters with accents, and sets wrong characters for the others which are not ASCII.
+ */
+function canPdflatexSet(prose: string, code: string[], formulas: string[]): boolean {
+    const isKnown = (character: number) => hasCharacter(PDFLATEX_CHARACTERS, character);
+    const isKnownAsWritten = (character: number) => isKnown(character) && !hasCharacter(PDFLATEX_TEXT_ONLY, character);
+    const written = [...code, ...formulas.map(readTextInMath)].join('');
+    const math = formulas.map(removeTextInMath).join('');
+
+    return uniqueCharacters(prose).every(isKnown) &&
+        uniqueCharacters(written).every(isKnownAsWritten) &&
+        uniqueCharacters(math).every(character => character <= LAST_ASCII && isKnown(character));
 }
 
 /** LuaLaTeX sets CJK characters in formulas too, in the font of the text. */
@@ -137,7 +175,8 @@ function uniqueCharacters(text: string): number[] {
     return Array.from(new Set(text), character => character.codePointAt(0)!);
 }
 
-function findCjkScript(text: string, language: string): FontScript {
+/** The kind of CJK text by the property `lang`, or else by the characters of `text`. */
+export function findCjkScript(text: string, language: string): FontScript {
     if (/^zh-(?:Hant|TW|HK|MO)/i.test(language)) return 'zh-Hant';
     if (/^zh/i.test(language)) return 'zh-Hans';
     if (/^ja/i.test(language)) return 'ja';
@@ -169,16 +208,40 @@ function findRightToLeftLanguage(text: string): string | undefined {
     return scriptInfo(hebrew > arabic ? 'hebrew' : 'arabic').rightToLeftLanguage;
 }
 
-/** Starts with the first of `characters`, and goes on as long as there are words. */
-function findSample(text: string, characters: Set<number>): string {
-    const all = Array.from(text);
-    const isWanted = (character = '') => character !== '' && characters.has(character.codePointAt(0)!);
-    // A title is a better sample than a single character before it.
-    const start = Math.max(0, all.findIndex((character, index) => isWanted(character) && isWanted(all[index + 1])));
-    const first = isWanted(all[start]) ? start : all.findIndex(isWanted);
-    let end = first;
-    while (end < all.length && end - first < SAMPLE_LENGTH &&
-        (isWanted(all[end]) || /[\p{L}\p{M} ]/u.test(all[end]))) end += 1;
+/**
+ * A few words for each script. A sample starts where two of its characters first follow each other,
+ * as a title is a better sample than a single character before it. The note is read once for all scripts.
+ */
+function findSamples(text: string, groups: Map<FontScript, Set<number>>): Map<FontScript, string> {
+    const scripts = new Map<number, FontScript[]>();
+    for (const [script, characters] of groups) {
+        for (const character of characters) scripts.set(character, [...(scripts.get(character) ?? []), script]);
+    }
+    const first = new Map<FontScript, number>();
+    const pair = new Map<FontScript, number>();
+    let before: { scripts: FontScript[]; offset: number } = { scripts: [], offset: 0 };
+    let offset = 0;
+    for (const character of text) {
+        const found = scripts.get(character.codePointAt(0)!) ?? [];
+        for (const script of found) {
+            if (!first.has(script)) first.set(script, offset);
+            if (!pair.has(script) && before.scripts.includes(script)) pair.set(script, before.offset);
+        }
+        if (pair.size === groups.size) break;
+        before = { scripts: found, offset };
+        offset += character.length;
+    }
 
-    return all.slice(first, Math.max(end, first + 1)).join('').trim();
+    return new Map(Array.from(first, ([script, start]) =>
+        [script, readSample(text, pair.get(script) ?? start, groups.get(script)!)]));
+}
+
+/** Starts with one of `characters`, and goes on as long as there are words. */
+function readSample(text: string, start: number, characters: Set<number>): string {
+    // Two code units are enough for each character.
+    const all = Array.from(text.slice(start, start + 2 * SAMPLE_LENGTH)).slice(0, SAMPLE_LENGTH);
+    const end = all.findIndex(character =>
+        !characters.has(character.codePointAt(0)!) && !/[\p{L}\p{M} ]/u.test(character));
+
+    return all.slice(0, Math.max(end < 0 ? all.length : end, 1)).join('').trim();
 }

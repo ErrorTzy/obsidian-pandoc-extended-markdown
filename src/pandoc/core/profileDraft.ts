@@ -1,6 +1,6 @@
-import { readArgRows, splitEqualsOption } from './args/argRows';
+import { readPandocArgs, splitEqualsOption } from './args/argRows';
 import { DEFAULT_OUTPUT_TEMPLATE, splitProfileOutput } from './args/outputOption';
-import { findOptionSpec, optionNames } from './catalog/optionSpecs';
+import { findOptionSpec, needsValue, optionNames } from './catalog/optionSpecs';
 import { inferOutputExtension, normalizeExtension } from './export/outputExtension';
 import type { CustomExportProfile, ExportProfile, PandocExportProfile } from './export/types';
 import type {
@@ -10,7 +10,11 @@ import type {
     ProfileOptionRow
 } from './types';
 
-export function createProfileDraft(profile: ExportProfile): ProfileDraft {
+/** The filters which run in the order of the command, together with the Lua filters. */
+const OTHER_FILTERS = ['--filter', '--citeproc'];
+
+/** The catalog says which arguments of the profile are the value of an option. */
+export function createProfileDraft(profile: ExportProfile, catalog: PandocOptionCatalog): ProfileDraft {
     if (profile.type === 'custom') {
         return createCustomDraft(profile);
     }
@@ -20,7 +24,7 @@ export function createProfileDraft(profile: ExportProfile): ProfileDraft {
         name: profile.name,
         type: 'pandoc',
         extension: profile.extension,
-        optionRows: createPandocProfileRows(profile),
+        optionRows: createPandocProfileRows(profile, catalog),
         customCommandTemplate: '',
         customShell: false,
         keepsCitations: profile.keepsCitations,
@@ -86,6 +90,7 @@ export function readDraftCommandRows(
         extraArgs: []
     };
 
+    let isAfterFilter = false;
     for (const row of rows) {
         if (row.role === 'input') {
             result.inputPath = row.value.trim();
@@ -93,9 +98,12 @@ export function readDraftCommandRows(
         }
         if (!row.key.trim()) continue;
         const spec = findOptionSpec(catalog, row.key);
-        if (!applyMappedRow(result, row, spec)) {
+        // The Lua filters of a profile run before its other arguments, so that a later one stays among those.
+        const staysInPlace = isAfterFilter && spec?.mapsTo === 'luaFilter' && row.value.trim() !== '';
+        if (staysInPlace || !applyMappedRow(result, row, spec)) {
             result.extraArgs.push(...compileOptionRow(row, spec));
         }
+        isAfterFilter ||= spec !== undefined && optionNames(spec).some(name => OTHER_FILTERS.includes(name));
     }
 
     return result;
@@ -119,7 +127,7 @@ function createCustomDraft(profile: CustomExportProfile): ProfileDraft {
     };
 }
 
-function createPandocProfileRows(profile: PandocExportProfile): ProfileOptionRow[] {
+function createPandocProfileRows(profile: PandocExportProfile, catalog: PandocOptionCatalog): ProfileOptionRow[] {
     const { outputPath, extraArgs } = splitProfileOutput(profile);
 
     return [
@@ -131,7 +139,7 @@ function createPandocProfileRows(profile: PandocExportProfile): ProfileOptionRow
         ...(profile.resourcePaths ?? []).map(value => ({ key: '--resource-path', value })),
         ...(profile.luaFilters ?? []).map(value => ({ key: '-L', value })),
         ...Object.entries(profile.metadata ?? {}).map(([key, value]) => ({ key: '-M', value: `${key}=${value}` })),
-        ...readArgRows(extraArgs).map(({ key, value }) => ({ key, value }))
+        ...readPandocArgs(extraArgs, catalog).map(({ key, value = '' }) => ({ key, value }))
     ];
 }
 
@@ -147,24 +155,36 @@ function compileCustomDraft(draft: ProfileDraft): CustomExportProfile {
     };
 }
 
+/** The arguments of a row. `readPandocArgs()` reads them as the same row again. */
 function compileOptionRow(row: ProfileOptionRow, spec?: OptionSpec): string[] {
-    const key = normalizeRowKey(row.key, spec);
     const value = row.value.trim();
-    const hasArgumentAlternative = spec?.valueAlternatives?.some(alternative =>
-        alternative.valueKind !== 'none') ?? false;
+    if (!spec) return compileUnknownRow(row.key.trim(), value);
 
-    if (spec?.valueKind === 'none' && !hasArgumentAlternative) return [key];
-    if (!value) return [key];
-    // Pandoc takes this for all long options, while the next argument could be an input file.
-    if (!spec && key.startsWith('--')) return [`${key}=${value}`];
-    if (spec?.valueSeparators?.[key] === 'equals') return [`${key}=${value}`];
-    return [key, value];
+    const key = normalizeRowKey(row.key, spec);
+    const isLong = key.startsWith('--');
+    if (needsValue(spec)) {
+        // An empty value stays one, as the option would else take the next argument for its value.
+        if (!value) return isLong ? [`${key}=`] : [key, ''];
+        return spec.valueSeparators?.[key] === 'equals' ? [`${key}=${value}`] : [key, value];
+    }
+
+    const takesValue = spec.valueAlternatives?.some(alternative => alternative.valueKind !== 'none') ?? false;
+    if (!value || !takesValue) return [key];
+    // Pandoc only reads a value which can be left out in the argument of the option.
+    return [isLong ? `${key}=${value}` : `${key}${value}`];
 }
 
-function normalizeRowKey(key: string, spec?: OptionSpec): string {
-    const trimmed = key.trim();
-    const requested = splitEqualsOption(trimmed).key;
-    return !spec || optionNames(spec).includes(requested) ? requested : spec.key;
+/** An option which Pandoc does not know is written as it is. Nothing says what it takes. */
+function compileUnknownRow(key: string, value: string): string[] {
+    if (!value) return [key];
+    const name = splitEqualsOption(key).key;
+    // Pandoc takes this for all long options, while the next argument could be an input file.
+    return name.startsWith('--') ? [`${name}=${value}`] : [name, value];
+}
+
+function normalizeRowKey(key: string, spec: OptionSpec): string {
+    const requested = splitEqualsOption(key.trim()).key;
+    return optionNames(spec).includes(requested) ? requested : spec.key;
 }
 
 function applyMappedRow(

@@ -109,8 +109,9 @@ async function chooseCjkFont(request: PdfFontRequest): Promise<PdfFontChoice | u
     if (!need) return undefined;
     const { options: { variables }, library } = request;
     const mainFont = variables.get('mainfont');
-    // The font of the text can also be a CJK font. One which is not known is left to the user.
-    const isMainFont = mainFont && !(await library.findMissing(mainFont.value, need.characters))?.length;
+    // The font of the text can also be a CJK font. One which is not known is mostly a Latin font of LaTeX.
+    const missing = mainFont && await library.findMissing(mainFont.value, need.characters);
+    const isMainFont = missing?.length === 0;
 
     return chooseFont(request, need, variables.get('CJKmainfont') ?? (isMainFont ? mainFont : undefined));
 }

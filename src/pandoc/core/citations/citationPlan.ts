@@ -1,6 +1,7 @@
 import { withoutRemovedArgs } from '../args/argRows';
-import { isChineseNote } from '../pdf/noteCharacters';
+import { findCjkScript, isChineseNote } from '../pdf/noteCharacters';
 import { renderExportTemplate } from '../templates/template';
+import { readNoteText } from '../utils/noteText';
 import { basename, isAbsolutePath, removeExtension } from '../utils/pathUtils';
 import { ALL_SOURCES } from './citedKeys';
 import { readReferences } from './bibliographyFile';
@@ -13,6 +14,7 @@ import type { PandocProblem } from '../problems/types';
 import type { Bibliography } from './bibliographyFile';
 import type { CitationLibrary, StyleState } from './citationLibrary';
 import type { CitationOptions } from './citationOptions';
+import type { SourceSuggestions } from './sourceSuggestion';
 import type { SampleLanguage } from './styles';
 
 export interface CitationSettings {
@@ -85,15 +87,21 @@ export interface CitationPlanContext {
     settings: CitationSettings;
     library: CitationLibrary;
     pathDelimiter: string;
-    /** Files of the vault which can have sources. */
-    listVaultSources?: () => string[];
+    /** Finds a file of the vault for a note which names no sources. It belongs to one dialog or export. */
+    suggestions?: SourceSuggestions;
+    /**
+     * Pandoc reads the styles and the filters of the plugin in its folder, where they are written when
+     * the export is first used. Every plan waits for them, as an export follows it.
+     */
+    filesReady?: Promise<void>;
 }
 
 const OUTPUT_FILTER = '${luaFilterDir}/CitationOutput.lua';
 const CROSSREF_KEY = /^(?:fig|tbl|eq|sec|lst):/;
 const WEB_ADDRESS = /^[a-z][a-z\d+.-]+:\/\//i;
-/** To find a suggestion, more files than these are not read. */
-const MAX_SEARCHED_FILES = 40;
+/** The place of the list is a block with the name `refs`, in attributes or in HTML. Other names can end like it. */
+const LIST_BLOCK = /\{[^{}\n]*#refs[\s}]|<div[^<>\n]*\sid=["']?refs["'\s>]/;
+const LAST_HEADING = /(?:^|\n) {0,3}(?:#{1,6}[ \t][^\n]*|[^\n]+\n(?:=+|-+))\s*$/;
 const LIST_TITLES: Record<string, string> = {
     zh: '参考文献', ja: '参考文献', ko: '참고문헌', de: 'Literatur', fr: 'Références', es: 'Referencias',
     it: 'Riferimenti bibliografici', nl: 'Referenties', pl: 'Bibliografia', pt: 'Referências', ru: 'Список литературы'
@@ -109,6 +117,7 @@ export async function planCitations(
     context: CitationPlanContext
 ): Promise<CitationPlan | undefined> {
     const { profile, source, variables } = request;
+    await context.filesReady;
     if (source === undefined || !canHaveCitations(profile, variables)) return undefined;
     const options = readCitationOptions(profile, variables);
     if (options.isHandledElsewhere) return undefined;
@@ -174,7 +183,7 @@ class CitationPlanner {
             isOn,
             isAutomatic,
             sources,
-            suggestion: sources.length === 0 ? await this.findSuggestion(keys) : undefined,
+            suggestion: sources.length === 0 ? await this.context.suggestions?.find(keys) : undefined,
             missing,
             style: chosen.style,
             defaultStyle: await this.findDefaultStyle(chosen),
@@ -248,19 +257,6 @@ class CitationPlanner {
         return keys.filter(key => key !== ALL_SOURCES && !this.bibliographies.some(sources => sources.has(key)));
     }
 
-    /** The file of the vault which has most of the sources. */
-    private async findSuggestion(keys: string[]): Promise<string | undefined> {
-        const { library, listVaultSources } = this.context;
-        let best: { path?: string; count: number } = { count: 0 };
-        for (const path of (listVaultSources?.() ?? []).slice(0, MAX_SEARCHED_FILES)) {
-            const content = await library.readSources(path);
-            if (content.state !== 'read') continue;
-            const count = keys.filter(key => content.bibliography.has(key)).length;
-            if (count > best.count) best = { path, count };
-        }
-        return best.path;
-    }
-
     private async findStyle(): Promise<{ style: CitationStyle; state?: StyleState }> {
         const { note, preset } = this.options;
         const { settings } = this.context;
@@ -325,11 +321,11 @@ class CitationPlanner {
     private createTitleArgs(): string[] {
         const { metadata = {} } = this.variables;
         const hasTitle = 'reference-section-title' in metadata || 'reference-section-title' in (this.profile.metadata ?? {});
-        const hasPlace = /(?:\{[^}\n]*|<div[^>\n]*\bid=["']?)#?refs\b|(?:^|\n) {0,3}(?:#{1,6}[ \t][^\n]*|[^\n]+\n(?:=+|-+))\s*$/
-            .test(this.source);
-        if (hasTitle || hasPlace) return [];
+        if (hasTitle || hasListPlace(this.source)) return [];
         const language = this.language.slice(0, 2).toLowerCase() || (this.isChinese ? 'zh' : 'en');
-        const title = /^zh-(?:Hant|TW|HK|MO)/i.test(this.language) ? '參考文獻' : LIST_TITLES[language];
+        // Without the property, the characters of the note tell which Chinese it is, as for its fonts.
+        const isTraditional = language === 'zh' && findCjkScript(this.source, this.language) === 'zh-Hant';
+        const title = isTraditional ? '參考文獻' : LIST_TITLES[language];
         return ['--metadata', `reference-section-title=${title ?? 'References'}`];
     }
 
@@ -349,6 +345,13 @@ class CitationPlanner {
         const value = preset.style ?? note.style ?? defaultStyleFor(this.context.settings, this.isChinese);
         return /china-national-standard/.test(value) ? 'zh' : '';
     }
+}
+
+/** Whether the note says where its list is, or ends with a heading for it. Code only shows such text. */
+function hasListPlace(source: string): boolean {
+    const { prose } = readNoteText(source);
+    // The note itself ends with the heading, and not with code below it or with code which looks like one.
+    return LIST_BLOCK.test(prose) || (LAST_HEADING.test(source) && LAST_HEADING.test(prose));
 }
 
 /** Replaces the folders of the plugin and of the vault in a path, so that settings work on other computers. */

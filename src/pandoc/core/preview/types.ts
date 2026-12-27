@@ -4,12 +4,12 @@ import type { PandocPreviewSession } from './previewSession';
 /** Each id has a renderer in `gui/obsidian/renderers`. */
 export type PandocPreviewRendererId =
     'html' |
+    'chunkedhtml' |
     'text' |
     'pdf' |
     'docx' |
     'epub' |
     'pptx' |
-    'odt-webodf' |
     'unsupported';
 
 /** A file to show, and who shows it. */
@@ -20,8 +20,6 @@ export interface PandocPreviewArtifact {
     notice?: string;
     /** Changes how an HTML file looks in the preview. */
     css?: string;
-    /** The script of the WebODF add-on, for ODT files. */
-    webOdfPath?: string;
 }
 
 export interface PandocPreviewFormat {
@@ -41,8 +39,6 @@ export interface PandocPreviewStage {
 export interface PandocPreviewStageRequest {
     /** The file which Pandoc wrote for the preview. */
     outputPath: string;
-    /** The script of the WebODF add-on, if it can be used. */
-    webOdfPath?: string;
     session: PandocPreviewSession;
     convertFile: (conversion: PandocPreviewConversion) => Promise<PandocExportResult>;
 }

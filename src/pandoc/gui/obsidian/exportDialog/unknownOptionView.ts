@@ -1,5 +1,6 @@
 import { findOptionSpec, findSimilarOption, removeRows } from '../../../core';
 import { createButton, createInput } from '../modals/controls';
+import { windowOf } from '../modals/ownWindow';
 import { createIconButton, setFocusKey } from './elements';
 import { renderUnknownValue } from './optionValue';
 import type { ProfileOptionRow } from '../../../core';
@@ -31,7 +32,7 @@ export class UnknownOptionView implements ExportDialogPart {
         setFocusKey(key, `key ${id}`);
         // While it is typed, the option should not move to its category.
         key.onchange = () => {
-            if (!row.key.trim() || findOptionSpec(dialog.catalog, row.key)) window.setTimeout(renderList);
+            if (!row.key.trim() || findOptionSpec(dialog.catalog, row.key)) windowOf(key).setTimeout(renderList);
         };
         const value = line.createDiv({ cls: 'pem-export-option-value' });
         setFocusKey(value, `value ${id}`);

@@ -79,8 +79,9 @@ function resolveAttachmentFolder(
         return vaultDir;
     }
 
-    if (attachmentFolder.startsWith('.')) {
-        return joinPath(currentDir, attachmentFolder.slice(1));
+    // Obsidian writes the folder of the note as `./`. A folder of the vault can also begin with a dot.
+    if (attachmentFolder === '.' || attachmentFolder.startsWith('./')) {
+        return joinPath(currentDir, attachmentFolder.slice(2));
     }
 
     return joinPath(vaultDir, attachmentFolder);

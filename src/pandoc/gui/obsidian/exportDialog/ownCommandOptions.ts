@@ -18,14 +18,19 @@ export class OwnCommandOptions {
             onChange();
         };
 
-        const extension = createSettingRow(container, 'Ending of the file');
+        const extension = createSettingRow(container, 'Extension of the file');
         createInput(extension.control, draft.extension, value => {
             draft.extension = value;
             onChange();
-        }, 'text', '.html').setAttribute('aria-label', 'Ending of the file');
+        }, 'text', '.html').setAttribute('aria-label', 'Extension of the file');
 
-        const shell = createSettingRow(container, 'Run it in a shell', 'Only needed for commands with pipes and the like.');
-        createSwitch(shell.control, 'Run it in a shell', draft.customShell, isOn => {
+        // The export refuses a command without it.
+        const shell = createSettingRow(
+            container,
+            'Allow this command to run',
+            'A shell runs it, so it can do anything on your computer. Without this, the export does not start.'
+        );
+        createSwitch(shell.control, 'Allow this command to run', draft.customShell, isOn => {
             draft.customShell = isOn;
             onChange();
         });

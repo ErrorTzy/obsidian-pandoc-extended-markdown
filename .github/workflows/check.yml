@@ -25,5 +25,8 @@ jobs:
       - run: npm run lint
       - run: npm run lint:obsidian
       - run: npm run typecheck
+      - run: npm run typecheck:tests
       - run: npm test
       - run: npm run build
+      # The review of the Obsidian community directory reads main.js too.
+      - run: npm run review:bundle

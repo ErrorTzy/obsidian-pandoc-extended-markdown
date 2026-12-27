@@ -3,6 +3,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { DEFAULT_EXPORT_PROFILES } from '../../../src/pandoc/core/settings/defaultProfiles';
 import { PandocExportController } from '../../../src/pandoc/core/export/exportController';
 import { buildExportVariables } from '../../../src/pandoc/core/export/variables';
+import * as noteSyntax from '../../../src/pandoc/core/formats/noteSyntax';
 import { buildTemplateVariableContext } from '../../../src/pandoc/core/templates/templateVariables';
 import type { PandocExportControllerConfig } from '../../../src/pandoc/core/export/exportController';
 import type { PdfPlan } from '../../../src/pandoc/core/pdf/pdfPlan';
@@ -91,11 +92,105 @@ describe('PandocExportController', () => {
             expect(controller.validationIssues()).toEqual([]);
         });
 
+        it('has another name too if the export adds a file with this name', async () => {
+            const planFormat = async () => ({ args: ['--reference-doc', '/vault/note.docx'], drawsMath: false });
+            const controller = createController({
+                outputFolder: '/vault',
+                profiles: [{ id: 'docx', name: 'Word', type: 'pandoc', extension: '.docx', to: 'docx' }],
+                planFormat
+            });
+            expect(controller.target().name).toBe('note');
+
+            await controller.updatePlans();
+
+            expect(controller.target().name).toBe('note (export)');
+            expect(controller.commandLine()).toContain('-o \'/vault/note (export).docx\'');
+            controller.setOutputName('note');
+            expect(controller.targetProblem()).toContain('would replace “note.docx”');
+        });
+
+        it('has another name too for the list of sources of the settings, which an export as such a list does not read', () => {
+            const controller = createController({
+                outputFolder: '/vault',
+                profiles: [{ id: 'bib', name: 'BibTeX', type: 'pandoc', extension: '.bib', to: 'bibtex' }],
+                keptFiles: ['${vaultDir}/note.bib']
+            });
+
+            expect(controller.target().name).toBe('note (export)');
+            controller.setOutputName('note');
+            expect(controller.targetProblem()).toContain('would replace “note.bib”');
+        });
+
         it('is a problem if the preset names the note itself', () => {
             expect(select('${currentPath}').validationIssues()).toEqual([{
                 severity: 'error',
                 message: 'The export would replace “note.md”, which it reads. Choose another name for the output file.'
             }]);
+        });
+    });
+
+    describe('for one change of the dialog', () => {
+        const draw = (controller: PandocExportController) => [
+            controller.target(), controller.targetProblem(), controller.commandLine(), controller.validationIssues(),
+            controller.templateContext()
+        ];
+        const createCounted = (outputFolder: string) => {
+            const paths: string[] = [];
+            const createTemplateContext = (outputPath: string) => {
+                paths.push(outputPath);
+                return buildTemplateVariableContext(buildExportVariables({
+                    vault: { adapter: { getBasePath: () => '/vault' } },
+                    metadataCache: { getCache: () => ({ frontmatter: { title: `Read ${paths.length} times` } }) },
+                    currentFile: FILE,
+                    outputPath,
+                    pluginDir: '/vault/.obsidian/plugins/pem'
+                }));
+            };
+            const controller = createController({
+                createTemplateContext, outputFolder, source: 'A [[link]]',
+                profiles: [{ id: 'md', name: 'Markdown', type: 'pandoc', extension: '.md', to: 'commonmark' }]
+            });
+            return { controller, paths };
+        };
+
+        it('asks once for the variables of a file, and reads the note once', () => {
+            const detect = jest.spyOn(noteSyntax, 'detectNoteFormat');
+            const { controller, paths } = createCounted('/vault');
+
+            draw(controller);
+            draw(controller);
+
+            expect(paths).toEqual(['/vault/note.md', '/vault/note (export).md']);
+            expect(detect).toHaveBeenCalledTimes(1);
+            expect(controller.templateContext().variables.fromFormat).toBe('markdown+wikilinks_title_after_pipe');
+            detect.mockRestore();
+        });
+
+        it('asks again for the next change, as the properties of the note can be others then', async () => {
+            const { controller, paths } = createCounted('/exports');
+
+            draw(controller);
+            expect(controller.templateContext().variables.metadata).toEqual({ title: 'Read 1 times' });
+            await Promise.resolve();
+            controller.setOutputFolder('/other');
+            draw(controller);
+            await Promise.resolve();
+            draw(controller);
+
+            expect(paths).toEqual(['/exports/note.md', '/other/note.md', '/other/note.md']);
+            expect(controller.templateContext().variables.metadata).toEqual({ title: 'Read 3 times' });
+        });
+
+        it('reads the note for each format which it is written to', () => {
+            const pdf: ExportProfile = { id: 'pdf', name: 'PDF', type: 'pandoc', extension: '.pdf', to: 'pdf' };
+            const controller = createController({ source: 'A ==重要== mark', profiles: [PROFILES[0], pdf] });
+
+            expect(controller.templateContext().variables.fromFormat).toBe('markdown+mark');
+            controller.selectPreset('pdf');
+            // LaTeX cannot highlight such text.
+            expect(controller.templateContext().variables.fromFormat).toBe('markdown');
+            controller.presets.selectedDraft().optionRows.find(({ key }) => key === '-t')!.value = 'html5';
+            expect(controller.templateContext().variables.fromFormat).toBe('markdown+mark');
         });
     });
 
@@ -137,7 +232,7 @@ describe('PandocExportController', () => {
 
             expect(controller.request().profile).toMatchObject({ id: 'pdf', to: 'pdf' });
             expect(controller.presets.unsavedNames()).toEqual([]);
-            expect(controller.presets.savedProfiles(BUNDLED_CATALOG).map(({ id }) => id)).toEqual(['docx']);
+            expect(controller.presets.savedProfiles().map(({ id }) => id)).toEqual(['docx']);
             expect(controller.otherTypes()).toEqual([]);
         });
 
@@ -203,7 +298,7 @@ describe('PandocExportController', () => {
             const controller = createController({ profiles: [{ ...PDF, extraArgs: [] }], planPdf });
             expect(controller.commandLine()).not.toContain('--pdf-engine');
 
-            await expect(controller.updatePdfPlan()).resolves.toBe(true);
+            await expect(controller.updatePlans()).resolves.toBe(true);
 
             expect(controller.commandLine()).toContain('--pdf-engine=xelatex');
             expect(controller.pdfPlan()?.fonts).toEqual([]);
@@ -213,7 +308,7 @@ describe('PandocExportController', () => {
             const finish: Array<(plan: PdfPlan) => void> = [];
             const planPdf = () => new Promise<PdfPlan>(resolve => finish.push(resolve));
             const controller = createController({ profiles: [PDF], planPdf });
-            const updates = [controller.updatePdfPlan(), controller.updatePdfPlan()];
+            const updates = [controller.updatePlans(), controller.updatePlans()];
             finish[1]({ args: ['new'], fonts: [] });
             finish[0]({ args: ['old'], fonts: [] });
 
@@ -247,7 +342,7 @@ describe('PandocExportController', () => {
 
         it('are not exported again if the problem stays', async () => {
             const problem = { id: 'pandoc-missing' as const, title: '', explanation: '', actions: [] };
-            const solveProblem = jest.fn(async () => false);
+            const solveProblem = jest.fn(async (_action: string) => false);
             const controller = createController({ runExport: async () => ({ ok: false, problem }), solveProblem });
             const { solve } = await controller.export();
 
@@ -290,7 +385,7 @@ describe('PandocExportController', () => {
             });
 
             await expect(controller.refreshPreview()).resolves.toMatchObject({ problem: { title: 'of LaTeX' } });
-            await controller.updatePdfPlan();
+            await controller.updatePlans();
             expect((await controller.refreshPreview()).problem).toBeUndefined();
 
             details += '\nMissing character: There is no a in font X';
@@ -314,7 +409,7 @@ describe('PandocExportController', () => {
 
             await expect(controller.refreshPreview()).resolves.toEqual({
                 status: 'unavailable',
-                error: 'Presets with a shell command have no preview.'
+                error: 'A preset which runs your own command has no preview.'
             });
             expect(renderPreview).not.toHaveBeenCalled();
         });
@@ -328,7 +423,7 @@ describe('PandocExportController', () => {
                 .resolves.toEqual({ ok: true, outputPath: '/exports/note.html' });
             expect(events).toEqual([
                 'stop preview',
-                'progress: Exporting with Pandoc...',
+                'progress: Exporting with Pandoc…',
                 'export',
                 'success: Exported /exports/note.html',
                 'progress closed'
@@ -370,6 +465,57 @@ describe('PandocExportController', () => {
 
             await expect(run).resolves.toMatchObject({ ok: false });
             expect(events).toEqual(['stop preview', 'error: Export cancelled.', 'progress closed']);
+        });
+
+        it('starts once while it runs, so that no two of them write the same file', async () => {
+            const finish: Array<() => void> = [];
+            const runExport = jest.fn(() => new Promise<{ ok: boolean }>(resolve => finish.push(() => resolve({ ok: true }))));
+            const controller = createController({ runExport });
+
+            const runs = [controller.export(), controller.export()];
+            await new Promise(resolve => setTimeout(resolve, 0));
+            const later = controller.export();
+            finish.forEach(end => end());
+
+            await expect(Promise.all([...runs, later])).resolves.toEqual([{ ok: true }, { ok: true }, { ok: true }]);
+            expect(runExport).toHaveBeenCalledTimes(1);
+            void controller.export();
+            await new Promise(resolve => setTimeout(resolve, 0));
+            expect(runExport).toHaveBeenCalledTimes(2);
+        });
+
+        it('can be cancelled in the dialog after it was started again for a solved problem', async () => {
+            const problem = { id: 'latex-failed' as const, title: 'Failed', explanation: '', actions: [] };
+            const signals: AbortSignal[] = [];
+            const controller = createController({
+                profiles: [{ id: 'pdf', name: 'PDF', type: 'pandoc', extension: '.pdf', to: 'pdf' }],
+                runExport: (_request, signal) => {
+                    signals.push(signal);
+                    return signals.length === 1 ?
+                        Promise.resolve({ ok: false, problem }) :
+                        new Promise(resolve => signal.addEventListener('abort', () => resolve({ ok: false })));
+                }
+            });
+
+            const { solve } = await controller.export();
+            const again = (await solve!('use-xelatex'))!(new AbortController().signal);
+            await Promise.resolve();
+            // A second export would write the same file.
+            void controller.export();
+            await new Promise(resolve => setTimeout(resolve, 0));
+            controller.cancelExport();
+
+            await expect(again).resolves.toEqual({ ok: false });
+            expect(signals.map(({ aborted }) => aborted)).toEqual([false, true]);
+        });
+
+        it('shows what goes wrong before it starts', async () => {
+            const { events, config } = recordEvents();
+            const stopPreview = () => Promise.reject(new Error('EBUSY: file is open'));
+
+            await expect(createController({ ...config, stopPreview }).export())
+                .resolves.toEqual({ ok: false, error: 'EBUSY: file is open' });
+            expect(events).toEqual(['error: The export failed: EBUSY: file is open']);
         });
 
         it('does not start while the command has errors', async () => {

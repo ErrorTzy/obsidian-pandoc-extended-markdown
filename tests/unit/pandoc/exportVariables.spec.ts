@@ -101,6 +101,24 @@ describe('export variables', () => {
         expect(variables.attachmentFolderPath).toBe('/vault/folder/attachments');
     });
 
+    it.each([
+        ['.', '/vault/folder'],
+        ['./', '/vault/folder'],
+        ['./sub/files', '/vault/folder/sub/files'],
+        // A dot only begins the name of this folder of the vault.
+        ['.attachments', '/vault/.attachments'],
+        ['..files', '/vault/..files']
+    ])('finds the attachment folder %s as Obsidian does', (attachmentFolderPath, expected) => {
+        const variables = buildExportVariables({
+            vault: { adapter: { getBasePath: () => '/vault' }, config: { attachmentFolderPath } },
+            currentFile: { path: 'folder/note.md', name: 'note.md', basename: 'note' },
+            outputPath: '/exports/note.html',
+            pluginDir: '/plugin'
+        });
+
+        expect(variables.attachmentFolderPath).toBe(expected);
+    });
+
     it('reads the paths of a file from Obsidian', () => {
         expect(buildFileVariables(createHost(), {
             path: 'folder/note.md',

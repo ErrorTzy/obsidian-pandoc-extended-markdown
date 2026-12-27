@@ -134,7 +134,7 @@ function renderValueWidget(container: HTMLElement, value: EditedValue): void {
             return;
         case 'formatWidget':
             createRowInput(container, value, widget.placeholder);
-            createButton(container, '...', () => {
+            createButton(container, '…', () => {
                 new PandocFormatEditorModal(host.app, {
                     row,
                     field: spec?.mapsTo,
@@ -145,7 +145,7 @@ function renderValueWidget(container: HTMLElement, value: EditedValue): void {
                         host.render();
                     }
                 }).open();
-            }, 'Edit pandoc format');
+            }, 'Edit the format');
             return;
         default:
             createRowInput(container, value, widget.placeholder);

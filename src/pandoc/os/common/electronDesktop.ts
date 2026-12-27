@@ -1,11 +1,9 @@
-import { importDesktopModule } from './nodeModule';
+import { loadDesktopModule } from './nodeModule';
 import type { PandocDesktopPort, PandocFileKind } from '../../core';
-
-type ElectronModule = typeof import('electron');
 
 export class ElectronPandocDesktop implements PandocDesktopPort {
     async chooseFile(defaultPath?: string, kind?: PandocFileKind): Promise<string | undefined> {
-        const electron = await importElectron();
+        const electron = loadDesktopModule('electron');
         const result = await electron.remote.dialog.showOpenDialog({
             defaultPath,
             ...(kind ? { filters: [kind, { name: 'All files', extensions: ['*'] }] } : {}),
@@ -16,7 +14,7 @@ export class ElectronPandocDesktop implements PandocDesktopPort {
     }
 
     async chooseFolder(defaultPath?: string): Promise<string | undefined> {
-        const electron = await importElectron();
+        const electron = loadDesktopModule('electron');
         const result = await electron.remote.dialog.showOpenDialog({
             defaultPath,
             properties: ['createDirectory', 'openDirectory']
@@ -26,7 +24,7 @@ export class ElectronPandocDesktop implements PandocDesktopPort {
     }
 
     async confirmOverwrite(path: string): Promise<string | undefined> {
-        const electron = await importElectron();
+        const electron = loadDesktopModule('electron');
         const result = await electron.remote.dialog.showSaveDialog({
             defaultPath: path,
             properties: ['showOverwriteConfirmation', 'createDirectory']
@@ -36,17 +34,13 @@ export class ElectronPandocDesktop implements PandocDesktopPort {
     }
 
     async openOutput(path: string): Promise<void> {
-        const electron = await importElectron();
+        const electron = loadDesktopModule('electron');
         const error = await electron.remote.shell.openPath(path);
         if (error) throw new Error(error);
     }
 
     async revealOutput(path: string): Promise<void> {
-        const electron = await importElectron();
+        const electron = loadDesktopModule('electron');
         electron.remote.shell.showItemInFolder(path);
     }
-}
-
-async function importElectron(): Promise<ElectronModule> {
-    return importDesktopModule<ElectronModule>('electron');
 }

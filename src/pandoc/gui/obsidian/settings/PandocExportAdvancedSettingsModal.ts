@@ -4,7 +4,11 @@ import {
     buildTemplateVariableContext,
     TEMPLATE_VARIABLE_NAME
 } from '../../../core';
+import { createIconButton } from '../exportDialog/elements';
+import { askQuestion } from '../modals/choiceModal';
+import { closeWithUnusedEscape } from '../modals/escapeKey';
 import { createTemplateValueInput } from '../modals/PandocTemplateValueInput';
+import { showFailure } from '../notices';
 import { buildExampleVariables } from '../workspace/exportVariables';
 import type { TemplateVariableContext } from '../../../core';
 import type {
@@ -23,10 +27,20 @@ interface AdvancedDraft {
     envRows: EnvRowDraft[];
 }
 
+/** As `normalizePandocExportSettings` limits the delay, so that the dialog shows what will be used. */
+const PREVIEW_DELAY_MS = { min: 250, max: 5000 };
+const SAVE_FAILURE = 'The settings could not be saved';
+
+/** Nothing is saved until “Save”, as a variable is of no use while its name or value is half typed. */
 export class PandocExportAdvancedSettingsModal extends Modal {
     private readonly plugin: PandocExportPlugin;
     private readonly dependencies: ObsidianPandocGuiDependencies;
     private readonly draft: AdvancedDraft;
+    /** The draft as it was opened, to know whether there is something to save. */
+    private readonly opened: string;
+    private isInUse = false;
+    private isAsking = false;
+    private releaseEscape?: () => void;
 
     constructor(
         plugin: PandocExportPlugin,
@@ -42,6 +56,20 @@ export class PandocExportAdvancedSettingsModal extends Modal {
             envRows: Object.entries(settings.env)
                 .map(([key, value]) => ({ key, value }))
         };
+        this.opened = describeDraft(this.draft);
+    }
+
+    open(): void {
+        super.open();
+        this.isInUse = true;
+        // Otherwise Escape closes the dialog while a value shows its suggestions.
+        this.releaseEscape = closeWithUnusedEscape(this, () => this.close());
+    }
+
+    /** This is also called for Escape, the X, and a click outside. */
+    close(): void {
+        if (describeDraft(this.draft) === this.opened) this.closeNow();
+        else showFailure(this.askThenClose(), SAVE_FAILURE);
     }
 
     onOpen(): void {
@@ -64,26 +92,28 @@ export class PandocExportAdvancedSettingsModal extends Modal {
     }
 
     private renderPreviewDelaySetting(): void {
+        const { min, max } = PREVIEW_DELAY_MS;
         new Setting(this.contentEl)
             .setName('Preview refresh delay')
-            .setDesc('Milliseconds to wait after command edits before refreshing.')
-            .addText(text => text
-                .setValue(String(this.draft.previewDebounceMs))
-                .onChange(value => {
+            .setDesc(`How long the preview waits after a change, in milliseconds (${min} to ${max}).`)
+            .addText(text => {
+                text.setValue(String(this.draft.previewDebounceMs)).onChange(value => {
                     const parsed = Number.parseInt(value, 10);
-                    if (Number.isFinite(parsed)) {
-                        this.draft.previewDebounceMs = Math.max(250, Math.min(5000, parsed));
-                    }
-                }));
+                    if (Number.isFinite(parsed)) this.draft.previewDebounceMs = Math.max(min, Math.min(max, parsed));
+                });
+                // What was typed can be outside of the limits, or no number.
+                text.inputEl.addEventListener('blur', () => text.setValue(String(this.draft.previewDebounceMs)));
+            });
     }
 
+    /** The setting is not only for the suggestions: without it, an export does not fill in these variables either. */
     private renderRuntimeEnvToggle(): void {
         new Setting(this.contentEl)
-            .setName('Suggest runtime environment variables')
-            .setDesc([
-                'Includes current process environment variable names and resolved values in template suggestions.',
-                'Only enable this when you are comfortable exposing sensitive paths, tokens, or account data in the editor UI.'
-            ].join(' '))
+            .setName('Use environment variables in presets')
+            .setDesc(
+                'Presets can then contain variables of your system such as ${HOME}, and the fields suggest them ' +
+                'with their values, which can be secret. Without it, such a variable stays as it is written.'
+            )
             .addToggle(toggle => toggle
                 .setValue(this.draft.suggestRuntimeEnvVariables)
                 .onChange(value => {
@@ -129,7 +159,8 @@ export class PandocExportAdvancedSettingsModal extends Modal {
 
         const valueCell = rowEl.createDiv({ cls: 'pem-pandoc-env-value-cell' });
         createTemplateValueInput(valueCell, {
-            placeholder: '${pluginDir}/textemplate/:',
+            // Windows separates the folders of a list with `;`.
+            placeholder: `\${pluginDir}/textemplate/${this.dependencies.system.pathDelimiter()}`,
             getValue: () => row.value,
             onInput: value => {
                 row.value = value;
@@ -138,38 +169,60 @@ export class PandocExportAdvancedSettingsModal extends Modal {
             fadeVaultDir: true
         });
         const actions = rowEl.createDiv({ cls: 'pem-pandoc-env-row-actions' });
-        actions.createEl('button', {
-            text: 'X',
-            attr: { 'aria-label': 'Remove variable' }
-        }).onclick = () => {
+        createIconButton(actions, 'x', 'Remove variable', () => {
             this.draft.envRows = this.draft.envRows.filter(item => item !== row);
             this.render();
-        };
+        });
     }
 
     private renderActions(): void {
         new Setting(this.contentEl)
             .addButton(button => button
-                .setButtonText('Cancel changes')
-                .onClick(() => this.close()))
+                .setButtonText('Cancel')
+                .onClick(() => this.closeNow()))
             .addButton(button => button
-                .setButtonText('Save and close')
+                .setButtonText('Save')
                 .setCta()
-                .onClick(async () => {
-                    await this.save();
-                }));
+                .onClick(() => showFailure(this.save().then(isSaved => {
+                    if (isSaved) this.closeNow();
+                }), SAVE_FAILURE)));
     }
 
-    private async save(): Promise<void> {
+    /** Returns whether the draft could be saved. Otherwise it has told the user why. */
+    private async save(): Promise<boolean> {
         const env = validateEnvRows(this.draft.envRows);
-        if (!env) return;
+        if (!env) return false;
         const settings = this.plugin.settings.pandocExport;
 
         settings.suggestRuntimeEnvVariables = this.draft.suggestRuntimeEnvVariables;
         settings.preview.debounceMs = this.draft.previewDebounceMs;
         settings.env = env;
         await this.plugin.saveSettings();
-        this.close();
+        return true;
+    }
+
+    private closeNow(): void {
+        if (!this.isInUse) return;
+        this.isInUse = false;
+        this.releaseEscape?.();
+        super.close();
+    }
+
+    private async askThenClose(): Promise<void> {
+        if (this.isAsking) return;
+        this.isAsking = true;
+        const answer = await askQuestion(this.app, {
+            title: 'Save your changes?',
+            text: 'The advanced settings have changes which are not saved.',
+            choices: [
+                { value: 'save', text: 'Save', kind: 'mod-cta' },
+                { value: 'discard', text: 'Discard', kind: 'mod-warning' },
+                { value: 'keep', text: 'Keep editing' }
+            ]
+        });
+        this.isAsking = false;
+
+        if (answer === 'discard' || (answer === 'save' && await this.save())) this.closeNow();
     }
 
     private templateContext(): TemplateVariableContext {
@@ -190,6 +243,11 @@ export class PandocExportAdvancedSettingsModal extends Modal {
     }
 }
 
+/** Rows without a name and a value are not saved, so that they are no change. */
+function describeDraft({ envRows, ...others }: AdvancedDraft): string {
+    return JSON.stringify({ ...others, envRows: envRows.filter(({ key, value }) => key.trim() || value) });
+}
+
 function validateEnvRows(rows: EnvRowDraft[]): Record<string, string> | undefined {
     const env: Record<string, string> = {};
     const seen = new Set<string>();
@@ -198,7 +256,7 @@ function validateEnvRows(rows: EnvRowDraft[]): Record<string, string> | undefine
         const key = row.key.trim();
         if (!key && row.value === '') continue;
         if (!key) {
-            new Notice('Environment variable rows with values need a variable name.');
+            new Notice('Give each value the name of its variable.');
             return undefined;
         }
         if (!TEMPLATE_VARIABLE_NAME.test(key)) {

@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { DEFAULT_EXPORT_PROFILES } from '../../../../src/pandoc/core/settings/defaultProfiles';
 import type { PandocExportController } from '../../../../src/pandoc/core/export/exportController';
 import type { PandocExportSettings } from '../../../../src/pandoc/core/export/types';
-import type { PandocDesktopPort } from '../../../../src/pandoc/core/ports';
+import type { PandocDesktopPort, PandocSystemPort } from '../../../../src/pandoc/core/ports';
 import { chooseFromMenu, openExportDialog, type } from '../exportDialogFixture';
-import { recordQuestions } from '../guiFixture';
+import { createRunResult, recordQuestions } from '../guiFixture';
 
 describe('all options of the export dialog', () => {
     beforeEach(() => {
@@ -111,6 +111,26 @@ describe('all options of the export dialog', () => {
             expect(ui.texts('.pem-export-heading')).toEqual(['Files', 'Layout', 'Images', 'Filters']);
         });
 
+        it('searches once for a word which is typed, and at once for Enter', async () => {
+            const { ui } = await openAll();
+            const input = ui.control('Search all options');
+            const headings = () => ui.texts('.pem-export-heading');
+            const before = headings();
+
+            type(input, 'h');
+            type(input, 'he');
+            jest.advanceTimersByTime(50);
+            type(input, 'heading');
+            jest.advanceTimersByTime(50);
+            expect(headings()).toEqual(before);
+            jest.advanceTimersByTime(50);
+            expect(headings()[0]).toMatch(/^\d+ options found$/);
+
+            type(input, '--dpi=300');
+            input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+            expect(ui.command()).toContain('--dpi=300');
+        });
+
         it('sets a typed flag with Enter, and shows it', async () => {
             const { ui } = await openAll();
             ui.search('--dpi=300');
@@ -136,6 +156,19 @@ describe('all options of the export dialog', () => {
             expect(ui.command()).not.toContain('y.docx');
             expect(ui.texts('.pem-export-option-name').slice(0, 2)).toEqual(['Table of contents', 'Paper size']);
             expect(ui.all('.pem-export-option-key input').map(input => (input as HTMLInputElement).value)).toEqual(['--sparkle']);
+        });
+
+        it('offers only what is new in its own command, which was copied and pasted', async () => {
+            const { ui } = await openAll();
+            const command = ui.command();
+            ui.search(command);
+            expect(ui.find('.pem-export-offer')).toBeNull();
+
+            ui.search(`${command} --toc`);
+            expect(ui.find('.pem-export-offer')!.textContent).toContain('Set “Table of contents”');
+            ui.control('Search all options').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+            // Nothing else is there twice now.
+            expect(ui.command().split(' ').sort()).toEqual([...command.split(' '), '--toc'].sort());
         });
 
         it('does not offer a flag without the value which it needs', async () => {
@@ -240,13 +273,16 @@ describe('all options of the export dialog', () => {
         ['Everything in one file', '--embed-resources', 'images'],
         ['Everything in one file', '--embed-resources', 'set']
     ])('switches “%s” (%s) again and again in “%s”, with and without a pause', async (name, option, page) => {
+        // Until Pandoc 3.11, the export itself adds `--mathml` for the formula.
+        const runProcess = async ({ args }: { args: string[] }) =>
+            createRunResult({ stdout: args[0] === '--version' ? 'pandoc 3.10.2\n' : '' });
         const { modal, ui } = await openAll({
             to: 'html', extension: '.html', standalone: true, extraArgs: ['--embed-resources']
-        }, 'A $x$.');
+        }, 'A $x$.', {}, { runProcess });
         const { controller } = modal as unknown as { controller: PandocExportController };
         ui.showPage(page);
         // Old options are hidden in their category.
-        if (option === '--mathjax') type(ui.control('Search all options'), 'mathjax');
+        if (option === '--mathjax') ui.search('mathjax');
         const isUsed = () => controller.commandLine().split(' ').includes(option);
         const wasUsed = isUsed();
         for (const pause of [0, 0, 0, 1000, 1000, 1000, 1000, 0]) {
@@ -279,7 +315,7 @@ describe('all options of the export dialog', () => {
         expect(tools('Line spacing')).toEqual(['Insert a variable']);
 
         // Known values and files are in one list.
-        type(ui.control('Search all options'), 'syntax-highlighting');
+        ui.search('syntax-highlighting');
         const name = ui.texts('.pem-export-option-name')[0];
         expect(ui.option(name).querySelectorAll('select')).toHaveLength(1);
         ui.select(name, 'Choose a file…');
@@ -311,14 +347,19 @@ describe('all options of the export dialog', () => {
 type Pandoc = Extract<PandocExportSettings['profiles'][number], { type: 'pandoc' }>;
 
 /** Opens “All options” for a preset of the user which makes a PDF. */
-async function openAll(profile: Partial<Pandoc> = {}, source = '', desktop: Partial<PandocDesktopPort> = {}) {
+async function openAll(
+    profile: Partial<Pandoc> = {},
+    source = '',
+    desktop: Partial<PandocDesktopPort> = {},
+    system: Partial<PandocSystemPort> = {}
+) {
     const own = {
         id: 'own', name: 'Own', type: 'pandoc' as const, extension: '.pdf', from: 'markdown', to: 'pdf',
         resourcePaths: ['${currentDir}', '${attachmentFolderPath}', '${embedDirs}', '${vaultDir}'],
         luaFilters: ['${luaFilterDir}/CustomLabelList.lua', '${luaFilterDir}/FencedDivExtendedSyntax.lua'],
         extraArgs: [], ...profile
     };
-    const opened = await openExportDialog({ preset: 'own', source, desktop, settings: { profiles: [own, ...DEFAULT_EXPORT_PROFILES] } });
+    const opened = await openExportDialog({ preset: 'own', source, desktop, system, settings: { profiles: [own, ...DEFAULT_EXPORT_PROFILES] } });
     opened.ui.showAll();
     return opened;
 }

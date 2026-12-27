@@ -1,5 +1,5 @@
-// Extracted from https://pandoc.org/MANUAL.html#pandocs-markdown for platforms
-// where the runtime man page is unavailable.
+// Extracted from https://pandoc.org/MANUAL.html#pandocs-markdown, so that the texts are the same on
+// all platforms. The manual of the system is only read for extensions which are not here.
 export const BUNDLED_EXTENSION_DESCRIPTIONS: Record<string, string> = {
     abbreviations: 'Parses PHP Markdown Extra abbreviation keys, like *[HTML]: Hypertext Markup Language',
     alerts: 'Supports GitHub-style Markdown alerts, like > [!TIP] > Helpful advice for doing things better or more easily.',
@@ -20,6 +20,7 @@ export const BUNDLED_EXTENSION_DESCRIPTIONS: Record<string, string> = {
     element_citations: 'In the jats output formats, this causes reference items to be replaced with <element-citation> elements.',
     emoji: 'Parses textual emojis like :smile: as Unicode emoticons.',
     empty_paragraphs: 'Allows empty paragraphs. By default empty paragraphs are omitted.',
+    epub_html_exts: 'Reads the HTML of EPUB files, which has more elements and attributes than that of web pages.',
     escaped_line_breaks: 'A backslash followed by a newline is also a hard line break.',
     example_lists: 'The special list marker @ can be used for sequentially numbered examples throughout the document.',
     fancy_lists: 'Allows ordered list items marked with uppercase and lowercase letters and roman numerals, in addition to Arabic numerals.',
@@ -74,6 +75,7 @@ export const BUNDLED_EXTENSION_DESCRIPTIONS: Record<string, string> = {
     special_strings: 'Interprets --- as em-dashes, -- as en-dashes, \\- as shy hyphen, and ... as ellipses.',
     startnum: 'Preserves ordered-list marker type and starting number where possible.',
     strikeout: 'Strikes out text delimited with ~~ markers.',
+    styles: 'When converting from docx, adds custom-style attributes for all styles of the document, whether or not pandoc knows what they mean. Paragraph styles become Divs, and character styles become Spans.',
     subscript: 'Allows subscripts delimited with ~ characters.',
     superscript: 'Allows superscripts delimited with ^ characters.',
     table_attributes: 'Allows attributes to be attached to tables by including them at the end of the caption.',

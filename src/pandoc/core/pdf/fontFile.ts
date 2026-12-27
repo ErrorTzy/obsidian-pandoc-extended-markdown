@@ -1,7 +1,10 @@
 import { normalizeRanges } from './characterRanges';
 import type { CharacterRanges } from './characterRanges';
 
-/** Reads a part of a font file, so that a file of many megabytes is not copied for a few of them. */
+/**
+ * Reads a part of a font file, as only a few of its many megabytes are needed. Chromium still copies
+ * the whole file before it gives a part of it, so the library reads each font only once.
+ */
 export type FontFileReader = (offset: number, length: number) => Promise<DataView>;
 
 export interface FontFileInfo {

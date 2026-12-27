@@ -22,16 +22,19 @@ export async function findResource(path: string, search: ResourceSearch): Promis
     return undefined;
 }
 
+/**
+ * The folders in the order of Pandoc: those of the last option first, and at the end the folder of the
+ * note, in which Pandoc runs.
+ */
 function resourceFolders({ profile, variables, pathDelimiter }: ResourceSearch): string[] {
     const args = profile.extraArgs ?? [];
-    const values = [
+    const options = [
         ...(profile.resourcePaths ?? []),
         ...args.flatMap((arg, index) =>
             arg === '--resource-path' ? args.slice(index + 1, index + 2) : /^--resource-path=(.+)$/.exec(arg)?.[1] ?? [])
     ];
-    const folders = renderExportTemplates(values, variables).flatMap(value => value.split(pathDelimiter));
-    // Pandoc runs in the folder of the note.
-    return folders.length > 0 ?
-        folders.map(folder => toAbsolutePath(folder || '.', variables.currentDir)) :
-        [variables.currentDir];
+    const folders = renderExportTemplates(options, variables).reverse()
+        .flatMap(value => value.split(pathDelimiter))
+        .map(folder => toAbsolutePath(folder || '.', variables.currentDir));
+    return [...new Set([...folders, variables.currentDir])];
 }

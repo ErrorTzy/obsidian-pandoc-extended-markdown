@@ -129,7 +129,7 @@ describe('Ordered list marker settings', () => {
     it('rebuilds open Reading views when the extension value changes', async () => {
         const { app, tab } = createSettingTab();
         const rerender = jest.fn();
-        app.workspace.getLeavesOfType.mockReturnValue([{
+        jest.mocked(app.workspace.getLeavesOfType).mockReturnValue([{
             view: { previewMode: { rerender } }
         }] as never);
         tab.display();

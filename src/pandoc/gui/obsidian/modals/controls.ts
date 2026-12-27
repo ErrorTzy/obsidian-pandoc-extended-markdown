@@ -1,4 +1,9 @@
+import { Notice } from 'obsidian';
+
+import { windowOf } from './ownWindow';
 import type { ValidationIssue } from '../../../core';
+
+const COPIED_DURATION_MS = 2000;
 
 export function createButton(
     container: HTMLElement,
@@ -8,6 +13,26 @@ export function createButton(
 ): HTMLButtonElement {
     const button = container.createEl('button', { text, attr: { 'aria-label': label } });
     button.onclick = onClick;
+    return button;
+}
+
+/** Copies what `getText` returns, and says so for a moment. */
+export function createCopyButton(
+    container: HTMLElement,
+    text: string,
+    getText: () => string,
+    label = text
+): HTMLButtonElement {
+    const button = createButton(container, text, () => {
+        // The clipboard of another window refuses while that window is not in use.
+        const own = windowOf(button);
+        void own.navigator.clipboard.writeText(getText()).then(() => {
+            button.setText('Copied');
+            own.setTimeout(() => button.setText(text), COPIED_DURATION_MS);
+        }, () => {
+            new Notice('The text could not be copied.');
+        });
+    }, label);
     return button;
 }
 

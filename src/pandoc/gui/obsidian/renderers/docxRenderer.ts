@@ -1,35 +1,47 @@
+import { createDocxPageView, showDocxPage } from './docxFrame';
 import { paginateDocxPreview } from './docxPagination';
-import { extractDocxPageSizes } from './pageSizes';
+import { removeMarkupFromSymbols, removeUnsafeLinks } from './docxSafety';
 import { PreviewPager } from './shared/previewPager';
 import type { DocxPreviewPage } from './docxPagination';
 import type { PreviewRenderRequest } from './types';
 
+export const DOCX_PREVIEW_OPTIONS = {
+    className: 'pem-pandoc-docx',
+    // The frame has only the pages, so nothing has to be around them.
+    inWrapper: false,
+    ignoreWidth: false,
+    ignoreHeight: false,
+    breakPages: true,
+    renderHeaders: true,
+    renderFooters: true,
+    // Else HTML which is in the file is shown in a frame of its own.
+    renderAltChunks: false,
+    // Else each image and font gets an object URL which nothing frees.
+    useBase64URL: true
+};
+
 export async function renderDocxPreview(request: PreviewRenderRequest): Promise<void> {
-    const { renderAsync } = await import('docx-preview');
+    const { parseAsync, renderDocument } = await import('docx-preview');
     const data = await request.readBinary(request.artifact.filePath);
-    const pageSizes = extractDocxPageSizes(data);
     let pages: DocxPreviewPage[] = [];
     const showPage = (pageIndex: number) => {
-        pages.forEach(({ element }, index) => element.classList.toggle('is-hidden', index !== pageIndex));
-        if (pages[pageIndex]) pager.setPageSize(pages[pageIndex].pageSize);
+        const page = pages[pageIndex];
+        if (!page) return;
+        showDocxPage(view, page);
+        pager.setPageSize(page.pageSize);
     };
-    const pager = new PreviewPager(request, { onPageChange: showPage });
-    const preview = pager.stage.createDiv({ cls: 'pem-pandoc-docx-preview' });
-    await renderAsync(
+    const pager = new PreviewPager(request, { notice: request.artifact.notice, onPageChange: showPage });
+    const view = await createDocxPageView(pager.stage, request.onDispose);
+
+    const parsed: unknown = await parseAsync(
         data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength),
-        preview,
-        undefined,
-        {
-            className: 'pem-pandoc-docx',
-            inWrapper: true,
-            ignoreWidth: false,
-            ignoreHeight: false,
-            breakPages: true,
-            renderHeaders: true,
-            renderFooters: true
-        }
+        DOCX_PREVIEW_OPTIONS
     );
-    pages = paginateDocxPreview(preview, pageSizes);
+    removeMarkupFromSymbols(parsed);
+    await renderDocument(parsed, view.body, undefined, DOCX_PREVIEW_OPTIONS);
+    removeUnsafeLinks(view.body);
+
+    pages = paginateDocxPreview(view.body);
     pager.setPageCount(pages.length);
     showPage(pager.currentPageIndex);
 }

@@ -1,5 +1,6 @@
 import { createIconButton } from '../exportDialog/elements';
 import { createButton } from './controls';
+import { windowOf } from './ownWindow';
 import { renderProblem } from './problemView';
 import type { PandocPreviewResult, PandocProblem, PandocProblemAction } from '../../../core';
 import type { PreviewArea } from '../renderers/types';
@@ -73,13 +74,13 @@ export class ExportPreviewPane implements PreviewArea {
             this.isOutdated = true;
             return;
         }
-        this.timer = window.setTimeout(() => {
+        this.timer = windowOf(this.container).setTimeout(() => {
             void this.refresh();
         }, delayMs);
     }
 
     cancelRefresh(): void {
-        window.clearTimeout(this.timer);
+        windowOf(this.container).clearTimeout(this.timer);
     }
 
     /** A hidden preview does not run Pandoc. */
@@ -104,8 +105,8 @@ export class ExportPreviewPane implements PreviewArea {
         }
 
         this.isRunning = true;
-        this.showStatus('Refreshing...', true);
-        this.showMessage('Rendering preview...');
+        this.showStatus('Refreshing…', true);
+        this.showMessage('Rendering preview…');
         createButton(this.container, 'Stop', () => this.config.stop());
         const { status, error, problem } = await this.runRefresh();
         this.isRunning = false;
@@ -131,7 +132,6 @@ export class ExportPreviewPane implements PreviewArea {
 
     private showStatus(text: string, isLoading = false): void {
         this.statusEl.setText(text);
-        this.statusEl.classList.toggle('is-ready', text === STATUS_TEXTS.ready);
         this.refreshButton.disabled = isLoading;
         this.refreshButton.classList.toggle('is-refreshing', isLoading);
         this.refreshButton.setAttribute('aria-label', isLoading ? text : 'Refresh');

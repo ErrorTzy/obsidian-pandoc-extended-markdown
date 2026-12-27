@@ -1,8 +1,6 @@
 import { problemActionLabel } from '../../../core';
-import { createButton } from './controls';
+import { createButton, createCopyButton } from './controls';
 import type { PandocProblem, PandocProblemAction } from '../../../core';
-
-const COPIED_DURATION_MS = 2000;
 
 /**
  * Adds what is wrong, and what the user can do about it. Pages and copies are handled here,
@@ -28,7 +26,7 @@ export function renderProblem(
         const row = element.createDiv({ cls: 'pem-pandoc-problem-command' });
         row.createEl('span', { text: 'Or in a terminal:' });
         row.createEl('code', { text: installCommand });
-        createCopyButton(row, 'Copy', installCommand);
+        createCopyButton(row, 'Copy', () => installCommand);
     }
 
     const buttons = element.createDiv({ cls: 'pem-pandoc-problem-actions' });
@@ -40,7 +38,7 @@ export function renderProblem(
         // What the plugin has chosen is better for most notes than the way back.
         if (index === 0 && problem.id !== 'engine-chosen') button.classList.add('mod-cta');
     });
-    if (details) createCopyButton(buttons, problemActionLabel(problem, 'copy-details'), details);
+    if (details) createCopyButton(buttons, problemActionLabel(problem, 'copy-details'), () => details);
 
     if (hint) element.createEl('p', { cls: 'pem-pandoc-problem-hint', text: hint });
     if (details) {
@@ -49,13 +47,4 @@ export function renderProblem(
         section.createEl('pre', { text: details });
     }
     return element;
-}
-
-function createCopyButton(container: HTMLElement, label: string, text: string): void {
-    const button = createButton(container, label, () => {
-        void navigator.clipboard.writeText(text).then(() => {
-            button.setText('Copied');
-            window.setTimeout(() => button.setText(label), COPIED_DURATION_MS);
-        });
-    });
 }

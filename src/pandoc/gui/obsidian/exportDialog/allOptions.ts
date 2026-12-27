@@ -14,6 +14,7 @@ import {
     switchOption
 } from '../../../core';
 import { createButton } from '../modals/controls';
+import { focusedIn, windowOf } from '../modals/ownWindow';
 import { CommandView } from './commandView';
 import { createFold, createIcon, createIconButton, keepFocus } from './elements';
 import { FileOptions } from './fileOptions';
@@ -23,15 +24,19 @@ import { UnknownOptionView } from './unknownOptionView';
 import type { OptionEntry, PlannedRow, ProfileOptionRow } from '../../../core';
 import type { ExportDialogPart, OptionsDialog } from './dialog';
 
+/** `set` is the page “In use”. */
 type PageId = 'set' | (typeof CATEGORIES)[number]['id'];
+
+/** The list of what was found is built once for a word, and not for each of its letters. */
+const SEARCH_DELAY_MS = 100;
 
 /** What the user has opened. It outlives the elements, which are drawn anew. */
 export interface AllOptionsState {
     page: PageId;
     query: string;
-    /** The option whose details are shown. */
+    /** The line whose details are shown, as `lineId()` names it. */
     openId?: string;
-    /** Options which were just added from the search. */
+    /** Lines which were just added from the search, as `lineId()` names them. */
     newIds: Set<string>;
     /** Rows of options which are not in the preset, so that a field keeps what is typed into it. */
     unsetRows: Map<string, ProfileOptionRow>;
@@ -66,6 +71,7 @@ export class AllOptions implements ExportDialogPart {
     private planned = new Map<ProfileOptionRow, PlannedRow>();
     /** The options which the export adds, as they were drawn. */
     private drawnPlan = '';
+    private searchTimer?: number;
 
     constructor(
         parent: HTMLElement,
@@ -93,16 +99,16 @@ export class AllOptions implements ExportDialogPart {
         this.listEl = columns.createDiv({ cls: 'pem-export-list' });
         this.renderNav();
         this.connectSearch();
-        this.listEl.addEventListener('focusout', () => window.setTimeout(() => {
-            if (this.listEl.isConnected && !this.listEl.contains(document.activeElement)) this.update();
+        this.listEl.addEventListener('focusout', () => windowOf(this.listEl).setTimeout(() => {
+            if (this.listEl.isConnected && !focusedIn(this.listEl)) this.update();
         }));
         this.renderList();
     }
 
     update(): void {
-        this.sortRows();
-        const active = document.activeElement;
-        const isTyping = active instanceof HTMLInputElement && active.type === 'text' && this.listEl.contains(active);
+        this.groupRows();
+        const active = focusedIn(this.listEl);
+        const isTyping = active !== null && active.instanceOf(HTMLInputElement) && active.type === 'text';
         // The plan comes later than a change. A field is not taken away while the user types.
         if (this.describePlan() !== this.drawnPlan && !isTyping) {
             this.renderList();
@@ -118,10 +124,10 @@ export class AllOptions implements ExportDialogPart {
         if (!entry) return;
         this.state.query = '';
         this.state.page = CATEGORIES.find(category => category.id === entry.category)?.id ?? 'advanced';
-        this.sortRows();
+        this.groupRows();
         const count = this.rowsByEntry.get(entry)?.length ?? 0;
         if (entry.isRepeatable) this.state.adding.add(id);
-        this.state.openId = `${id} ${entry.isRepeatable ? count : 0}`;
+        this.state.openId = lineId(entry, entry.isRepeatable ? count : 0);
         this.renderList();
         this.focusOption(this.state.openId);
     }
@@ -155,9 +161,13 @@ export class AllOptions implements ExportDialogPart {
     private connectSearch(): void {
         const { searchInput, state } = this;
         searchInput.oninput = () => {
+            const ownWindow = windowOf(searchInput);
             state.query = searchInput.value;
             state.openId = undefined;
-            this.renderList();
+            ownWindow.clearTimeout(this.searchTimer);
+            this.searchTimer = ownWindow.setTimeout(() => {
+                if (this.listEl.isConnected) this.renderList();
+            }, SEARCH_DELAY_MS);
         };
         searchInput.onkeydown = event => {
             if (event.key === 'Escape' && state.query) {
@@ -167,6 +177,8 @@ export class AllOptions implements ExportDialogPart {
             }
             if (event.key !== 'Enter' || event.isComposing) return;
             event.preventDefault();
+            // Enter is for what was typed, which the list may not show yet.
+            if (this.searchTimer !== undefined) this.renderList();
             const target = this.listEl.querySelector<HTMLElement>('.pem-export-offer button, .pem-export-option-name');
             target?.click();
         };
@@ -180,7 +192,9 @@ export class AllOptions implements ExportDialogPart {
     }
 
     private readonly renderList = (): void => {
-        this.sortRows();
+        windowOf(this.listEl).clearTimeout(this.searchTimer);
+        this.searchTimer = undefined;
+        this.groupRows();
         this.drawnPlan = this.describePlan();
         this.updateNav();
         this.clearButton.classList.toggle('is-hidden', !this.state.query);
@@ -221,9 +235,9 @@ export class AllOptions implements ExportDialogPart {
     private showNewRows(rows: ProfileOptionRow[]): void {
         const { state, dialog } = this;
         Object.assign(state, { query: '', page: 'set', openId: undefined });
-        this.sortRows();
+        this.groupRows();
         const ids = [...this.rowsByEntry].flatMap(([entry, own]) => own.flatMap((row, index) =>
-            rows.includes(row) ? [`${entry.id} ${entry.isSwitch ? 0 : index}`] : []));
+            rows.includes(row) ? [lineId(entry, entry.isSwitch ? 0 : index)] : []));
         state.newIds = new Set(ids);
         if (ids.length === 1) state.openId = ids[0];
         dialog.onChange();
@@ -290,7 +304,7 @@ export class AllOptions implements ExportDialogPart {
     private renderFold(text: string, id: string, entries: OptionEntry[]): void {
         if (entries.length === 0) return;
         const { folds, openId } = this.state;
-        if (entries.some(entry => openId?.startsWith(`${entry.id} `))) folds.set(id, true);
+        if (entries.some(entry => openId !== undefined && isLineOf(entry, openId))) folds.set(id, true);
         const { body, element, summary } = createFold(this.listEl, text, folds, id);
         summary.createSpan({ cls: 'pem-export-count', text: String(entries.length) });
         const fill = () => {
@@ -323,9 +337,9 @@ export class AllOptions implements ExportDialogPart {
         const button = container.createEl('button', { cls: 'pem-export-add', text: '+ Add another' });
         button.setAttribute('aria-label', `Add another: ${entry.name}`);
         button.onclick = () => {
-            this.sortRows();
+            this.groupRows();
             adding.add(entry.id);
-            this.state.openId = `${entry.id} ${this.rowsByEntry.get(entry)?.length ?? 0}`;
+            this.state.openId = lineId(entry, this.rowsByEntry.get(entry)?.length ?? 0);
             this.renderList();
             this.focusOption(this.state.openId);
         };
@@ -333,7 +347,7 @@ export class AllOptions implements ExportDialogPart {
 
     private renderRow(container: HTMLElement, entry: OptionEntry, rows: ProfileOptionRow[], index: number): void {
         const { state } = this;
-        const id = `${entry.id} ${index}`;
+        const id = lineId(entry, index);
         const planned = this.planned.get(rows[0]);
         this.parts.push(new OptionRowView(container, {
             dialog: this.dialog,
@@ -365,20 +379,25 @@ export class AllOptions implements ExportDialogPart {
         if (isOn) switchedOff.delete(entry.id);
         else switchedOff.set(entry.id, entry.isSwitch ? this.findRows(entry) : [row]);
 
+        // The plugin formats the citations without the option, so that the preset says whether it may.
         if (entry.option === '--citeproc' && controller.citationPlan()?.isAutomatic) {
             controller.changeCitations({ isOn });
             return;
         }
+        // The export adds the option again, which the user had removed.
         if (isOn && restorePlannedOption(draft, entry.option)) {
-            this.sortRows();
+            this.groupRows();
             // The note may no longer need it, but the user wants it.
             if (this.rowsByEntry.has(entry)) return;
         }
         const planned = [...this.planned].find(([other]) => findEntry(this.dialog.entries, catalog, other) === entry)?.[1];
+        // The export shall not add the option.
         if (!isOn && planned) removePlannedRow(draft, catalog, planned);
+        // An option with a value is in the preset with its row, or not.
         else if (!entry.isSwitch) {
             if (isOn) draft.optionRows.push(row);
             else removeRows(draft, [row]);
+        // A switch which was just switched off comes back as it was written.
         } else if (isOn && removed && removed.length > 0) {
             removeRows(draft, this.findRows(entry));
             draft.optionRows.push(...removed);
@@ -416,8 +435,11 @@ export class AllOptions implements ExportDialogPart {
         return [...this.planned.values()].map(({ id }) => id).join('\n');
     }
 
-    /** Finds out which rows belong to which option. */
-    private sortRows(): void {
+    /**
+     * Finds out which rows belong to which option. Call it before reading `rowsByEntry`, `unknownRows` or
+     * `planned`. It also forgets the rows of `state` which are in the preset now.
+     */
+    private groupRows(): void {
         const { controller, catalog, entries } = this.dialog;
         const draft = controller.presets.selectedDraft();
         const { adding, plannedRows, unsetRows } = this.state;
@@ -447,6 +469,15 @@ export class AllOptions implements ExportDialogPart {
             adding.delete(id);
         }
     }
+}
+
+/** The name of a line of the list: an option has one for each of its values. */
+function lineId(entry: OptionEntry, index: number): string {
+    return `${entry.id} ${index}`;
+}
+
+function isLineOf(entry: OptionEntry, id: string): boolean {
+    return id.startsWith(`${entry.id} `);
 }
 
 /** Old names and options which only print something are at the end of the last category. */

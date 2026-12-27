@@ -44,9 +44,13 @@ export function parseExtensionList(text: string): Record<string, FormatExtension
     return Object.fromEntries(Object.entries(formats).map(([format, specs]) => [format, [...specs.values()]]));
 }
 
+/**
+ * Splits a format like Pandoc does. A reader or writer in Lua is a file, and what is before the
+ * extension of its name is no extension of the format: `/my-dir/reader.lua-smart`.
+ */
 export function parsePandocFormatValue(value: string): ParsedPandocFormat {
     const trimmed = value.trim();
-    const firstModifier = trimmed.search(/[+-]/);
+    const firstModifier = findFirstModifier(trimmed);
     if (firstModifier < 0) {
         return {
             baseFormat: trimmed,
@@ -58,6 +62,16 @@ export function parsePandocFormatValue(value: string): ParsedPandocFormat {
         baseFormat: trimmed.slice(0, firstModifier),
         modifiers: parseFormatModifiers(trimmed.slice(firstModifier))
     };
+}
+
+/** The name of a variable is no place for an extension either. */
+function findFirstModifier(format: string): number {
+    const fileName = Math.max(format.lastIndexOf('/'), format.lastIndexOf('\\')) + 1;
+    const extension = format.indexOf('.', fileName) < 0 ? 0 : format.lastIndexOf('.');
+    for (const match of format.slice(extension).matchAll(/\$\{[^}]*\}|[+-]/g)) {
+        if (match[0].length === 1) return extension + match.index;
+    }
+    return -1;
 }
 
 export function getFormatExtensionChoices(
@@ -102,11 +116,9 @@ function parseFormatModifiers(text: string): FormatExtensionModifier[] {
     let match: RegExpExecArray | null;
 
     while ((match = pattern.exec(text)) !== null) {
-        const name = match[2].trim();
-        if (!name) continue;
         modifiers.push({
             operator: match[1] as '+' | '-',
-            name
+            name: match[2]
         });
     }
 

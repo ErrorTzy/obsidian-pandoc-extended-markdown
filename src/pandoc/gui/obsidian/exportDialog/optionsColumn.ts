@@ -1,4 +1,4 @@
-import { presetRows, templateVariableNames, validateOptionRow } from '../../../core';
+import { presetRows, templateVariableNames, unknownOptionMessage, validateOptionRow } from '../../../core';
 import { createButton, showProblems } from '../modals/controls';
 import { refreshTemplateDisplays } from '../modals/PandocTemplateValueInput';
 import { PdfWarnings } from '../modals/PdfWarnings';
@@ -41,8 +41,8 @@ export class OptionsColumn implements ExportDialogPart {
     private simple?: SimpleOptions;
     private all?: AllOptions;
     private presetBar?: PresetBar;
-    private plan?: PdfPlan;
-    private citations?: CitationPlan;
+    private pdfPlan?: PdfPlan;
+    private citationPlan?: CitationPlan;
 
     constructor(parent: HTMLElement, dialog: ExportDialog | PresetEditorDialog, config: OptionsColumnConfig = {}) {
         this.dialog = dialog;
@@ -97,7 +97,7 @@ export class OptionsColumn implements ExportDialogPart {
                         if (dialog.kind === 'export') this.presetBar = new PresetBar(container, dialog);
                     }
                 });
-                this.simple.showPlans(this.plan, this.citations);
+                this.simple.showPlans(this.pdfPlan, this.citationPlan);
             } else {
                 if (dialog.kind === 'export') this.presetBar = new PresetBar(this.headPresetsEl, dialog);
                 this.all = new AllOptions(this.bodyEl, dialog, this.allState, this.commandNote());
@@ -118,11 +118,11 @@ export class OptionsColumn implements ExportDialogPart {
         refreshTemplateDisplays(this.bodyEl);
     }
 
-    showPlans(plan: PdfPlan | undefined, citations: CitationPlan | undefined): void {
-        this.plan = plan;
-        this.citations = citations;
-        this.warnings.show(plan);
-        this.simple?.showPlans(plan, citations);
+    showPlans(pdfPlan: PdfPlan | undefined, citationPlan: CitationPlan | undefined): void {
+        this.pdfPlan = pdfPlan;
+        this.citationPlan = citationPlan;
+        this.warnings.show(pdfPlan);
+        this.simple?.showPlans(pdfPlan, citationPlan);
         this.update();
     }
 
@@ -188,7 +188,7 @@ export class OptionsColumn implements ExportDialogPart {
         const rows = presetRows(controller.presets.selectedDraft(), catalog);
         const shown = [
             ...rows.flatMap(row => validateOptionRow(row, catalog, names)).map(({ message }) => message),
-            ...rows.map(({ key }) => `Unknown Pandoc option "${key}".`)
+            ...rows.map(({ key }) => unknownOptionMessage(key))
         ];
         return issues.filter(({ message }) => !shown.includes(message));
     }

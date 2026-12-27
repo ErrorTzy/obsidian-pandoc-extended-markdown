@@ -37,6 +37,13 @@ describe('plan for a PDF', () => {
         });
     });
 
+    it('leaves code and formulas which pdfLaTeX cannot set to the next engine', async () => {
+        for (const text of ['Text `Foo™`', 'Text\n\n```\nfoo\u200bbar\n```\n', '$x_{mīn}$']) {
+            expect((await plan(text))?.args[0]).toBe('--pdf-engine=xelatex');
+        }
+        await expect(plan('Foo™ and `é` and $x^2$')).resolves.toMatchObject({ args: ['--pdf-engine=pdflatex'] });
+    });
+
     it('also reads the properties and the options of the preset', async () => {
         const profile = { ...PDF, metadata: { title: '标题' } };
 
@@ -73,7 +80,7 @@ describe('plan for a PDF', () => {
         const without = await plan('Text', { programs: ['apt'] });
         expect(without?.problem).toMatchObject({
             id: 'latex-missing',
-            installCommand: 'sudo apt install texlive-xetex lmodern',
+            installCommand: 'sudo apt install texlive-xetex texlive-luatex lmodern',
             actions: ['get-latex', 'check-again']
         });
 
@@ -160,6 +167,18 @@ describe('plan for a PDF', () => {
         expect(preset?.fonts[0].setBy).toEqual({ value: 'Preset Font', source: 'preset' });
     });
 
+    it('takes the font of the text for CJK only if it is known to have the characters', async () => {
+        const own = await plan('中文 text', { metadata: { mainfont: 'Other Han' } });
+        expect(own?.args).toEqual(['--pdf-engine=xelatex']);
+        expect(own?.fonts[0]).toMatchObject({ script: 'zh-Hans', family: 'Other Han', setBy: { source: 'note' } });
+
+        // A font which only LaTeX finds is mostly a Latin one, with which all Chinese would be lost.
+        const unknown = await plan('中文 text', { metadata: { mainfont: 'texgyrepagella-regular.otf' } });
+        expect(unknown?.args).toEqual(['--pdf-engine=xelatex', '-V', 'CJKmainfont=Noto Serif CJK SC']);
+        expect(unknown?.fonts[0]).toMatchObject({ script: 'zh-Hans', family: 'Noto Serif CJK SC', missing: [] });
+        expect(unknown?.fonts[0].setBy).toBeUndefined();
+    });
+
     describe('characters which the font of the user does not have', () => {
         const withFont = (text: string, extraArgs: string[], options: PlanOptions = {}) =>
             plan(text, { ...options, profile: { ...PDF, extraArgs } });
@@ -169,6 +188,15 @@ describe('plan for a PDF', () => {
 
             expect(result?.args).toEqual(['--pdf-engine=lualatex', '-V', 'mainfontfallback=DejaVu Serif:']);
             expect(result?.warning).toBeUndefined();
+        });
+
+        it('are looked up once for each engine', async () => {
+            const library = createLibrary(LATIN_FACE, ...FACES);
+            const findMissing = jest.spyOn(library, 'findMissing');
+            await withFont('Привет', ['-V', 'mainfont=Latin Only'], { library });
+
+            // Once for XeLaTeX and once for LuaLaTeX, although the plan compares them twice.
+            expect(findMissing).toHaveBeenCalledTimes(2);
         });
 
         it('are in a warning if there is no other way', async () => {
@@ -233,6 +261,32 @@ describe('plan for a PDF', () => {
             .resolves.toMatchObject({ args: ['--pdf-engine=xelatex'], fonts: [] });
     });
 
+    it('chooses the fonts for a note whose packages set its language, and not a font', async () => {
+        const polyglossia = { 'header-includes': ['\\usepackage{polyglossia}\\setmainlanguage{russian}'] };
+        const own = { 'header-includes': ['\\usepackage{fontspec}\\setsansfont{DejaVu Sans}'] };
+
+        expect((await plan('中文', { metadata: polyglossia }))?.fonts).not.toEqual([]);
+        expect((await plan('中文', { metadata: own }))?.fonts).toEqual([]);
+        for (const command of ['\\setmonofont{A}', '\\setCJKmainfont{A}', '\\setCJKsansfont{A}', '\\setmainfont{A}']) {
+            expect((await plan('中文', { metadata: { 'header-includes': [command] } }))?.fonts).toEqual([]);
+        }
+    });
+
+    it('leaves the fonts to a file with properties, which it does not read', async () => {
+        for (const extraArgs of [['--metadata-file=fonts.yaml'], ['--metadata-file', 'fonts.yaml']]) {
+            const profile = { ...PDF, extraArgs };
+            const chinese = await plan('Привет 中文', { profile });
+            expect(chinese).toMatchObject({ args: ['--pdf-engine=xelatex'], fonts: [] });
+            expect(chinese?.warning).toBeUndefined();
+
+            // Its fonts need one of the other engines, but there may be none in it.
+            await expect(plan('Text', { profile })).resolves.toMatchObject({ args: ['--pdf-engine=xelatex'] });
+            const basic = await plan('Text', { profile, programs: ['pdflatex'] });
+            expect(basic).toMatchObject({ args: ['--pdf-engine=pdflatex'] });
+            expect(basic?.problem).toBeUndefined();
+        }
+    });
+
     it('names the file of an engine which is not in PATH', async () => {
         const system = createSystem({
             findProgram: async name => name === 'pdflatex' ? '/home/me/.TinyTeX/bin/x86_64-linux/pdflatex' : undefined
@@ -251,6 +305,7 @@ interface PlanOptions {
     faces?: FontFace[];
     remembered?: RememberedFonts;
     system?: ReturnType<typeof createSystem>;
+    library?: ReturnType<typeof createLibrary>;
 }
 
 function plan(source: string, options: PlanOptions = {}) {
@@ -264,6 +319,9 @@ function plan(source: string, options: PlanOptions = {}) {
 
     return planPdf(
         { profile, variables, source, env: { PATH: '/bin:/usr/bin' }, remembered },
-        { system: options.system ?? createSystemWith(...programs), library: createLibrary(LATIN_FACE, ...faces) }
+        {
+            system: options.system ?? createSystemWith(...programs),
+            library: options.library ?? createLibrary(LATIN_FACE, ...faces)
+        }
     );
 }

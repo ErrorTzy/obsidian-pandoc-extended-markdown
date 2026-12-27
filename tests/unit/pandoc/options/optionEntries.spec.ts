@@ -104,6 +104,51 @@ describe('search over all options', () => {
         expect(ids.slice(0, 3)).toContain(id);
     });
 
+    it.each([
+        ['font', '--variable mainfont'],
+        ['font', '--variable'],
+        ['font size', '--variable fontsize'],
+        ['margins', '--variable geometry:margin'],
+        ['margins', '--variable'],
+        ['page size', '--variable'],
+        ['landscape', '--variable classoption'],
+        ['Word template', '--reference-doc'],
+        ['Word style', '--reference-doc'],
+        ['template for Word', '--reference-doc'],
+        ['docx template', '--reference-doc'],
+        ['citations', '--citeproc'],
+        ['citation style', '--csl'],
+        ['reference list', '--bibliography'],
+        ['include image', '--embed-resources'],
+        ['numbered heading', '--number-sections'],
+        ['outline', '--toc'],
+        ['outline', '--toc-depth']
+    ])('knows what newcomers mean with “%s”', (query, id) => {
+        const ids = searchEntries(ENTRIES, BUNDLED_CATALOG, query, PDF).map(entry => entry.id);
+
+        expect(ids.slice(0, 4)).toContain(id);
+    });
+
+    it.each([['font'], ['font size'], ['margins']])('offers a style sheet for the %s of a web page', query => {
+        const ids = searchEntries(ENTRIES, BUNDLED_CATALOG, query, findFileType('web')!).map(entry => entry.id);
+
+        expect(ids.slice(0, 2)).toContain('--css');
+    });
+
+    it.each([
+        ['css', '--css'],
+        ['reference doc', '--reference-doc'],
+        ['epub cover', '--epub-cover-image']
+    ])('puts the option “%s” before those which only mention it in the manual, also if it is for another type of file', (query, id) => {
+        expect(searchEntries(ENTRIES, BUNDLED_CATALOG, query, PDF)[0].id).toBe(id);
+    });
+
+    it('puts what few people need last, also if its name is what was typed', () => {
+        const ids = searchEntries(ENTRIES, BUNDLED_CATALOG, 'self contained', PDF).map(entry => entry.id);
+
+        expect(ids).toEqual(['--embed-resources', '--self-contained']);
+    });
+
     it('finds nothing for nonsense', () => {
         expect(searchEntries(ENTRIES, BUNDLED_CATALOG, 'xyzzy', PDF)).toEqual([]);
         expect(searchEntries(ENTRIES, BUNDLED_CATALOG, '  ', PDF)).toEqual([]);

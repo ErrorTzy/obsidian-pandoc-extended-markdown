@@ -192,9 +192,7 @@ describe('export profiles', () => {
     it('ships the reference plugin core export formats as default profiles', () => {
         expect(DEFAULT_EXPORT_PROFILES.map(profile => profile.name)).toEqual([
             'Markdown',
-            'Markdown Hugo',
             'HTML',
-            'TextBundle',
             'Typst',
             'PDF',
             'DOCX',
@@ -267,11 +265,11 @@ describe('export profiles', () => {
         ]);
     });
 
-    it('lets TextBundle profiles override the output argument', () => {
-        const profile = DEFAULT_EXPORT_PROFILES.find(item => item.id === 'textbundle');
-
-        expect(profile?.type).toBe('pandoc');
-        if (profile?.type !== 'pandoc') return;
+    it('lets a profile override the output argument, as stored copies of the old TextBundle preset do', () => {
+        const profile: PandocExportProfile = {
+            id: 'textbundle', name: 'TextBundle', type: 'pandoc', to: 'commonmark_x-attributes', extension: '.md',
+            extraArgs: ['-o', '${outputDir}/${outputFileName}.textbundle/text.md']
+        };
 
         const args = buildPandocProfileArgs({ profile, variables });
 
@@ -347,6 +345,50 @@ describe('export profiles', () => {
 
         expect(env.PATH).toBe('C:\\tools;C:\\Windows');
         expect(env.HOME).toBe('C:\\Users\\me');
+    });
+
+    it('keeps the folders which the system names for LaTeX, after the one of the plugin', () => {
+        const build = (platformEnv: Record<string, string>, runtimeEnv: Record<string, string>) =>
+            buildPandocEnv({}, variables, platformEnv, runtimeEnv).TEXINPUTS;
+        const windows = { TEXINPUTS: '${pluginDir}/textemplate/;${TEXINPUTS}' };
+
+        expect(build({}, {})).toBe('/plugin/textemplate/:');
+        expect(build({}, { TEXINPUTS: '/home/me/texmf//:' })).toBe('/plugin/textemplate/:/home/me/texmf//:');
+        expect(build(windows, {})).toBe('/plugin/textemplate/;');
+        expect(build(windows, { TEXINPUTS: 'C:\\tex;' })).toBe('/plugin/textemplate/;C:\\tex;');
+        // A value of the user is all there is, unless it names the variable itself.
+        expect(buildPandocEnv({ TEXINPUTS: '/mine:' }, variables, {}, { TEXINPUTS: '/system:' }).TEXINPUTS).toBe('/mine:');
+    });
+
+    it('has no variable whose default names something unknown', () => {
+        expect(buildPandocEnv({}, variables, {}, {})).toEqual({ TEXINPUTS: '/plugin/textemplate/:' });
+        expect(buildPandocEnv({}, {}, { PROXY: '${proxy}' }, { HOME: '/home/test' })).toEqual({ HOME: '/home/test' });
+        // What the user has written stays to be seen.
+        expect(buildPandocEnv({ MINE: '${nothing}' }, {}, {}, {})).toEqual({ MINE: '${nothing}' });
+    });
+
+    it('adds to the search path of the platform, and not only to the one of the system', () => {
+        const env = buildPandocEnv({ PATH: '/opt/pandoc/bin:${PATH}' }, variables, {
+            PATH: '/opt/homebrew/bin:${PATH}'
+        }, { PATH: '/usr/bin' });
+
+        expect(env.PATH).toBe('/opt/pandoc/bin:/opt/homebrew/bin:/usr/bin');
+    });
+
+    it('has one variable on Windows for names which differ in their case', () => {
+        const system = { Path: 'C:\\Windows', USERPROFILE: 'C:\\Users\\me', TexInputs: 'C:\\tex;' };
+        const user = { Path: 'C:\\tools;${PATH}', texinputs: 'C:\\mine;${TEXINPUTS}', Mine: 'a', MINE: 'b' };
+        const env = buildPandocEnv(user, variables, {}, system, { os: 'windows' });
+
+        expect(env).toEqual({
+            HOME: 'C:\\Users\\me',
+            PATH: 'C:\\tools;C:\\Windows',
+            TEXINPUTS: 'C:\\mine;/plugin/textemplate/:C:\\tex;',
+            Mine: 'b'
+        });
+        // Elsewhere these are different variables.
+        expect(buildPandocEnv({ Path: '/tools' }, variables, {}, { PATH: '/usr/bin' }, { os: 'linux' }))
+            .toMatchObject({ PATH: '/usr/bin', Path: '/tools' });
     });
 
     it('resolves opted-in runtime env variables in profile arguments', () => {

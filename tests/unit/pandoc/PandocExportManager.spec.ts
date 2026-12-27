@@ -3,6 +3,7 @@ import { Modal } from 'obsidian';
 
 import { normalizePandocExportSettings } from '../../../src/pandoc/core/settings/settings';
 import { PandocExportManager } from '../../../src/pandoc/gui/obsidian/PandocExportManager';
+import { FormatFiles } from '../../../src/pandoc/gui/obsidian/workspace/formatFiles';
 import type { PandocExportProfile, PandocExportSettings } from '../../../src/pandoc/core/export/types';
 import type { ObsidianPandocGuiDependencies } from '../../../src/pandoc/gui/obsidian/dependencies';
 import { createApp, createDependencies, createDesktop, createRunResult, createSystem, recordRuns } from './guiFixture';
@@ -53,6 +54,21 @@ describe('PandocExportManager', () => {
         expect(requests[0].env).toEqual(requests[1].env);
     });
 
+    it('looks for programs on Windows where the user says, who spells the search path as Windows does', async () => {
+        const { requests, runProcess } = recordRuns();
+        const findProgram = jest.fn(async (name: string, _searchPath?: string) => `C:\\tools\\${name}.exe`);
+        const { manager, request } = createManager({ env: { Path: 'C:\\tools;${PATH}' } }, {
+            system: createSystem({ runProcess, findProgram, platform: () => ({ os: 'windows' }) }),
+            runtimeEnv: { Path: 'C:\\Windows' }
+        });
+
+        await manager.exportFile(request);
+
+        expect(Object.entries(requests[0].env ?? {}).filter(([name]) => name.toUpperCase() === 'PATH'))
+            .toEqual([['PATH', 'C:\\tools;C:\\Windows']]);
+        expect(findProgram).toHaveBeenCalledWith('pandoc', 'C:\\tools;C:\\Windows');
+    });
+
     it('uses the variables of the system in profiles only if the settings allow it', async () => {
         const { requests, runProcess } = recordRuns();
         const { manager, plugin, request } = createManager({}, {
@@ -70,6 +86,17 @@ describe('PandocExportManager', () => {
 
         expect(requests[0].args).toContain('${PEM_DIR}');
         expect(requests[1].args).toContain('/env/resources');
+    });
+
+    it('lets the user cancel the drawing of the formulas of a web page', async () => {
+        jest.spyOn(FormatFiles.prototype, 'plan').mockResolvedValue({ args: [], drawsMath: true });
+        const drawMath = jest.spyOn(FormatFiles.prototype, 'drawMath').mockResolvedValue(undefined);
+        const { manager, request } = createManager({}, {});
+        const { signal } = new AbortController();
+
+        await manager.exportFile(request, signal);
+
+        expect(drawMath).toHaveBeenCalledWith('/exports/note.html', signal);
     });
 
     it('logs a failure after the export', async () => {

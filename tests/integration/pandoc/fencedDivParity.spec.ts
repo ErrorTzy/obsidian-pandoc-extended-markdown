@@ -5,19 +5,10 @@ import { DEFAULT_SETTINGS } from '../../../src/shared/types/settingsTypes';
 import { replaceCitations } from '../../../src/shared/inline/citations';
 import { DocumentDivs } from '../../../src/shared/document/documentDivs';
 import { readDocsTable } from '../../helpers/docsTables';
+import { describeWithPandoc } from './tools';
 
 const FILTERS = resolve(__dirname, '../../../lua_filter');
 const LISTS = '+lists_without_preceding_blankline';
-
-function hasPandoc(): boolean {
-    try {
-        execFileSync('pandoc', ['--version'], { timeout: 3000 });
-        return true;
-    } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
-        throw error;
-    }
-}
 
 /** Exports a note with the scripts which the plugin uses. */
 function exportNote(source: string): Document {
@@ -51,9 +42,7 @@ function describeViews(source: string): string[] {
         `${div.depth} #${div.attributes.id ?? ''} ${straighten(div.reference.blockTitleText)}`);
 }
 
-const pandocDescribe = hasPandoc() ? describe : describe.skip;
-
-pandocDescribe('fenced divs in the views and in exports', () => {
+describeWithPandoc('fenced divs in the views and in exports', () => {
     it.each([
         ['titles', [
             '::: Theorem #a title="Main & *x*"', 'x', ':::', '::: {.x title="A"} B', 'x', ':::',

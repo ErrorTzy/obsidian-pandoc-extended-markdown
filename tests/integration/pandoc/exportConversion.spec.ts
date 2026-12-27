@@ -1,41 +1,43 @@
 /**
  * @jest-environment node
  */
-import { execFileSync } from 'child_process';
 import {
     copyFileSync,
-    cpSync,
     existsSync,
+    mkdirSync,
     mkdtempSync,
+    readdirSync,
     readFileSync,
     rmSync,
+    statSync,
     symlinkSync,
+    utimesSync,
     writeFileSync
 } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
-import type { App, PluginManifest } from 'obsidian';
 
 import { normalizePandocExportSettings } from '../../../src/pandoc/core/settings/settings';
-import { PandocExportManager } from '../../../src/pandoc/gui/obsidian/PandocExportManager';
-import { createPandocDependencies } from '../../../src/pandoc/obsidianDependencies';
+import { copyPluginFiles, createRealManager } from './managerFixture';
+import { itUnless, itWithPandoc } from './tools';
 import type { ExportProfile } from '../../../src/pandoc/core/export/types';
 
-const luaFilters = resolve(__dirname, '../../../lua_filter');
-const pluginDir = '.obsidian/plugins/pandoc-extended-markdown';
 const fixtures = resolve(__dirname, 'fixtures/export-conversion');
 
-// Pandoc remains optional for development.
-const itWithPandoc = hasPandoc() ? it : it.skip;
+/** A picture of one point. */
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
+// The Command Prompt of Windows reads other commands.
+const itWithPosixShell = itUnless(process.platform === 'win32' ? ['a POSIX shell'] : []);
 
 describe('Pandoc export conversion', () => {
     itWithPandoc('writes the extended syntax of a note as HTML', async () => {
         const vaultDir = mkdtempSync(join(tmpdir(), 'pandoc export '));
         try {
             copyFileSync(join(fixtures, 'extended-syntax.md'), join(vaultDir, 'note.md'));
-            cpSync(luaFilters, join(vaultDir, pluginDir, 'lua_filter'), { recursive: true });
+            copyPluginFiles(vaultDir, 'lua_filter');
 
-            const result = await createManager(vaultDir).exportFile({
+            const result = await createRealManager(vaultDir).exportFile({
                 currentFile: { path: 'note.md', name: 'note.md', basename: 'note' },
                 outputFolder: join(vaultDir, 'out'),
                 profile: createHtmlProfile()
@@ -62,9 +64,9 @@ describe('Pandoc export conversion', () => {
             writeFileSync(join(vaultDir, 'd.yaml'), 'output-file: note.md\n');
             symlinkSync(vaultDir, join(vaultDir, 'link'));
             symlinkSync(join(vaultDir, 'note.md'), join(vaultDir, 'note-link.md'));
-            cpSync(luaFilters, join(vaultDir, pluginDir, 'lua_filter'), { recursive: true });
+            copyPluginFiles(vaultDir, 'lua_filter');
 
-            const result = await createManager(vaultDir).exportFile({
+            const result = await createRealManager(vaultDir).exportFile({
                 currentFile: { path: 'note.md', name: 'note.md', basename: 'note' },
                 outputFolder: join(vaultDir, folder),
                 profile: { id: 'md', name: 'Markdown', type: 'pandoc', to: 'commonmark', extension: '.md', ...profile }
@@ -77,49 +79,71 @@ describe('Pandoc export conversion', () => {
             rmSync(vaultDir, { recursive: true, force: true });
         }
     });
-});
 
-/** Replaces files without a question, which needs a window. */
-function createManager(vaultDir: string): PandocExportManager {
-    return new PandocExportManager({
-        app: createApp(vaultDir),
-        manifest: { id: 'pandoc-extended-markdown', dir: pluginDir } as PluginManifest,
-        settings: {
-            pandocExport: normalizePandocExportSettings({
-                enabled: true,
-                afterExport: 'message',
-                showOverwriteConfirmation: false
-            })
-        },
-        saveSettings: async () => undefined
-    }, createPandocDependencies());
-}
+    itWithPandoc('leaves the images of the note as they are, in a preview and in an export as LaTeX', async () => {
+        const vaultDir = mkdtempSync(join(tmpdir(), 'pandoc export '));
+        const previewDir = mkdtempSync(join(tmpdir(), 'pandoc preview '));
+        try {
+            const images = ['img/found.png', 'notes/local.png'];
+            mkdirSync(join(vaultDir, 'notes'));
+            mkdirSync(join(vaultDir, 'img'));
+            writeFileSync(join(vaultDir, 'notes/note.md'), '![found](img/found.png)\n\n![local](local.png)\n');
+            for (const image of images) {
+                writeFileSync(join(vaultDir, image), Buffer.from(PNG, 'base64'));
+                utimesSync(join(vaultDir, image), 1000, 1000);
+            }
+            copyPluginFiles(vaultDir, 'lua_filter');
+            const listNotes = () => readdirSync(join(vaultDir, 'notes'), { recursive: true }).map(String).sort();
+            const request = {
+                currentFile: { path: 'notes/note.md', name: 'note.md', basename: 'note' },
+                outputFolder: join(vaultDir, 'notes'),
+                profile: normalizePandocExportSettings().profiles.find(({ id }) => id === 'latex')!
+            };
 
-function hasPandoc(): boolean {
-    try {
-        execFileSync('pandoc', ['--version'], { stdio: 'ignore' });
-        return true;
-    } catch {
-        return false;
-    }
-}
+            const preview = await createRealManager(vaultDir).previewFile(request, join(previewDir, 'preview.tex'));
+            expect(preview).toMatchObject({ ok: true });
+            expect(listNotes()).toEqual(['local.png', 'note.md']);
 
-function createApp(vaultDir: string): App {
-    return {
-        vault: {
-            configDir: '.obsidian',
-            adapter: {
-                getBasePath: () => vaultDir,
-                getFullPath: (path: string) => join(vaultDir, path)
-            },
-            config: { attachmentFolderPath: '/' }
-        },
-        metadataCache: {
-            getCache: () => null,
-            getFirstLinkpathDest: () => null
+            expect(await createRealManager(vaultDir).exportFile(request)).toMatchObject({ ok: true });
+            expect(listNotes()).toEqual([
+                'local.png', 'note-media', 'note-media/img', 'note-media/img/found.png', 'note-media/local.png', 'note.md', 'note.tex'
+            ]);
+            expect(images.map(image => statSync(join(vaultDir, image)).mtimeMs)).toEqual([1_000_000, 1_000_000]);
+            expect(readFileSync(join(vaultDir, 'notes/note.tex'), 'utf8')).toContain('note-media/local.png');
+        } finally {
+            rmSync(vaultDir, { recursive: true, force: true });
+            rmSync(previewDir, { recursive: true, force: true });
         }
-    } as unknown as App;
-}
+    });
+
+    itWithPosixShell.each([
+        ['x"; touch pwned; "', 'printf "%s" "${currentFileName}" > "${outputPath}"'],
+        ['$(touch pwned)', 'printf "%s" "${currentFileName}" > "${outputPath}"'],
+        ['`touch pwned`', 'printf "%s" "${currentFileName}" > "${outputPath}"'],
+        ['Budget $2024 & "more"', 'printf "%s" "${currentFileName}" > "${outputPath}"'],
+        ['it\'s; touch pwned; \'', 'printf \'%s\' \'${currentFileName}\' > \'${outputPath}\'']
+    ])('gives the command of a preset the name of the note %s as it is', async (name, commandTemplate) => {
+        const vaultDir = mkdtempSync(join(tmpdir(), 'pandoc export '));
+        try {
+            writeFileSync(join(vaultDir, `${name}.md`), 'Text\n');
+
+            const result = await createRealManager(vaultDir).exportFile({
+                currentFile: { path: `${name}.md`, name: `${name}.md`, basename: name },
+                outputFolder: vaultDir,
+                profile: {
+                    id: 'own', name: 'Own', type: 'custom', shell: true, extension: '.txt',
+                    commandTemplate
+                }
+            });
+
+            expect(result).toMatchObject({ ok: true });
+            expect(readFileSync(join(vaultDir, `${name}.txt`), 'utf8')).toBe(name);
+            expect(readdirSync(vaultDir).sort()).toEqual([`${name}.md`, `${name}.txt`].sort());
+        } finally {
+            rmSync(vaultDir, { recursive: true, force: true });
+        }
+    });
+});
 
 function createHtmlProfile(): ExportProfile {
     return {

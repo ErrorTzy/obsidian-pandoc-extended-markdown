@@ -15,12 +15,16 @@ import type {
     ValidationIssue
 } from './types';
 
+/** The labels are the names of the rows in the dialogs. */
 const CORE_FIELDS: Partial<Record<OptionField, { missing: string; label: string }>> = {
-    from: { missing: 'Add the option -f with the format of the note.', label: 'Input format (-f/--from)' },
-    to: { missing: 'Choose an output format.', label: 'Output format (-t/--to)' },
-    output: { missing: 'Choose where to save the file.', label: 'Output file (-o/--output)' }
+    from: { missing: 'Choose a format in “Read the note as”.', label: '“Read the note as”' },
+    to: { missing: 'Choose an output format.', label: '“Write as”' },
+    output: { missing: 'Choose where to save the file.', label: '“Save to”' }
 };
 const MISSING_INPUT = 'Choose the file to export.';
+/** A reader or writer which the user has written in Lua. Pandoc has no list of them. */
+const LUA_FORMAT = /\.lua$/i;
+const COMMAND_NOT_ALLOWED = 'The command does not run until “Allow this command to run” is on.';
 
 /** The errors as a message which starts with `introduction`, or nothing if there are none. */
 export function describeErrors(introduction: string, issues: ValidationIssue[]): string | undefined {
@@ -39,9 +43,9 @@ export function validateProfileDraft(
 ): ValidationIssue[] {
     const issues = draft.extension.trim() ? [] : [error('Enter the extension of the output file, such as .pdf.')];
     if (draft.type === 'custom') {
-        return draft.customCommandTemplate.trim() ?
-            issues :
-            [...issues, error('Enter the command to run.')];
+        if (!draft.customCommandTemplate.trim()) return [...issues, error('Enter the command to run.')];
+        // The preset can be saved like this, but an export would only fail.
+        return draft.customShell ? issues : [...issues, warning(COMMAND_NOT_ALLOWED)];
     }
 
     const { from = '', to = '' } = readDraftCommandRows(draft.optionRows, catalog);
@@ -64,7 +68,7 @@ export function validateProfileDraftNames(drafts: ProfileDraft[]): ValidationIss
         if (!name) {
             issues.push(error('Give the preset a name.'));
         } else if (seen.has(normalized)) {
-            issues.push(error(`Another preset is already called "${name}". Choose another name.`));
+            issues.push(error(`Another preset is already called “${name}”. Choose another name.`));
         }
         seen.add(normalized);
     }
@@ -79,11 +83,12 @@ function validateFormat(
     knownVariables: string[]
 ): ValidationIssue[] {
     if (getExportTemplateVariableNames(value).length > 0) {
-        return validateVariables(`${field} format`, value, knownVariables);
+        return validateVariables(CORE_FIELDS[field]!.label, value, knownVariables);
     }
-    if (formats.length === 0 || formats.includes(parsePandocFormatValue(value).baseFormat)) return [];
+    const { baseFormat } = parsePandocFormatValue(value);
+    if (formats.length === 0 || formats.includes(baseFormat) || LUA_FORMAT.test(baseFormat)) return [];
 
-    return [warning(`"${value}" is not in the installed Pandoc ${field} format list.`)];
+    return [warning(`Your Pandoc does not know the format “${baseFormat}” in ${CORE_FIELDS[field]!.label}.`)];
 }
 
 function validateRequiredRows(rows: ProfileOptionRow[], catalog: PandocOptionCatalog): ValidationIssue[] {
@@ -109,67 +114,75 @@ function validateRows(
         if (row.role === 'input') return validateInputRow(row.value.trim(), knownVariables);
         if (!row.key.trim()) return [];
         const spec = findOptionSpec(catalog, row.key);
-        if (!spec) return [warning(`Unknown Pandoc option "${row.key}".`)];
+        if (!spec) return [warning(unknownOptionMessage(row.key))];
 
-        const issues = validateValue(row.value.trim(), spec, knownVariables);
-        if (seen.has(spec)) issues.push(...validateRepetition(spec));
+        const issues = validateValue(row, spec, knownVariables);
+        if (seen.has(spec)) issues.push(...validateRepetition(row.key.trim(), spec));
         seen.add(spec);
         return issues;
     });
 }
 
+/** The dialogs show this at the option itself, and so leave it out of the list of all problems. */
+export function unknownOptionMessage(key: string): string {
+    return `Unknown Pandoc option “${key}”.`;
+}
+
 /** Finds the problems of one option, without those of the whole command. */
 export function validateOptionRow(
-    { key, value }: ProfileOptionRow,
+    row: ProfileOptionRow,
     catalog: PandocOptionCatalog,
     knownVariables: string[]
 ): ValidationIssue[] {
-    const spec = findOptionSpec(catalog, key);
-    return spec ? validateValue(value.trim(), spec, knownVariables) : [];
+    const spec = findOptionSpec(catalog, row.key);
+    return spec ? validateValue(row, spec, knownVariables) : [];
 }
 
 function validateInputRow(value: string, knownVariables: string[]): ValidationIssue[] {
     return value ?
-        validateVariables('input file', value, knownVariables) :
+        validateVariables('The file to export', value, knownVariables) :
         [error(MISSING_INPUT)];
 }
 
-function validateValue(value: string, spec: OptionSpec, knownVariables: string[]): ValidationIssue[] {
+/** The messages name the option as the row does, which can be another name than the first one of the manual. */
+function validateValue(row: ProfileOptionRow, spec: OptionSpec, knownVariables: string[]): ValidationIssue[] {
+    const key = row.key.trim();
+    const value = row.value.trim();
     if (spec.mapsTo === 'output' && !namesOutputFile(value)) return [error(CORE_FIELDS.output!.missing)];
     if (!value) {
         // An empty format is a problem of the whole command.
         const isOptional = spec.valueKind === 'none' || spec.mapsTo === 'from' || spec.mapsTo === 'to';
         if (isOptional) return [];
-        return [error(`Enter a value for ${spec.key}, or remove this option.`)];
+        return [error(`Enter a value for ${key}, or remove this option.`)];
     }
 
     const issues: ValidationIssue[] = [];
     if (takesOnlyNumbers(spec) && !/^-?\d+$/.test(value)) {
-        issues.push(error(`Enter a whole number for ${spec.key}.`));
+        issues.push(error(`Enter a whole number for ${key}.`));
     }
     const { valueKind, values } = selectedAlternative(value, spec) ?? spec;
     if (valueKind === 'enum' && values?.length && !values.includes(value)) {
-        issues.push(warning(`"${value}" is not a known value for ${spec.key}.`));
+        issues.push(warning(`“${value}” is not a known value for ${key}.`));
     }
     if (isPathKind(valueKind)) {
-        issues.push(...validateVariables(spec.key, value, knownVariables));
+        issues.push(...validateVariables(key, value, knownVariables));
     }
     return issues;
 }
 
-function validateRepetition(spec: OptionSpec): ValidationIssue[] {
+function validateRepetition(key: string, spec: OptionSpec): ValidationIssue[] {
     const coreField = spec.mapsTo && CORE_FIELDS[spec.mapsTo];
     if (coreField) {
-        return [warning(`${coreField.label} is set more than once; Pandoc accepts this and the later value wins.`)];
+        return [warning(`${coreField.label} is there more than once. Pandoc uses the last one.`)];
     }
-    return spec.repeatable ? [] : [warning(`${spec.key} is usually used only once.`)];
+    return spec.repeatable ? [] : [warning(`${key} is usually used only once.`)];
 }
 
 function validateVariables(label: string, value: string, knownVariables: string[]): ValidationIssue[] {
     const unknown = getExportTemplateVariableNames(value).filter(name => !knownVariables.includes(name));
 
     return unknown.length > 0 ?
-        [warning(`${label} contains unresolved template variable(s): ${unknown.join(', ')}.`)] :
+        [warning(`${label} has variables which do not exist: ${unknown.join(', ')}.`)] :
         [];
 }
 

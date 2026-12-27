@@ -1,28 +1,35 @@
-import { createOptionSpecs, parseOptionName } from './optionSpecs';
+import { createOptionSpecs, optionNames, parseOptionName } from './optionSpecs';
 import type { OptionName } from './optionSpecs';
 import type { OptionSpec } from '../types';
 
-const OPTION_LINE = /^\s{5,}-/;
-const HEADING_LINE = /^\s{3}\S/;
+/** `col -b` writes a tab for the columns up to the next multiple of it. */
+const TAB_WIDTH = 8;
 
-/** Reads the options from the output of `man pandoc | col -b`. */
+/**
+ * Reads the options from the output of `man pandoc | col -b`. How far the lines are indented depends
+ * on the program which shows the manual, so only their order counts: headings, then options, then
+ * descriptions. A description can have a line which looks like an option.
+ */
 export function parsePandocManPage(text: string): OptionSpec[] {
+    const lines = optionsSection(text).map(expandTabs);
+    const optionIndent = indentOf(lines.find(line => parseSignature(line)) ?? '');
     const options: Array<{ names: OptionName[]; description: string[] }> = [];
     let description: string[] | undefined;
 
-    for (const line of optionsSection(text)) {
-        const names = parseSignature(line);
+    for (const line of lines) {
+        const indent = line.trim() === '' ? undefined : indentOf(line);
+        const names = indent === optionIndent ? parseSignature(line) : undefined;
         if (names) {
             description = [];
             options.push({ names, description });
-        } else if (HEADING_LINE.test(line)) {
+        } else if (indent !== undefined && indent < optionIndent) {
             description = undefined;
         } else {
             description?.push(line);
         }
     }
 
-    return options.flatMap(option => createOptionSpecs(option.names, joinParagraphs(option.description)));
+    return withoutRepeatedNames(options.flatMap(option => createOptionSpecs(option.names, joinParagraphs(option.description))));
 }
 
 /** Joins the words which `man` breaks at the end of a line. */
@@ -40,9 +47,30 @@ function optionsSection(text: string): string[] {
     return start < 0 ? lines : lines.slice(start + 1, end < 0 ? undefined : end);
 }
 
+function expandTabs(line: string): string {
+    let expanded = '';
+    for (const char of line) expanded += char === '\t' ? ' '.repeat(TAB_WIDTH - expanded.length % TAB_WIDTH) : char;
+    return expanded;
+}
+
+function indentOf(line: string): number {
+    return line.length - line.trimStart().length;
+}
+
+/** Two options with one name would not agree on what the name takes. */
+function withoutRepeatedNames(options: OptionSpec[]): OptionSpec[] {
+    const known = new Set<string>();
+    return options.filter(option => {
+        const names = optionNames(option);
+        if (names.some(name => known.has(name))) return false;
+        names.forEach(name => known.add(name));
+        return true;
+    });
+}
+
 /** The names in a line like `-f FORMAT, --from=FORMAT`. Prose which begins with an option has none. */
 function parseSignature(line: string): OptionName[] | undefined {
-    if (!OPTION_LINE.test(line)) return undefined;
+    if (!line.trimStart().startsWith('-')) return undefined;
     // Not the comma in NUMBER[,NUMBER,...]
     const names = line.trim().split(/,\s+(?![^[]*\])/).map(parseOptionName);
     return names.every((name): name is OptionName => name !== undefined) ? names : undefined;

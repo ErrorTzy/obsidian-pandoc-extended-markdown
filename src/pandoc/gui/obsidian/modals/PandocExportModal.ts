@@ -2,11 +2,12 @@ import type { TFile } from 'obsidian';
 
 import { askQuestion } from './choiceModal';
 import { ExportPreviewPane } from './ExportPreviewPane';
-import { PresetModal } from './presetModal';
+import { PresetModal, SAVE_FAILURE } from './presetModal';
 import { noticeErrors } from './noticeErrors';
+import { windowOf } from './ownWindow';
 import {
     dirname,
-    findPandocVersion,
+    listKeptFiles,
     listOptionEntries,
     PandocExportController,
     PandocPreviewSession,
@@ -20,26 +21,28 @@ import { ExportFooter } from '../exportDialog/exportFooter';
 import { ExportStatusBar } from '../exportDialog/exportStatusBar';
 import { FileTypeTiles } from '../exportDialog/fileTypeTiles';
 import { OptionsColumn } from '../exportDialog/optionsColumn';
-import { obsidianPandocNotices } from '../notices';
-import { getPandocCallOptions, loadPandocCatalog } from '../pandocCalls';
+import { obsidianPandocNotices, showFailure } from '../notices';
+import { loadPandocCatalog } from '../pandocCalls';
 import { PandocExportManager } from '../PandocExportManager';
 import { PresetEditorModal } from '../presetEditor/presetEditorModal';
 import { ObsidianPandocPreviewRendererPort } from '../renderers/rendererPort';
 import { solveCitations } from '../solveCitations';
 import { createTemplateContext, getDefaultOutputFolder, getFullPath, getVaultDir } from '../workspace/exportVariables';
-import { findWebOdfScript } from '../workspace/odtPreviewAddon';
 import type {
     PandocExportSettings,
     PandocNoticePort,
     PandocOptionCatalog,
     PandocPresetManager,
-    TemplateVariableContext
+    TemplateVariableContext,
+    ValidationIssue
 } from '../../../core';
 import type { ObsidianPandocGuiDependencies } from '../dependencies';
 import type { ExportDialog, ExportDialogPart } from '../exportDialog/dialog';
 import type { PandocExportPlugin } from '../exportPlugin';
 
 const UNSAVED_NOTICE_DURATION_MS = 20_000;
+/** The plans read the note and look for programs, which is too much for each key of a value which is typed. */
+const PLAN_DELAY_MS = 150;
 
 /** Exports one note: the type of the file, its options with a preview, and where it is saved. */
 export class PandocExportModal extends PresetModal {
@@ -56,7 +59,13 @@ export class PandocExportModal extends PresetModal {
     private pandocVersion?: string;
     private column?: OptionsColumn;
     private parts: ExportDialogPart[] = [];
-    /** What the variables are now. To find it out takes too long for each option of a list. */
+    /** Where the dialog says what has failed: its status bar once it is drawn. */
+    private showError = (message: string): void => obsidianPandocNotices.showError(message);
+    private planTimer?: number;
+    /**
+     * What the variables are now. To find it out takes too long for each option of a list. Forget it before
+     * a part is updated after the draft or the target of the export has changed, or the part shows old paths.
+     */
     private templateContext?: TemplateVariableContext;
 
     constructor(
@@ -78,19 +87,24 @@ export class PandocExportModal extends PresetModal {
         this.modalEl.addClass('pem-export-modal');
         this.titleEl.setText(`Export “${this.currentFile.basename}”`);
         this.contentEl.createEl('p', { cls: 'pem-export-loading', text: 'Loading the options of Pandoc…' });
-        void Promise.all([
+        const loading = Promise.all([
             loadPandocCatalog(this.plugin, this.dependencies),
-            readNoteSource(this.dependencies.system, getFullPath(this.app, this.currentFile.path)),
-            findPandocVersion(this.dependencies.system, getPandocCallOptions(this.plugin, this.dependencies))
-        ]).then(([catalog, source, version]) => {
+            readNoteSource(this.dependencies.system, getFullPath(this.app, this.currentFile.path))
+        ]).then(([{ catalog, pandocVersion }, source]) => {
             this.source = source;
-            this.pandocVersion = version;
+            this.pandocVersion = pandocVersion;
             if (!this.isClosed) this.renderContent(catalog);
+        });
+        showFailure(loading, 'The export dialog could not be opened', message => {
+            if (this.isClosed) return;
+            this.contentEl.empty();
+            this.contentEl.createEl('p', { cls: 'pem-export-loading', text: message });
         });
     }
 
     onClose(): void {
         this.isClosed = true;
+        windowOf(this.contentEl).clearTimeout(this.planTimer);
         this.disposers.forEach(dispose => dispose());
         this.modalEl.removeClass('pem-export-modal');
         this.contentEl.empty();
@@ -101,16 +115,20 @@ export class PandocExportModal extends PresetModal {
     }
 
     protected async saveChanges(): Promise<boolean> {
-        if (!this.canSaveChanges(true)) return false;
+        if (!noticeErrors(this.unsavedIssues())) return false;
         await this.writeUnsavedPresets();
         return true;
     }
 
-    private canSaveChanges(tellsWhyNot = false): boolean {
+    private canSaveChanges(): boolean {
+        return this.controller !== undefined && !this.unsavedIssues().some(({ severity }) => severity === 'error');
+    }
+
+    /** What is wrong with the presets which have changes. */
+    private unsavedIssues(): ValidationIssue[] {
         const { catalog, controller } = this;
-        if (!catalog || !controller) return false;
-        const issues = controller.presets.validateUnsaved(catalog, templateVariableNames(controller.templateContext()));
-        return tellsWhyNot ? noticeErrors(issues) : !issues.some(({ severity }) => severity === 'error');
+        if (!catalog || !controller) return [];
+        return controller.presets.validateUnsaved(catalog, templateVariableNames(controller.templateContext()));
     }
 
     private writeUnsavedPresets(): Promise<void> {
@@ -130,12 +148,12 @@ export class PandocExportModal extends PresetModal {
 
         this.closeWithoutAsking();
         if (names.length === 0 || !this.isClosed) return;
-        showActionNotice(
+        this.offerUntilNextDialog(showActionNotice(
             `Your changes of ${names.map(name => `“${name}”`).join(', ')} were only used for this export.`,
             names.length > 1 ? 'Save to presets' : 'Save to preset',
-            () => void this.writeUnsavedPresets(),
+            () => showFailure(this.writeUnsavedPresets(), SAVE_FAILURE),
             UNSAVED_NOTICE_DURATION_MS
-        );
+        ));
     }
 
     private async confirmDeletion({ presets }: PandocExportController): Promise<boolean> {
@@ -189,6 +207,7 @@ export class PandocExportModal extends PresetModal {
         this.controller = controller;
         this.column = column;
         this.parts = [tiles, footer];
+        this.showError = message => status.showError(message);
         this.disposers.push(() => status.dispose());
 
         dialog.render(0);
@@ -214,15 +233,15 @@ export class PandocExportModal extends PresetModal {
             getTemplateContext: () => this.templateContext ??= controller.templateContext(),
             render: previewDelayMs => {
                 if (this.isClosed) return;
-                this.templateContext = undefined;
+                this.forgetTemplateContext();
                 this.column?.render();
                 this.updateParts();
                 pane.refreshAfter(previewDelayMs);
             },
             onChange: () => {
-                this.templateContext = undefined;
+                this.forgetTemplateContext();
                 this.column?.update();
-                this.updateParts();
+                this.updateParts(PLAN_DELAY_MS);
                 pane.refreshAfter();
             },
             getAfterExport: () => this.settings.afterExport,
@@ -234,13 +253,13 @@ export class PandocExportModal extends PresetModal {
                 this.settings.profiles = profiles;
                 return this.plugin.saveSettings();
             },
-            solve: action => void controller.solveProblem(action).then(isSolved => {
+            solve: action => showFailure(controller.solveProblem(action).then(isSolved => {
                 if (isSolved) dialog.render(0);
-            }),
-            chooseFont: (script, family) => void this.manager.chooseFont(script, family).then(() => {
+            }), 'The problem could not be solved', this.showError),
+            chooseFont: (script, family) => showFailure(this.manager.chooseFont(script, family).then(() => {
                 this.updateParts();
                 pane.refreshAfter(0);
-            }),
+            }), 'The font could not be set', this.showError),
             confirmDeletion: () => this.confirmDeletion(controller),
             managePresets: () => this.managePresets(),
             showOption: id => this.column?.showOption(id)
@@ -248,13 +267,29 @@ export class PandocExportModal extends PresetModal {
         return dialog;
     }
 
-    /** Brings everything outside of the options up to date, and then what depends on the plan for a PDF. */
-    private updateParts(): void {
-        const { controller } = this;
+    private forgetTemplateContext(): void {
+        this.templateContext = undefined;
+    }
+
+    /**
+     * Brings everything outside of the options up to date, and then what depends on the plans. With a delay,
+     * the plans wait until nothing has changed for that long.
+     */
+    private updateParts(planDelayMs = 0): void {
+        const ownWindow = windowOf(this.contentEl);
         this.parts.forEach(part => part.update());
-        void controller?.updatePdfPlan().then(isCurrent => {
+        ownWindow.clearTimeout(this.planTimer);
+        if (planDelayMs > 0) this.planTimer = ownWindow.setTimeout(() => this.updatePlans(), planDelayMs);
+        else this.updatePlans();
+    }
+
+    /** The controller drops the result of an older call, so that the newest one is shown whichever comes last. */
+    private updatePlans(): void {
+        const { controller } = this;
+        if (!controller) return;
+        showFailure(controller.updatePlans().then(isCurrent => {
             if (isCurrent && !this.isClosed) this.column?.showPlans(controller.pdfPlan(), controller.citationPlan());
-        });
+        }), 'The note could not be checked for what its export needs', this.showError);
     }
 
     private createFooter(controller: PandocExportController): ExportFooter {
@@ -265,16 +300,16 @@ export class PandocExportModal extends PresetModal {
             vaultFolder: getVaultDir(this.app),
             // The preview does not depend on the name of the file.
             onChange: () => {
-                this.templateContext = undefined;
+                this.forgetTemplateContext();
                 this.column?.update();
             },
             onCancel: () => {
                 controller.cancelExport();
                 this.close();
             },
-            onExport: () => void controller.export().then(result => {
+            onExport: () => showFailure(controller.export().then(result => {
                 if (result.ok) this.closeAfterExport();
-            })
+            }), 'The export failed', this.showError)
         });
     }
 
@@ -298,7 +333,6 @@ export class PandocExportModal extends PresetModal {
         const renderer = new ObsidianPandocPreviewRendererPort(pane, system);
         const previews = new PandocPreviewWorkflowService({
             exportManager: this.manager,
-            webOdfPath: findWebOdfScript(this.settings.preview.odtAddon),
             renderer,
             session: new PandocPreviewSession(system)
         });
@@ -321,8 +355,9 @@ export class PandocExportModal extends PresetModal {
             catalog,
             currentFile: this.currentFile,
             source: this.source,
-            outputFolder: getDefaultOutputFolder(this.app, this.settings, this.currentFile.path),
+            outputFolder: getDefaultOutputFolder(this.app, this.settings, this.currentFile.path, this.dependencies.runtimeEnv),
             platform: system.platform(),
+            keptFiles: listKeptFiles(this.settings),
             notices,
             createTemplateContext: outputPath =>
                 createTemplateContext(this.plugin, this.dependencies, this.currentFile, outputPath),

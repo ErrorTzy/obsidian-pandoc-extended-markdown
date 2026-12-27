@@ -11,7 +11,7 @@ describe('messages about an export', () => {
     it('try again after a problem was solved', async () => {
         const notices = createNotices();
         const solved: PandocExportResult = { ok: true, outputPath: '/out/note.pdf' };
-        const solve = jest.fn(async () => async () => solved);
+        const solve = jest.fn(async (_action: string) => async () => solved);
 
         await runExportWithNotices(notices, async () => ({ ok: false, error: 'raw', problem: PROBLEM, solve }));
         expect(notices.showError).not.toHaveBeenCalled();
@@ -30,6 +30,28 @@ describe('messages about an export', () => {
         await new Promise(resolve => setTimeout(resolve, 0));
 
         expect(notices.showProgress).toHaveBeenCalledTimes(1);
+    });
+
+    it('show what an export throws, so that it never ends without a word', async () => {
+        const notices = createNotices();
+        const closeProgress = jest.fn();
+        notices.showProgress.mockReturnValue(closeProgress);
+
+        await expect(runExportWithNotices(notices, () => Promise.reject(new Error('ENAMETOOLONG: name too long'))))
+            .resolves.toEqual({ ok: false, error: 'ENAMETOOLONG: name too long' });
+        expect(notices.showError).toHaveBeenCalledWith('The export failed: ENAMETOOLONG: name too long');
+        expect(closeProgress).toHaveBeenCalledTimes(1);
+    });
+
+    it('show what the solution of a problem throws', async () => {
+        const notices = createNotices();
+        const solve = () => Promise.reject(new Error('No dialog'));
+
+        await runExportWithNotices(notices, async () => ({ ok: false, problem: PROBLEM, solve }));
+        notices.showProblem.mock.calls[0][1]('check-again');
+        await new Promise(resolve => setTimeout(resolve, 0));
+
+        expect(notices.showError).toHaveBeenCalledWith('The export failed: No dialog');
     });
 
     it('also tell what a file lacks', async () => {

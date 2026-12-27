@@ -8,16 +8,12 @@ import {
 import { createSelect } from './controls';
 import type {
     ExportVariables,
-    FormatExtensionSpec,
     OptionField,
     PandocOptionCatalog,
     ProfileOptionRow
 } from '../../../core';
 
-type LockedModifier = {
-    operator: '+' | '-';
-    name: string;
-};
+type Modifier = ReturnType<typeof parsePandocFormatValue>['modifiers'][number];
 
 export interface PandocFormatEditorModalConfig {
     row: ProfileOptionRow;
@@ -30,11 +26,13 @@ export interface PandocFormatEditorModalConfig {
 
 export class PandocFormatEditorModal extends Modal {
     private readonly config: PandocFormatEditorModalConfig;
-    private baseFormat: string;
-    private baseToken: string;
-    private readonly originalResolvedBase: string;
-    private selectedExtensions: Set<string>;
-    private lockedModifiers: LockedModifier[];
+    /** The format as the value writes it, which can be a variable such as `${fromFormat}`. */
+    private base: string;
+    /**
+     * The extensions which the value itself switches on or off. Those which a variable brings for
+     * this note are not among them, as another note has others.
+     */
+    private modifiers: Modifier[];
     private valueEl?: HTMLElement;
     private activeExtensionName?: string;
 
@@ -42,18 +40,9 @@ export class PandocFormatEditorModal extends Modal {
         super(app);
         this.config = config;
 
-        const resolvedValue = this.renderValue(config.row.value);
-        const raw = parsePandocFormatValue(config.row.value);
-        const resolved = parsePandocFormatValue(resolvedValue);
-        this.baseFormat = resolved.baseFormat;
-        this.originalResolvedBase = resolved.baseFormat;
-        this.baseToken = raw.baseFormat && raw.baseFormat !== resolved.baseFormat ?
-            raw.baseFormat :
-            resolved.baseFormat;
-        this.selectedExtensions = new Set(getFormatExtensionChoices(config.catalog, resolvedValue)
-            .filter(choice => choice.editable && choice.checked)
-            .map(choice => choice.name));
-        this.lockedModifiers = this.getLockedModifiers(resolved.baseFormat, resolved.modifiers);
+        const { baseFormat, modifiers } = parsePandocFormatValue(config.row.value);
+        this.base = baseFormat;
+        this.modifiers = modifiers;
     }
 
     onOpen(): void {
@@ -80,18 +69,17 @@ export class PandocFormatEditorModal extends Modal {
         const field = column.createDiv({ cls: 'pem-pandoc-format-field' });
         field.createEl('label', { text: 'Format' });
         const formats = this.availableFormats();
-        const unknownFormats = this.baseFormat && !formats.includes(this.baseFormat) ? [this.baseFormat] : [];
+        const { baseFormat } = parsePandocFormatValue(this.resolvedBase());
+        const unknownFormats = baseFormat && !formats.includes(baseFormat) ? [baseFormat] : [];
         const select = createSelect(
             field,
             [...formats, ...unknownFormats].map(format => ({ value: format, text: format })),
             { label: 'Base pandoc format' }
         );
-        select.value = this.baseFormat;
+        select.value = baseFormat;
         select.onchange = () => {
-            this.baseFormat = select.value;
-            this.baseToken = select.value;
-            this.selectedExtensions = new Set();
-            this.lockedModifiers = [];
+            this.base = select.value;
+            this.modifiers = [];
             this.render();
         };
 
@@ -200,12 +188,12 @@ export class PandocFormatEditorModal extends Modal {
         panel.createEl('p', { text: choice.description });
     }
 
+    /** Writes the extension only if the format, with what its variable brings, does not have it so already. */
     private updateSelectedExtension(name: string, checked: boolean): void {
-        if (checked) {
-            this.selectedExtensions.add(name);
-        } else {
-            this.selectedExtensions.delete(name);
-        }
+        this.modifiers = this.modifiers.filter(modifier => modifier.name !== name);
+        const isCheckedAnyway = getFormatExtensionChoices(this.config.catalog, this.resolvedBase())
+            .some(choice => choice.name === name && choice.checked);
+        if (checked !== isCheckedAnyway) this.modifiers.push({ operator: checked ? '+' : '-', name });
         this.render();
     }
 
@@ -218,45 +206,24 @@ export class PandocFormatEditorModal extends Modal {
         ])).sort();
     }
 
-    private getLockedModifiers(baseFormat: string, modifiers: LockedModifier[]): LockedModifier[] {
-        const specs = new Map((this.config.catalog.formatExtensions[baseFormat] ?? [])
-            .map(extension => [extension.name, extension]));
-
-        return modifiers.filter(modifier => !isEditableExtension(modifier, specs.get(modifier.name)));
-    }
-
     private rawValue(): string {
-        return this.composeValue(this.activeBaseToken());
+        return this.composeValue(this.base);
     }
 
+    /** The format for this note, with the variables filled in. */
     private resolvedValue(): string {
-        return this.composeValue(this.baseFormat);
+        return this.composeValue(this.resolvedBase());
+    }
+
+    private resolvedBase(): string {
+        return renderExportTemplate(this.base, this.config.variables);
     }
 
     private composeValue(base: string): string {
-        return [
-            base,
-            ...Array.from(this.selectedExtensions).sort().map(extension => `+${extension}`),
-            ...this.lockedModifiers.map(modifier => `${modifier.operator}${modifier.name}`)
-        ].join('');
-    }
-
-    private activeBaseToken(): string {
-        return this.baseFormat === this.originalResolvedBase ? this.baseToken : this.baseFormat;
+        return base + this.modifiers.map(({ operator, name }) => operator + name).join('');
     }
 
     private updateValue(): void {
         this.valueEl?.setText(this.rawValue());
     }
-
-    private renderValue(value: string): string {
-        return renderExportTemplate(value, this.config.variables);
-    }
-}
-
-function isEditableExtension(
-    modifier: LockedModifier,
-    spec: FormatExtensionSpec | undefined
-): boolean {
-    return modifier.operator === '+' && spec?.defaultEnabled === false;
 }

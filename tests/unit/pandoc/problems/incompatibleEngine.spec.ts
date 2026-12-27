@@ -20,6 +20,16 @@ const FONTSPEC = 'Error producing PDF.\n! Fatal Package fontspec Error: The font
     '(fontspec)                      e.g., "xelatex" or "lualatex" instead of\n' +
     '(fontspec)                      "latex" or "pdflatex".\n\nType <return> to continue.\nl.45 \\msg_fatal\n';
 const UNDEFINED = 'Error producing PDF.\n! Undefined control sequence.\nl.5 \\foo\n';
+const FONT_NOT_FOUND = 'Error producing PDF.\n! Package fontspec Error: \n' +
+    '(fontspec)                The font "No Such Font" cannot be found; this may\n' +
+    '(fontspec)                be but usually is not a fontspec bug. Either there\n' +
+    '(fontspec)                is a typo in the font name/file, the font is not\n' +
+    '(fontspec)                installed (correctly), or there is a bug in the\n' +
+    '(fontspec)                underlying font loading engine (XeTeX/luaotfload).\n\n' +
+    'For immediate help type H <return>.\n ...\n\nl.23 \\fi\n';
+const INPUTENC = 'Error producing PDF.\n! Package inputenc Error: inputenc is not designed for xetex or luatex.\n' +
+    '(inputenc)                only UTF-8 supported.\n\nSee the inputenc package documentation for explanation.\n' +
+    'Type  H <return>  for immediate help.\n ...\n\nl.164 \\endinput\n\nTry running pandoc with --pdf-engine=xelatex.\n';
 
 describe('the engine which a LaTeX package needs', () => {
     it.each<[string, LatexEngine, LatexEngine[]]>([
@@ -42,6 +52,32 @@ describe('the engine which a LaTeX package needs', () => {
         'XeTeX is fine'
     ])('is not guessed from other errors %#', output => {
         expect(findNeededEngines(output, 'lualatex')).toEqual([]);
+    });
+
+    it.each<[string, LatexEngine]>([
+        [INPUTENC, 'xelatex'],
+        [INPUTENC, 'lualatex'],
+        ['! Package x Error: This does not work with XeTeX; nor with pdfTeX.\nl.7 }\n', 'lualatex'],
+        ['! Package x Error: A bug of the engine (XeTeX/luaotfload).\nl.7 }\n', 'lualatex'],
+        // A command of hyperref, which all engines have.
+        ['! Undefined control sequence.\nl.63 \\pdfbookmark[1]{A}{b} \\undefinedthing\n', 'xelatex'],
+        // LuaLaTeX has this one too.
+        ['! Undefined control sequence.\nl.42 \\pdfcompresslevel\n', 'xelatex']
+    ])('is not read from what an engine cannot do, nor from commands which others have too %#', (output, engine) => {
+        expect(findNeededEngines(output, engine)).toEqual([]);
+    });
+
+    it('is not the reason if LaTeX names another one', async () => {
+        for (const engine of ['xelatex', 'lualatex'] as const) {
+            await expect(explain(FONT_NOT_FOUND, engine)).resolves.toMatchObject({
+                id: 'font-not-found',
+                title: 'LaTeX cannot find the font “No Such Font”.'
+            });
+        }
+        await expect(explain(INPUTENC, 'xelatex')).resolves.toMatchObject({
+            id: 'latex-failed',
+            explanation: '! Package inputenc Error: inputenc is not designed for xetex or luatex.'
+        });
     });
 
     it('is offered if it is installed', async () => {

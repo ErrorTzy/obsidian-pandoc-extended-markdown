@@ -187,6 +187,19 @@ describe('Pandoc export dialog', () => {
         expect(await browser.$('.pem-pandoc-question-modal').isExisting()).toBe(false);
     });
 
+    it('keeps the focus inside while Tab goes around, so that keys do not reach the note', async () => {
+        const isInside = () => browser.execute(() => document.activeElement?.closest('.pem-export-modal') !== null);
+        await focus('.pem-export-footer button.mod-cta');
+        for (let count = 0; count < 4; count += 1) {
+            await browser.keys('Tab');
+            expect(await isInside()).toBe(true);
+        }
+        for (let count = 0; count < 8; count += 1) {
+            await browser.keys(['Shift', 'Tab']);
+            expect(await isInside()).toBe(true);
+        }
+    });
+
     it('remembers the preset of each type of file', async () => {
         await toggleOption('Numbered headings');
         await clickInExportDialog('Save as preset…');

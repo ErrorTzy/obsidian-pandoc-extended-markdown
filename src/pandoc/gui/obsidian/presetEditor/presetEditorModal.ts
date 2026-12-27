@@ -1,16 +1,15 @@
 import { createButton } from '../modals/controls';
 import { noticeErrors } from '../modals/noticeErrors';
-import { PresetModal } from '../modals/presetModal';
+import { PresetModal, SAVE_FAILURE } from '../modals/presetModal';
 import {
-    findPandocVersion,
     listOptionEntries,
     PandocExportController,
     selectExportProfile,
     templateVariableNames
 } from '../../../core';
 import { OptionsColumn } from '../exportDialog/optionsColumn';
-import { obsidianPandocNotices } from '../notices';
-import { getPandocCallOptions, loadPandocCatalog } from '../pandocCalls';
+import { obsidianPandocNotices, showFailure } from '../notices';
+import { loadPandocCatalog } from '../pandocCalls';
 import { CitationFiles } from '../workspace/citationFiles';
 import { createTemplateContext, EXAMPLE_FILE, getDefaultOutputFolder } from '../workspace/exportVariables';
 import { PresetHead } from './presetHead';
@@ -42,6 +41,7 @@ export class PresetEditorModal extends PresetModal {
     private readonly exampleFile: PandocCurrentFile;
     private catalog?: PandocOptionCatalog;
     private controller?: PandocExportController;
+    /** As in the export dialog: forget it before a part is updated after the draft has changed. */
     private templateContext?: TemplateVariableContext;
     private isClosed = false;
 
@@ -57,18 +57,18 @@ export class PresetEditorModal extends PresetModal {
         this.modalEl.addClass('pem-export-modal', 'pem-preset-editor');
         this.titleEl.setText('Export presets');
         this.contentEl.createEl('p', { cls: 'pem-export-loading', text: 'Loading the options of Pandoc…' });
-        void Promise.all([
-            loadPandocCatalog(this.plugin, this.dependencies),
-            findPandocVersion(this.dependencies.system, getPandocCallOptions(this.plugin, this.dependencies))
-        ]).then(([catalog, version]) => {
-            if (!this.isClosed) this.renderContent(catalog, version);
-        });
+        showFailure(loadPandocCatalog(this.plugin, this.dependencies).then(({ catalog, pandocVersion }) => {
+            if (!this.isClosed) this.renderContent(catalog, pandocVersion);
+        }), 'The presets could not be opened');
     }
 
     onClose(): void {
         this.isClosed = true;
         this.modalEl.removeClass('pem-export-modal', 'pem-preset-editor');
         this.contentEl.empty();
+    }
+
+    protected afterClose(): void {
         this.options.onClosed?.(this.controller?.presets.selectedDraft().id);
     }
 
@@ -96,11 +96,11 @@ export class PresetEditorModal extends PresetModal {
         const layout = contentEl.createDiv({ cls: 'pem-preset-layout' });
         const parts: ExportDialogPart[] = [];
         const update = () => {
-            this.templateContext = undefined;
+            this.forgetTemplateContext();
             parts.forEach(part => part.update());
         };
         const render = (isNew = false) => {
-            this.templateContext = undefined;
+            this.forgetTemplateContext();
             column.render();
             parts.forEach(part => part.update());
             if (isNew) head.selectName();
@@ -128,15 +128,19 @@ export class PresetEditorModal extends PresetModal {
         render();
     }
 
+    private forgetTemplateContext(): void {
+        this.templateContext = undefined;
+    }
+
     private createFooter(presets: PandocPresetManager): ExportDialogPart {
         const footer = this.contentEl.createDiv({ cls: 'pem-export-footer' });
         const row = footer.createDiv({ cls: 'pem-export-footer-row' });
         const statusEl = row.createDiv({ cls: 'pem-preset-status', attr: { role: 'status' } });
         createButton(row, 'Cancel', () => this.close());
         const saveButton = createButton(row, 'Save', () => {
-            void this.saveChanges().then(isSaved => {
+            showFailure(this.saveChanges().then(isSaved => {
                 if (isSaved) this.closeWithoutAsking();
-            });
+            }), SAVE_FAILURE);
             // While the file is written there is nothing left to save, so that a second click does nothing.
             update();
         });
@@ -158,7 +162,7 @@ export class PresetEditorModal extends PresetModal {
             initialProfileId: settings.profiles.some(({ id }) => id === presetId) ? presetId : selectExportProfile(settings)?.id,
             catalog,
             currentFile: exampleFile,
-            outputFolder: getDefaultOutputFolder(this.app, settings, exampleFile.path),
+            outputFolder: getDefaultOutputFolder(this.app, settings, exampleFile.path, dependencies.runtimeEnv),
             platform: dependencies.system.platform(),
             notices: obsidianPandocNotices,
             createTemplateContext: outputPath => createTemplateContext(plugin, dependencies, exampleFile, outputPath),

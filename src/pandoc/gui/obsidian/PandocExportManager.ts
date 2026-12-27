@@ -9,11 +9,11 @@ import {
     isEngineAction,
     PandocExportWorkflowService,
     planCitations,
+    planExport,
     planOutput,
     planPdf,
     readNoteSource,
-    setPdfEngine,
-    withCitedText
+    setPdfEngine
 } from '../../core';
 import { PdfFontModal } from './modals/PdfFontModal';
 import { getPandocEnv } from './pandocCalls';
@@ -21,6 +21,7 @@ import { solveCitations } from './solveCitations';
 import { CitationFiles } from './workspace/citationFiles';
 import { FormatFiles } from './workspace/formatFiles';
 import { buildFileVariables, getFullPath } from './workspace/exportVariables';
+import { removeOldOdtAddon } from './workspace/oldOdtAddon';
 import type {
     CitationAction,
     CitationPlan,
@@ -51,6 +52,8 @@ export class PandocExportManager {
         this.dependencies = dependencies;
         this.citationFiles = new CitationFiles(plugin, dependencies);
         this.formatFiles = new FormatFiles(dependencies.system);
+        // Here and not when the plugin starts, as only those who export can have these files.
+        void removeOldOdtAddon(plugin, dependencies.system);
     }
 
     async exportFile(request: PandocExportRequest, signal?: AbortSignal): Promise<PandocExportResult> {
@@ -109,7 +112,7 @@ export class PandocExportManager {
         if (!path) return false;
         const pandoc = await findPandoc(system, { pandocPath: path, env: getPandocEnv(this.plugin, this.dependencies) });
         if (pandoc?.path !== path) {
-            new Notice('This file is not pandoc.');
+            new Notice('This file is not Pandoc.');
             return false;
         }
         this.plugin.settings.pandocExport.pandocPath = path;
@@ -145,10 +148,13 @@ export class PandocExportManager {
     /** Returns whether the user wants to export again with the chosen font. */
     async askForFont(request: PandocExportRequest): Promise<boolean> {
         const source = await this.readSource(request);
-        const citations = await this.planCitations(request, source);
-
         const { fontLibrary } = this.dependencies;
-        const plan = () => this.planPdf(request, withCitedText(source, citations));
+        // The type of file decides nothing about the fonts.
+        const planners = {
+            planCitations: (asked: PandocExportRequest, text?: string) => this.planCitations(asked, text),
+            planPdf: (asked: PandocExportRequest, text?: string) => this.planPdf(asked, text)
+        };
+        const plan = async () => (await planExport(planners, request, source)).pdf;
         return new PdfFontModal(this.plugin.app, await plan(), {
             library: fontLibrary,
             onChoose: (script, family) => void this.chooseFont(script, family),
@@ -211,7 +217,7 @@ export class PandocExportManager {
             planPdf: request => this.planPdfFor(request),
             planCitations: request => planCitations(request, this.citationFiles.planContext()),
             planFormat: request => this.planFormatFor(request),
-            drawMath: path => this.formatFiles.drawMath(path),
+            drawMath: (path, signal) => this.formatFiles.drawMath(path, signal),
             onPostExportError: (label, error) => {
                 console.warn(`Failed to ${label}.`, error);
             }

@@ -20,8 +20,11 @@ const FIELDS_BY_NAME: Record<string, OptionField> = {
     '--metadata': 'metadata'
 };
 
+/** The options which do more if they are there several times. The manual says so in other words for each. */
 const REPEATABLE_OPTIONS = [
     '--metadata',
+    '--metadata-file',
+    '--defaults',
     '--variable',
     '--variable-json',
     '--filter',
@@ -35,7 +38,8 @@ const REPEATABLE_OPTIONS = [
     '--pdf-engine-opt',
     '--request-header',
     '--syntax-definition',
-    '--epub-embed-font'
+    '--epub-embed-font',
+    '--typst-input'
 ];
 
 export function parseOptionName(text: string): OptionName | undefined {
@@ -89,6 +93,11 @@ export function findOptionSpec(catalog: PandocOptionCatalog, key: string): Optio
 
 export function optionNames(spec: OptionSpec): string[] {
     return [spec.key, ...spec.aliases];
+}
+
+/** Whether Pandoc takes the next argument for the value. One which can be left out must follow after `=`. */
+export function needsValue({ valueKind, valueAlternatives }: OptionSpec): boolean {
+    return valueKind !== 'none' && !valueAlternatives?.some(({ id }) => id === 'none');
 }
 
 function valueSeparators(names: OptionName[]): OptionSpec['valueSeparators'] {

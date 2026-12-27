@@ -31,8 +31,8 @@ describe('ExportPreviewPane', () => {
         pane.refreshAfter(0);
         await jest.advanceTimersByTimeAsync(0);
 
-        expect(statusOf(root)).toBe('Refreshing...');
-        expect(pane.container.querySelector('p')?.textContent).toBe('Rendering preview...');
+        expect(statusOf(root)).toBe('Refreshing…');
+        expect(pane.container.querySelector('p')?.textContent).toBe('Rendering preview…');
         expect(button.disabled).toBe(true);
 
         await finish({ status: 'ready' });

@@ -1,5 +1,6 @@
 import {
     Menu,
+    Notice,
     Platform,
     Plugin,
     TAbstractFile,
@@ -7,7 +8,7 @@ import {
 } from 'obsidian';
 
 import { COMMANDS } from '../../../../core/constants';
-import { runExportWithNotices, selectExportProfile } from '../../../core';
+import { describeUnreadProfiles, runExportWithNotices, selectExportProfile } from '../../../core';
 import { showActionNotice } from '../actionNotice';
 import { PandocExportModal } from '../modals/PandocExportModal';
 import { obsidianPandocNotices } from '../notices';
@@ -16,6 +17,7 @@ import type { ObsidianPandocGuiDependencies } from '../dependencies';
 import type { PandocExportPlugin } from '../exportPlugin';
 
 const SWITCHED_OFF_NOTICE_DURATION_MS = 15_000;
+const UNREAD_NOTICE_DURATION_MS = 30_000;
 
 export type PandocCommandPlugin = Plugin & PandocExportPlugin;
 
@@ -27,6 +29,7 @@ export function registerPandocExportCommands(
     if (!Platform.isDesktop) {
         return;
     }
+    warnOfUnreadProfiles(plugin);
 
     const exportNote = (file: TFile) => new PandocExportModal(plugin, file, getDependencies()).open();
     const commands = [{
@@ -60,6 +63,18 @@ export function registerPandocExportCommands(
                 .onClick(() => exportNote(file)));
         }
     }));
+}
+
+/** Else nobody would know why a preset which was written by hand is not there. */
+function warnOfUnreadProfiles(plugin: PandocCommandPlugin): void {
+    const problems = describeUnreadProfiles(plugin.settings.pandocExport);
+    if (problems.length === 0 || !plugin.settings.pandocExport.enabled) return;
+    const intro = problems.length === 1 ? 'A preset' : `${problems.length} presets`;
+    new Notice(
+        `Pandoc export: ${intro} in data.json could not be read. ${problems.join(' ')} ` +
+        'It stays in the file under “unreadProfiles”, and is read again once it is right.',
+        UNREAD_NOTICE_DURATION_MS
+    );
 }
 
 /** Pandoc reads all files as Markdown, so that canvases, PDF files and images make no sense. */
@@ -96,6 +111,7 @@ async function exportWithPreviousSettings(
     }
 
     const request = { currentFile: file, profile, outputFolder: settings.lastOutputFolder };
-    const manager = new PandocExportManager(plugin, dependencies);
-    await runExportWithNotices(obsidianPandocNotices, signal => manager.exportFile(request, signal));
+    // No dialog is open which could show what goes wrong, so that all of it happens where the notices see it.
+    await runExportWithNotices(obsidianPandocNotices, signal =>
+        new PandocExportManager(plugin, dependencies).exportFile(request, signal));
 }

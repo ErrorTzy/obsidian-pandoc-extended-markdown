@@ -1,6 +1,11 @@
-import { findOptionRows, readNamedValue, removeRows } from './optionRows';
+import { findOptionRows, longOptionName, readNamedValue, removeRows } from './optionRows';
 import type { PandocOptionCatalog, ProfileDraft, ProfileOptionRow } from '../types';
 import type { SimpleControl } from './simpleControls';
+
+/** What makes a complete document by its meaning. */
+const COMPLETE_DOCUMENT_OPTIONS = ['--standalone', '--embed-resources', '--self-contained'];
+/** What the manual says of the other options which do, such as `--template` and `--include-in-header`. */
+const IMPLIES_STANDALONE = /Implies --standalone/;
 
 /** What a control of “Simple” shows for the rows of a preset. */
 export type SimpleValue =
@@ -69,7 +74,9 @@ export function canUseSimpleControl(
         const rows = findOptionRows(draft, catalog, option);
         return rows.length > 0 && rows[rows.length - 1].value.trim() !== 'false';
     };
-    return ['--standalone', '--embed-resources', '--self-contained', '--template'].some(isOn);
+    const implied = catalog.options.filter(({ description }) => IMPLIES_STANDALONE.test(description))
+        .map(({ key }) => longOptionName(catalog, key));
+    return [...COMPLETE_DOCUMENT_OPTIONS, ...implied].some(isOn);
 }
 
 function ownRows(draft: ProfileDraft, control: SimpleControl, catalog: PandocOptionCatalog): ProfileOptionRow[] {

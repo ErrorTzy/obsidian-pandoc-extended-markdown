@@ -3,6 +3,8 @@ import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 
+import { describeWithPandoc } from './tools';
+
 const filterPath = resolve(__dirname, '../../../lua_filter/FencedDivExtendedSyntax.lua');
 const CITED_DIVS = '::: {.theorem #thm title="Theorem &"}\nA\n:::\n\n::: {.lemma #lem title="Lemma &"}\nB\n:::';
 
@@ -65,7 +67,8 @@ function renderFormat(markdown: string, format: string, extraArgs: string[] = []
     return result.stdout;
 }
 
-describe('FencedDivExtendedSyntax.lua', () => {
+// Exercise the real Lua filter, not the Jest .lua import mock.
+describeWithPandoc('FencedDivExtendedSyntax.lua', () => {
     it('converts readable shorthand to a native Pandoc Div', () => {
         const blocks = renderBlocks([
             '::: Theorem #thm data=1',

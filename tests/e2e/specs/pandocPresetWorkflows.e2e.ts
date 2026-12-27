@@ -337,7 +337,7 @@ describe('Pandoc preset workflows', () => {
         await renamePreset('HTML');
         await selectPreset('Research HTML');
         await renamePreset(' html ');
-        await expectBlocked('Another preset is already called "html".');
+        await expectBlocked('Another preset is already called “html”.');
         await renamePreset('Research HTML');
         await typeFileOption('to', '');
         await expectBlocked('Choose an output format.');

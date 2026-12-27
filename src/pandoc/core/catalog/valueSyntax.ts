@@ -58,7 +58,8 @@ function enumAlternative(id: string, values: string[]): OptionValueAlternative {
 function placeholderKind(placeholder: string): OptionValueKind {
     if (placeholder === 'BOOLEAN' || placeholder === 'STYLE') return 'enum';
     if (/FORMAT/.test(placeholder)) return 'format';
-    if (/^DIR|DIRECTORY/.test(placeholder)) return 'directory';
+    // Not DIRNAME, which is a name inside of an EPUB file.
+    if (/^(?:DIR|DIRECTORY)$/.test(placeholder)) return 'directory';
     if (/SEARCHPATH/.test(placeholder)) return 'pathList';
     if (/FILE|SCRIPT|THEMEPATH/.test(placeholder)) return 'file';
     if (/PATH|URL/.test(placeholder)) return 'path';

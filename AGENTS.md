@@ -3,17 +3,23 @@
 ## Project Structure & Module Organization
 - `src/` contains the plugin source (TypeScript). Core entry points live in `src/core/`, with feature pipelines in `src/live-preview/` and `src/reading-mode/`, and shared utilities in `src/shared/`.
 - `views/` and `editor-extensions/` (inside `src/`) hold UI panels and editor behaviors.
+- `src/pandoc/` is the optional export with Pandoc. See `docs/pandoc-architecture.md` for its folders, its stored settings, and where to add things.
 - `tests/` is split into `unit/`, `integration/`, and `e2e/` suites (see `tests/README.md`); shared Jest mocks live in `__mocks__/`.
-- `lua_filter/` contains the Pandoc Lua filters for custom label lists and fenced divs.
+- `lua_filter/` contains the Pandoc Lua filters for custom label lists, fenced divs, citations, and slides.
+- `csl/` and `reveal/` hold works of others which the build puts into `main.js` as text: citation styles, and reveal.js. See the README in each, and do not edit their files.
+- `build/` has what `esbuild.config.mjs` checks after a build, the review of the bundle, and the licenses for `THIRD-PARTY-NOTICES.md`.
 - Root assets/config include `styles.css`, `manifest.json`, `esbuild.config.mjs`, and `tsconfig.json`.
 
 ## Build, Test, and Development Commands
 - `npm install` installs dependencies.
 - `npm run dev` runs the esbuild dev workflow for local development.
-- `npm run build` produces the production build.
+- `npm run build` produces the production build. It fails if a package is in the bundle twice, or if `THIRD-PARTY-NOTICES.md` does not name what the bundle has.
+- `npm run notices` builds, and writes `THIRD-PARTY-NOTICES.md` anew. Run it after a change of the dependencies, of `csl/`, or of `reveal/`, and read what has changed.
+- `npm run review:bundle` searches the built `main.js` for what the review of the Obsidian community directory forbids. Run it after `npm run build`.
 - `npm run lint` runs ESLint across the configured repository lint target.
 - `npm run lint:obsidian` runs the checks of the Obsidian community directory, which delists the plugin if they fail.
 - `npm run typecheck` checks the types of `src/`, which neither the build nor Jest does.
+- `npm run typecheck:tests` checks the types of the specs and fixtures in `tests/unit/` and `tests/integration/`. `tests/tsconfig.json` leaves out `unit/reading-mode` and `unit/editor-extensions`, which still have errors, and `tests/e2e/`.
 - `npm test` runs Jest unit/integration tests.
 - `npm run test:e2e` runs WebdriverIO E2E tests; `npm run test:e2e:dev` increases WDIO logging, and `npm run test:e2e:hidden` runs them in an invisible desktop.
 - `npm run test:all` runs unit/integration + E2E.
@@ -25,7 +31,7 @@
 - Try to keep typescript files in src ≤500 lines and functions ≤50 lines (this is not a hard constraint. This is for maintainability. Don't shorten the code to make it ugly just because of this constraint)
 - Naming: `PascalCase` for classes/types, `camelCase` for functions/vars, `UPPER_SNAKE_CASE` for constants.
 - File names: `camelCase` for new files, also for those with a class. Older files in `PascalCase` keep their name until they are changed anyway.
-- Constants and regular expressions go next to the code which uses them, and to `src/shared/` or `src/core/constants/` if several modules do. The CSS classes are in `src/core/constants/cssConstants.ts`.
+- Constants and regular expressions go next to the code which uses them, and to `src/shared/` or `src/core/constants/` if several modules do. The CSS classes of the views are in `src/core/constants/cssConstants.ts`. Those of the export are written where they are used, and start with `pem-export-`, `pem-preset-`, or `pem-pandoc-`.
 
 ## Testing Guidelines
 - Jest covers unit/integration tests; WDIO + Mocha covers E2E.
@@ -53,6 +59,7 @@
 
 ## Bug Fixing Guidelines
 - read `docs/architecture.md` before fixing the bug ("Find a bug" tells where to look), and keep this doc up to date
+- for a bug of the export, read `docs/pandoc-architecture.md` instead ("Finding A Bug"), and keep it up to date. `tests/unit/docs/codeReferences.spec.ts` fails if it names a file or an identifier which the code does not have
 - Reproduce the bug in failing test first, and then fix the bug, and then refactor the fix to make the code look more organized if needed
 
 ## Staying In The Obsidian Community Directory
@@ -62,12 +69,12 @@
 - Do not use lookbehinds (`(?<!a)`, `(?<=a)`) in regular expressions, as iOS before 16.4 does not support them. The linter does not see those in template strings.
 - Do not use `window.alert`, `window.confirm`, or `window.prompt`. `askToConfirm` in `src/pandoc/gui/obsidian/modals/confirmModal.ts` asks in a dialog.
 - Do not use `eval` or `new Function`, assign to `innerHTML` anything but an empty string, or create `script` or `style` elements. CSS belongs in `styles.css`.
-- The review also reads the built `main.js`, so a new runtime dependency can fail it. Check what the dependency does with scripts, `eval`, WebAssembly, and the network before adding it.
+- The review also reads the built `main.js`, so a new runtime dependency can fail it. Check what the dependency does with scripts, `eval`, WebAssembly, and the network before adding it. `npm run review:bundle` finds such code. A place which is there on purpose is in `ALLOWED` in `build/reviewBundle.mjs`, with the reason.
 - Follow the [developer policies](https://docs.obsidian.md/Developer+policies): no telemetry, and nothing which updates the plugin or installs its dependencies. The README must disclose network use and access to files outside of the vault, and say why they are needed.
 - Before a release, ask the user to run **Review branch** in the dashboard of [community.obsidian.md](https://community.obsidian.md), which is the real review. After it, check that **Add to Obsidian** on the [page of the plugin](https://community.obsidian.md/plugins/pandoc-extended-markdown) is not greyed out.
 
 ## Commit & Pull Request Guidelines
 - Recent commits are short, imperative, one-line summaries (e.g., “Fix…”, “Add…”, “Address…”); follow that style and avoid scopes unless needed.
-- Before every commit, run `npm run lint`, `npm run lint:obsidian`, and `npm run typecheck`, and resolve all reported errors.
+- Before every commit, run `npm run lint`, `npm run lint:obsidian`, `npm run typecheck`, and `npm run typecheck:tests`, and resolve all reported errors. GitHub also runs `npm test`, `npm run build`, and `npm run review:bundle` for each push.
 - PRs should include: a concise summary, testing notes (commands + results), linked issues when applicable, and screenshots/GIFs for UI or CSS changes.
 - Update `README.md` and docs in `docs/` when behavior or structure changes.

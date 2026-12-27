@@ -1,9 +1,10 @@
-import { App, MarkdownRenderer, MarkdownView, Plugin, WorkspaceLeaf } from 'obsidian';
+import { App, MarkdownRenderer, MarkdownView, WorkspaceLeaf } from 'obsidian';
 
 import type { PandocExtendedMarkdownSettings } from '../../../src/shared/types/settingsTypes';
 
 import { normalizeSettings } from '../../../src/shared/types/settingsTypes';
 import { ListPanelView } from '../../../src/views/panels/ListPanelView';
+import { createPlugin } from '../../helpers/obsidianFakes';
 
 jest.mock('obsidian');
 
@@ -23,7 +24,7 @@ async function openView(settings: Partial<PandocExtendedMarkdownSettings> = {}, 
     const getActiveView = jest.fn().mockReturnValue(note === null ? null : markdownView);
     app.workspace.getActiveViewOfType = getActiveView;
 
-    const plugin = Object.assign(new Plugin(app, {} as never), {
+    const plugin = Object.assign(createPlugin(app), {
         settings: normalizeSettings(settings),
         registerHoverLinkSource: jest.fn()
     });

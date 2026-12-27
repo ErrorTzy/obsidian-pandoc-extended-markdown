@@ -17,7 +17,10 @@ export interface FileType {
     formats: string[];
     /** The preset which comes with the plugin. */
     builtInId?: string;
-    /** What “Simple” offers, from top to bottom. */
+    /**
+     * What “Simple” offers, from top to bottom. The citations come after `numbers` (`CITATIONS_AFTER` in
+     * `simpleOptions.ts`).
+     */
     controls: SimpleControlId[];
 }
 
@@ -73,8 +76,6 @@ export const FILE_TYPES: FileType[] = [
     moreType('rtf', 'Rich text', 'Documents', ['rtf'], ['complete', 'toc']),
     moreType('epub', 'E-book', 'Documents', ['epub', 'epub3', 'epub2'], ['styleSheet', 'title', 'cover', 'numbers']),
     moreType('markdown', 'Markdown', 'Text', MARKDOWN_FORMATS, MARKDOWN_CONTROLS),
-    moreType('markdown-hugo', 'Markdown for Hugo', 'Text', MARKDOWN_FORMATS, MARKDOWN_CONTROLS),
-    moreType('textbundle', 'TextBundle', 'Text', MARKDOWN_FORMATS, MARKDOWN_CONTROLS),
     moreType('latex', 'LaTeX', 'For typesetting', ['latex'], SOURCE_CONTROLS),
     moreType('typst', 'Typst', 'For typesetting', ['typst'], SOURCE_CONTROLS),
     moreType('mediawiki', 'MediaWiki', 'Wikis and other tools', ['mediawiki'], ['media']),
@@ -96,13 +97,12 @@ const PDF_SOURCE_FORMATS = ['latex'];
 const ALWAYS_COMPLETE_TYPES = ['word', 'pdf', 'powerpoint', 'pdf-slides', 'odt', 'epub'];
 
 /** The type of a preset, also of one which writes a format without a built-in preset. */
-export function fileTypeOf({ id, type, to, extension }: FileTypeSource): FileType {
+export function fileTypeOf({ type, to, extension }: FileTypeSource): FileType {
     if (type === 'custom') return CUSTOM_TYPE;
     const format = parsePandocFormatValue(to).baseFormat.toLowerCase();
     if (extension.toLowerCase() === '.pdf' && PDF_SOURCE_FORMATS.includes(format)) return findFileType('pdf')!;
 
-    const candidates = FILE_TYPES.filter(({ formats }) => formats.includes(format));
-    return candidates.find(({ builtInId }) => builtInId === id) ?? candidates[0] ?? {
+    return FILE_TYPES.find(({ formats }) => formats.includes(format)) ?? {
         id: `format-${format}`,
         tile: 'more',
         name: format || 'Other',

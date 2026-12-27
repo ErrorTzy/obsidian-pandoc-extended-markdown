@@ -2,8 +2,7 @@ import type { ProfileOptionRow } from '../types';
 
 /** Options of one group win over each other, or run one after the other, so that their order counts. */
 const GROUPS: Array<[group: string, options: RegExp]> = [
-    ['filter', /^(?:-F|--filter|-C|--citeproc)$/],
-    ['lua filter', /^(?:-L|--lua-filter)$/],
+    ['filter', /^(?:-F|--filter|-C|--citeproc|-L|--lua-filter)$/],
     ['math', /^--(?:mathjax|mathml|webtex|katex|gladtex|math-method)$/]
 ];
 const NAMED_VALUE = /^(?:-V|--variable|-M|--metadata)$/;

@@ -24,13 +24,18 @@ export const ALL_SOURCES = '*';
 /** Exports know all syntax of the plugin, whatever its settings show in the editor. */
 const OPTIONS = createBlockOptions({});
 
+/** `<scheme:…>`, which Pandoc links. */
+const AUTOLINK = /<[a-z][a-z\d+.-]{1,31}:[^\s<>]*>/gi;
+/** A web address in the text. Before it is what makes it a key, or the address of a link, which is left alone. */
+const WEB_ADDRESS = /(@\{?|\]\()?https?:\/\/[^\s<>[\]]*/gi;
+
 /** Reads what a note cites. `nocite` is the property with sources which are listed without a citation. */
 export function readCitedKeys(source: string, nocite?: unknown): CitedKeys {
     const lines = source.replace(/^\ufeff/, '').split(/\r\n?|\n/);
     const texts = [
         ...(source.includes('@') ? collectInlineTexts(createDocumentLines(lines)) : []),
         ...[nocite].flat().filter((text): text is string => typeof text === 'string')
-    ].filter(text => text.includes('@'));
+    ].filter(text => text.includes('@')).map(withoutAddresses);
     if (texts.length === 0) return { sources: [], mixedLabels: [] };
 
     const { labels } = DocumentDivs.read(lines, {});
@@ -43,6 +48,14 @@ export function readCitedKeys(source: string, nocite?: unknown): CitedKeys {
         (labels.has(key) ? mixedLabels : sources).add(key);
     }
     return { sources: [...sources], mixedLabels: [...mixedLabels] };
+}
+
+/**
+ * Pandoc links the web addresses of a note, which the format of the note tells it to, so that an `@`
+ * in them cites nothing.
+ */
+function withoutAddresses(text: string): string {
+    return text.replace(AUTOLINK, ' ').replace(WEB_ADDRESS, (address: string, before?: string) => before ? address : ' ');
 }
 
 function collectInlineTexts(lines: PandocContainerLine[]): string[] {

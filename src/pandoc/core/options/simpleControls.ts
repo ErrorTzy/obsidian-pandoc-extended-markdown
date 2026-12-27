@@ -118,7 +118,8 @@ export const SIMPLE_CONTROLS: Record<SimpleControlId, SimpleControl> = {
     complete: toggle('Complete document', '--standalone', 'With title and author, not only the text'),
     media: {
         ...toggle('Copy the images next to the file', '--extract-media'),
-        choices: [OFF, { id: 'on', text: 'On', value: '${outputDir}' }]
+        // In the folder of the output itself, Pandoc would write the images of a note there again, where they are.
+        choices: [OFF, { id: 'on', text: 'On', value: '${outputDir}/${outputFileName}-media', alsoValues: ['${outputDir}'] }]
     },
     lines: choice('Lines of a paragraph', '--wrap', undefined, [
         { id: 'automatic', text: 'Broken anew', alsoValues: ['auto'] },

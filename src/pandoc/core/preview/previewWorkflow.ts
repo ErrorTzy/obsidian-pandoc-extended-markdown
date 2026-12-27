@@ -19,8 +19,6 @@ export interface PandocPreviewExportPort {
 
 export interface PandocPreviewWorkflowConfig {
     exportManager: PandocPreviewExportPort;
-    /** The script of the WebODF add-on, if it can be used. */
-    webOdfPath?: string;
     renderer: PandocPreviewRendererPort;
     session: PandocPreviewSession;
 }
@@ -82,13 +80,12 @@ export class PandocPreviewWorkflowService {
         { to, extension }: PandocPreviewRequest,
         run: PandocPreviewRun
     ): Promise<PandocPreviewResult> {
-        const { exportManager, renderer, session, webOdfPath } = this.config;
+        const { exportManager, renderer, session } = this.config;
 
         for (const stage of selectPreviewFormat(to, extension).stages) {
             if (run.signal.aborted) break;
             const artifact = await stage.createArtifact({
                 outputPath: run.outputPath,
-                webOdfPath,
                 session,
                 convertFile: conversion => exportManager.convertPreviewFile(conversion, run.signal)
             });

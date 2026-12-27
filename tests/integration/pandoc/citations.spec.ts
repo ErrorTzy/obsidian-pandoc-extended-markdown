@@ -2,28 +2,23 @@
  * @jest-environment node
  */
 import { execFileSync } from 'child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
-import type { App, PluginManifest } from 'obsidian';
 import { load } from 'js-yaml';
 
 import { readStyleSample, sampleArgs, SAMPLE_NOTES } from '../../../src/pandoc/core/citations/styleSample';
 import { bundledSample, bundledStyleValue, BUNDLED_STYLES, PANDOC_STYLE } from '../../../src/pandoc/core/citations/styles';
-import { normalizePandocExportSettings } from '../../../src/pandoc/core/settings/settings';
-import { PandocExportManager } from '../../../src/pandoc/gui/obsidian/PandocExportManager';
-import { createPandocDependencies } from '../../../src/pandoc/obsidianDependencies';
+import { copyPluginFiles, createRealManager, PLUGIN_DIR } from './managerFixture';
+import { itUnless, itWithLatex, itWithPandoc, readPandocVersion } from './tools';
 import type { PandocExportProfile, PandocExportResult, PandocExportSettings } from '../../../src/pandoc/core/export/types';
+import type { PandocExportManager } from '../../../src/pandoc/gui/obsidian/PandocExportManager';
 import type { SampleLanguage } from '../../../src/pandoc/core/citations/styles';
 
 const ROOT = resolve(__dirname, '../../..');
-const PLUGIN_DIR = '.obsidian/plugins/pem';
 const LONG = 180_000;
-const version = readVersion();
-const itWithPandoc = version ? it : it.skip;
 /** Other versions have other data for languages. */
-const itWithSamePandoc = version?.startsWith('3.14') ? it : it.skip;
-const itWithLatex = version && ['xelatex', 'pdflatex', 'pdftotext'].every(findTool) ? it : it.skip;
+const itWithSamePandoc = itUnless(readPandocVersion()?.startsWith('3.14') ? [] : ['Pandoc 3.14']);
 
 const SOURCES = `@book{rudin, author = {Rudin, Walter}, title = {Principles of Mathematical Analysis},
   publisher = {McGraw-Hill}, address = {New York}, edition = {3}, year = {1976}}
@@ -52,9 +47,7 @@ describe('citations', () => {
 
     beforeEach(() => {
         dir = mkdtempSync(join(tmpdir(), 'pandoc citations '));
-        for (const folder of ['csl', 'lua_filter']) {
-            cpSync(join(ROOT, folder), join(dir, PLUGIN_DIR, folder), { recursive: true });
-        }
+        copyPluginFiles(dir, 'csl', 'lua_filter');
         writeFileSync(join(dir, 'library.bib'), SOURCES);
     });
 
@@ -214,24 +207,10 @@ describe('citations', () => {
 
     function createManager(text: string, settings: Partial<PandocExportSettings>): PandocExportManager {
         const properties = /^---\n([\s\S]*?)\n---\n/.exec(text)?.[1];
-        const pandocExport = normalizePandocExportSettings({
-            enabled: true, openOutputFile: false, revealOutputFile: false, showOverwriteConfirmation: false, ...settings
+        return createRealManager(dir, {
+            properties: properties ? load(properties) as Record<string, unknown> : undefined,
+            settings
         });
-        const app = {
-            vault: {
-                adapter: { getBasePath: () => dir, getFullPath: (path: string) => join(dir, path) },
-                config: {}, configDir: '.obsidian', getFiles: () => []
-            },
-            metadataCache: {
-                getCache: () => ({ frontmatter: properties ? load(properties) : undefined }),
-                getFirstLinkpathDest: () => null
-            }
-        } as unknown as App;
-        const plugin = {
-            app, manifest: { id: 'pem', dir: PLUGIN_DIR } as PluginManifest,
-            settings: { pandocExport }, saveSettings: async () => undefined
-        };
-        return new PandocExportManager(plugin as never, createPandocDependencies());
     }
 
     function readOutput(): string {
@@ -252,20 +231,3 @@ describe('citations', () => {
             .join('\n');
     }
 });
-
-function readVersion(): string | undefined {
-    try {
-        return /^pandoc (\S+)/.exec(execFileSync('pandoc', ['--version'], { encoding: 'utf8' }))?.[1];
-    } catch {
-        return undefined;
-    }
-}
-
-function findTool(name: string): boolean {
-    try {
-        execFileSync('which', [name]);
-        return true;
-    } catch {
-        return false;
-    }
-}

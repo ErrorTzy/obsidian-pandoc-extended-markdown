@@ -19,6 +19,14 @@ const ENGINE_NAMES: Record<LatexEngine, string> = {
     lualatex: 'LuaLaTeX'
 };
 
+/**
+ * The primitives of pdfTeX which XeLaTeX and LuaLaTeX of TeX Live 2026 both lack. Others, and commands
+ * of packages such as `\pdfbookmark`, do not tell the engine.
+ */
+const PDFTEX_PRIMITIVES = 'output|objcompresslevel|m(?:in|aj)orversion|(?:ref)?x(?:form|image)|annot|info|names|' +
+    'trailer|inclusionerrorlevel|protrudechars|adjustspacing|fontexpand|pkresolution|[hv]origin|interwordspaceon|' +
+    'decimaldigits|imageresolution|dest|tex(?:version|revision)|suppresswarningpagegroup|colorstack|setmatrix|' +
+    'save|restore|shellescape|filesize|mdfivesum|creationdate';
 /** How the errors of packages and classes name an engine, and commands which only this engine has. */
 const ENGINE_MARKS: Array<[engine: LatexEngine, name: RegExp, command: RegExp]> = [
     ['xelatex', /\bXe(?:La)?TeX\b/i, /\\(?:(?:Require|new)?XeTeX|TeXXeT|xeCJK)|@intercharclass/i],
@@ -27,10 +35,18 @@ const ENGINE_MARKS: Array<[engine: LatexEngine, name: RegExp, command: RegExp]> 
         /\bLua(?:\(?HB\)?)?(?:\(?La\)?)?TeX\b/i,
         /\\(?:(?:Require)?LuaTeX|directlua|luadef|luaescapestring|newcatcodetable|Umath)/i
     ],
-    ['pdflatex', /\bpdf(?:La)?TeX\b/i, /\\(?:RequirePDFTeX|pdf[a-z]+)/i]
+    ['pdflatex', /\bpdf(?:La)?TeX\b/i, new RegExp(`\\\\(?:RequirePDFTeX|pdf(?:${PDFTEX_PRIMITIVES})(?![a-z]))`, 'i')]
 ];
-/** What does not say which engine is needed: names of files, and the engines which are wrong. */
-const UNRELATED = /[^\s'"`‘“(]+\.(?:sty|cls|def|ldf|lua|tex|fd)\b|\binstead of\b[^.!\n]*/gi;
+/**
+ * What does not say which engine is needed: names of files, the engines which are wrong or cannot
+ * do something, and lists of engines in parentheses.
+ */
+const UNRELATED = new RegExp([
+    /[^\s'"`‘“(]+\.(?:sty|cls|def|ldf|lua|tex|fd)\b/,
+    /\binstead of\b[^.!\n]*/,
+    /(?:\b(?:not|cannot)\b|n't\b)[^.!\n]*/,
+    /\([^()\n]*\/[^()\n]*\)/
+].map(({ source }) => source).join('|'), 'gi');
 
 /** Reads from an error of LaTeX that a package or class needs another engine. */
 export function findNeededEngines(output: string, engine?: LatexEngine): LatexEngine[] {
@@ -76,6 +92,15 @@ export async function suggestOtherEngine(
         actions: [...actions, engineAction(other), 'copy-details'],
         hint: `If a LaTeX package is the reason, it may not work with ${ENGINE_NAMES[engine]}. ` +
             `You can try ${ENGINE_NAMES[other]}.`
+    } : {};
+}
+
+/** For characters which only pdfLaTeX does not know. */
+export async function suggestUnicodeEngine({ system, env }: EngineContext): Promise<Partial<Suggestion>> {
+    const other = findOtherEngine('pdflatex', await findLatexEngines(system, env));
+    return other ? {
+        actions: [engineAction(other), 'copy-details'],
+        hint: `${ENGINE_NAMES[other]} knows more characters.`
     } : {};
 }
 

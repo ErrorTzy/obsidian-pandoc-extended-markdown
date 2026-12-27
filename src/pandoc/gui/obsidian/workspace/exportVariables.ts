@@ -94,13 +94,16 @@ export function buildExampleVariables(request: ExampleVariablesRequest): ExportV
     return system.platform().os === 'windows' ? withBackslashes(variables) : variables;
 }
 
+/** `runtimeEnv` is the environment of the system, for a folder of the settings which begins with `~`. */
 export function getDefaultOutputFolder(
     app: App,
     settings: PandocExportSettings,
-    currentFilePath: string
+    currentFilePath: string,
+    runtimeEnv?: Record<string, string>
 ): string {
     return resolveDefaultOutputFolder({
         settings,
+        runtimeEnv,
         currentFilePath,
         vaultDir: getVaultDir(app),
         fullCurrentPath: getFullPath(app, currentFilePath)

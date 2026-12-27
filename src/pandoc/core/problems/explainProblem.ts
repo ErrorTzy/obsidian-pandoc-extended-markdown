@@ -5,18 +5,18 @@ import {
     explainUnknownSources
 } from '../citations/citationProblems';
 import { describeMissingLatex, describeMissingPandoc, findPackageCommand } from './installGuides';
-import { describeIncompatibleEngine, suggestOtherEngine } from './incompatibleEngine';
-import { MISSING_CHARACTER } from './missingCharacters';
+import { describeIncompatibleEngine, suggestOtherEngine, suggestUnicodeEngine } from './incompatibleEngine';
+import { readLostCharacters } from './missingCharacters';
 import type { PandocRunResult } from '../export/types';
-import type { LatexEngine } from '../pdf/pdfOptions';
+import type { LatexEngine, PdfOptionSource } from '../pdf/pdfOptions';
 import type { PandocSystemPort } from '../ports';
 import type { PandocProblem, PandocProblemAction } from './types';
 
 export interface ProblemContext {
-    system: Pick<PandocSystemPort, 'findProgram' | 'platform'>;
+    system: Pick<PandocSystemPort, 'findProgram' | 'platform' | 'readText'>;
     env?: Record<string, string>;
-    /** Whether the preset names the engine for PDF files, so that “Use automatic” can help. */
-    hasOwnEngine?: boolean;
+    /** Who has named the engine for PDF files, if not the plugin. “Use automatic” only changes a preset. */
+    engineSetBy?: PdfOptionSource;
     /** The engine which has made the PDF, if it is known. */
     engine?: LatexEngine;
     /** Whether the user can choose a font for the note. */
@@ -24,38 +24,56 @@ export interface ProblemContext {
 }
 
 type Explanation = Omit<PandocProblem, 'actions' | 'details'> & { actions?: PandocProblemAction[] };
-type Explain = (match: RegExpExecArray, output: string) => Explanation;
+type Explain = (match: RegExpExecArray, output: string, context: ProblemContext) => Explanation | Promise<Explanation>;
 
 const MAX_LISTED = 8;
 const INVISIBLE = /[\p{Z}\p{C}\p{Variation_Selector}]/u;
+/** TeX begins a new line after so many characters, or bytes with pdfLaTeX, also inside of a name. */
+const TEX_LINE_LENGTH = 79;
+/** How Pandoc names a file which it cannot open, after its own name, which ends with `.exe` on Windows. */
+const FILE_ERROR = /^(?:pandoc(?:\.exe)?: )?(.+?): (?:withFile|withBinaryFile|openBinaryFile|openFile)/m;
+/** LaTeX names the character and then its code, such as `(U+200B)`. */
+const UNKNOWN_CHARACTER = /Unicode character (\S+)(?:\s+\((U\+[0-9A-F]+)\))?/;
 
-/** What Pandoc and LaTeX write when they fail. The first pattern which matches explains it. */
-const FAILURES: Array<[RegExp, Explain]> = [
+/**
+ * What LaTeX writes if the engine is surely not the reason, although the message may name engines.
+ * The rules of `FAILURES` hold here too.
+ */
+const LATEX_FAILURES: Array<[RegExp, Explain]> = [
     [/The font "([^"]+)" cannot be found/, ([, font]) => ({
         id: 'font-not-found',
         title: `LaTeX cannot find the font “${font}”.`,
         explanation: 'It may have another name, or not be installed for all users of this computer.',
         actions: ['choose-font']
     })],
-    [/File [`'"]?([^`'"\s]+\.(?:sty|cls|def|ldf))['"]? not found/, ([, file]) => ({
+    [/File [`'"]?([^`'"\s]+\.(?:sty|cls|def|ldf))['"]? not found/, async ([, file], _output, { system, env }) => ({
         id: 'package-missing',
-        title: `The LaTeX package “${file.replace(/\.\w+$/, '')}” is missing.`,
+        title: `The LaTeX ${nameLatexFile(file)} is missing.`,
         explanation: 'Your LaTeX has only a part of all packages. Install this one, and try again.',
-        actions: ['check-again']
+        actions: ['check-again'],
+        installCommand: await findPackageCommand(system, file, env)
     })],
-    [/Unicode character (\S+)/, (_match, output) => ({
+    // Only pdfLaTeX writes this, which has no fonts to choose.
+    [UNKNOWN_CHARACTER, (_match, output) => ({
         id: 'characters-missing',
         title: 'LaTeX cannot typeset some characters of this note.',
-        explanation: `The PDF engine of this preset does not know ${listCharacters(output, /Unicode character (\S+)/g)}.`,
-        actions: ['choose-font']
-    })],
+        explanation: `pdfLaTeX does not know ${listUnknownCharacters(output)}.`
+    })]
+];
+
+/**
+ * What Pandoc and LaTeX write when they fail. The first pattern which matches explains it. All that
+ * a row returns is shown. `explainFailure()` adds “Copy details”, and the actions which change the engine.
+ * A new id about LaTeX also goes into `isAboutLatex()`.
+ */
+const FAILURES: Array<[RegExp, Explain]> = [
     [/Unknown option (-\S+?)\.?\s/, ([, option]) => describeOldPandoc(`the option ${option}`)],
     [/[Uu]nrecognized option [`']?([^\s`']+)/, ([, option]) => describeOldPandoc(`the option ${option}`)],
     [/Unknown (?:input|output) format\s+(\S+)|Unknown (?:reader|writer): (\S+)/, ([, format, name]) =>
         describeOldPandoc(`the format ${(format ?? name).split('/').pop()}`)],
     // Before the next one, as our filters can also be missing.
     [/cannot open ([^\n]+?):? \(?No such file/, explainMissingFile],
-    [/(CitationOutput|CustomLabelReader|CustomLabelList|FencedDivExtendedSyntax)\.lua/, () => ({
+    [/(CitationOutput|CustomLabelReader|CustomLabelList|CustomLabelSupport|FencedDivExtendedSyntax|SlideTables)\.lua/, () => ({
         id: 'pandoc-old',
         title: 'This version of Pandoc is probably too old.',
         explanation: 'It could not run the filters of this plugin. Install the newest version, and try again.',
@@ -66,7 +84,7 @@ const FAILURES: Array<[RegExp, Explain]> = [
         (_match, output) => ({
             id: 'file-locked',
             title: 'The file could not be written.',
-            explanation: `${quoteFile(/^(?:pandoc: )?(.+?): (?:withBinaryFile|openBinaryFile|openFile)/m, output)
+            explanation: `${quoteFile(FILE_ERROR, output)
             }Close it if it is open in another program such as Word, and try again. Else choose another folder.`,
             actions: ['check-again']
         })],
@@ -76,7 +94,7 @@ const FAILURES: Array<[RegExp, Explain]> = [
         explanation: 'Check the lines between the two --- at the top of the note, in source mode.',
         actions: ['check-again']
     })],
-    [/^(?:pandoc: )?(.+?): (?:withBinaryFile|openBinaryFile|openFile): does not exist/m, explainMissingFile],
+    [new RegExp(`${FILE_ERROR.source}: does not exist`, 'm'), explainMissingFile],
     [/File '?([^'\n]+?\.csl)'? not found in resource path/, ([, file]) => explainLostStyle(file)],
     [/Citeproc(?:Parse|XML)Error/, explainInvalidStyle],
     [/Error reading bibliography file '?([^'\n]+?)'?:\s*(?:\((line \d+))?/, ([, file, place]) =>
@@ -95,52 +113,66 @@ const FAILURES: Array<[RegExp, Explain]> = [
 
 /** Explains why a run has failed. */
 export async function explainFailure(result: PandocRunResult, context: ProblemContext): Promise<PandocProblem> {
-    const { system, env, hasOwnEngine } = context;
+    const { system, env } = context;
     if (result.isMissing) return describeMissingPandoc(system, env);
 
     const details = [result.error, result.stderr].filter(Boolean).join('\n').trim();
     // LaTeX breaks its messages into lines, and fontspec starts each with its name.
-    const output = `${details.replace(/\s*\n\(fontspec\)\s+/g, ' ')}\n`;
+    const output = `${joinBrokenLines(details.replace(/\r\n?/g, '\n')).replace(/\s*\n\(fontspec\)\s+/g, ' ')}\n`;
     const engine = /'?([^\s']+)'? not found\. Please select a different --pdf-engine/.exec(output)?.[1];
     if (engine) return explainMissingEngine(engine, details, context);
 
+    const certain = await findExplanation(LATEX_FAILURES, output, context);
+    if (certain) return { ...certain, details };
     const incompatible = await describeIncompatibleEngine(output, context);
     if (incompatible) return { ...incompatible, details };
-
-    for (const [pattern, explain] of FAILURES) {
-        const match = pattern.exec(output);
-        if (!match) continue;
-        const explanation = explain(match, output);
-        return {
-            ...explanation,
-            installCommand: explanation.id === 'package-missing' ?
-                await findPackageCommand(system, match[1], env) :
-                undefined,
-            actions: chooseActions(explanation.actions, context, hasOwnEngine && isAboutLatex(explanation)),
-            details,
-            ...(explanation.id === 'latex-failed' ? await suggestOtherEngine(explanation.actions, context) : {})
-        };
-    }
+    const explained = await findExplanation(FAILURES, output, context);
+    if (explained) return { ...explained, details };
 
     return {
         id: 'unknown',
         title: 'The export did not work.',
         explanation: firstMeaningfulLine(output),
-        actions: chooseActions([], context, hasOwnEngine && /--pdf-engine/.test(output)),
+        actions: chooseActions([], context, hasOwnEngine(context) && /--pdf-engine/.test(output)),
         details
     };
+}
+
+async function findExplanation(
+    failures: Array<[RegExp, Explain]>,
+    output: string,
+    context: ProblemContext
+): Promise<Omit<PandocProblem, 'details'> | undefined> {
+    const canUseAutomatic = hasOwnEngine(context);
+    for (const [pattern, explain] of failures) {
+        const match = pattern.exec(output);
+        if (!match) continue;
+        const explanation = await explain(match, output, context);
+        return {
+            ...explanation,
+            actions: chooseActions(explanation.actions, context, canUseAutomatic && isAboutLatex(explanation)),
+            ...(explanation.id === 'latex-failed' ? await suggestOtherEngine(explanation.actions, context) : {}),
+            // With an engine of the preset, the plugin chooses a better one itself.
+            ...(explanation.id === 'characters-missing' && !canUseAutomatic ? await suggestUnicodeEngine(context) : {})
+        };
+    }
+    return undefined;
 }
 
 /** Finds what a file lacks, although Pandoc has succeeded. */
 export function explainWarnings(stderr: string, context: Pick<ProblemContext, 'canChooseFont'>): PandocProblem | undefined {
     const details = stderr.trim();
-    const characters = listCharacters(stderr, MISSING_CHARACTER);
-    if (characters) {
+    const lost = readLostCharacters(stderr);
+    const characters = listWithEnd(lost.characters.filter(character => !INVISIBLE.test(character)));
+    if (characters || lost.hasUnnamed) {
         return {
             id: 'characters-missing',
             title: 'Some characters are missing in the PDF.',
-            explanation: `The fonts do not have ${characters}.`,
-            actions: chooseActions(['choose-font'], context, false),
+            explanation: [
+                characters && `The fonts do not have ${characters}.`,
+                lost.hasUnnamed && 'LaTeX does not say which characters its own fonts lack.'
+            ].filter(Boolean).join(' '),
+            actions: chooseActions(characters ? ['choose-font'] : [], context, false),
             details
         };
     }
@@ -167,17 +199,45 @@ function explainLostSources(details: string): PandocProblem | undefined {
 async function explainMissingEngine(
     engine: string,
     details: string,
-    { system, env, hasOwnEngine }: ProblemContext
+    { system, env, engineSetBy }: ProblemContext
 ): Promise<PandocProblem> {
-    if (!hasOwnEngine) return { ...await describeMissingLatex(system, env), details };
+    // The plugin has chosen the engine, or Pandoc its own, so that LaTeX is missing.
+    if (!engineSetBy) return { ...await describeMissingLatex(system, env), details };
 
     return {
         id: 'engine-missing',
         title: `“${engine}” is not installed.`,
-        explanation: 'This preset makes PDF files with it. The plugin can choose a program which is installed.',
-        actions: ['use-automatic', 'check-again', 'copy-details'],
+        ...(engineSetBy === 'preset' ? {
+            explanation: 'This preset makes PDF files with it. The plugin can choose a program which is installed.',
+            actions: ['use-automatic', 'check-again', 'copy-details']
+        } : {
+            explanation: 'The property pdf-engine of this note names it. Install it, or remove the property, ' +
+                'and the plugin chooses a program which is installed.',
+            actions: ['check-again', 'copy-details']
+        }),
         details
     };
+}
+
+/** Whether the preset names the engine, so that “Use automatic” can help. */
+function hasOwnEngine({ engineSetBy }: ProblemContext): boolean {
+    return engineSetBy === 'preset';
+}
+
+/** Joins the lines of a message of LaTeX which are full with the next one, so that names are whole again. */
+function joinBrokenLines(output: string): string {
+    const start = output.search(/^! /m);
+    if (start < 0) return output;
+    const isFull = (line: string) => line.length === TEX_LINE_LENGTH || countBytes(line) === TEX_LINE_LENGTH;
+
+    return output.slice(0, start) +
+        output.slice(start).split('\n').map(line => isFull(line) ? line : `${line}\n`).join('').replace(/\n$/, '');
+}
+
+/** The length of a text in UTF-8. */
+function countBytes(text: string): number {
+    return Array.from(text, character => character.codePointAt(0)!)
+        .reduce((sum, code) => sum + (code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4), 0);
 }
 
 function describeOldPandoc(feature: string): Explanation {
@@ -211,14 +271,22 @@ function chooseActions(
     ];
 }
 
+/** What the user has asked for: a package, a class, or else the file as LaTeX names it. */
+function nameLatexFile(file: string): string {
+    const [, name, extension] = /^(.*)\.(\w+)$/.exec(file) ?? [];
+    const kind = { sty: 'package', cls: 'class' }[extension];
+    return kind ? `${kind} “${name}”` : `file “${file}”`;
+}
+
 function isAboutLatex({ id }: Explanation): boolean {
     return ['characters-missing', 'font-not-found', 'latex-failed', 'package-missing'].includes(id);
 }
 
-function listCharacters(output: string, pattern: RegExp): string {
-    const characters = unique(Array.from(output.matchAll(pattern), ([, character]) => character))
-        .filter(character => !INVISIBLE.test(character));
-    return listWithEnd(characters);
+/** Characters which cannot be seen are named by their code. */
+function listUnknownCharacters(output: string): string {
+    const characters = Array.from(output.matchAll(new RegExp(UNKNOWN_CHARACTER, 'g')), ([, character, code]) =>
+        INVISIBLE.test(character) ? code ?? 'a character which cannot be seen' : character);
+    return listWithEnd(unique(characters));
 }
 
 function listWithEnd(items: string[]): string {

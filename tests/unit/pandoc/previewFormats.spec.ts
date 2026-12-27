@@ -4,10 +4,9 @@ import { inferOutputExtension } from '../../../src/pandoc/core/export/outputExte
 import { selectPreviewFormat } from '../../../src/pandoc/core/preview/previewFormats';
 import { SLIDE_LIST_CSS } from '../../../src/pandoc/core/preview/slideList';
 import { PandocPreviewSession } from '../../../src/pandoc/core/preview/previewSession';
-import type { PandocPreviewArtifact } from '../../../src/pandoc/core/preview/types';
+import type { PandocPreviewConversion } from '../../../src/pandoc/core/export/types';
+import type { PandocPreviewArtifact, PandocPreviewStageRequest } from '../../../src/pandoc/core/preview/types';
 import { BUNDLED_CATALOG } from './catalogFixture';
-
-const WEBODF_PATH = '/addons/webodf.js';
 
 describe('preview formats', () => {
     it.each([
@@ -34,7 +33,7 @@ describe('preview formats', () => {
     });
 
     it.each(BUNDLED_CATALOG.outputFormats)('can show %s', async format => {
-        const artifact = await firstArtifact(format, inferOutputExtension(format), WEBODF_PATH);
+        const artifact = await firstArtifact(format, inferOutputExtension(format));
 
         expect(artifact?.rendererId).not.toBe('unsupported');
     });
@@ -48,20 +47,42 @@ describe('preview formats', () => {
         });
     });
 
-    it('shows the first page of chunked HTML', async () => {
-        expect(await firstArtifact('chunkedhtml', '.html')).toEqual({
-            rendererId: 'html',
-            filePath: '/tmp/preview/index.html',
-            notice: 'Showing the generated index.html entry page.'
+    it('shows the pages of chunked HTML, which Pandoc writes as an archive if the file has an extension', async () => {
+        expect(await firstArtifact('chunkedhtml', '.html', undefined, '/tmp/pre.view/preview.html')).toEqual({
+            rendererId: 'chunkedhtml',
+            filePath: '/tmp/pre.view/preview.html',
+            notice: 'All pages, one below the other. A browser shows them one at a time.'
         });
     });
 
-    it('uses the ODT add-on only if there is one', async () => {
-        expect(await firstArtifact('odt', '.odt', WEBODF_PATH)).toEqual({
-            rendererId: 'odt-webodf',
-            filePath: '/tmp/preview',
-            webOdfPath: WEBODF_PATH
+    it('shows the first page of chunked HTML which Pandoc writes into a folder', async () => {
+        expect(await firstArtifact('chunkedhtml', '', undefined, '/tmp/pre.view/preview')).toEqual({
+            rendererId: 'html',
+            filePath: '/tmp/pre.view/preview/index.html',
+            notice: 'This is index.html, the first page.'
         });
+    });
+
+    it('shows the pages of an ODT file as the DOCX file which Pandoc makes of it', async () => {
+        const conversions: PandocPreviewConversion[] = [];
+
+        expect(await firstArtifact('odt', '.odt', async conversion => {
+            conversions.push(conversion);
+            return { ok: true };
+        })).toEqual({
+            rendererId: 'docx',
+            filePath: '/tmp/converted.docx',
+            notice: 'LibreOffice can break lines and pages at other places.'
+        });
+        expect(conversions).toEqual([{
+            inputPath: '/tmp/preview',
+            outputPath: '/tmp/converted.docx',
+            to: 'docx',
+            extraArgs: ['--from', 'odt']
+        }]);
+    });
+
+    it('goes on with the next way to show an ODT file if Pandoc cannot make a DOCX file of it', async () => {
         expect(await firstArtifact('odt', '.odt')).toBeUndefined();
     });
 });
@@ -69,12 +90,15 @@ describe('preview formats', () => {
 function firstArtifact(
     to: string,
     extension: string,
-    webOdfPath?: string
+    convertFile: PandocPreviewStageRequest['convertFile'] = async () => ({ ok: false }),
+    outputPath = '/tmp/preview'
 ): Promise<PandocPreviewArtifact | undefined> {
     return selectPreviewFormat(to, extension).stages[0].createArtifact({
-        outputPath: '/tmp/preview',
-        webOdfPath,
-        session: new PandocPreviewSession({ makeTempPath: async () => '', remove: async () => undefined }),
-        convertFile: async () => ({ ok: false })
+        outputPath,
+        session: new PandocPreviewSession({
+            makeTempPath: async fileExtension => `/tmp/converted${fileExtension}`,
+            remove: async () => undefined
+        }),
+        convertFile
     });
 }

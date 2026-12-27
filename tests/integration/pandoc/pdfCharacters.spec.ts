@@ -8,8 +8,10 @@ import { join } from 'path';
 
 import { readFontFile } from '../../../src/pandoc/core/pdf/fontFile';
 import { PdfFontLibrary } from '../../../src/pandoc/core/pdf/fontLibrary';
+import { readNoteCharacters } from '../../../src/pandoc/core/pdf/noteCharacters';
 import { applyPdfPlan, planPdf } from '../../../src/pandoc/core/pdf/pdfPlan';
 import { createPandocDependencies } from '../../../src/pandoc/obsidianDependencies';
+import { itUnless, missingFonts, missingTools } from './tools';
 import type { ExportVariables, PandocExportProfile } from '../../../src/pandoc/core/export/types';
 import type { LatexEngine } from '../../../src/pandoc/core/pdf/pdfOptions';
 
@@ -17,9 +19,9 @@ const FONTS = [
     'Noto Serif CJK SC', 'DejaVu Serif', 'DejaVu Sans Mono', 'Liberation Mono', 'Liberation Serif', 'Noto Color Emoji',
     'Noto Sans Thai', 'STIX Two Math'
 ];
-const hasAll = ['pandoc', 'xelatex', 'lualatex', 'fc-list'].every(name => spawnSync('which', [name]).status === 0) &&
-    FONTS.every(family => findFontFile(family) !== '');
-const eachWithLatex = hasAll ? it.each : it.skip.each;
+const MISSING = [...missingTools(['pandoc', 'xelatex', 'lualatex']), ...missingFonts(FONTS)];
+const eachWithLatex = itUnless(MISSING).each;
+const eachWithPdflatex = itUnless([...MISSING, ...missingTools(['pdflatex'])]).each;
 const BOTH: LatexEngine[] = ['xelatex', 'lualatex'];
 
 const NOTES: Array<[name: string, text: string, fonts: Record<string, string>, engines?: LatexEngine[]]> = [
@@ -28,6 +30,7 @@ const NOTES: Array<[name: string, text: string, fonts: Record<string, string>, e
     ['code in the font of the user', 'Text `a ← ✓ é Ж` and\n\n```js\nbox ─ ⟶ 1\n```', { monofont: 'Liberation Mono' }],
     ['code in the font of the plugin', 'Text `код ✓ ─` 5', {}],
     ['code with Chinese', 'Text `中文 code`', { monofont: 'DejaVu Sans Mono' }],
+    ['code which only the font of the text has', 'Text ﬁ and `ﬁ ﬂ`', {}],
     ['usual formulas', '$x² + \\alpha \\le \\sum_i ½ ∈ ℝ, α ⟶ y′$ and $$\\oint \\Gamma \\hbar$$', {}],
     ['words in formulas', '$скорость = é ß 速度$', {}],
     ['words in texts of formulas', '$\\text{скорость} = \\text{速度 é}$', {}],
@@ -71,7 +74,66 @@ describe('the characters which a PDF lacks are known before the export', () => {
     }, 60_000);
 });
 
-function createPlan(engine: LatexEngine, source: string, metadata: Record<string, string>) {
+/** Notes for which the plugin chooses the engine. */
+const AUTOMATIC_NOTES: Array<[name: string, text: string, engine: LatexEngine]> = [
+    ['text', 'Café – “naïve” €5, Foo™, Ĳssel, a\u200bb and ﬁ', 'pdflatex'],
+    ['code', 'Text `é €` and\n\n```js\nnaïve – ﬁ\n```', 'pdflatex'],
+    ['words in a formula', '$x^2 \\text{ où } y$', 'pdflatex'],
+    ['code which Latin Modern Mono lacks', 'Text `Foo™ bar` and `Ĳssel` here.', 'xelatex'],
+    ['a space in code which Pandoc does not replace', 'Text\n\n```\nfoo\u200bbar\n```', 'xelatex'],
+    ['a letter with an accent in a formula', 'Text $x_{mīn}$', 'xelatex'],
+    ['a symbol in a formula', 'Text $a × b$', 'xelatex']
+];
+/** How a character can stand in a note. */
+const PLACES: Array<[name: string, write: (character: string) => string]> = [
+    ['the text', character => `a${character}b`],
+    ['a heading', character => `# a${character}b`],
+    ['code', character => `\`a${character}b\``],
+    ['a block of code', character => `\`\`\`\na${character}b\n\`\`\``],
+    ['a block of code with colors', character => `\`\`\`js\na${character}b\n\`\`\``],
+    ['the text of a formula', character => `$x \\text{a${character}b}$`],
+    ['a formula', character => `$a${character}b$`]
+];
+const LAST_CHARACTER = 0xffff;
+/** What pdfLaTeX writes if it leaves out a character, or takes it from a font for something else. */
+const LOST_BY_PDFLATEX = /Missing character|invalid in math mode/;
+
+describe('pdfLaTeX is only chosen for notes which it can set', () => {
+    let dir: string;
+
+    beforeAll(() => {
+        dir = mkdtempSync(join(tmpdir(), 'pandoc pdflatex '));
+    });
+
+    afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+    eachWithPdflatex(AUTOMATIC_NOTES)('%s', async (_name, text, engine) => {
+        const plan = await createPlan(undefined, text, {});
+        expect(plan!.args[0]).toBe(`--pdf-engine=${engine}`);
+
+        const { status, stderr } = typeset(dir, text, applyPdfPlan(createProfile(), plan).extraArgs!);
+        expect(status).toBe(0);
+        if (engine === 'pdflatex') expect(stderr).not.toMatch(LOST_BY_PDFLATEX);
+    }, 60_000);
+
+    eachWithPdflatex(PLACES)('has all characters which are basic in %s', (_name, write) => {
+        const characters = Array.from({ length: LAST_CHARACTER - 0x7f }, (_, index) => String.fromCodePoint(0x80 + index))
+            .filter(character => readNoteCharacters(write(character)).isBasic);
+        expect(characters.length > 0).toBe(write('é') !== '$aéb$');
+
+        const { status, stderr } = typeset(dir, characters.map(write).join('\n\n'), ['--pdf-engine=pdflatex']);
+        expect(stderr).not.toMatch(LOST_BY_PDFLATEX);
+        expect(status).toBe(0);
+    }, 120_000);
+});
+
+function typeset(dir: string, text: string, args: string[]) {
+    const input = join(dir, 'note.md');
+    writeFileSync(input, text);
+    return spawnSync('pandoc', [input, '-o', join(dir, 'note.pdf'), ...args], { encoding: 'utf8', maxBuffer: 1e9 });
+}
+
+function createPlan(engine: LatexEngine | undefined, source: string, metadata: Record<string, string>) {
     const { system } = createPandocDependencies();
     const listFonts = async () => Object.values(metadata).map(family => ({
         family,
@@ -91,9 +153,11 @@ function createPlan(engine: LatexEngine, source: string, metadata: Record<string
     }, { system, library: new PdfFontLibrary(system, { listFonts }) });
 }
 
-function createProfile(engine: LatexEngine): PandocExportProfile {
+/** Without an engine, the plugin chooses it. */
+function createProfile(engine?: LatexEngine): PandocExportProfile {
     return {
-        id: 'pdf', name: 'PDF', type: 'pandoc', to: 'pdf', extension: '.pdf', extraArgs: [`--pdf-engine=${engine}`]
+        id: 'pdf', name: 'PDF', type: 'pandoc', to: 'pdf', extension: '.pdf',
+        extraArgs: engine ? [`--pdf-engine=${engine}`] : []
     };
 }
 

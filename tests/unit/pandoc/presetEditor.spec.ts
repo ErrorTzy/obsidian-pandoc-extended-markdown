@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { Modal } from 'obsidian';
 
 import { DEFAULT_EXPORT_PROFILES } from '../../../src/pandoc/core/settings/defaultProfiles';
 import { normalizePandocExportSettings } from '../../../src/pandoc/core/settings/settings';
 import { PresetEditorModal } from '../../../src/pandoc/gui/obsidian/presetEditor/presetEditorModal';
 import type { PresetEditorOptions } from '../../../src/pandoc/gui/obsidian/presetEditor/presetEditorModal';
-import type { ExportProfile } from '../../../src/pandoc/core/export/types';
+import type { ExportProfile, PandocRunRequest } from '../../../src/pandoc/core/export/types';
+import type { PandocSystemPort } from '../../../src/pandoc/core/ports';
 import { chooseFromMenu, createExportDialogDriver, menuTitles, type } from './exportDialogFixture';
-import { createApp, createDependencies, recordNotices, recordQuestions } from './guiFixture';
+import { createApp, createDependencies, createRunResult, createSystem, recordNotices, recordQuestions } from './guiFixture';
 
 const OWN: ExportProfile = {
     id: 'own', name: 'Lab report', type: 'pandoc', extension: '.docx', from: 'markdown', to: 'docx', extraArgs: ['--toc']
@@ -16,7 +18,9 @@ const COMMAND: ExportProfile = {
 };
 
 describe('the editor of the presets', () => {
-    beforeEach(() => jest.useFakeTimers());
+    beforeEach(() => {
+        jest.useFakeTimers();
+    });
 
     afterEach(() => {
         jest.useRealTimers();
@@ -32,6 +36,13 @@ describe('the editor of the presets', () => {
         ]);
         expect(ui.control('Name of the preset').value).toBe('Lab report');
         expect(ui.find('.pem-preset-row[aria-current="true"]')!.dataset.preset).toBe('own');
+    });
+
+    it('asks Pandoc for its version once when it opens', async () => {
+        const runProcess = jest.fn(async (_request: PandocRunRequest) => createRunResult({ stdout: 'pandoc 3.14' }));
+        await openEditor([OWN], {}, undefined, createSystem({ runProcess }));
+
+        expect(runProcess.mock.calls.filter(([{ args }]) => args.includes('--version'))).toHaveLength(1);
     });
 
     it('has the same options as the export dialog, without those of one note', async () => {
@@ -80,6 +91,35 @@ describe('the editor of the presets', () => {
         await jest.advanceTimersByTimeAsync(0);
         expect(saveSettings).toHaveBeenCalledTimes(1);
         expect(onClosed.mock.calls).toEqual([['own']]);
+    });
+
+    it('says why the presets could not be saved', async () => {
+        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const notices = recordNotices();
+        const saveSettings = jest.fn(async () => {
+            throw new Error('The disk is full.');
+        });
+        const { ui } = await openEditor([OWN], {}, saveSettings);
+        type(ui.control('Name of the preset'), 'Report');
+        ui.click('Save');
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(notices).toEqual(['The presets could not be saved: The disk is full.']);
+    });
+
+    it('goes on after it has closed, when Obsidian has given the focus back to where it was', async () => {
+        const steps: string[] = [];
+        const close = Modal.prototype.close;
+        jest.spyOn(Modal.prototype, 'close').mockImplementation(function (this: Modal) {
+            close.call(this);
+            steps.push('closed');
+        });
+        const { modal } = await openEditor([OWN], { onClosed: id => steps.push(`next ${id}`) });
+
+        modal.close();
+        modal.close();
+
+        expect(steps).toEqual(['closed', 'next own']);
     });
 
     it('starts a new preset from a type of file, and asks for its name', async () => {
@@ -176,8 +216,11 @@ describe('the editor of the presets', () => {
         const text = ui.find<HTMLTextAreaElement>('textarea')!;
         text.value = 'other ${currentPath}';
         text.dispatchEvent(new Event('input'));
-        type(ui.control('Ending of the file'), 'md');
-        ui.toggle('Run it in a shell');
+        type(ui.control('Extension of the file'), 'md');
+        expect(ui.problems()).toEqual(['The command does not run until “Allow this command to run” is on.']);
+        expect(ui.find('.pem-export-own-command')!.parentElement!.textContent).toContain('Without this, the export does not start.');
+        ui.toggle('Allow this command to run');
+        expect(ui.problems()).toEqual([]);
         ui.click('Save');
         await jest.advanceTimersByTimeAsync(0);
         expect(settings.profiles.find(({ id }) => id === 'command')).toMatchObject({
@@ -201,7 +244,7 @@ describe('the editor of the presets', () => {
         const { answer, questions } = recordQuestions();
         const { modal, settings, ui } = await openEditor([OWN]);
         type(ui.control('Name of the preset'), ' docx ');
-        expect(ui.problems()).toEqual(['Another preset is already called "docx". Choose another name.']);
+        expect(ui.problems()).toEqual(['Another preset is already called “docx”. Choose another name.']);
         ui.click('Save');
         await jest.advanceTimersByTimeAsync(0);
         expect(String(notices[0])).toContain('Before the preset can be saved:');
@@ -216,7 +259,12 @@ describe('the editor of the presets', () => {
 });
 
 /** Opens the editor with some built-in presets and these, of which the first one was used last. */
-async function openEditor(own: ExportProfile[], options: PresetEditorOptions = {}, saveSettings = async () => undefined) {
+async function openEditor(
+    own: ExportProfile[],
+    options: PresetEditorOptions = {},
+    saveSettings = async () => undefined,
+    system?: PandocSystemPort
+) {
     const builtIn = DEFAULT_EXPORT_PROFILES.filter(({ id }) => ['docx', 'pdf', 'pptx'].includes(id));
     const settings = normalizePandocExportSettings({
         enabled: true, presetsVersion: 99, profiles: [...builtIn, ...own], lastExportProfileId: own[0].id
@@ -226,7 +274,7 @@ async function openEditor(own: ExportProfile[], options: PresetEditorOptions = {
         manifest: { id: 'pandoc-extended-markdown' } as never,
         settings: { pandocExport: settings },
         saveSettings
-    }, createDependencies(), options);
+    }, createDependencies(system ? { system } : {}), options);
     document.body.appendChild(modal.containerEl);
     modal.open();
     await jest.advanceTimersByTimeAsync(0);

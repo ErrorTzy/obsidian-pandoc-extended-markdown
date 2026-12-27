@@ -1,10 +1,14 @@
-import { linkSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import * as fs from 'node:fs';
+import {
+    existsSync, linkSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
 import { DesktopPandocSystem } from '../../../src/pandoc/os/common/desktopSystem';
 import { getPandocPlatformEnvDefaults } from '../../../src/pandoc/os/common/environment';
+import { fakeNodeModules, restoreNodeModules } from './desktopFixture';
 
 describe('DesktopPandocSystem', () => {
     const system = new DesktopPandocSystem();
@@ -15,8 +19,11 @@ describe('DesktopPandocSystem', () => {
     });
 
     afterEach(() => {
+        restoreNodeModules();
         rmSync(dir, { recursive: true, force: true });
     });
+
+    afterAll(() => system.dispose());
 
     it('writes, reads and removes files', async () => {
         const path = `${dir}/new/folder/note.html`;
@@ -29,6 +36,23 @@ describe('DesktopPandocSystem', () => {
 
         await system.remove(`${dir}/new`);
         expect(await system.exists(path)).toBe(false);
+    });
+
+    it('puts a file in the place of another one', async () => {
+        await system.writeFile(`${dir}/note.html`, 'old');
+        await system.writeFile(`${dir}/note.html.tmp`, 'new');
+        await system.renameFile(`${dir}/note.html.tmp`, `${dir}/note.html`);
+
+        expect(await system.readText(`${dir}/note.html`)).toBe('new');
+        expect(await system.exists(`${dir}/note.html.tmp`)).toBe(false);
+    });
+
+    it('tells the size of a file and when it changed', async () => {
+        await system.writeFile(`${dir}/note.md`, 'é');
+        const stat = await system.statFile(`${dir}/note.md`);
+        expect(stat?.size).toBe(2);
+        expect(Math.abs(Date.now() - stat!.modified)).toBeLessThan(60_000);
+        expect(await system.statFile(`${dir}/missing.md`)).toBeUndefined();
     });
 
     it('knows a file by all of its paths', async () => {
@@ -48,6 +72,16 @@ describe('DesktopPandocSystem', () => {
         expect(await system.isSameFile(`${dir}/missing.md`, `${dir}/missing.md`)).toBe(false);
     });
 
+    // Every value of an option may be a path, also a text which is longer than a file name can be.
+    it('does not take for the same file what the file system cannot look up', async () => {
+        await system.writeFile(`${dir}/note.md`, 'note');
+        const tooLong = `${dir}/${'a'.repeat(300)}`;
+
+        expect(await system.isSameFile(tooLong, `${dir}/note.md`)).toBe(false);
+        expect(await system.isSameFile(`${dir}/note.md`, tooLong)).toBe(false);
+        expect(await system.isSameFile(`${dir}/a\0b`, `${dir}/note.md`)).toBe(false);
+    });
+
     it('creates the folder of a file', async () => {
         await system.ensureParentDir(`${dir}/a/b/note.html`);
 
@@ -63,6 +97,29 @@ describe('DesktopPandocSystem', () => {
         await expect(system.findProgram(`${dir}/tool`)).resolves.toBe(`${dir}/tool`);
         await expect(system.findProgram('text', dir)).resolves.toBeUndefined();
         await expect(system.findProgram(dir)).resolves.toBeUndefined();
+    });
+
+    // A folder in the cloud or on a network can take long to answer, and the window would stand still.
+    it('does not wait for the disk', async () => {
+        const waiting = Object.keys(fs).filter(name => name.endsWith('Sync'))
+            .map(name => [name, () => { throw new Error(`${name} waits for the disk.`); }]);
+        fakeNodeModules({ fs: Object.fromEntries(waiting) });
+        writeFileSync(`${dir}/tool`, '#!/bin/sh', { mode: 0o755 });
+        const path = `${dir}/new/folder/note.html`;
+
+        await system.writeFile(path, 'é');
+        expect(await system.exists(path)).toBe(true);
+        expect(await system.exists(`${dir}/missing`)).toBe(false);
+        expect(await system.isSameFile(path, path)).toBe(true);
+        expect(await system.readText(path)).toBe('é');
+        expect(await system.readBinary(path)).toEqual(new Uint8Array([0xc3, 0xa9]));
+        await system.ensureParentDir(`${dir}/a/b/note.html`);
+        expect(await system.exists(`${dir}/a/b`)).toBe(true);
+        expect(await system.findProgram('tool', `/missing:${dir}`)).toBe(`${dir}/tool`);
+        expect(await system.findProgram('pandoc-which-is-not-there', dir)).toBeUndefined();
+        expect(await system.makeTempPath('.html')).toMatch(/\.html$/);
+        await system.remove(`${dir}/new`);
+        expect(await system.exists(path)).toBe(false);
     });
 
     it('gives each preview file its own path', async () => {
@@ -103,6 +160,15 @@ describe('DesktopPandocSystem', () => {
 
         expect(failed).toEqual({ ok: false, stdout: '', stderr: 'wrong\n' });
         expect(missing).toMatchObject({ ok: false, error: expect.stringContaining('ENOENT') });
+    });
+
+    // Node refuses some calls before it starts anything, such as a `.cmd` file on Windows.
+    it('reports a process which Node refuses to start', async () => {
+        const refused = await system.runProcess({ executable: process.execPath, args: ['-e', '', 'a\0b'] });
+        const shell = await system.runShell({ command: 'echo a\0b' });
+
+        expect(refused).toEqual({ ok: false, stdout: '', stderr: '', error: expect.stringContaining('null bytes') });
+        expect(shell).toMatchObject({ ok: false, error: expect.stringContaining('null bytes') });
     });
 
     it('runs a shell command', async () => {
@@ -154,13 +220,91 @@ describe('processes which take too long', () => {
     it('reports a shell command which fails without a message', async () => {
         await expect(system.runShell({ command: 'exit 3' })).resolves.toMatchObject({ ok: false });
     });
+
+    describe('and are stopped', () => {
+        let dir: string;
+
+        beforeEach(() => {
+            dir = realpathSync(mkdtempSync(join(tmpdir(), 'pandoc-stop-')));
+        });
+
+        afterEach(() => {
+            rmSync(dir, { recursive: true, force: true });
+        });
+
+        /** Runs a script of Node, and cancels it once it has written the file `ready`. */
+        async function cancelWhenReady(script: string) {
+            const cancellation = new AbortController();
+            const run = system.runProcess({
+                executable: process.execPath, args: ['-e', script], cwd: dir, signal: cancellation.signal
+            });
+            await waitFor(() => existsSync(`${dir}/ready`));
+            cancellation.abort();
+
+            return run;
+        }
+
+        // Pandoc removes its temporary files like this, which are in the folder of the note for some PDF engines.
+        it('lets a cancelled process clean up', async () => {
+            const result = await cancelWhenReady(`
+                const fs = require('fs');
+                process.on('SIGINT', () => {
+                    fs.writeFileSync('cleaned', '');
+                    process.exit(0);
+                });
+                fs.writeFileSync('ready', '');
+                setInterval(() => undefined, 1000);
+            `);
+
+            expect(result).toEqual({ ok: false, stdout: '', stderr: '', error: 'Cancelled.' });
+            expect(existsSync(`${dir}/cleaned`)).toBe(true);
+        });
+
+        it('ends a process which does not listen', async () => {
+            const result = await cancelWhenReady(`
+                process.on('SIGINT', () => undefined);
+                process.on('SIGTERM', () => undefined);
+                require('fs').writeFileSync('ready', '');
+                setInterval(() => undefined, 1000);
+            `);
+
+            expect(result).toMatchObject({ ok: false, error: 'Cancelled.' });
+        }, 10_000);
+
+        // A shell without a terminal lets its background programs ignore an interrupt.
+        it('ends a program which goes on after the process which started it', async () => {
+            const cancellation = new AbortController();
+            const command = 'sleep 30 > /dev/null 2>&1 & echo $! > pid; wait';
+            const run = system.runShell({ command, cwd: dir, signal: cancellation.signal });
+            await waitFor(() => existsSync(`${dir}/pid`) && readFileSync(`${dir}/pid`, 'utf8').endsWith('\n'));
+            const pid = Number(readFileSync(`${dir}/pid`, 'utf8'));
+            expect(isRunning(pid)).toBe(true);
+
+            cancellation.abort();
+            await expect(run).resolves.toMatchObject({ ok: false, error: 'Cancelled.' });
+
+            await waitFor(() => !isRunning(pid));
+        }, 10_000);
+    });
 });
+
+function isRunning(pid: number): boolean {
+    try {
+        return process.kill(pid, 0);
+    } catch {
+        return false;
+    }
+}
+
+async function waitFor(condition: () => boolean): Promise<void> {
+    while (!condition()) await new Promise(resolve => setTimeout(resolve, 10));
+}
 
 describe('platform rules', () => {
     it('gives Pandoc the variables which only one platform needs', () => {
         expect(getPandocPlatformEnvDefaults({ os: 'mac' }).PATH).toContain('/opt/homebrew/bin');
         expect(getPandocPlatformEnvDefaults({ os: 'windows' }))
-            .toEqual({ TEXINPUTS: '${pluginDir}/textemplate/;' });
+            .toEqual({ TEXINPUTS: '${pluginDir}/textemplate/;${TEXINPUTS}' });
         expect(getPandocPlatformEnvDefaults({ os: 'linux' })).toEqual({});
         expect(getPandocPlatformEnvDefaults({ os: 'unknown' })).toEqual({});
     });

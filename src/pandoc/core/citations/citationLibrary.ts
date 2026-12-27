@@ -13,7 +13,7 @@ import type { StyleFile } from './styleFile';
 import type { StyleSample } from './styleSample';
 import type { SampleLanguage } from './styles';
 
-type System = Pick<PandocSystemPort, 'exists' | 'readText' | 'runProcess' | 'findProgram' | 'platform'>;
+type System = Pick<PandocSystemPort, 'exists' | 'readText' | 'statFile' | 'runProcess' | 'findProgram' | 'platform'>;
 
 /** `unknown` if the file cannot be read, or if it is not surely understood. */
 export type SourceFile = { state: 'missing' | 'unknown' } | { state: 'read'; bibliography: Bibliography };
@@ -36,9 +36,13 @@ export interface SampleCall extends PandocCallOptions {
     notePath: string;
 }
 
+/** Some disks only know the time of a change in steps of two seconds, so that a later change can have the same. */
+const TIME_STEP_MS = 2000;
+
 /** Reads lists of sources and styles, and reads those again which have changed. */
 export class CitationLibrary {
-    private readonly sources = new Map<string, { text: string; bibliography: Bibliography | undefined }>();
+    /** What files had when they were read. `stamp` is their size and the time of their last change. */
+    private readonly sources = new Map<string, { stamp: string; content: SourceFile }>();
     private lastNote?: { id: string; cited: CitedKeys };
     private readonly samples = new Map<string, Promise<StyleSample | undefined>>();
 
@@ -55,15 +59,27 @@ export class CitationLibrary {
         return this.lastNote.cited;
     }
 
-    async readSources(path: string): Promise<SourceFile> {
+    /**
+     * Reads a list of sources, and again only after the file has changed, as a dialog asks after every
+     * change of an option. A file above `maxBytes` is not read.
+     */
+    async readSources(path: string, maxBytes = Infinity): Promise<SourceFile> {
+        if (!await this.system.exists(path)) {
+            this.sources.delete(path);
+            return { state: 'missing' };
+        }
+        const stat = await this.system.statFile(path).catch(() => undefined);
+        if (stat && stat.size > maxBytes) return { state: 'unknown' };
+        const stamp = stat && `${stat.size} ${stat.modified}`;
+        const known = this.sources.get(path);
+        if (known && known.stamp === stamp) return known.content;
+
         const text = await this.readText(path);
         if (typeof text !== 'string') return text;
-        let known = this.sources.get(path);
-        if (known?.text !== text) {
-            known = { text, bibliography: readBibliographyFile(path, text, this.parseYaml) };
-            this.sources.set(path, known);
-        }
-        return known.bibliography ? { state: 'read', bibliography: known.bibliography } : { state: 'unknown' };
+        const bibliography = readBibliographyFile(path, text, this.parseYaml);
+        const content: SourceFile = bibliography ? { state: 'read', bibliography } : { state: 'unknown' };
+        if (stamp && Date.now() - stat.modified > TIME_STEP_MS) this.sources.set(path, { stamp, content });
+        return content;
     }
 
     async readStyle(path: string): Promise<StyleState> {

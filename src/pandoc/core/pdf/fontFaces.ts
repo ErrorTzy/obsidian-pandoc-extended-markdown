@@ -20,7 +20,8 @@ export interface FontFaceList {
 }
 
 const FC_LIST_FORMAT =
-    '%{family[0]}\t%{weight}\t%{slant}\t%{width}\t%{variable}\t%{spacing}\t%{fontformat}\t%{charset}\n';
+    '%{family[0]}\t%{weight}\t%{slant}\t%{width}\t%{variable}\t%{spacing}\t%{fontformat}\t%{file}\t%{charset}\n';
+const VARIABLE = 'True';
 const MONOSPACED_SPACING = 90;
 const MONOSPACED_NAME = /\b(?:mono|code|console|consolas|courier|menlo|monaco|typewriter|fixed)\b/i;
 
@@ -52,11 +53,13 @@ export async function listFontFaces(
 /** Reads the output of `fc-list` with `FC_LIST_FORMAT`. */
 export function parseFontList(output: string): FontFace[] {
     const faces = new Map<string, FontFace>();
-    for (const line of output.split('\n')) {
-        const [family, weight, slant, width, variable, spacing, format, characters] = line.split('\t');
+    const rows = output.split('\n').map(line => line.split('\t'));
+    // Fontconfig lists a variable font once as such, and once for each of its styles as if they were not.
+    const variableFiles = new Set(rows.filter(row => row[4] === VARIABLE).map(row => row[7]));
+    for (const [family, weight, slant, width, , spacing, format, file, characters] of rows) {
         const isRegular = Number(weight) >= 75 && Number(weight) <= 100 && slant === '0' && width === '100';
-        // The PDF drivers of LaTeX cannot embed variable fonts with CFF outlines.
-        const isUsable = format === 'TrueType' || (format === 'CFF' && variable !== 'True');
+        // XeLaTeX cannot embed variable fonts with CFF outlines.
+        const isUsable = format === 'TrueType' || (format === 'CFF' && !variableFiles.has(file));
         if (!characters || !isRegular || !isUsable || !isUsableFontName(family)) continue;
         // The normal weight, 80, wins over others like Medium.
         if (faces.has(family) && weight !== '80') continue;

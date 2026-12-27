@@ -34,7 +34,7 @@ export const OPTION_INFO: Partial<Record<string, OptionInfo>> = {
         words: 'contents index outline'
     }),
     '--toc-depth': info('document', 'Table of contents depth', 'How many levels of headings it lists.', {
-        standard: '3', words: 'levels headings contents index'
+        standard: '3', words: 'levels headings contents index outline'
     }),
     '--number-sections': info('document', 'Numbered headings', 'Puts 1, 1.1, and so on before the headings.', {
         words: 'chapter numbers sections', usedFor: ['word', 'pdf', 'web', 'epub', 'pdf-slides', 'source']
@@ -93,11 +93,11 @@ export const OPTION_INFO: Partial<Record<string, OptionInfo>> = {
     }),
     '--reference-doc': info('layout', 'Look like another file', 'Takes fonts, colors, and margins from a document.', {
         standard: 'Pandoc’s own',
-        words: 'style template design theme word fonts margins',
+        words: 'style template design theme word docx fonts size margins page paper landscape',
         usedFor: ['word', 'odt', 'powerpoint']
     }),
     '--css': info('layout', 'Style sheet', 'The look of web pages and e-books.', {
-        standard: 'None', words: 'look design colors fonts web', usedFor: ['web', 'epub', 'web-slides']
+        standard: 'None', words: 'look design colors fonts size margins web', usedFor: ['web', 'epub', 'web-slides']
     }),
     '--syntax-highlighting': info('layout', 'Code colors', 'A color theme, or a method.', {
         standard: 'Pygments colors', words: 'highlight programming theme syntax blocks'
@@ -202,7 +202,7 @@ export const OPTION_INFO: Partial<Record<string, OptionInfo>> = {
         standard: 'None', words: 'engine latex shell escape', usedFor: ['pdf', 'pdf-slides']
     }),
     '--embed-resources': info('images', 'Everything in one file', 'Images and styles are inside of the file.', {
-        words: 'self contained images inline mail', usedFor: ['web', 'web-slides']
+        words: 'self contained single include images inline mail', usedFor: ['web', 'web-slides']
     }),
     '--link-images': info('images', 'Link images', 'LibreOffice files only link to their images.', {
         words: 'odt embed libreoffice files', usedFor: ['odt']
@@ -228,11 +228,11 @@ export const OPTION_INFO: Partial<Record<string, OptionInfo>> = {
     '--citeproc': info('citations', 'Format citations', 'Turns citations into text, and adds the references.', {
         words: 'references bibliography list'
     }),
-    '--bibliography': info('citations', 'References file', 'The list of sources which citations refer to.', {
-        standard: 'From the note', words: 'zotero bibtex sources literature'
+    '--bibliography': info('citations', 'Sources file', 'The list of sources which citations refer to.', {
+        standard: 'From the note', words: 'zotero bibtex references reference list literature'
     }),
     '--csl': info('citations', 'Citation style', 'How citations and references look, such as APA.', {
-        standard: 'Chicago', words: 'references apa mla chicago harvard journal zotero'
+        standard: 'Chicago', words: 'references list apa mla chicago harvard journal zotero'
     }),
     '--citation-abbreviations': info('citations', 'Journal abbreviations', 'Short names of journals, from a JSON file.', {
         standard: 'None', words: 'abbreviations json short names journals'
@@ -253,7 +253,7 @@ export const OPTION_INFO: Partial<Record<string, OptionInfo>> = {
         standard: 'MathML', words: 'equations math latex mathjax katex', usedFor: ['web', 'epub', 'web-slides']
     }),
     '--variable': info('layout', 'Template variable', 'Any variable which the template knows.', {
-        standard: 'None', words: 'layout latex setting'
+        standard: 'None', words: 'layout latex setting font size margin page paper landscape'
     }),
     '--variable-json': info('layout', 'Template variable, as JSON', 'A list, a table, or a yes or no for the template.', {
         standard: 'None', words: 'json variable structured list or table'

@@ -3,18 +3,7 @@ import { execFileSync } from 'child_process';
 import { renderInlineTextStyles } from '../../../src/shared/textStyles/textStyleMarkup';
 import { TEXT_STYLES } from '../../../src/shared/textStyles/textStyles';
 import { describeHtmlStyledText, describeStyledText } from '../../fixtures/textStyles';
-
-function hasPandoc(): boolean {
-    try {
-        execFileSync('pandoc', ['--version'], { timeout: 3000, killSignal: 'SIGKILL' });
-        return true;
-    } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-            return false;
-        }
-        throw error;
-    }
-}
+import { describeWithPandoc } from '../pandoc/tools';
 
 function convertWithPandoc(markdown: string): string {
     return execFileSync('pandoc', ['-f', 'markdown', '-t', 'html', '--wrap=preserve', '--mathjax'], {
@@ -151,9 +140,7 @@ function normalizeHtml(html: string): string {
 }
 
 // Pandoc is an optional development oracle, never a runtime dependency.
-const oracleDescribe = hasPandoc() ? describe : describe.skip;
-
-oracleDescribe('styled text against installed Pandoc', () => {
+describeWithPandoc('styled text against installed Pandoc', () => {
     it.each([
         ...UNDERLINES, ...SMALL_CAPS, ...SMALL_CAPS_STYLES, ...COMBINED_STYLES,
         ...NOTES_IN_STYLES, ...ATTRIBUTE_VALUES

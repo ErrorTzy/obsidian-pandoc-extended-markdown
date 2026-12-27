@@ -1,69 +1,57 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { strToU8, zipSync } from 'fflate';
 
 import type { PandocPreviewArtifact } from '../../../src/pandoc/core/preview/types';
 import { ObsidianPandocPreviewRendererPort } from '../../../src/pandoc/gui/obsidian/renderers/rendererPort';
 import { createPreviewArea } from './guiFixture';
 
-const mockEpubBook = {
-    ready: Promise.resolve(),
-    locations: {
-        cfiFromLocation: () => undefined,
-        generate: async () => undefined,
-        length: () => 4
-    },
-    renderTo: jest.fn((_element: HTMLElement, _options: object) => ({ display: async () => undefined })),
-    destroy: jest.fn()
-};
-jest.mock('epubjs', () => ({ __esModule: true, default: () => mockEpubBook }));
-
+/** Instead of docx-preview: two sections, of which the first is as high as `sectionHeight`. */
 const mockDocx = {
-    renderAsync: async (_data: ArrayBuffer, preview: HTMLElement) => {
-        preview.innerHTML = `<div class="pem-pandoc-docx-wrapper">
-            <section class="pem-pandoc-docx"></section><section class="pem-pandoc-docx"></section>
-        </div>`;
+    sectionHeight: 1056,
+    onMeasure: () => undefined as void,
+    parseAsync: jest.fn(async (_data: ArrayBuffer, _options: object) => ({ parts: [] })),
+    renderDocument: jest.fn(async (_parsed: object, body: HTMLElement, _styles: undefined, _options: object) => {
+        body.innerHTML = `<style>p { color: red; }</style>
+            <section class="pem-pandoc-docx" style="width: 612pt; min-height: 792pt; padding: 72pt">
+                <a href="javascript:void(0)">Script</a><a href="https://example.com/">Web</a>
+            </section>
+            <section class="pem-pandoc-docx" style="width: 612pt; min-height: 792pt; padding: 72pt"></section>`;
+        const [first, second] = Array.from(body.querySelectorAll<HTMLElement>('section'));
+        // jsdom does not lay out text.
+        (body.ownerDocument.defaultView as typeof globalThis).Range.prototype.getClientRects = () => [] as never;
+        Object.defineProperty(first, 'scrollHeight', { value: mockDocx.sectionHeight });
+        first.getBoundingClientRect = () => {
+            mockDocx.onMeasure();
+            return { top: 8, left: 8 } as DOMRect;
+        };
+        second.getBoundingClientRect = () => ({ top: 8 + mockDocx.sectionHeight, left: 8 }) as DOMRect;
         // The pages are in the document for a while before the preview can cut them.
         await new Promise(resolve => setTimeout(resolve));
-    }
+    })
 };
-jest.mock('docx-preview', () => ({ renderAsync: (...args: [ArrayBuffer, HTMLElement]) => mockDocx.renderAsync(...args) }));
+jest.mock('docx-preview', () => ({
+    parseAsync: (...args: [ArrayBuffer, object]) => mockDocx.parseAsync(...args),
+    renderDocument: (...args: [object, HTMLElement, undefined, object]) => mockDocx.renderDocument(...args)
+}));
 
-const ODT_ARTIFACT: PandocPreviewArtifact = {
-    rendererId: 'odt-webodf',
-    filePath: '/tmp/preview.odt',
-    webOdfPath: '/addons/webodf.js'
-};
-
-/** Instead of WebODF: shows a text which is as high as three pages for the file of `createPort`. */
-const FAKE_WEBODF = `
-    Range.prototype.getClientRects = () => [];
-    window.runtime = { readFile: (path, encoding, callback) => callback(new Error('No file ' + path)) };
-    window.odf = {
-        OdfContainer: { DONE: 2, INVALID: 3 },
-        OdfCanvas: function (element) {
-            let onStateChange;
-            this.addListener = (name, listener) => { onStateChange = listener; };
-            this.load = url => runtime.readFile(url, 'binary', (error, data) => {
-                if (error || String(data) !== '1,2,3') {
-                    onStateChange({ state: 3 });
-                    return;
-                }
-                const office = 'urn:oasis:names:tc:opendocument:xmlns:office:1.0';
-                const paragraph = document.createElement('p');
-                paragraph.textContent = 'Text';
-                paragraph.getBoundingClientRect = () => ({ top: 0, bottom: 2900, width: 1, height: 2900 });
-                element.append(document.createElementNS(office, 'office:text'));
-                element.firstChild.append(paragraph);
-                element.getBoundingClientRect = () => ({ top: 0, bottom: 1, width: 1, height: 1 });
-                Object.defineProperty(element, 'scrollHeight', { value: 3000 });
-                onStateChange({ state: 2 });
-            });
-        }
-    };`;
+const DOCX_ARTIFACT: PandocPreviewArtifact = { rendererId: 'docx', filePath: '/tmp/preview.docx' };
+const EPUB = zipSync({
+    'META-INF/container.xml': strToU8('<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'),
+    'book.opf': strToU8(
+        '<package><manifest><item id="text" href="text.xhtml" media-type="application/xhtml+xml"/></manifest>' +
+        '<spine><itemref idref="text"/></spine></package>'
+    ),
+    'text.xhtml': strToU8(
+        '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Book</title></head>' +
+        '<body><p>The text of the book</p></body></html>'
+    )
+});
 
 describe('ObsidianPandocPreviewRendererPort', () => {
     beforeEach(() => {
         document.body.innerHTML = '';
-        runOdtFrames();
+        mockDocx.sectionHeight = 1056;
+        mockDocx.onMeasure = () => undefined;
     });
 
     it('shows text as scrollable content', async () => {
@@ -108,20 +96,20 @@ describe('ObsidianPandocPreviewRendererPort', () => {
         await port.render({ rendererId: 'unsupported', filePath: '/tmp/preview.bin' });
 
         expect(container.textContent).toBe(
-            'Preview unavailable. Export still works; use an external app to inspect this format.'
+            'There is no preview for this format. The export works.'
         );
     });
 
     it('replaces the last preview and its controls', async () => {
         const { container, port, toolbar } = createPort();
 
-        await port.render(ODT_ARTIFACT);
+        await port.render(DOCX_ARTIFACT);
         expect(toolbar.left.textContent).toBe('-+');
-        expect(toolbar.center.textContent).toBe('Pageof 3');
+        expect(toolbar.center.textContent).toBe('Pageof 2');
         await port.render({ rendererId: 'text', filePath: '/tmp/preview.md' });
 
         expect(container.children).toHaveLength(1);
-        expect(container.querySelector('iframe')).toBeNull();
+        expect(container.querySelector('.pem-pandoc-paged-preview')).toBeNull();
         expect(toolbar.left.textContent).toBe('');
         expect(toolbar.center.textContent).toBe('');
     });
@@ -133,115 +121,150 @@ describe('ObsidianPandocPreviewRendererPort', () => {
         const zoom = () => container.querySelector<HTMLElement>('.pem-pandoc-paged-preview')?.style
             .getPropertyValue('--pem-pandoc-preview-zoom');
         const zoomsWhileMeasuring: unknown[] = [];
-        const getRect = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-            .mockImplementation(function (this: HTMLElement) {
-                if (this.tagName === 'SECTION') zoomsWhileMeasuring.push(zoom());
-                return { width: 816, height: 1056, top: 0, left: 0 } as DOMRect;
-            });
+        mockDocx.onMeasure = () => zoomsWhileMeasuring.push(zoom());
 
-        await port.render({ rendererId: 'docx', filePath: '/tmp/preview.docx' });
-        getRect.mockRestore();
+        await port.render(DOCX_ARTIFACT);
 
-        expect(zoomsWhileMeasuring).toEqual(['', '']);
+        expect(zoomsWhileMeasuring.length).toBeGreaterThan(0);
+        expect(new Set(zoomsWhileMeasuring)).toEqual(new Set(['']));
         expect(zoom()).toBe('0.5000');
         jest.restoreAllMocks();
     });
 
-    it('frees an EPUB book when another file is shown and when the preview ends', async () => {
-        const { port } = createPort();
-        const render = () => port.render({ rendererId: 'epub', filePath: '/tmp/preview.epub' });
+    it('shows a DOCX file in a frame which cannot run scripts and does not style the app', async () => {
+        const { container, port } = createPort();
 
-        await render();
-        expect(mockEpubBook.destroy).toHaveBeenCalledTimes(0);
-        await render();
-        expect(mockEpubBook.destroy).toHaveBeenCalledTimes(1);
-        port.dispose();
-        expect(mockEpubBook.destroy).toHaveBeenCalledTimes(2);
-        // With a size in percent epub.js would listen to the resizing of the window.
-        expect(mockEpubBook.renderTo).toHaveBeenLastCalledWith(
-            expect.anything(),
-            { width: 816, height: 1056, spread: 'none' }
-        );
-    });
-
-    it('loads WebODF and the ODT file into a sandboxed frame', async () => {
-        const { container, port } = createPort({
-            readText: async path => `${FAKE_WEBODF} // source of ${path}`
-        });
-
-        await port.render(ODT_ARTIFACT);
+        await port.render(DOCX_ARTIFACT);
 
         const frames = Array.from(container.querySelectorAll('iframe'));
         expect(frames).toHaveLength(1);
-        expect(frames[0].getAttribute('sandbox')).toBe('allow-scripts allow-same-origin');
-        expect(frames[0].classList.contains('pem-pandoc-odt-preview')).toBe(true);
-        expect(frames[0].classList.contains('pem-pandoc-scrollable-page')).toBe(true);
-        expect(frames[0].parentElement?.classList.contains('pem-pandoc-paged-preview-stage')).toBe(true);
-        expect(frames[0].srcdoc).toContain('AQID');
-        expect(frames[0].srcdoc).toContain('source of /addons/webodf.js\\n//# sourceURL=file:///addons/webodf.js');
+        expect(frames[0].getAttribute('sandbox')).toBe('allow-same-origin');
+        expect(frames[0].className).toBe('pem-pandoc-docx-frame');
+        expect(frames[0].srcdoc).toBe('<!DOCTYPE html>');
+        expect(frames[0].parentElement?.className).toBe('pem-pandoc-docx-page-viewport');
+        expect(frames[0].parentElement?.parentElement?.className).toBe('pem-pandoc-docx-page-shell');
+        expect(frames[0].parentElement?.parentElement?.parentElement?.className).toBe('pem-pandoc-paged-preview-stage');
+        expect(mockDocx.renderDocument.mock.lastCall?.[1]).toBe(frames[0].contentDocument?.body);
+        expect(frames[0].contentDocument?.querySelectorAll('section.pem-pandoc-docx, style')).toHaveLength(3);
+        expect(document.querySelectorAll('section, style, a')).toHaveLength(0);
     });
 
-    it('hears an ODT frame in a pop-out window', async () => {
+    it('lets docx-preview show no HTML of the file, and make no URLs which nothing frees', async () => {
+        const { port } = createPort({ readBinary: async () => new Uint8Array([9, 1, 2, 3, 9]).subarray(1, 4) });
+
+        await port.render(DOCX_ARTIFACT);
+
+        const [data, parseOptions] = mockDocx.parseAsync.mock.lastCall!;
+        expect(Array.from(new Uint8Array(data))).toEqual([1, 2, 3]);
+        expect(parseOptions).toMatchObject({ renderAltChunks: false, useBase64URL: true, inWrapper: false });
+        expect(mockDocx.renderDocument.mock.lastCall?.[3]).toBe(parseOptions);
+    });
+
+    it('takes the targets of the links of a DOCX file which do not lead to the web', async () => {
+        const { container, port } = createPort();
+
+        await port.render(DOCX_ARTIFACT);
+
+        const links = Array.from(container.querySelector('iframe')!.contentDocument!.querySelectorAll('a'));
+        expect(links.map(link => [link.textContent, link.getAttribute('href')])).toEqual([
+            ['Script', null],
+            ['Web', 'https://example.com/']
+        ]);
+    });
+
+    it('moves the one document of a DOCX file to the page which is shown', async () => {
+        mockDocx.sectionHeight = 2500;
         const { container, port, toolbar } = createPort();
-        const popOut = document.body.appendChild(document.createElement('iframe'));
-        popOut.contentDocument!.body.appendChild(container);
+        await port.render(DOCX_ARTIFACT);
+        const frame = container.querySelector<HTMLIFrameElement>('iframe')!;
+        const shown = () => ({
+            page: [frame.parentElement!.parentElement!.style.width, frame.parentElement!.parentElement!.style.height],
+            viewport: frame.parentElement!.style.cssText,
+            frame: frame.style.transform
+        });
 
-        await port.render(ODT_ARTIFACT);
+        expect(toolbar.center.textContent).toBe('Pageof 4');
+        expect(shown()).toEqual({
+            page: ['816px', '1056px'],
+            viewport: 'left: 96px; top: 96px; width: 624px; height: 864px;',
+            frame: 'translate(-104px, -104px)'
+        });
 
-        expect(toolbar.center.textContent).toBe('Pageof 3');
-        popOut.remove();
-    });
-
-    it('reports the errors of WebODF', async () => {
-        const { port } = createPort({ readBinary: async () => new Uint8Array() });
-
-        await expect(port.render(ODT_ARTIFACT)).rejects.toThrow('WebODF could not load the generated ODT preview.');
-    });
-
-    it('reports a file which is not WebODF', async () => {
-        const { port } = createPort({ readText: async () => '' });
-
-        await expect(port.render(ODT_ARTIFACT)).rejects.toThrow('WebODF add-on did not expose OdfCanvas.');
-    });
-
-    it('shows one page of an ODT file at a time', async () => {
-        const { container, port, toolbar } = createPort();
-        await port.render(ODT_ARTIFACT);
-        const shownPages = () => Array.from(
-            container.querySelector('iframe')!.contentDocument!.querySelectorAll<HTMLElement>('.odf-page-shell')
-        ).map(page => !page.hidden);
-
-        expect(shownPages()).toEqual([true, false, false]);
         const input = toolbar.center.querySelector('input')!;
         input.value = '3';
         input.dispatchEvent(new Event('change'));
-        expect(shownPages()).toEqual([false, false, true]);
+        expect(shown()).toEqual({
+            page: ['816px', '1056px'],
+            viewport: 'left: 96px; top: 96px; width: 624px; height: 580px;',
+            frame: 'translate(-104px, -1832px)'
+        });
+
+        input.value = '4';
+        input.dispatchEvent(new Event('change'));
+        expect(shown().frame).toBe('translate(-104px, -2604px)');
+        expect(container.querySelectorAll('iframe')).toHaveLength(1);
+        expect(frame.contentDocument?.querySelectorAll('section')).toHaveLength(2);
+    });
+
+    it('ends the wait for the frame of a DOCX file when the preview is replaced', async () => {
+        const { container, port } = createPort();
+        const { addEventListener } = HTMLIFrameElement.prototype;
+        // A frame which is taken out of the document does not load.
+        const neverLoads = jest.spyOn(HTMLIFrameElement.prototype, 'addEventListener')
+            .mockImplementation(function (this: HTMLIFrameElement, type: string, ...rest: unknown[]) {
+                if (type !== 'load') Reflect.apply(addEventListener, this, [type, ...rest]);
+            });
+
+        const first = port.render(DOCX_ARTIFACT);
+        const failed = expect(first).rejects.toThrow('The preview was closed.');
+        await new Promise(resolve => setTimeout(resolve));
+        await port.render({ rendererId: 'text', filePath: '/tmp/preview.md' });
+
+        await failed;
+        expect(container.querySelector('iframe')).toBeNull();
+        neverLoads.mockRestore();
+    });
+
+    it('shows an EPUB file in a frame which cannot run scripts', async () => {
+        const { container, port } = createPort({ readBinary: async () => EPUB });
+
+        await port.render({ rendererId: 'epub', filePath: '/tmp/preview.epub' });
+
+        const frame = container.querySelector<HTMLIFrameElement>('.pem-pandoc-flow-preview iframe');
+        expect(frame?.getAttribute('sandbox')).toBe('');
+        expect(frame?.srcdoc).toContain('<p>The text of the book</p>');
+        expect(container.querySelector('.pem-pandoc-paged-preview')).toBeNull();
+    });
+
+    it('shows nothing of a file which is no EPUB file', async () => {
+        const { container, port } = createPort({ readBinary: async () => new Uint8Array([1]) });
+
+        await expect(port.render({ rendererId: 'epub', filePath: '/tmp/preview.epub' }))
+            .rejects.toThrow('The file is not an EPUB file.');
+        expect(container.childElementCount).toBe(0);
+    });
+
+    it('shows the notice of an artifact above its pages', async () => {
+        const { container, port } = createPort();
+
+        await port.render({ ...DOCX_ARTIFACT, notice: 'LibreOffice can break lines and pages at other places.' });
+
+        const notice = container.querySelector('.pem-pandoc-paged-preview.has-notice > .pem-pandoc-paged-preview-notice');
+        expect(notice?.textContent).toBe('LibreOffice can break lines and pages at other places.');
+        expect(notice?.nextElementSibling?.classList.contains('pem-pandoc-paged-preview-viewport-shell')).toBe(true);
+
+        await port.render(DOCX_ARTIFACT);
+        expect(container.querySelector('.pem-pandoc-paged-preview-notice')).toBeNull();
+        expect(container.querySelector('.pem-pandoc-paged-preview.has-notice')).toBeNull();
     });
 });
 
 function createPort({
-    readText = async (_path: string) => FAKE_WEBODF,
+    readText = async (_path: string) => '',
     readBinary = async (_path: string) => new Uint8Array([1, 2, 3])
 } = {}) {
     const area = createPreviewArea();
     // Only then have frames a document.
     document.body.appendChild(area.container);
     return { ...area, port: new ObsidianPandocPreviewRendererPort(area, { readText, readBinary }) };
-}
-
-/** jsdom has no `srcdoc`. This writes it into the frame, and so runs its script. */
-function runOdtFrames(): void {
-    let srcdoc = '';
-    Object.defineProperty(HTMLIFrameElement.prototype, 'srcdoc', {
-        configurable: true,
-        get: () => srcdoc,
-        set(this: HTMLIFrameElement, value: string) {
-            srcdoc = value;
-            if (!this.getAttribute('sandbox')?.includes('allow-scripts')) return;
-            const frameDocument = this.contentDocument!;
-            frameDocument.open();
-            frameDocument.write(value);
-            frameDocument.close();
-        }
-    });
 }

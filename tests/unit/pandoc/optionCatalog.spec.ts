@@ -6,6 +6,7 @@ import { loadPandocOptionCatalog } from '../../../src/pandoc/core/catalog/loadCa
 import { findOptionSpec, optionNames } from '../../../src/pandoc/core/catalog/optionSpecs';
 import { searchOptions } from '../../../src/pandoc/core/catalog/search';
 import { resolvePandocValueWidget } from '../../../src/pandoc/core/catalog/valueWidgets';
+import type { PandocShellRequest } from '../../../src/pandoc/core/ports';
 import type { OptionSpec, PandocOptionCatalog } from '../../../src/pandoc/core/types';
 import { parseExtensionList } from '../../../src/pandoc/core/catalog/formatExtensions';
 import { parsePandocHelp } from '../../../src/pandoc/core/catalog/helpOptions';
@@ -16,6 +17,9 @@ import { BUNDLED_CATALOG, FORMAT_EXTENSION_CATALOG } from './catalogFixture';
 import { createRunResult } from './guiFixture';
 
 const HELP_TEXT = readFileSync('tests/unit/pandoc/fixtures/pandoc-help.txt', 'utf8');
+
+const BUNDLED_MAN_PAGE = readFileSync('src/pandoc/metadata/pandoc-options.man.txt', 'utf8');
+const BUNDLED_OPTIONS = parsePandocManPage(BUNDLED_MAN_PAGE);
 
 const HIGHLIGHTING_MAN_PAGE = `
 OPTIONS
@@ -36,6 +40,9 @@ describe('value syntax', () => {
         ['=auto|none|preserve', 'enum', ['ENUM']],
         ['=default|none|idiomatic|STYLE|FILE', 'enum', ['ENUM', 'STYLE', 'FILE']],
         ['=DIR|FILE.zip', 'directory', ['DIR', 'FILE.zip']],
+        ['=DIRECTORY', 'directory', undefined],
+        // The name of a folder inside of an EPUB file, not one of the computer.
+        ['=DIRNAME', 'string', undefined],
         ['=FILE|URL', 'file', ['FILE', 'URL']],
         ['[=FORMAT]', 'none', ['none', 'FORMAT']],
         ['[=true|false]', 'none', ['none', 'BOOLEAN']],
@@ -130,6 +137,69 @@ EXIT CODES
             ['-t', 'to'],
             ['--resource-path', 'resourcePath']
         ]);
+    });
+
+    it('takes no line of a description for an option, however it begins', () => {
+        const options = parsePandocManPage(`
+OPTIONS
+   General writer options
+     --toc[=true|false], --table-of-contents[=true|false]
+          Include a table of contents.  For PDF output via roff, use
+          --pdf-engine pdfroff.
+
+          It has no effect otherwise.
+
+     --pdf-engine=PROGRAM
+          Use the specified engine.
+`);
+
+        expect(options.map(({ key, description }) => [key, description])).toEqual([
+            ['--toc', 'Include a table of contents. For PDF output via roff, use --pdf-engine pdfroff.\n\nIt has no effect otherwise.'],
+            ['--pdf-engine', 'Use the specified engine.']
+        ]);
+    });
+
+    it('measures the indentation in columns, as a tab stands for up to eight', () => {
+        const options = parsePandocManPage([
+            'OPTIONS',
+            '   General options',
+            '       -F PROGRAM, --filter=PROGRAM',
+            '\t      Specify a filter (which must be',
+            '\t\t non-executable),',
+            '\t      and so on.',
+            '   Reader options',
+            '       --columns=NUMBER',
+            '\t      Specify the width.'
+        ].join('\n'));
+
+        expect(options.map(({ key, description }) => [key, description])).toEqual([
+            ['-F', 'Specify a filter (which must be non-executable), and so on.'],
+            ['--columns', 'Specify the width.']
+        ]);
+    });
+
+    it('keeps the first of two options with the same name', () => {
+        const options = parsePandocManPage(`
+     --columns=NUMBER
+          The width.
+     --columns=TEXT
+          Something else.
+`);
+
+        expect(options.map(({ key, valueKind }) => [key, valueKind])).toEqual([['--columns', 'integer']]);
+    });
+
+    it.each([
+        ['mandoc, as on macOS', 'pandoc-options.mandoc.txt'],
+        ['groff with seven spaces before an option', 'pandoc-options.groff7.txt']
+    ])('reads the same options from the manual as %s writes it', (_name, file) => {
+        const options = parsePandocManPage(readFileSync(`tests/unit/pandoc/fixtures/${file}`, 'utf8'));
+        const withoutSpaces = ({ description }: OptionSpec) => description.replace(/[\s\u2010—-]/g, '');
+
+        expect(options.map(option => ({ ...option, description: '' })))
+            .toEqual(BUNDLED_OPTIONS.map(option => ({ ...option, description: '' })));
+        expect(options.map(withoutSpaces)).toEqual(BUNDLED_OPTIONS.map(withoutSpaces));
+        expect(repeatedNames(options)).toEqual([]);
     });
 
     it('reads the descriptions of extensions', () => {
@@ -232,7 +302,7 @@ describe('catalog of the installed Pandoc', () => {
         };
 
         const catalog = await load('3.14');
-        expect(calls.length).toBeLessThanOrEqual(6);
+        expect(calls.length).toBeLessThanOrEqual(7);
         expect(await load('3.14')).toEqual(catalog);
         expect(calls).toEqual(['--version']);
 
@@ -247,8 +317,73 @@ describe('catalog of the installed Pandoc', () => {
         expect(cache.stored.size).toBe(0);
     });
 
+    it('is not asked again for the extensions if it is too old to list them', async () => {
+        const cache = createCache();
+        const calls: string[] = [];
+        const load = (version: string) => {
+            calls.length = 0;
+            return loadCatalog({ version, lua: '', cache, calls });
+        };
+
+        expect((await load('2.17.1.1')).formatExtensions).toEqual({});
+        await load('2.17.1.1');
+        expect(calls).toEqual(['--version']);
+
+        // A newer one can list them, so that it has only failed this time.
+        await load('3.1.3');
+        await load('3.1.3');
+        expect(calls).toContain('lua');
+    });
+
+    it('asks for the manual in a layout which does not depend on the terminal', async () => {
+        const shells: PandocShellRequest[] = [];
+        await loadCatalog({ manPage: HIGHLIGHTING_MAN_PAGE, shells, env: { PATH: '/opt/bin' } });
+
+        expect(shells).toEqual([expect.objectContaining({
+            command: 'man pandoc | col -b',
+            env: { PATH: '/opt/bin', MANWIDTH: '80', MANPAGER: 'cat', PAGER: 'cat', MANROFFOPT: '-rHY=0' }
+        })]);
+    });
+
+    it.each([
+        ['with the manual of a newer one', BUNDLED_MAN_PAGE],
+        ['without a manual', '']
+    ])('only has the options which the installed Pandoc lists, %s', async (_name, manPage) => {
+        const help = HELP_TEXT.split('\n').filter(line => !/--lof|--typst-input|-N\[/.test(line)).join('\n');
+        const catalog = await loadCatalog({ manPage, help });
+
+        expect(['--lof', '--list-of-figures', '--typst-input', '-N', '--number-sections']
+            .filter(name => findOptionSpec(catalog, name))).toEqual([]);
+        expect(findOptionSpec(catalog, '--lot')?.description).toContain('list of tables');
+        expect(catalog.options).toHaveLength(BUNDLED_CATALOG.options.length - 4);
+        expect(repeatedNames(catalog.options)).toEqual([]);
+    });
+
+    it('describes an extension in its own words, and in those of the manual only if it has none', async () => {
+        const manPage = `${HIGHLIGHTING_MAN_PAGE}
+   Extension: grid_tables
+     Grid tables look like this:
+
+            : Sample grid table.
+
+   Extension: brand_new
+     Only this version has it.
+`;
+        const { extensionDescriptions } = await loadCatalog({ manPage });
+
+        expect(extensionDescriptions.grid_tables).toBe(BUNDLED_CATALOG.extensionDescriptions.grid_tables);
+        expect(extensionDescriptions.brand_new).toBe('Only this version has it.');
+    });
+
+    it('has all options which it knows if Pandoc does not list its own', async () => {
+        const catalog = await loadCatalog({ manPage: HIGHLIGHTING_MAN_PAGE, help: '' });
+
+        expect(findOptionSpec(catalog, '--brand-new')).toBeDefined();
+        expect(findOptionSpec(catalog, '--lof')).toBeDefined();
+    });
+
     it('prefers the man page and adds the options which it lacks', async () => {
-        const catalog = await loadCatalog({ manPage: HIGHLIGHTING_MAN_PAGE });
+        const catalog = await loadCatalog({ manPage: HIGHLIGHTING_MAN_PAGE, help: `${HELP_TEXT}\n  --brand-new=TEXT\n` });
         const highlighting = findOptionSpec(catalog, '--syntax-highlighting');
 
         expect(highlighting?.description).toBe('Set the syntax highlighting source.');
@@ -322,20 +457,17 @@ describe('option search', () => {
         expect(search(query)[0]).toBe(key);
     });
 
-    it.each([
-        ['font', '-V'],
-        ['margins', '-V'],
-        ['page size', '-V'],
-        ['Word template', '--reference-doc'],
-        ['template for Word', '--reference-doc'],
-        ['table of contents', '--toc'],
-        ['citations', '-C']
-    ])('knows what newcomers mean with %s', (query, key) => {
-        expect(search(query)[0]).toBe(key);
-    });
+    // What newcomers mean with “font” or “margins” is in the words of the options: `optionEntries.spec.ts`.
 });
 
 describe('format extensions', () => {
+    it('have a description for each one which Pandoc 3.14 lists', () => {
+        const names = readFileSync('tests/unit/pandoc/fixtures/pandoc-extensions.txt', 'utf8').split('\n').filter(Boolean);
+
+        expect(names).toHaveLength(90);
+        expect(names.filter(name => !BUNDLED_CATALOG.extensionDescriptions[name])).toEqual([]);
+    });
+
     it('reads the extensions of all formats', () => {
         expect(parseExtensionList('gfm +footnotes\r\ngfm -smart\nignored\nhtml -smart\n')).toEqual({
             gfm: [{ name: 'footnotes', defaultEnabled: true }, { name: 'smart', defaultEnabled: false }],
@@ -351,6 +483,21 @@ describe('format extensions', () => {
                 { operator: '-', name: 'alerts' }
             ]
         });
+    });
+
+    it.each([
+        ['/my-dir/reader.lua-smart', '/my-dir/reader.lua', ['-smart']],
+        ['${luaFilterDir}/CustomLabelReader.lua-smart+alerts', '${luaFilterDir}/CustomLabelReader.lua', ['-smart', '+alerts']],
+        ['/home/me/My Notes - copy/reader.lua', '/home/me/My Notes - copy/reader.lua', []],
+        ['C:\\my-notes\\writer.lua', 'C:\\my-notes\\writer.lua', []],
+        ['/notes.v2/gfm-alerts', '/notes.v2/gfm', ['-alerts']],
+        ['${my-format}+smart', '${my-format}', ['+smart']],
+        [' gfm+alerts ', 'gfm', ['+alerts']]
+    ])('looks for extensions like Pandoc in %s, after the name of a file', (value, baseFormat, modifiers) => {
+        const parsed = parsePandocFormatValue(value);
+
+        expect(parsed.baseFormat).toBe(baseFormat);
+        expect(parsed.modifiers.map(({ operator, name }) => operator + name)).toEqual(modifiers);
     });
 
     it('classifies extensions as included, compatible, or incompatible', () => {
@@ -388,15 +535,19 @@ function loadCatalog({
     version = '3.14',
     manPage = '',
     formats = 'markdown\n',
+    help = HELP_TEXT,
+    lua = 'markdown +footnotes\nmarkdown -alerts\n',
     cache = createCache(),
-    calls = [] as string[]
+    calls = [] as string[],
+    shells = [] as PandocShellRequest[],
+    env = undefined as Record<string, string> | undefined
 }): Promise<PandocOptionCatalog> {
     const outputs: Record<string, string> = {
         '--version': version && `pandoc ${version}\n`,
-        '--help': HELP_TEXT,
+        '--help': help,
         '--list-input-formats': formats,
         '--list-output-formats': formats && 'html\nmarkdown\n',
-        lua: 'markdown +footnotes\nmarkdown -alerts\n',
+        lua,
         '--list-highlight-styles': 'pygments\nsolarized\n'
     };
 
@@ -404,13 +555,14 @@ function loadCatalog({
         findProgram: async name => name,
         runProcess: async ({ args: [arg] }) => {
             calls.push(arg);
-            return createRunResult({ stdout: outputs[arg] ?? '' });
+            return createRunResult({ ok: outputs[arg] !== '', stdout: outputs[arg] ?? '' });
         },
-        runShell: async () => {
+        runShell: async request => {
             calls.push('man');
+            shells.push(request);
             return createRunResult({ ok: manPage !== '', stdout: manPage });
         }
-    }, {}, cache);
+    }, { env }, cache);
 }
 
 function repeatedNames(options: OptionSpec[]): string[] {

@@ -87,8 +87,10 @@ const SYSTEM_FONTS: Partial<Record<PandocPlatformInfo['os'], Array<[family: stri
 };
 
 export function preferredFonts(script: FontScript): string[] {
-    const { name, tag } = scriptInfo(script);
-    const notoFonts = tag ? [`Noto Serif ${name}`, `Noto Sans ${name}`, `Noto Naskh ${name}`] : [];
+    const { name, tag, unicode } = scriptInfo(script);
+    // The Noto fonts have the name of the script in Unicode: Myanmar, and not Burmese.
+    const notoName = (unicode ?? name).replace(/_/g, ' ');
+    const notoFonts = tag ? [`Noto Serif ${notoName}`, `Noto Sans ${notoName}`, `Noto Naskh ${notoName}`] : [];
 
     return PREFERRED_FONTS[script] ?? [...notoFonts, ...PREFERRED_TEXT_FONTS];
 }

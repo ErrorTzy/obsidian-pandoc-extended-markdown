@@ -30,7 +30,8 @@ export function renderExportTemplates(
         .filter(value => value.length > 0);
 }
 
-function stringifyTemplateValue(value: unknown): string {
+/** A value as text: properties of the note become JSON. */
+export function stringifyTemplateValue(value: unknown): string {
     if (typeof value === 'string') return value;
     if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
         return value.toString();

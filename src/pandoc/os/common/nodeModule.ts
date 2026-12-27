@@ -1,40 +1,23 @@
-type NodeRequire = (moduleName: string) => unknown;
-type DesktopModuleName = 'child_process' | 'crypto' | 'electron' | 'fs' | 'os';
-
-interface NodeRequireHost {
-    require?: NodeRequire;
-    window?: {
-        require?: NodeRequire;
-    };
+interface DesktopModules {
+    child_process: typeof import('child_process');
+    electron: typeof import('electron');
+    fs: typeof import('fs');
+    os: typeof import('os');
 }
 
-export async function importDesktopModule<T>(moduleName: DesktopModuleName): Promise<T> {
-    const requireFn = getNodeRequire();
-    if (requireFn) {
-        return requireFn(moduleName) as T;
-    }
-
-    return importDesktopModuleFallback<T>(moduleName);
+interface DesktopWindow {
+    require?: (moduleName: string) => unknown;
 }
 
-function getNodeRequire(): NodeRequire | undefined {
-    const host = globalThis as typeof globalThis & NodeRequireHost;
+/**
+ * Loads a module of Node or Electron with the `require` which Obsidian has on desktop. Mobile has
+ * neither, and nothing calls this there: `registerPandocExportCommands()` adds no commands on mobile and
+ * `renderPandocExportSettingsSection()` no settings, and only these two lead to the code in `os/`.
+ * Call it where a module is used and not when a file is loaded, so that the plugin starts without Node.
+ */
+export function loadDesktopModule<Name extends keyof DesktopModules>(name: Name): DesktopModules[Name] {
+    const load = (window as DesktopWindow).require;
+    if (!load) throw new Error('The export with Pandoc needs the desktop app of Obsidian.');
 
-    return host.require ?? host.window?.require;
-}
-
-/** Pandoc, checksums, exported files, and temporary previews need these, all of them only on desktop. */
-function importDesktopModuleFallback<T>(moduleName: DesktopModuleName): Promise<T> {
-    switch (moduleName) {
-        case 'child_process':
-            return import('child_process') as Promise<T>;
-        case 'crypto':
-            return import('crypto') as Promise<T>;
-        case 'electron':
-            return import('electron') as Promise<T>;
-        case 'fs':
-            return import('fs') as Promise<T>;
-        case 'os':
-            return import('os') as Promise<T>;
-    }
+    return load(name) as DesktopModules[Name];
 }

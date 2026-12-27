@@ -1,10 +1,11 @@
-import { App, Component, MarkdownRenderer, MarkdownView, Plugin } from 'obsidian';
+import { App, Component, MarkdownRenderer, MarkdownView } from 'obsidian';
 
 import type { PandocExtendedMarkdownSettings } from '../../../src/shared/types/settingsTypes';
 import type { PandocExtendedMarkdownPlugin } from '../../../src/core/main';
 import type { BasePanelModule } from '../../../src/views/panels/modules/BasePanelModule';
 
 import { normalizeSettings } from '../../../src/shared/types/settingsTypes';
+import { createPlugin } from '../../helpers/obsidianFakes';
 
 export type PanelClass = new (plugin: PandocExtendedMarkdownPlugin, title: string) => BasePanelModule;
 
@@ -32,7 +33,7 @@ export function openPanel(
     const setCursor = jest.fn();
     const editor = { getValue: () => content, setCursor, scrollIntoView: jest.fn() };
     const view = Object.assign(new MarkdownView(null as never), { file: { path: 'note.md' }, editor }) as never;
-    const plugin = Object.assign(new Plugin(new App(), {} as never), { settings: normalizeSettings(settings) });
+    const plugin = Object.assign(createPlugin(new App()), { settings: normalizeSettings(settings) });
     const container = document.createElement('div');
     container.empty = () => container.replaceChildren();
 

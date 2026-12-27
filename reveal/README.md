@@ -2,11 +2,13 @@
 
 This folder has [reveal.js](https://revealjs.com) 6.0.2 from the npm package `reveal.js`. Web slides need it. The build
 puts its text into `main.js`, and the plugin writes it as files into the folder `web/reveal.js` in its own folder once
-somebody makes web slides. Otherwise, Pandoc would download it from unpkg.com for each export and each preview.
+somebody makes web slides in one file. Otherwise, Pandoc would download it from unpkg.com for each export and each preview.
 
 reveal.js is a work of Hakim El Hattab and its contributors, under the MIT license in [LICENSE](LICENSE). The fonts
-Source Sans Pro and League Gothic, which some themes use, are under the SIL Open Font License in
-[fonts/source-sans-pro-LICENSE](fonts/source-sans-pro-LICENSE).
+Source Sans Pro and League Gothic, which some themes use, are under the SIL Open Font License. Each has
+its own license file: [fonts/source-sans-pro-LICENSE](fonts/source-sans-pro-LICENSE) and
+[fonts/league-gothic-LICENSE](fonts/league-gothic-LICENSE). [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md) has
+the notices of all works in `main.js`, also of the libraries fitty and marked, which are inside of the scripts here.
 
 These things differ from the package:
 

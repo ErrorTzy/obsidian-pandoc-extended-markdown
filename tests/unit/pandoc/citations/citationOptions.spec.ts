@@ -153,6 +153,25 @@ describe('options for citations', () => {
             expect(changes).toEqual([{ style: '/home/institute.csl' }]);
         });
 
+        it('tell the dialog when the style in use is removed from the list', async () => {
+            const { changes, container, settings } = await showOptions('@rudin', {
+                settings: { ...DEFAULTS, style: '/home/institute.csl', styleFiles: ['/home/institute.csl', '/home/text.csl'] }
+            });
+            expect(container.querySelector('.pem-pandoc-citation-label')!.textContent).toBe('Sources from');
+            styleButton(container).click();
+            await flush();
+
+            // The style of the export stays, so that the list stays open.
+            label(container, 'Remove text from the list').click();
+            await flush();
+            expect([changes, rows(container).length > 0]).toEqual([[], true]);
+
+            label(container, 'Remove Institute from the list').click();
+            await flush();
+            expect(settings.pandocExport.citations.style).toBe('');
+            expect(changes).toEqual([{}]);
+        });
+
         it('take a new file, but no other one', async () => {
             const notices = recordNotices();
             const { changes, container, desktop, settings } =
@@ -194,6 +213,28 @@ describe('the settings for citations', () => {
         await flush();
         expect(setup.settings.pandocExport.citations.style).toBe(PANDOC_STYLE);
         expect(styleButton(section).textContent).toContain('Chicago, author and date');
+        expect(document.activeElement).toBe(styleButton(section));
+        document.body.innerHTML = '';
+    });
+
+    it('show the style which is used after the one in use was removed from the list', async () => {
+        const setup = createFiles({ style: '/home/institute.csl', styleFiles: ['/home/institute.csl'] });
+        const container = document.body.appendChild(createContainer());
+        renderPandocExportSettingsSection(setup.plugin, container, setup.dependencies);
+        await flush();
+        const section = container.querySelector<HTMLElement>('.pem-pandoc-citation-settings')!;
+        expect(styleButton(section).getAttribute('aria-label')).toBe('Style: Institute');
+        expect(section.querySelector('.pem-pandoc-citation-label')!.textContent).toBe('Sources from');
+
+        styleButton(section).click();
+        await flush();
+        label(section, 'Remove Institute from the list').click();
+        await flush();
+
+        expect(setup.settings.pandocExport.citations).toMatchObject({ style: '', styleFiles: [] });
+        expect(styleButton(section).getAttribute('aria-label')).toBe('Style: Automatic');
+        expect(section.querySelector('.pem-pandoc-citation-note')!.textContent)
+            .toBe('“GB/T 7714—2025, numbers” for notes in Chinese, and “Chicago, author and date” for all others.');
         expect(document.activeElement).toBe(styleButton(section));
         document.body.innerHTML = '';
     });

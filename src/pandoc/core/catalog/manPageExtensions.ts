@@ -46,9 +46,5 @@ function endsDescription(line: string, hasDescription: boolean): boolean {
 /** The first paragraph. One which leads to an example, like “A list looks like this:”, needs that too. */
 function shortDescription(paragraphs: string[]): string {
     const [first = ''] = paragraphs;
-    let count = /[.!?)]$/.test(first) ? 1 : 2;
-    // The section about pandoc_title_block goes on after its example with “it will be parsed as …”.
-    if (first === 'If the file begins with a title block') count = 3;
-
-    return paragraphs.slice(0, count).join(' ');
+    return paragraphs.slice(0, /[.!?)]$/.test(first) ? 1 : 2).join(' ');
 }

@@ -1,8 +1,8 @@
-import { argRowId, readArgRows } from '../args/argRows';
+import { argRowId, readPlannedArgRows } from '../args/argRows';
 import { BUNDLED_SYNTAX_FILTERS } from '../args/bundledSyntax';
 import { findOptionSpec, isCoreOption } from '../catalog/optionSpecs';
 import { readDraftCommandRows } from '../profileDraft';
-import { longOptionName, removeRows } from './optionRows';
+import { findOptionRows, longOptionName, removeRows } from './optionRows';
 import type { ExportPlans } from './plannedValues';
 import type { PandocOptionCatalog, ProfileDraft, ProfileOptionRow } from '../types';
 
@@ -15,8 +15,13 @@ export interface PlannedRow {
 }
 
 const LUA_FILTER = '--lua-filter';
-/** Which program makes a PDF, and with which fonts, sources, and style. */
-const NEEDED_OPTIONS = ['--pdf-engine', '-V', '--bibliography', '--csl'];
+/** Pandoc runs these and the Lua filters in the order of the command. */
+const OTHER_FILTERS = ['--filter', '--citeproc'];
+/**
+ * Which program makes a PDF, and with which fonts, sources, and style: what the plans for a PDF and
+ * for the citations add under these names.
+ */
+const NEEDED_OPTIONS = ['--pdf-engine', '--variable', '--bibliography', '--csl'];
 
 /** The options of the preset apart from the files and formats, which have a place of their own. */
 export function presetRows(draft: ProfileDraft, catalog: PandocOptionCatalog): ProfileOptionRow[] {
@@ -32,13 +37,14 @@ export function listPlannedRows(
     catalog: PandocOptionCatalog,
     { citations, format, pdf }: ExportPlans
 ): PlannedRow[] {
-    const args = [...(format?.args ?? []), ...(citations?.args ?? []), ...(pdf?.args ?? [])];
+    const rowsOf = (args: string[] = []) => readPlannedArgRows(args).map(({ key, value }) => ({ key, value }));
+    const isNeeded = ({ key }: ProfileOptionRow) => NEEDED_OPTIONS.includes(longOptionName(catalog, key));
+    const optional = [...missingSyntaxFilters(draft, catalog).map(value => ({ key: '-L', value })), ...rowsOf(format?.args)];
+    const others = [...rowsOf(citations?.args), ...rowsOf(pdf?.args)];
     return [
-        ...missingSyntaxFilters(draft, catalog).map(value => ({ key: '-L', value })),
-        ...readArgRows(args).map(({ key, value }) => ({ key, value }))
-    ]
-        .filter(row => !draft.withoutArgs?.includes(argRowId(row)))
-        .map(row => ({ id: argRowId(row), row, canRemove: !NEEDED_OPTIONS.includes(row.key) }));
+        ...optional.map(row => ({ id: argRowId(row), row, canRemove: true })),
+        ...others.map(row => ({ id: argRowId(row), row, canRemove: !isNeeded(row) }))
+    ].filter(({ id }) => !draft.withoutArgs?.includes(id));
 }
 
 /** Removes options of the preset. A filter of the plugin then also stays away. */
@@ -77,19 +83,22 @@ export function restoreRemovedRows(draft: ProfileDraft): void {
     draft.keepsCitations = undefined;
 }
 
-/** From now on, the preset names each filter which is used. */
+/** From now on, the preset names each filter which is used. They stay before the other filters, where the export runs them. */
 function keepOnlyNamedFilters(draft: ProfileDraft, catalog: PandocOptionCatalog): void {
-    const missing = missingSyntaxFilters(draft, catalog);
-    draft.optionRows.push(...missing.map(value => ({ key: '-L', value })));
+    const missing = missingSyntaxFilters(draft, catalog).map(value => ({ key: '-L', value }));
+    const firstOther = draft.optionRows.findIndex(row =>
+        row.role !== 'input' && OTHER_FILTERS.includes(longOptionName(catalog, row.key)));
+    draft.optionRows.splice(firstOther < 0 ? draft.optionRows.length : firstOther, 0, ...missing);
     draft.withoutPluginSyntax = true;
 }
 
 function missingSyntaxFilters(draft: ProfileDraft, catalog: PandocOptionCatalog): string[] {
-    const { from = '', luaFilters } = readDraftCommandRows(draft.optionRows, catalog);
+    const { from = '' } = readDraftCommandRows(draft.optionRows, catalog);
     const readsMarkdown = /^(?:markdown(?:[+-].*)?|\$\{fromFormat\}.*)$/.test(from);
-    return draft.withoutPluginSyntax || !readsMarkdown ?
-        [] :
-        BUNDLED_SYNTAX_FILTERS.filter(filter => !luaFilters.includes(filter));
+    if (draft.withoutPluginSyntax || !readsMarkdown) return [];
+
+    const named = findOptionRows(draft, catalog, LUA_FILTER).map(({ value }) => value.trim());
+    return BUNDLED_SYNTAX_FILTERS.filter(filter => !named.includes(filter));
 }
 
 function isSyntaxFilter(row: ProfileOptionRow, catalog: PandocOptionCatalog): boolean {

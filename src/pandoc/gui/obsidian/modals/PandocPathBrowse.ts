@@ -1,5 +1,6 @@
 import { createButton } from './controls';
-import { refreshTemplateDisplay } from './PandocTemplateValueInput';
+import { filledInValue, refreshTemplateDisplay } from './PandocTemplateValueInput';
+import { showFailure } from '../notices';
 import type { OptionValueKind, PandocDesktopPort } from '../../../core';
 
 export type BrowseKind = 'file' | 'folder';
@@ -29,11 +30,13 @@ export function browsePath(
     onChoose: (path: string) => void,
     browser: PathBrowser
 ): void {
-    const chosen = kind === 'file' ? browser.chooseFile(input.value) : browser.chooseFolder(input.value);
-    void chosen.then(path => {
+    // A field with the focus shows its template, such as `${currentDir}/img`, which is no place to start from.
+    const start = filledInValue(input);
+    const chosen = kind === 'file' ? browser.chooseFile(start) : browser.chooseFolder(start);
+    showFailure(chosen.then(path => {
         if (!path) return;
         input.value = path;
         onChoose(path);
         refreshTemplateDisplay(input);
-    });
+    }), 'The file chooser could not be opened');
 }

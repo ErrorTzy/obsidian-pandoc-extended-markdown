@@ -1,5 +1,5 @@
-import { getPlatformInfo, getProcessEnv, killProcessGroup } from './environment';
-import { importDesktopModule } from './nodeModule';
+import { getPlatformInfo, getProcessEnv, signalProcessGroup } from './environment';
+import { loadDesktopModule } from './nodeModule';
 import type {
     PandocProcessOptions,
     PandocRunRequest,
@@ -9,9 +9,17 @@ import type {
 
 type ChildProcessModule = typeof import('child_process');
 type ChildProcess = import('child_process').ChildProcess;
+type RunningProcess = import('child_process').ChildProcessWithoutNullStreams;
 type SpawnOptions = import('child_process').SpawnOptionsWithoutStdio;
 
 const CANCELLED = 'Cancelled.';
+/**
+ * Pandoc only removes its temporary files if it is interrupted, as with Ctrl+C in a terminal. Programs
+ * which go on after that are told to end, and at last ended without being asked.
+ */
+const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGKILL'];
+/** The time which the programs have after each of these signals. */
+const STOP_PATIENCE_MS = 1000;
 
 export function runProcess(request: PandocRunRequest): Promise<PandocRunResult> {
     return run(request, request.executable, request.args, false);
@@ -21,34 +29,51 @@ export function runShellCommand(request: PandocShellRequest): Promise<PandocRunR
     return run(request, request.command, [], true);
 }
 
-export function importChildProcess(): Promise<ChildProcessModule> {
-    return importDesktopModule<ChildProcessModule>('child_process');
-}
-
 async function run(
     { cwd, env, signal, timeoutMs }: PandocProcessOptions,
     command: string,
     args: string[],
     shell: boolean
 ): Promise<PandocRunResult> {
-    const childProcess = await importChildProcess();
+    const childProcess = loadDesktopModule('child_process');
     if (signal?.aborted) return { ok: false, stdout: '', stderr: '', error: CANCELLED };
 
+    const options: SpawnOptions = {
+        cwd,
+        env: mergeProcessEnv(env),
+        shell,
+        detached: hasProcessGroups(),
+        // Else Windows opens a console window for each program, which takes the focus.
+        windowsHide: true
+    };
+    try {
+        return await waitForProcess(childProcess, childProcess.spawn(command, args, options), { signal, timeoutMs });
+    } catch (error) {
+        // Node refuses some calls before it starts anything, such as a `.cmd` file on Windows.
+        return { ok: false, stdout: '', stderr: '', error: error instanceof Error ? error.message : String(error) };
+    }
+}
+
+/** Collects what a process writes until it ends or is stopped. */
+function waitForProcess(
+    childProcess: ChildProcessModule,
+    child: RunningProcess,
+    { signal, timeoutMs }: Pick<PandocProcessOptions, 'signal' | 'timeoutMs'>
+): Promise<PandocRunResult> {
     return new Promise(resolve => {
-        const options: SpawnOptions = { cwd, env: mergeProcessEnv(env), shell, detached: hasProcessGroups() };
-        const child = childProcess.spawn(command, args, options);
         let stdout = '';
         let stderr = '';
         let stopReason: string | undefined;
         const stop = (reason: string) => {
-            stopReason ??= reason;
-            killProcessTree(childProcess, child);
+            if (stopReason) return;
+            stopReason = reason;
+            stopProcessTree(childProcess, child);
         };
         const cancel = () => stop(CANCELLED);
         const timer = timeoutMs === undefined ? undefined :
-            globalThis.setTimeout(() => stop(`Stopped after ${timeoutMs / 1000} seconds.`), timeoutMs);
+            window.setTimeout(() => stop(`Stopped after ${timeoutMs / 1000} seconds.`), timeoutMs);
         const finish = (ok: boolean, error?: string) => {
-            globalThis.clearTimeout(timer);
+            window.clearTimeout(timer);
             signal?.removeEventListener('abort', cancel);
             resolve({ ok: ok && !stopReason, stdout, stderr, error: stopReason ?? error });
         };
@@ -71,15 +96,23 @@ async function run(
 
 /**
  * Pandoc starts other programs, like LaTeX, which would go on without it. A process which leads its
- * own group can be ended together with them.
+ * own group can be stopped together with them.
  */
-function killProcessTree({ spawn }: ChildProcessModule, child: ChildProcess): void {
+function stopProcessTree({ spawn }: ChildProcessModule, child: ChildProcess): void {
     if (child.pid === undefined) return;
     if (hasProcessGroups()) {
-        killProcessGroup(child.pid);
+        stopProcessGroup(child.pid, STOP_SIGNALS);
     } else {
+        // Windows has no signals. Node can only end programs there, and Pandoc then leaves its files.
         spawn('taskkill', ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true })
             .on('error', () => child.kill());
+    }
+}
+
+/** Sends the first signal, and the next one to those which are still there after a while. */
+function stopProcessGroup(groupId: number, [signal, ...harder]: string[]): void {
+    if (signalProcessGroup(groupId, signal) && harder.length > 0) {
+        window.setTimeout(() => stopProcessGroup(groupId, harder), STOP_PATIENCE_MS);
     }
 }
 

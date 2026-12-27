@@ -29,7 +29,11 @@ const FILES_HINT = 'The files and formats stay as they are. They are at the top 
 export function renderOffer(container: HTMLElement, config: OptionOfferConfig): boolean {
     const { dialog, query, hasResults } = config;
     if (!/(?:^|\s)-/.test(query)) return false;
-    const pasted = parsePastedArguments(query, dialog.catalog);
+    const { presets } = dialog.controller;
+    const pasted = parsePastedArguments(query, dialog.catalog, {
+        draft: presets.selectedDraft(),
+        command: dialog.controller.commandLine()
+    });
     if (!canSet(pasted, config)) {
         if (pasted.rows.length === 0 && pasted.skipped.length > 0) container.createEl('p', { cls: 'pem-export-note', text: FILES_HINT });
         else if (!hasResults) return renderSuggestion(container, pasted, config);

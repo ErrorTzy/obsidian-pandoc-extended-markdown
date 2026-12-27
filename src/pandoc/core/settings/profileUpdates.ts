@@ -1,14 +1,26 @@
 import { DEFAULT_EXPORT_PROFILES } from './defaultProfiles';
 import { uniqueName } from '../presetNames';
+import { createBundledCatalog } from '../catalog/bundledCatalog';
 import { createProfileDraft } from '../profileDraft';
 import type { AfterExport, ExportProfile } from '../export/types';
 
-/** What the built-in preset for PDF files had before version 2. */
-const OLD_PDF_ARGS = ['--pdf-engine=pdflatex'];
-/** The built-in presets which came with a version. Older ones may be missing because the user has deleted them. */
+/**
+ * What built-in presets had before a version. A stored one which still has it was not changed by the
+ * user, and becomes the built-in one of now.
+ */
+const OLD_BUILT_INS = [
+    // The plugin chooses the engine for each note.
+    { version: 2, id: 'pdf', extraArgs: ['--pdf-engine=pdflatex'] },
+    // Pandoc wrote each image of the note again where it was, if the export was next to the note.
+    { version: 5, id: 'latex', extraArgs: ['--extract-media=${outputDir}'] }
+];
 /** Before version 4, web pages had it, so that each export downloaded MathJax. */
 const OLD_MATH_ARG = '--mathjax=https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg-full.js';
-const NEW_PRESETS = [{ version: 3, ids: ['pdf-slides', 'web-slides'] }];
+/**
+ * The built-in presets which came with a version. Older ones may be missing because the user has deleted them.
+ * A new preset needs an entry here and a higher `PRESETS_VERSION`, or the users of now never get it.
+ */
+export const NEW_PRESETS = [{ version: 3, ids: ['pdf-slides', 'web-slides'] }];
 
 /** The two switches which were there before one choice took their place. */
 export interface OldOutputActions {
@@ -21,7 +33,7 @@ export interface OldOutputActions {
  * stored presets, so that what the user sets or deletes later stays so.
  */
 export function updateBuiltInProfiles(profiles: ExportProfile[], version: number): ExportProfile[] {
-    const updated = version < 2 ? profiles.map(updatePdfProfile) : [...profiles];
+    const updated = profiles.map(profile => updateOldBuiltIn(profile, version));
     const newIds = NEW_PRESETS.filter(added => added.version > version).flatMap(({ ids }) => ids);
     for (const profile of DEFAULT_EXPORT_PROFILES.filter(({ id }) => newIds.includes(id))) {
         if (updated.some(({ id }) => id === profile.id)) continue;
@@ -58,15 +70,15 @@ function removeMathDownload(profile: ExportProfile): ExportProfile {
         profile;
 }
 
-/** Lets the plugin choose the engine, if the user has not changed the preset. */
-function updatePdfProfile(profile: ExportProfile): ExportProfile {
-    const pdf = DEFAULT_EXPORT_PROFILES.find(({ id }) => id === 'pdf');
-    if (profile.id !== 'pdf' || pdf?.type !== 'pandoc') return profile;
+function updateOldBuiltIn(profile: ExportProfile, version: number): ExportProfile {
+    const old = OLD_BUILT_INS.find(builtIn => builtIn.id === profile.id && version < builtIn.version);
+    const current = DEFAULT_EXPORT_PROFILES.find(({ id }) => id === profile.id);
+    if (!old || current?.type !== 'pandoc') return profile;
 
     // Saved presets name more defaults than the built-in ones. Their rows in the dialogs are the same.
-    return describeProfile(profile) === describeProfile({ ...pdf, extraArgs: OLD_PDF_ARGS }) ? { ...pdf } : profile;
+    return describeProfile(profile) === describeProfile({ ...current, extraArgs: old.extraArgs }) ? { ...current } : profile;
 }
 
 function describeProfile(profile: ExportProfile): string {
-    return JSON.stringify(createProfileDraft(profile));
+    return JSON.stringify(createProfileDraft(profile, createBundledCatalog()));
 }

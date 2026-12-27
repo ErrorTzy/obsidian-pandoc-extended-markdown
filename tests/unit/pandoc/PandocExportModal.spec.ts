@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import * as obsidian from 'obsidian';
 
 import { DEFAULT_EXPORT_PROFILES as DEFAULTS } from '../../../src/pandoc/core/settings/defaultProfiles';
+import type { PandocRunRequest } from '../../../src/pandoc/core/export/types';
 import type { PandocExportModal } from '../../../src/pandoc/gui/obsidian/modals/PandocExportModal';
+import { PandocExportManager } from '../../../src/pandoc/gui/obsidian/PandocExportManager';
 import { chooseFromMenu, openExportDialog, type } from './exportDialogFixture';
 import { clickButton, createRunResult, recordNotices, recordQuestions } from './guiFixture';
 
@@ -60,6 +63,46 @@ describe('PandocExportModal', () => {
         expect(ui.option('Table of contents depth').classList).toContain('is-set');
     });
 
+    it('plans once for a value which is typed, and at once for another type of file', async () => {
+        const plans = [
+            jest.spyOn(PandocExportManager.prototype, 'planPdf'),
+            jest.spyOn(PandocExportManager.prototype, 'planCitations'),
+            jest.spyOn(PandocExportManager.prototype, 'planFormat')
+        ];
+        const counts = () => plans.map(plan => plan.mock.calls.length);
+        const { ui } = await openExportDialog({ source: '$速度$', preset: 'pdf' });
+        ui.showAll();
+        ui.showPage('layout');
+        plans.forEach(plan => plan.mockClear());
+
+        for (const text of ['1', '1.', '1.2', '1.25']) {
+            type(ui.control('Line spacing'), text);
+            await jest.advanceTimersByTimeAsync(40);
+        }
+        expect(counts()).toEqual([0, 0, 0]);
+        await jest.advanceTimersByTimeAsync(200);
+        expect(counts()).toEqual([1, 1, 1]);
+        expect(plans[0].mock.lastCall![0].profile).toMatchObject({ extraArgs: expect.arrayContaining(['--variable=linestretch=1.25']) });
+
+        // What was planned for the PDF must not come back when it arrives late.
+        type(ui.control('Line spacing'), '1.5');
+        ui.chooseType('word');
+        await jest.advanceTimersByTimeAsync(0);
+        expect(counts()).toEqual([2, 2, 2]);
+        await jest.advanceTimersByTimeAsync(1000);
+        expect(counts()).toEqual([2, 2, 2]);
+        expect(ui.find('.pem-export-warnings')!.textContent).toBe('');
+    });
+
+    it('asks Pandoc for its version once when it opens', async () => {
+        const runProcess = jest.fn(async (_request: PandocRunRequest) => createRunResult({ stdout: 'pandoc 3.14' }));
+        const { ui } = await openExportDialog({ preset: 'pdf', system: { runProcess } });
+        ui.showAll();
+
+        expect(runProcess.mock.calls.filter(([{ args }]) => args.includes('--version'))).toHaveLength(1);
+        expect(ui.find('.pem-export-list')!.textContent).not.toContain('Not known to Pandoc');
+    });
+
     it('formats the citations of the note, and shows the options for them in the command', async () => {
         const { modal, runExport, settings, ui } = await openWithCitation('');
         expect(ui.command()).toContain('--citeproc');
@@ -84,13 +127,13 @@ describe('PandocExportModal', () => {
     it('lists the options for the citations like all others', async () => {
         const { ui } = await openWithCitation('');
         ui.showAll();
-        expect(ui.control('References file').value).toBe('/vault/library.bib');
+        expect(ui.control('Sources file').value).toBe('/vault/library.bib');
         expect(ui.control('Format citations').checked).toBe(true);
 
         ui.toggle('Format citations');
         await jest.advanceTimersByTimeAsync(1000);
         expect(ui.command()).not.toContain('--citeproc');
-        expect(ui.option('References file')).toBeUndefined();
+        expect(ui.option('Sources file')).toBeUndefined();
         expect(ui.control('Format citations').checked).toBe(false);
         ui.toggle('Format citations');
         ui.toggle('Format citations');
@@ -103,7 +146,7 @@ describe('PandocExportModal', () => {
         ui.click('Bring back removed options of the plugin');
         await jest.advanceTimersByTimeAsync(1000);
         expect(ui.command()).toContain('--citeproc');
-        expect(ui.option('References file')).toBeDefined();
+        expect(ui.option('Sources file')).toBeDefined();
     });
 
     it('shows in “All options” what is used for the note', async () => {
@@ -112,7 +155,7 @@ describe('PandocExportModal', () => {
         ui.showPage('citations');
         expect(ui.control('Format citations').checked).toBe(true);
         expect(ui.control('Citation style').value).toMatch(/csl\/ieee\.csl$/);
-        expect(ui.control('References file').value).toBe('/vault/library.bib');
+        expect(ui.control('Sources file').value).toBe('/vault/library.bib');
 
         ui.toggle('Format citations');
         await jest.advanceTimersByTimeAsync(1000);
@@ -231,14 +274,61 @@ describe('PandocExportModal', () => {
         expect(signal?.aborted).toBe(true);
     });
 
+    it('says why an export has failed which nothing has expected, and can export again', async () => {
+        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const { modal, runExport, ui } = await openExportDialog();
+        runExport.mockImplementation(async () => {
+            throw new Error('ENAMETOOLONG: name too long');
+        });
+
+        ui.click('Export');
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(ui.find('.pem-export-strip.is-error')!.textContent).toBe('The export failed: ENAMETOOLONG: name too long');
+        expect(ui.button('Export').disabled).toBe(false);
+        expect(modal.contentEl.childElementCount).toBeGreaterThan(0);
+    });
+
+    it('says why a problem could not be solved', async () => {
+        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const chooseFile = jest.fn(async () => {
+            throw new Error('The file chooser is gone.');
+        });
+        const { ui } = await openExportDialog({ system: { findProgram: async () => undefined }, desktop: { chooseFile } });
+
+        ui.click('Locate it…');
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(ui.find('.pem-export-strip.is-error')!.textContent).toBe('The problem could not be solved: The file chooser is gone.');
+    });
+
     it('closes after an export, even if the program which opens the file hangs', async () => {
-        const openOutput = jest.fn(() => new Promise<never>(() => undefined));
+        const openOutput = jest.fn((_path: string) => new Promise<never>(() => undefined));
         const { modal, ui } = await openExportDialog({ desktop: { openOutput }, settings: { afterExport: 'open' } });
         ui.click('Export');
         await jest.advanceTimersByTimeAsync(0);
 
         expect(openOutput).toHaveBeenCalledWith('/vault/Papers/note.docx');
         expect(modal.contentEl.childElementCount).toBe(0);
+    });
+
+    it('keeps the focus inside, but leaves it to what opens on top of it', async () => {
+        const behind = document.body.appendChild(document.createElement('button'));
+        const { answer } = recordQuestions();
+        const { modal, ui } = await openExportDialog();
+        const onTop = document.body.appendChild(document.createElement('button'));
+
+        // Tab after the last button goes on to what is behind the dialog.
+        behind.focus();
+        expect(document.activeElement).toBe(ui.find('[data-tile="word"]'));
+        onTop.focus();
+        expect(document.activeElement).toBe(onTop);
+
+        ui.toggle('Table of contents');
+        modal.close();
+        await answer('Discard');
+        behind.focus();
+        expect(document.activeElement).toBe(behind);
     });
 
     it('asks for the name of the output file if only that is empty', async () => {
@@ -269,6 +359,28 @@ describe('PandocExportModal', () => {
         await jest.advanceTimersByTimeAsync(0);
         expect(ids()).toEqual(DEFAULTS.map(({ id }) => id));
         expect(ui.find('[data-tile="word"]')!.getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('does not duplicate a preset which cannot be saved', async () => {
+        const notices = recordNotices();
+        const own = { id: 'report', name: 'Report', type: 'pandoc' as const, extension: '.docx', from: 'markdown', to: 'docx' };
+        const { settings, ui } = await openExportDialog({ preset: 'report', settings: { profiles: [own, ...DEFAULTS] } });
+        ui.showAll();
+        ui.showPage('document');
+        type(ui.control('Table of contents depth'), '1.5');
+
+        ui.click('Preset actions');
+        chooseFromMenu('Duplicate');
+        await jest.advanceTimersByTimeAsync(0);
+        expect(notices).toEqual(['Before the preset can be saved:\n• Enter a whole number for --toc-depth.']);
+        expect(ui.valueOf('Preset')).toBe('Report');
+        expect(ui.texts('select[aria-label="Preset"] option')).toEqual(['Report', 'DOCX']);
+
+        // The field on the screen still belongs to the preset which is selected.
+        type(ui.control('Table of contents depth'), '2');
+        expect(ui.problems()).toEqual([]);
+        expect(ui.command()).toContain('--toc-depth=2');
+        expect(settings.profiles).toHaveLength(DEFAULTS.length + 1);
     });
 
     describe('with unsaved changes', () => {
@@ -328,6 +440,20 @@ describe('PandocExportModal', () => {
             const notice = notices.find(content => typeof content !== 'string' && /only used/.test(content.textContent!));
             clickButton(notice as DocumentFragment, 'Save to preset');
             expect(isSaved()).toBe(true);
+        });
+
+        it('takes the offer back when a dialog opens, which would write its own presets over them', async () => {
+            const hide = jest.fn();
+            jest.spyOn(obsidian, 'Notice').mockImplementation((() => ({ hide })) as never);
+            const { ui } = await openChanged();
+            ui.click('Export');
+            await jest.advanceTimersByTimeAsync(100);
+            expect(hide).not.toHaveBeenCalled();
+
+            await openExportDialog();
+            expect(hide).toHaveBeenCalledTimes(1);
+            await openExportDialog();
+            expect(hide).toHaveBeenCalledTimes(1);
         });
     });
 

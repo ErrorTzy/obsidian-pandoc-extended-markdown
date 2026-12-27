@@ -24,6 +24,20 @@ describe('installed fonts', () => {
         await expect(faces[1].readInfo()).resolves.toMatchObject({ isMonospaced: true });
     });
 
+    it('leave out the styles of a variable font which LaTeX cannot embed', () => {
+        // Fontconfig lists such a font once as variable, and once for each of its styles.
+        const cantarell = { format: 'CFF', file: '/usr/share/fonts/opentype/cantarell/Cantarell-VF.otf' };
+        const faces = parseFontList([
+            fontLine('Cantarell', { ...cantarell, weight: '80' }),
+            fontLine('Cantarell', { ...cantarell, weight: '[0 205]', variable: 'True' }),
+            fontLine('Static', { format: 'CFF', file: '/fonts/Static.otf' }),
+            fontLine('Inter', { file: '/fonts/Inter-VF.ttf' }),
+            fontLine('Inter', { file: '/fonts/Inter-VF.ttf', weight: '[100 900]', variable: 'True' })
+        ].join('\n'));
+
+        expect(faces.map(({ family }) => family)).toEqual(['Static', 'Inter']);
+    });
+
     it('come from Obsidian where fontconfig is missing', async () => {
         const face = createFace('Songti SC', HAN);
         const fonts = { listFonts: async () => [face] };
@@ -62,6 +76,14 @@ describe('font library', () => {
         await expect(library.choose(request, 'Latin')).resolves.toMatchObject({ family: 'Noto Serif CJK SC' });
         await expect(library.choose(request, 'Removed')).resolves.toMatchObject({ family: 'Noto Serif CJK SC' });
         await expect(createLibrary(latin).choose(request)).resolves.toBeUndefined();
+    });
+
+    it('prefers the Noto font of a script, which has the name of the script and not of its language', async () => {
+        const burmese = '1000-109f';
+        const library = createLibrary(createFace('Any Font', burmese), createFace('Noto Sans Myanmar', burmese));
+
+        await expect(library.choose({ script: 'myanmar', characters: codes('မြန်မာ') }))
+            .resolves.toMatchObject({ family: 'Noto Sans Myanmar' });
     });
 
     it('takes a font which lacks a few characters if there is no better one', async () => {
@@ -103,6 +125,17 @@ describe('font library', () => {
         await expect(growing.choose(request)).resolves.toMatchObject({ family: 'Noto Serif CJK SC' });
     });
 
+    it('reads a font again after a refresh, as its file can be another one', async () => {
+        const faces = [createFace('Any Serif', '')];
+        const mac = createSystem({ platform: () => ({ os: 'mac' }) });
+        const library = new PdfFontLibrary(mac, { listFonts: async () => [...faces] });
+        await expect(library.findMissing('Any Serif', codes('中'))).resolves.toEqual(codes('中'));
+
+        faces[0] = createFace('Any Serif', HAN);
+        library.refresh();
+        await expect(library.findMissing('Any Serif', codes('中'))).resolves.toEqual([]);
+    });
+
     it('only says what a font lacks if it knows the font', async () => {
         const library = createLibrary(latin, serif);
 
@@ -137,10 +170,11 @@ describe('font files', () => {
 });
 
 function fontLine(family: string, overrides: Partial<Record<string, string>> = {}): string {
-    const { weight, slant, variable, spacing, format, characters } = {
-        weight: '80', slant: '0', variable: 'False', spacing: '', format: 'TrueType', characters: '20-7e', ...overrides
+    const { weight, slant, variable, spacing, format, file, characters } = {
+        weight: '80', slant: '0', variable: 'False', spacing: '', format: 'TrueType', file: `/fonts/${family}.ttf`,
+        characters: '20-7e', ...overrides
     };
-    return [family, weight, slant, '100', variable, spacing, format, characters].join('\t');
+    return [family, weight, slant, '100', variable, spacing, format, file, characters].join('\t');
 }
 
 function readerOf(bytes: number[]) {

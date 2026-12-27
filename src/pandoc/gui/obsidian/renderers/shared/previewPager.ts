@@ -5,6 +5,8 @@ import type { PreviewArea } from '../types';
 
 export interface PreviewPagerOptions {
     pageLabel?: string;
+    /** One line above the pages, about what the preview cannot show. */
+    notice?: string;
     onPageChange: (pageIndex: number) => void;
 }
 
@@ -37,6 +39,14 @@ export class PreviewPager {
         this.pageLabel = options.pageLabel ?? 'Page';
         this.onPageChange = options.onPageChange;
         this.host = container.createDiv({ cls: 'pem-pandoc-paged-preview' });
+        if (options.notice) {
+            this.host.addClass('has-notice');
+            this.host.createDiv({
+                cls: 'pem-pandoc-paged-preview-notice',
+                text: options.notice,
+                attr: { 'aria-live': 'polite' }
+            });
+        }
 
         const zoomControls = toolbar.left.createDiv({ cls: 'pem-pandoc-paged-preview-zoom' });
         this.createButton(zoomControls, '-', 'Zoom out', () => this.setZoom(this.zoom - 0.1));

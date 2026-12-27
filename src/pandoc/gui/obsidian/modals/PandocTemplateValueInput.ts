@@ -1,5 +1,8 @@
+import { renderExportTemplate } from '../../../core';
+import { hasFocus, windowOf } from './ownWindow';
 import { getVariableSuggestions, templateDisplayParts } from './PandocTemplateDisplay';
 import type { TemplateVariableContext } from '../../../core';
+import type { ValueDisplayPart } from './PandocTemplateDisplay';
 
 export interface TemplateValueInputOptions {
     placeholder: string;
@@ -19,6 +22,8 @@ const ACTIVE_CLASS = 'is-active';
 const REFRESH_DISPLAY_EVENT = 'pem-pandoc-refresh-display';
 const SHOW_VARIABLES_EVENT = 'pem-pandoc-show-variables';
 const INPUT_CLASS = 'pem-pandoc-string-input';
+/** How to fill in the value of each field, for those who need it while the field shows the template. */
+const FILLED_IN_VALUES = new WeakMap<HTMLInputElement, () => string>();
 
 /**
  * A text field for a value with `${variables}`. It shows the template while it has the focus and
@@ -38,12 +43,20 @@ export function createTemplateValueInput(
     connectStringOverflowIndicator(frame, input);
     const suggestions = container.createDiv({ cls: 'pem-pandoc-key-suggestions pem-pandoc-variable-suggestions' });
     const suggest = (trigger: VariableTrigger | undefined) => renderVariableSuggestions(suggestions, input, trigger, options);
+    let shown: string | undefined;
     const showResolvedDisplay = () => {
-        renderDisplay(frame, display, options);
+        const template = options.getValue();
+        const parts = templateDisplayParts(template, options.getTemplateContext().variables, options.fadeVaultDir);
+        const next = JSON.stringify([template, parts]);
+        // A change in one field asks all fields of the dialog, most of which show the same as before.
+        if (next === shown && frame.classList.contains('is-display-mode')) return;
+        shown = next;
+        renderDisplay(frame, display, template, parts);
         input.value = display.textContent ?? '';
         frame.classList.add('is-display-mode');
         refreshStringOverflowIndicator(frame, input);
     };
+    FILLED_IN_VALUES.set(input, () => renderExportTemplate(options.getValue(), options.getTemplateContext().variables));
 
     input.addEventListener('focus', () => {
         frame.classList.remove('is-display-mode');
@@ -57,7 +70,7 @@ export function createTemplateValueInput(
     };
     input.addEventListener(SHOW_VARIABLES_EVENT, () => {
         const isShown = suggestions.childElementCount > 0;
-        const cursor = document.activeElement === input ? cursorOf(input) : undefined;
+        const cursor = hasFocus(input) ? cursorOf(input) : undefined;
         input.focus();
         if (cursor === undefined) input.setSelectionRange(input.value.length, input.value.length);
         suggest(isShown ? undefined : getVariableTrigger(input.value, cursorOf(input)) ?? { start: cursorOf(input), query: '' });
@@ -65,13 +78,13 @@ export function createTemplateValueInput(
     input.addEventListener('keydown', event => useSuggestionsWithKeys(event, suggestions));
     input.addEventListener('blur', () => {
         // The click on a suggestion comes after the blur.
-        window.setTimeout(() => {
-            if (document.activeElement !== input) suggestions.empty();
+        windowOf(input).setTimeout(() => {
+            if (!hasFocus(input)) suggestions.empty();
         }, 120);
         showResolvedDisplay();
     });
     input.addEventListener(REFRESH_DISPLAY_EVENT, () => {
-        if (document.activeElement !== input) showResolvedDisplay();
+        if (!hasFocus(input)) showResolvedDisplay();
     });
     display.onmousedown = event => event.preventDefault();
     display.onclick = () => input.focus();
@@ -91,6 +104,11 @@ export function refreshTemplateDisplay(input: HTMLInputElement): void {
     input.dispatchEvent(new Event(REFRESH_DISPLAY_EVENT));
 }
 
+/** The value of a template field with its variables filled in, which the field only shows without the focus. */
+export function filledInValue(input: HTMLInputElement): string {
+    return FILLED_IN_VALUES.get(input)?.() ?? input.value;
+}
+
 /** Suggests the variables as if the user had typed a `$` where the cursor is. A second call hides them. */
 export function showVariables(input: HTMLInputElement): void {
     input.dispatchEvent(new Event(SHOW_VARIABLES_EVENT));
@@ -106,27 +124,19 @@ function connectStringOverflowIndicator(frame: HTMLElement, input: HTMLInputElem
 }
 
 function refreshStringOverflowIndicator(frame: HTMLElement, input: HTMLInputElement): void {
-    window.requestAnimationFrame(() => {
+    windowOf(input).requestAnimationFrame(() => {
         const isOverflowing = input.value.length > 0 && input.scrollWidth > input.clientWidth + 1;
         frame.classList.toggle('is-overflowing', isOverflowing);
-        if (isOverflowing) {
-            frame.setAttribute('data-overflow-side', 'left');
-            input.scrollLeft = input.scrollWidth;
-        } else {
-            frame.removeAttribute('data-overflow-side');
-            input.scrollLeft = 0;
-        }
+        input.scrollLeft = isOverflowing ? input.scrollWidth : 0;
     });
 }
 
 function renderDisplay(
     frame: HTMLElement,
     display: HTMLElement,
-    options: TemplateValueInputOptions
+    template: string,
+    parts: ValueDisplayPart[]
 ): void {
-    const template = options.getValue();
-    const parts = templateDisplayParts(template, options.getTemplateContext().variables, options.fadeVaultDir);
-
     frame.classList.toggle('has-muted-display-prefix', parts[0]?.muted === true);
     display.empty();
     display.setAttribute('title', template);

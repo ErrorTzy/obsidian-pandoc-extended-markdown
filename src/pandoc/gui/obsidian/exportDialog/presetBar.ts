@@ -2,6 +2,7 @@ import { Menu, Notice } from 'obsidian';
 
 import { createButton, createInput, createSelect } from '../modals/controls';
 import { noticeErrors } from '../modals/noticeErrors';
+import { focusedIn } from '../modals/ownWindow';
 import { createIcon, createIconButton } from './elements';
 import { showMenuBelow } from './fileTypeTiles';
 import type { PandocPresetManager, ProfileDraft } from '../../../core';
@@ -35,7 +36,7 @@ export class PresetBar implements ExportDialogPart {
         // A button or a field which is used now should stay.
         if (state === this.shown) return;
         this.shown = state;
-        const hadFocus = this.container.contains(document.activeElement);
+        const hadFocus = focusedIn(this.container) !== null;
         this.render(drafts);
         if (hadFocus && !this.form) this.container.querySelector<HTMLElement>('select, button')?.focus();
     }
@@ -170,7 +171,7 @@ export class PresetBar implements ExportDialogPart {
     private async saveAs(name: string): Promise<boolean> {
         const { controller } = this.dialog;
         if (!noticeErrors(controller.presetIssues())) return false;
-        this.presets.copySelected(name, true);
+        this.presets.moveChangesToCopy(name);
         controller.selectPreset(this.presets.selectedDraft().id);
         return this.save();
     }
@@ -179,12 +180,14 @@ export class PresetBar implements ExportDialogPart {
         const { presets } = this;
         const isSaved = presets.selectedIsSaved();
         const isSame = name.trim() === presets.selectedDraft().name;
-        if (!isSame) presets.renameSelected(presets.freeName(name));
-        if (!isSame && isSaved) await this.dialog.writePresets(presets.savedProfiles(this.dialog.catalog));
+        if (!isSame) presets.renameSelected(name);
+        if (!isSame && isSaved) await this.dialog.writePresets(presets.savedProfiles());
         return true;
     }
 
     private async duplicate(): Promise<void> {
+        // A copy which cannot be saved would be selected, with the options of the other one still on the screen.
+        if (!noticeErrors(this.dialog.controller.presetIssues())) return;
         this.presets.copySelected(`${this.presets.selectedDraft().name} copy`);
         this.dialog.controller.selectPreset(this.presets.selectedDraft().id);
         await this.save();
@@ -192,14 +195,14 @@ export class PresetBar implements ExportDialogPart {
 
     private async delete(): Promise<void> {
         const { presets } = this;
-        const { catalog, controller, render } = this.dialog;
+        const { controller, render } = this.dialog;
         const typeId = controller.fileType().id;
         if (!await this.dialog.confirmDeletion()) return;
         const wasSaved = presets.selectedIsSaved();
         presets.deleteSelected();
         controller.selectType(typeId);
         render();
-        if (wasSaved) await this.dialog.writePresets(presets.saveDeletions(catalog));
+        if (wasSaved) await this.dialog.writePresets(presets.saveDeletions());
     }
 
     /** The presets of the file type. */

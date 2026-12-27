@@ -1,7 +1,7 @@
 import { outputPathTemplate, resolveProfileOutputPath } from '../args/profileArgs';
 import { splitProfileOutput } from '../args/outputOption';
 import { getExportTemplateVariableNames } from '../templates/template';
-import { basename, dirname, extname, joinPath, removeExtension } from '../utils/pathUtils';
+import { basename, dirname, extname, removeExtension } from '../utils/pathUtils';
 import type { PandocPlatformInfo } from '../ports';
 import type { ExportProfile, ExportVariables } from './types';
 
@@ -46,9 +46,8 @@ export function applySaveAs(profile: ExportProfile, { name, folder }: SaveAsChoi
 
     const parts = splitOutputTemplate(template);
     const file = name === undefined ? parts.file : followName(parts.file);
-    const outputPath = [folder === undefined ? parts.folder : FOLDER, file, ...parts.inside]
-        .filter(part => part !== '')
-        .join('/');
+    const outputPath = (folder === undefined ? parts.folder : `${FOLDER}/`) +
+        [file, ...parts.inside].filter(part => part !== '').join('/');
     return { ...profile, outputPath, extraArgs: splitProfileOutput(profile).extraArgs };
 }
 
@@ -68,16 +67,20 @@ export function describeNameProblem(name: string, { os }: PandocPlatformInfo): s
     return /^\.+$/.test(name) ? 'Type another name for the file.' : undefined;
 }
 
-/** The part of a template which names the file, with what is before it, and what is inside of it. */
+/**
+ * The part of a template which names the file, with what is before it, and what is inside of it.
+ * The folder is the text as it is written, with its last separator: joined again from its parts,
+ * `/exports` and `\\\\server\\share` would lose their root.
+ */
 function splitOutputTemplate(template: string): { folder: string; file: string; inside: string[] } {
     const parts = template.split(/[\\/]/);
     const named = parts.findIndex(part =>
         getExportTemplateVariableNames(part).some(name => NAME_VARIABLES.includes(name)));
     const index = named < 0 ? parts.length - 1 : named;
-    const folder = joinPath(...parts.slice(0, index));
+    const folderLength = parts.slice(0, index).reduce((length, part) => length + part.length + 1, 0);
 
     return {
-        folder: folder || (index > 0 ? '/' : ''),
+        folder: template.slice(0, folderLength),
         file: parts[index],
         inside: parts.slice(index + 1)
     };

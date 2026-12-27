@@ -78,11 +78,18 @@ describe('fonts of formulas', () => {
     });
 
     it('are read from their file where fontconfig is used', async () => {
-        const line = ['Text', '80', '0', '100', 'False', '', 'TrueType', '20-7e'].join('\t');
+        const line = ['Text', '80', '0', '100', 'False', '', 'TrueType', '/fonts/Text.ttf', '20-7e'].join('\t');
         const system = createSystem({ runProcess: async () => createRunResult({ stdout: line }) });
-        const library = new PdfFontLibrary(system, { listFonts: async () => [mathFace('Text', '', false)] });
+        const listFonts = jest.fn(async () => [mathFace('Text', '', false)]);
+        const library = new PdfFontLibrary(system, { listFonts });
 
         await expect(library.readMathFont('text')).resolves.toMatchObject({ isMath: false });
+        // Each plan asks, and Obsidian reads the whole file for the answer.
+        await expect(library.readMathFont('Text')).resolves.toMatchObject({ isMath: false });
+        expect(listFonts).toHaveBeenCalledTimes(1);
+        library.refresh();
+        await library.readMathFont('Text');
+        expect(listFonts).toHaveBeenCalledTimes(2);
         const withoutFiles = new PdfFontLibrary(system, { listFonts: async () => [] });
         expect((await withoutFiles.readMathFont('Text'))?.isMath).toBeUndefined();
     });

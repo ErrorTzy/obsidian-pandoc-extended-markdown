@@ -5,18 +5,16 @@ import { compileProfileDraft } from '../profileDraft';
 import { extname } from '../utils/pathUtils';
 import { templateVariableNames } from '../templates/templateVariables';
 import { changeDraftCitations } from '../citations/citationEdits';
-import { applyCitationPlan, withCitedText } from '../citations/citationPlan';
-import { applyFormatPlan } from '../formats/formatPlan';
-import { withNoteFormat } from '../formats/noteSyntax';
-import { applyPdfPlan } from '../pdf/pdfPlan';
+import { detectNoteFormat } from '../formats/noteSyntax';
 import { isForeseen } from '../problems/missingCharacters';
 import { setDraftPdfEngine } from '../pdf/pdfOptions';
-import { runExportWithNotices } from './exportNotices';
+import { runExportWithNotices, showExportFailure } from './exportNotices';
 import { NO_SHELL_PREVIEW } from './exportWorkflow';
 import { FILE_TYPES, findFileType } from './fileTypes';
 import { profileFileType, lastSlidesTypeId, rememberForType } from './profileChoice';
 import { applySaveAs, cleanFileName, describeNameProblem, describeTarget } from './saveAs';
 import { findOverwrittenInput, overwritesInputMessage, planOutput } from './outputPlan';
+import { applyPlans, planExport } from './plans';
 import type { FileType } from './fileTypes';
 import type { OutputPlan } from './outputPlan';
 import type { CitationChange } from '../citations/citationEdits';
@@ -33,6 +31,7 @@ import type { TemplateVariableContext } from '../templates/templateVariables';
 import type { PandocOptionCatalog, ProfileDraft, ValidationIssue } from '../types';
 import type {
     ExportProfile,
+    ExportVariables,
     PandocCurrentFile,
     PandocExportRequest,
     PandocExportResult,
@@ -50,6 +49,8 @@ export interface PandocExportControllerConfig {
     source?: string;
     outputFolder: string;
     platform: PandocPlatformInfo;
+    /** Templates of files which no export replaces, as the export itself knows them: `listKeptFiles`. */
+    keptFiles?: string[];
     notices: PandocNoticePort;
     /** `outputPath` is the file which the user asks for. */
     createTemplateContext: (outputPath: string) => TemplateVariableContext;
@@ -77,16 +78,19 @@ export class PandocExportController {
     readonly presets: PandocPresetManager;
     private readonly config: PandocExportControllerConfig;
     private cancellation?: AbortController;
-    private plan?: PdfPlan;
+    private running?: Promise<PandocExportResult>;
+    private pdf?: PdfPlan;
     private citations?: CitationPlan;
     private format?: FormatPlan;
     private planCount = 0;
     private saveAs: SaveAsChoice = {};
     private lastProfileIds: Record<string, string>;
+    private readonly contexts = new Map<string, TemplateVariableContext>();
+    private readonly noteFormats = new Map<string, string>();
 
     constructor(config: PandocExportControllerConfig) {
         this.config = config;
-        this.presets = new PandocPresetManager(config.profiles);
+        this.presets = new PandocPresetManager(config.profiles, config.catalog);
         this.lastProfileIds = { ...config.lastProfileIds };
         this.selectPreset(config.initialProfileId ?? this.presets.selectedDraft().id);
     }
@@ -180,23 +184,21 @@ export class PandocExportController {
         return this.planOutput().context;
     }
 
-    /** Before `updatePdfPlan`, the command does not have the citations, and the engine and fonts for a PDF. */
+    /** Before `updatePlans`, the command does not have the citations, and the engine and fonts for a PDF. */
     commandLine(): string {
         const { platform, source } = this.config;
         const { profile } = this.request();
-        const planned = profile.type === 'pandoc' ?
-            applyPdfPlan(applyCitationPlan(applyFormatPlan(profile, this.format), this.citations), this.plan) :
-            profile;
+        const planned = profile.type === 'pandoc' ? applyPlans(profile, this.plans()) : profile;
         return buildCommandLine(planned, this.templateContext().variables, platform, source);
     }
 
     /** What was chosen for the PDF, if the preset makes one. */
     pdfPlan(): PdfPlan | undefined {
-        return this.plan;
+        return this.pdf;
     }
 
     plans(): ExportPlans {
-        return { citations: this.citations, format: this.format, pdf: this.plan };
+        return { citations: this.citations, format: this.format, pdf: this.pdf };
     }
 
     /** What is done with the citations of the note, if it has some. */
@@ -208,19 +210,18 @@ export class PandocExportController {
         if (this.citations) changeDraftCitations(this.presets.selectedDraft(), change, this.citations);
     }
 
-    /** Adapts the citations, the engine, and the fonts to the command. Returns false if there is a newer update. */
-    async updatePdfPlan(): Promise<boolean> {
+    /**
+     * Plans again what the export adds to the command: the citations, what the type of file needs, and the
+     * engine and fonts for a PDF. Returns false if there is a newer update.
+     */
+    async updatePlans(): Promise<boolean> {
         this.planCount += 1;
         const count = this.planCount;
-        const { planCitations, planFormat, planPdf, source } = this.config;
-        const request = this.request();
-        const citations = planCitations && await planCitations(request, source);
-        const plan = await planPdf?.(request, withCitedText(source, citations));
-        const format = await planFormat?.(request, source);
+        const { citations, format, pdf } = await planExport(this.config, this.request(), this.config.source);
         if (count !== this.planCount) return false;
 
         this.format = format;
-        this.plan = plan;
+        this.pdf = pdf;
         this.citations = citations;
         return true;
     }
@@ -271,14 +272,19 @@ export class PandocExportController {
             extension: extname(outputPath) || profile.extension
         });
         // The plan has already said it, and what helps.
-        return result.status === 'ready' && isForeseen(result.problem, this.plan) ? { ...result, problem: undefined } : result;
+        return result.status === 'ready' && isForeseen(result.problem, this.pdf) ? { ...result, problem: undefined } : result;
     }
 
     stopPreview(): Promise<void> {
         return this.config.stopPreview();
     }
 
-    async export(): Promise<PandocExportResult> {
+    /** A second export while one runs would write the same file, so that it gets the result of the first. */
+    export(): Promise<PandocExportResult> {
+        return this.runAlone(() => this.startExport().catch(error => showExportFailure(this.config.notices, error)));
+    }
+
+    private async startExport(): Promise<PandocExportResult> {
         const { notices } = this.config;
         const error = describeErrors('Before the export:', this.validationIssues());
         if (error) {
@@ -287,21 +293,45 @@ export class PandocExportController {
         }
 
         await this.stopPreview();
-        this.cancellation = new AbortController();
-        return runExportWithNotices(notices, this.createRun(), this.cancellation);
+        return runExportWithNotices(notices, this.createRun());
     }
 
     private createRun(onSuccess?: () => void): PandocExportRun {
         const { onSolvedExport, runExport } = this.config;
         return async signal => {
-            const result = await runExport(this.request(), signal);
+            const result = await runExport(this.request(), this.cancelWith(signal));
             if (result.ok) onSuccess?.();
             return result.problem ? {
                 ...result,
                 // Unlike a stored preset, the draft keeps the solution.
-                solve: async action => await this.solveProblem(action) ? this.createRun(onSolvedExport) : undefined
+                solve: async action => await this.solveProblem(action) ? this.runAgain(onSolvedExport) : undefined
             } : result;
         };
+    }
+
+    /** The export after a solved problem starts from its notice, and not from the dialog. */
+    private runAgain(onSuccess?: () => void): PandocExportRun {
+        const run = this.createRun(onSuccess);
+        return signal => this.runAlone(() => run(signal));
+    }
+
+    private runAlone(start: () => Promise<PandocExportResult>): Promise<PandocExportResult> {
+        if (this.running) return this.running;
+
+        const running = start().finally(() => {
+            this.running = undefined;
+        });
+        this.running = running;
+        return running;
+    }
+
+    /** Each run can be cancelled where it started, and in the dialog: `cancelExport()` cancels the last one. */
+    private cancelWith(signal: AbortSignal): AbortSignal {
+        const cancellation = new AbortController();
+        if (signal.aborted) cancellation.abort();
+        signal.addEventListener('abort', () => cancellation.abort());
+        this.cancellation = cancellation;
+        return cancellation.signal;
     }
 
     /** Does nothing if no export runs. */
@@ -314,12 +344,32 @@ export class PandocExportController {
     }
 
     private planOutput(request = this.request()): OutputPlan<TemplateVariableContext> {
-        const { createTemplateContext, platform, source } = this.config;
         const { profile } = request;
         return planOutput(request, outputPath => {
-            const context = createTemplateContext(outputPath);
-            const { variables } = context;
-            return profile.type === 'pandoc' ? { ...context, variables: withNoteFormat(variables, profile, source) } : context;
-        }, platform);
+            const context = this.contextOf(outputPath);
+            return profile.type === 'pandoc' ? { ...context, variables: this.withNoteFormat(context.variables, profile.to) } : context;
+        }, this.config.platform, this.plans(), this.config.keptFiles);
+    }
+
+    /**
+     * One change of the dialog asks many times for the variables of the same file, and each time the
+     * links of the note are looked up. They are kept until the code which draws the change has run,
+     * and no longer, as the properties of the note can be others then.
+     */
+    private contextOf(outputPath: string): TemplateVariableContext {
+        if (this.contexts.size === 0) void Promise.resolve().then(() => this.contexts.clear());
+        const context = this.contexts.get(outputPath) ?? this.config.createTemplateContext(outputPath);
+        this.contexts.set(outputPath, context);
+        return context;
+    }
+
+    /** The text of the note stays the same while the dialog is open, so that it is read once for a format. */
+    private withNoteFormat<T extends ExportVariables>(variables: T, to: string): T {
+        const { source } = this.config;
+        if (source === undefined) return variables;
+
+        const fromFormat = this.noteFormats.get(to) ?? detectNoteFormat(source, to);
+        this.noteFormats.set(to, fromFormat);
+        return { ...variables, fromFormat };
     }
 }

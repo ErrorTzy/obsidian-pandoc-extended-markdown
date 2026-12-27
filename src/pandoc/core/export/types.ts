@@ -39,8 +39,13 @@ export interface PandocExportSettings {
     customOutputFolder: string;
     env: Record<string, string>;
     profiles: ExportProfile[];
+    /** What is stored as a preset but is none, such as one with a mistake which was written by hand. */
+    unreadProfiles?: unknown[];
     lastExportProfileId?: string;
-    /** The profile of the last export for each type of file, by the id of the type, or for all slides. */
+    /**
+     * The profile of the last export for each type of file, by the id of the type. Under `slides`: the id
+     * of the type of slides which was used last.
+     */
     lastProfileIds: Record<string, string>;
     lastOutputFolder?: string;
     showOverwriteConfirmation: boolean;
@@ -54,20 +59,13 @@ export interface PandocExportSettings {
     preview: PandocPreviewSettings;
 }
 
-export type OdtPreviewAddonInstallStatus = 'not-installed' | 'installed' | 'failed';
-
-export interface OdtPreviewAddonSettings {
-    enabled: boolean;
-    status: OdtPreviewAddonInstallStatus;
-    version?: string;
-    checksum?: string;
-    installPath?: string;
-    lastError?: string;
-}
-
 export interface PandocPreviewSettings {
     debounceMs: number;
-    odtAddon: OdtPreviewAddonSettings;
+    /**
+     * Versions up to 1.8 could download WebODF for the preview of ODT files. Set if stored settings
+     * say so, until its files are removed.
+     */
+    removeOdtAddonFiles?: true;
 }
 
 export interface ExportVariables extends Record<string, unknown> {

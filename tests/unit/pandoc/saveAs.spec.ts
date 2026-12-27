@@ -36,6 +36,19 @@ describe('the file of an export', () => {
         expect(resolveProfileOutputPath(profile, PDF_FILE)).toBe(expected);
     });
 
+    it.each([
+        ['/abs/exports/fixed.html', '/abs/exports/Report.html'],
+        ['/fixed.html', '/Report.html'],
+        ['/home/u/out/${outputFileName}.pdf', '/home/u/out/Report.pdf'],
+        ['\\\\server\\share\\out\\fixed.html', '\\\\server\\share\\out\\Report.html'],
+        ['C:\\out\\fixed.html', 'C:\\out\\Report.html'],
+        ['out/fixed.html', '/vault/out/Report.html']
+    ])('keeps the folder of %s as it is written, if only a name is chosen', (outputPath, expected) => {
+        const profile = applySaveAs(profileWith(outputPath), { name: 'Report' });
+
+        expect(resolveProfileOutputPath(profile, PDF_FILE)).toBe(expected);
+    });
+
     it('keeps the rest of the template if only one of them is chosen', () => {
         const profile = profileWith('${currentDir}/build/draft-${outputFileName}.html');
         const resolve = (choice: { name?: string; folder?: string }) =>

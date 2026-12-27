@@ -1,5 +1,5 @@
 import { parsePandocFormatValue } from '../catalog/formatExtensions';
-import { joinPath } from '../utils/pathUtils';
+import { extname, joinPath } from '../utils/pathUtils';
 import { ODT_PREVIEW } from './odtPreview';
 import { SLIDE_LIST_CSS, SLIDE_LIST_NOTICE } from './slideList';
 import type { PandocPreviewArtifact, PandocPreviewFormat, PandocPreviewRendererId } from './types';
@@ -7,10 +7,15 @@ import type { PandocPreviewArtifact, PandocPreviewFormat, PandocPreviewRendererI
 const PDF_PREVIEW = createFormat('pdf', ['pdf'], ['.pdf']);
 const UNSUPPORTED_PREVIEW = createFormat('unsupported', [], []);
 
-const CHUNKED_HTML_PREVIEW = createFormat('html', ['chunkedhtml'], [], outputPath => ({
+/** Pandoc writes an archive of pages if the output file has an extension, and else a folder. */
+const CHUNKED_HTML_PREVIEW = createFormat('chunkedhtml', ['chunkedhtml'], [], outputPath => extname(outputPath) ? {
+    filePath: outputPath,
+    notice: 'All pages, one below the other. A browser shows them one at a time.'
+} : {
+    rendererId: 'html',
     filePath: joinPath(outputPath, 'index.html'),
-    notice: 'Showing the generated index.html entry page.'
-}));
+    notice: 'This is index.html, the first page.'
+});
 
 const REVEAL_PREVIEW = createFormat('html', ['revealjs'], [], outputPath => ({
     filePath: outputPath,
@@ -64,12 +69,15 @@ export function selectPreviewFormat(to: string, extension: string): PandocPrevie
         UNSUPPORTED_PREVIEW;
 }
 
+/** What `describeFile` says about a file. It names a renderer if it is not the one of the format. */
+type ArtifactDescription = Omit<PandocPreviewArtifact, 'rendererId'> & Partial<Pick<PandocPreviewArtifact, 'rendererId'>>;
+
 /** A format whose output file one renderer can show as it is, unless `describeFile` says more. */
 function createFormat(
     rendererId: PandocPreviewRendererId,
     formats: string[],
     extensions: string[],
-    describeFile = (outputPath: string): Omit<PandocPreviewArtifact, 'rendererId'> => ({ filePath: outputPath })
+    describeFile = (outputPath: string): ArtifactDescription => ({ filePath: outputPath })
 ): PandocPreviewFormat {
     return {
         formats,

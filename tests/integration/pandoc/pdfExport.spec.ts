@@ -2,22 +2,21 @@
  * @jest-environment node
  */
 import { execFileSync } from 'child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
-import { join, resolve } from 'path';
-import type { App, PluginManifest } from 'obsidian';
+import { join } from 'path';
 
 import { normalizePandocExportSettings } from '../../../src/pandoc/core/settings/settings';
 import { PandocExportManager } from '../../../src/pandoc/gui/obsidian/PandocExportManager';
 import { createPandocDependencies } from '../../../src/pandoc/obsidianDependencies';
+import { copyPluginFiles, createRealPlugin } from './managerFixture';
+import { findTool, itUnless, missingFonts, missingTools } from './tools';
 import type { PandocExportResult, PandocExportSettings } from '../../../src/pandoc/core/export/types';
 
-const TOOLS = ['pandoc', 'pdflatex', 'xelatex', 'lualatex', 'pdftotext', 'pdffonts', 'pdfimages', 'pdfinfo', 'fc-list'];
-const LUA_FILTERS = resolve(__dirname, '../../../lua_filter');
-const PLUGIN_DIR = '.obsidian/plugins/pem';
+const TOOLS = ['pandoc', 'pdflatex', 'xelatex', 'lualatex', 'pdftotext', 'pdffonts', 'pdfimages', 'pdfinfo'];
+const FONTS = ['Noto Serif CJK SC', 'DejaVu Serif', 'Noto Color Emoji', 'Noto Serif Thai', 'Noto Serif Devanagari'];
 const LONG = 180_000;
-const itWithLatex = TOOLS.every(findTool) && hasFont('Noto Serif CJK SC') && hasFont('DejaVu Serif') &&
-    hasFont('Noto Color Emoji') && hasFont('Noto Serif Thai') && hasFont('Noto Serif Devanagari') ? it : it.skip;
+const itWithLatex = itUnless([...missingTools(TOOLS), ...missingFonts(FONTS)]);
 
 const CHINESE = '---\ntitle: 中文标题\n---\n\n# 第一章\n\n这是**重点**，还有 `代码` 和公式 $x^2$。\n';
 
@@ -26,7 +25,7 @@ describe('PDF files of the built-in preset', () => {
 
     beforeEach(() => {
         dir = mkdtempSync(join(tmpdir(), 'pandoc pdf '));
-        cpSync(LUA_FILTERS, join(dir, PLUGIN_DIR, 'lua_filter'), { recursive: true });
+        copyPluginFiles(dir, 'lua_filter');
     });
 
     afterEach(() => rmSync(dir, { recursive: true, force: true }));
@@ -161,20 +160,15 @@ describe('PDF files of the built-in preset', () => {
 
     function createExport(text: string, { settings = {}, presetId = 'pdf' }: ExportOptions = {}) {
         writeFileSync(join(dir, 'note.md'), text);
-        const pandocExport = normalizePandocExportSettings({ enabled: true, afterExport: 'message', ...settings });
-        const manager = new PandocExportManager({
-            app: createApp(dir, text),
-            manifest: { id: 'pem', dir: PLUGIN_DIR } as PluginManifest,
-            settings: { pandocExport },
-            saveSettings: async () => undefined
-        }, createPandocDependencies());
+        const properties = Array.from(text.matchAll(/^([\w-]+): (.+)$/gm), ([, key, value]) => [key, value]);
+        const plugin = createRealPlugin(dir, { properties: Object.fromEntries(properties), settings });
 
         return {
-            manager,
+            manager: new PandocExportManager(plugin, createPandocDependencies()),
             request: {
                 currentFile: { path: 'note.md', name: 'note.md', basename: 'note' },
                 outputFolder: dir,
-                profile: pandocExport.profiles.find(({ id }) => id === presetId)!
+                profile: plugin.settings.pandocExport.profiles.find(({ id }) => id === presetId)!
             }
         };
     }
@@ -199,30 +193,3 @@ describe('PDF files of the built-in preset', () => {
         return execFileSync('pdfinfo', [join(dir, 'note.pdf')], { encoding: 'utf8' });
     }
 });
-
-function findTool(name: string): string | undefined {
-    try {
-        return execFileSync('which', [name], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    } catch {
-        return undefined;
-    }
-}
-
-function hasFont(family: string): boolean {
-    return execFileSync('fc-list', [family, 'family'], { encoding: 'utf8' }).trim() !== '';
-}
-
-function createApp(vaultDir: string, text: string): App {
-    const properties = Array.from(text.matchAll(/^([\w-]+): (.+)$/gm), ([, key, value]) => [key, value]);
-    return {
-        vault: {
-            configDir: '.obsidian',
-            adapter: { getBasePath: () => vaultDir, getFullPath: (path: string) => join(vaultDir, path) },
-            config: { attachmentFolderPath: '/' }
-        },
-        metadataCache: {
-            getCache: () => ({ frontmatter: Object.fromEntries(properties) }),
-            getFirstLinkpathDest: () => null
-        }
-    } as unknown as App;
-}

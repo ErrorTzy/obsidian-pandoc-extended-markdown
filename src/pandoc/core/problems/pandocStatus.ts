@@ -3,7 +3,7 @@ import { findLatexEngines } from '../pdf/latexEngines';
 import { describeMissingLatex, describeMissingPandoc } from './installGuides';
 import type { PandocCallOptions } from '../pandocCall';
 import type { InstalledEngines } from '../pdf/latexEngines';
-import type { PandocSystemPort } from '../ports';
+import type { PandocPlatformInfo, PandocSystemPort } from '../ports';
 import type { PandocProblem } from './types';
 
 /** What the settings say about a program. */
@@ -20,13 +20,13 @@ export interface PandocStatus {
 }
 
 export async function checkPandocStatus(
-    system: Pick<PandocSystemPort, 'findProgram' | 'platform' | 'runProcess'>,
+    system: Pick<PandocSystemPort, 'findProgram' | 'platform' | 'readText' | 'runProcess'>,
     options: PandocCallOptions
 ): Promise<PandocStatus> {
     const [pandoc, engines] = await Promise.all([findPandoc(system, options), findLatexEngines(system, options.env)]);
     const configured = normalizePandocExecutable(options.pandocPath);
     // Without a folder, the name can stand for any file.
-    const isElsewhere = pandoc && /[\\/]/.test(configured) && pandoc.path !== configured;
+    const isElsewhere = pandoc && /[\\/]/.test(configured) && !isSamePath(pandoc.path, configured, system.platform().os);
     const latexText = describeEngines(engines);
 
     return {
@@ -38,6 +38,13 @@ export async function checkPandocStatus(
             { text: latexText } :
             { problem: await describeMissingLatex(system, options.env) }
     };
+}
+
+/** Windows adds `.exe` to the name of a program, and does not care about the case. */
+function isSamePath(path: string, other: string, os: PandocPlatformInfo['os']): boolean {
+    if (os !== 'windows') return path === other;
+    const normalize = (text: string) => text.toLowerCase().replace(/\.exe$/, '');
+    return normalize(path) === normalize(other);
 }
 
 function describeEngines({ pdflatex, xelatex, lualatex }: InstalledEngines): string | undefined {

@@ -1,6 +1,7 @@
 import { Setting } from 'obsidian';
 
 import { renderProblem } from '../modals/problemView';
+import { showFailure } from '../notices';
 import { getPandocCallOptions } from '../pandocCalls';
 import { PandocExportManager } from '../PandocExportManager';
 import { checkPandocStatus } from '../../../core';
@@ -38,13 +39,13 @@ export function renderPandocStatus(
         const { infoEl } = new Setting(container).setName(name).setDesc(text);
         if (!problem) return;
         renderProblem(infoEl, problem, action => {
-            void new PandocExportManager(plugin, dependencies).solveProblem(action).then(isSolved => {
+            showFailure(new PandocExportManager(plugin, dependencies).solveProblem(action).then(async isSolved => {
                 if (isSolved && action === 'locate-pandoc') onLocated();
-                else if (isSolved) void check();
-            });
+                else if (isSolved) await check();
+            }), 'The problem could not be solved');
         });
     };
 
-    void check();
+    showFailure(check(), 'The programs could not be checked');
     return check;
 }

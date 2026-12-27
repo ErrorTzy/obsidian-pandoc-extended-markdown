@@ -1,6 +1,6 @@
 import { Setting } from 'obsidian';
 
-import { basename } from '../../../core';
+import { basename, BUNDLED_STYLES, CHINESE_STYLE_ID, PANDOC_STYLE } from '../../../core';
 import { CitationStylePicker } from '../modals/CitationStylePicker';
 import { createButton, createSelect } from '../modals/controls';
 import { CitationFiles } from '../workspace/citationFiles';
@@ -8,7 +8,10 @@ import type { ObsidianPandocGuiDependencies } from '../dependencies';
 import type { PandocExportPlugin } from '../exportPlugin';
 
 const NO_FILE = '';
-const AUTOMATIC = 'GB/T 7714—2025 for notes in Chinese, and Chicago for all others';
+/** As in the export dialog. */
+const SOURCES_LABEL = 'Sources from';
+/** What `defaultStyleFor` chooses, in words. */
+const AUTOMATIC = `“${nameOfStyle(CHINESE_STYLE_ID)}” for notes in Chinese, and “${nameOfStyle(PANDOC_STYLE)}” for all others`;
 
 /** The sources and the style of notes and presets which name none. */
 export function renderCitationSettings(
@@ -39,18 +42,18 @@ export function renderCitationSettings(
 
     const renderSource = (isGone: boolean): void => {
         const { bibliography } = files.settings;
-        const row = createRow(controls, 'References');
+        const row = createRow(controls, SOURCES_LABEL);
         const select = createSelect(row, [
             { value: NO_FILE, text: 'No file chosen' },
             ...(bibliography ? [{ value: bibliography, text: basename(bibliography) }] : [])
-        ], { label: 'References' });
+        ], { label: SOURCES_LABEL });
         select.value = bibliography;
         select.title = files.toPath(bibliography);
         select.setAttribute('data-control', 'source');
         select.onchange = () => void change({ bibliography: select.value });
         createButton(row, 'Browse…', () => void files.chooseSource().then(async source => {
             if (source !== undefined) await change({ bibliography: source });
-        }), 'Browse for a file with references');
+        }), 'Browse for a file with sources');
         if (isGone) createTrouble(controls, `The file “${basename(bibliography)}” is gone.`);
     };
     const renderStyle = ({ name, trouble, value }: { name: string; trouble?: string; value: string }): void => {
@@ -61,13 +64,18 @@ export function renderCitationSettings(
             defaultStyle: '',
             language: 'en',
             automatic: AUTOMATIC,
-            onChoose: style => void change({ style })
+            onChoose: style => void change({ style }),
+            onFilesChange: () => void render('style')
         });
         if (trouble) createTrouble(controls, trouble);
         if (!value) controls.createEl('p', { cls: 'pem-pandoc-citation-note', text: `${AUTOMATIC}.` });
     };
 
     void render();
+}
+
+function nameOfStyle(id: string): string {
+    return BUNDLED_STYLES.find(style => style.id === id)?.name ?? id;
 }
 
 function createRow(container: HTMLElement, label: string): HTMLElement {

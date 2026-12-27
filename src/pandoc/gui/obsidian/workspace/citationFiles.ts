@@ -1,8 +1,9 @@
 import { Notice } from 'obsidian';
 
-import { joinPath, renderExportTemplate, toCitationTemplate } from '../../../core';
+import { joinPath, renderExportTemplate, SourceSuggestions, toCitationTemplate } from '../../../core';
 import { getPandocCallOptions } from '../pandocCalls';
 import { getFullPath, getPluginVariables } from './exportVariables';
+import { releaseExportFiles } from './resources';
 import type { CitationPlanContext, CitationSettings, SampleLanguage, StyleEntry, StyleSample } from '../../../core';
 import type { ObsidianPandocGuiDependencies } from '../dependencies';
 import type { PandocExportPlugin } from '../exportPlugin';
@@ -16,10 +17,18 @@ const STYLE_FILES = { name: 'Citation styles', extensions: ['csl'] };
 export class CitationFiles {
     private readonly plugin: PandocExportPlugin;
     private readonly dependencies: ObsidianPandocGuiDependencies;
+    /** For the plans of one dialog, which is as long as this object lives. */
+    private suggestions?: SourceSuggestions;
+
+    /** The styles of the plugin are written into its folder once the export is used. Pandoc reads them there. */
+    private readonly filesReady: Promise<void>;
 
     constructor(plugin: PandocExportPlugin, dependencies: ObsidianPandocGuiDependencies) {
         this.plugin = plugin;
         this.dependencies = dependencies;
+        this.filesReady = releaseExportFiles(plugin).catch(error => {
+            console.warn('Failed to write the files of the plugin for Pandoc.', error);
+        });
     }
 
     get settings(): CitationSettings {
@@ -28,11 +37,13 @@ export class CitationFiles {
 
     planContext(): CitationPlanContext {
         const { citationLibrary: library, system } = this.dependencies;
+        this.suggestions ??= new SourceSuggestions(library, () => this.listVaultSources());
         return {
             settings: this.settings,
             library,
             pathDelimiter: system.pathDelimiter(),
-            listVaultSources: () => this.listVaultSources()
+            suggestions: this.suggestions,
+            filesReady: this.filesReady
         };
     }
 
@@ -50,7 +61,8 @@ export class CitationFiles {
         return Promise.all(this.settings.styleFiles.map(value => this.describeStyle(value)));
     }
 
-    sample(value: string, language: SampleLanguage): Promise<StyleSample | undefined> {
+    async sample(value: string, language: SampleLanguage): Promise<StyleSample | undefined> {
+        await this.filesReady;
         const { pluginDir } = getPluginVariables(this.plugin);
         return this.dependencies.citationLibrary.sample(value, this.toPath(value), language, {
             ...getPandocCallOptions(this.plugin, this.dependencies),

@@ -29,7 +29,7 @@ describe('cache of the options of Pandoc', () => {
         expect(await createCatalogCache(createPlugin(files, '1.0.1')).read('3.14')).toBeUndefined();
     });
 
-    it.each([{}, { [PATH]: '{"key": "plug' }, { [PATH]: 'null' }])('is empty with the files %j', async files => {
+    it.each<Record<string, string>>([{}, { [PATH]: '{"key": "plug' }, { [PATH]: 'null' }])('is empty with the files %j', async files => {
         expect(await createCatalogCache(createPlugin(files)).read('3.14')).toBeUndefined();
     });
 

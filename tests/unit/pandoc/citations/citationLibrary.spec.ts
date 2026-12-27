@@ -13,7 +13,9 @@ const JSON_OUTPUT = JSON.stringify({ blocks: [
 describe('the library of styles and sources', () => {
     function createLibrary(files = { ...FILES }) {
         const runProcess = jest.fn(async (_request: PandocRunRequest) => createRunResult({ stdout: JSON_OUTPUT }));
-        return { files, runProcess, library: new CitationLibrary(createFileSystem(files, { runProcess }), () => undefined) };
+        const system = createFileSystem(files, { runProcess });
+        const readText = jest.spyOn(system, 'readText');
+        return { files, runProcess, readText, system, library: new CitationLibrary(system, () => undefined) };
     }
 
     it('says why a style cannot be used', async () => {
@@ -64,5 +66,43 @@ describe('the library of styles and sources', () => {
         expect(await keys()).toEqual(['new']);
         delete files['/vault/References.bib'];
         expect(await keys()).toBe('missing');
+    });
+
+    it('reads a file once until it changes, also one which is no list of sources', async () => {
+        const { files, library, readText } = createLibrary();
+        for (const path of ['/vault/References.bib', '/vault/data.json']) {
+            readText.mockClear();
+            const first = await library.readSources(path);
+            expect(await library.readSources(path)).toEqual(first);
+            expect(readText).toHaveBeenCalledTimes(1);
+            // As long as before.
+            files[path] = files[path].replace(/[a-z]/, 'x');
+            await library.readSources(path);
+            expect(readText).toHaveBeenCalledTimes(2);
+        }
+    });
+
+    it('reads a file again which has just changed, as some disks only know the time in seconds', async () => {
+        const { library, readText, system } = createLibrary();
+        const modified = Date.now() - 500;
+        system.statFile = async () => ({ size: 10, modified });
+        await library.readSources('/vault/References.bib');
+        await library.readSources('/vault/References.bib');
+        expect(readText).toHaveBeenCalledTimes(2);
+    });
+
+    it('reads a file each time if the computer does not tell when it changed', async () => {
+        const { library, readText, system } = createLibrary();
+        system.statFile = async () => undefined;
+        expect(await library.readSources('/vault/References.bib')).toMatchObject({ state: 'read' });
+        await library.readSources('/vault/References.bib');
+        expect(readText).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not read a file above the size which the caller allows', async () => {
+        const { library, readText } = createLibrary();
+        expect(await library.readSources('/vault/References.bib', 10)).toEqual({ state: 'unknown' });
+        expect(readText).not.toHaveBeenCalled();
+        expect(await library.readSources('/vault/References.bib', 1000)).toMatchObject({ state: 'read' });
     });
 });

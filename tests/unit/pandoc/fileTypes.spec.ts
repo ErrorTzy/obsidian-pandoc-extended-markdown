@@ -14,6 +14,21 @@ describe('types of files', () => {
         expect(FILE_TYPES.map(({ builtInId }) => builtInId).sort()).toEqual([...ids].sort());
     });
 
+    it('do not offer what Pandoc does not make: a TextBundle lacks its files, and Hugo gets the same Markdown', () => {
+        expect(FILE_TYPES.map(({ id }) => id).filter(id => /hugo|textbundle/.test(id))).toEqual([]);
+        expect(DEFAULT_EXPORT_PROFILES.map(({ id }) => id).filter(id => /hugo|textbundle/.test(id))).toEqual([]);
+    });
+
+    it('keep stored copies of the presets for them, which belong to Markdown', () => {
+        const stored: ExportProfile[] = [
+            { ...profileFor('commonmark_x-attributes'), id: 'markdown-hugo', name: 'Markdown Hugo', extension: '.md' },
+            { ...profileFor('commonmark_x-attributes'), id: 'textbundle', name: 'TextBundle', extension: '.md' }
+        ];
+
+        expect(normalizePandocExportSettings({ profiles: stored, presetsVersion: 4 }).profiles).toEqual(stored);
+        expect(stored.map(profile => profileFileType(profile).id)).toEqual(['markdown', 'markdown']);
+    });
+
     it.each([
         ['docx+styles', undefined, 'word'],
         ['html5', undefined, 'web'],

@@ -21,7 +21,7 @@ describe('the Live Preview extension', () => {
             state: EditorState.create({
                 doc,
                 extensions: [
-                    editorInfoField.init(() => ({ file: { path } })),
+                    editorInfoField.init(() => ({ file: { path } }) as never),
                     editorLivePreviewField.init(() => isLivePreview),
                     pandocExtendedMarkdownExtension(() => settings, { app: new App(), component: new Component() })
                 ]

@@ -7,20 +7,11 @@ import { strFromU8, unzipSync } from 'fflate';
 import { PlaceholderContext } from '../../../src/shared/lists/placeholderContext';
 import { matchCustomLabelItem } from '../../../src/shared/lists/customLabels';
 import { buildPandocProfileArgs } from '../../../src/pandoc/core/args/profileArgs';
+import { describeWithPandoc } from './tools';
 import { ExportVariables } from '../../../src/pandoc/core/export/types';
 
 const filter = resolve(__dirname, '../../../lua_filter/CustomLabelList.lua');
 const sourceReader = resolve(__dirname, '../../../lua_filter/CustomLabelReader.lua');
-
-function hasPandoc(): boolean {
-    try {
-        execFileSync('pandoc', ['--version'], { timeout: 3000 });
-        return true;
-    } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
-        throw error;
-    }
-}
 
 function render(source: string, reader = `${sourceReader}-smart`, extraArgs: string[] = []): string {
     return execFileSync('pandoc', [
@@ -28,11 +19,8 @@ function render(source: string, reader = `${sourceReader}-smart`, extraArgs: str
     ], { input: source, encoding: 'utf8', timeout: 5000 });
 }
 
-// Exercise the real Lua filter, not the Jest .lua import mock. Pandoc remains
-// optional for development and is never introduced into plugin startup.
-const pandocDescribe = hasPandoc() ? describe : describe.skip;
-
-pandocDescribe('CustomLabelList Pandoc filter', () => {
+// Exercise the real Lua filter, not the Jest .lua import mock.
+describeWithPandoc('CustomLabelList Pandoc filter', () => {
     it.each([true, false])('loads copied shared support outside the script directory (reader: %j)', useReader => {
         const directory = mkdtempSync(join(tmpdir(), 'custom label bundle '));
         try {

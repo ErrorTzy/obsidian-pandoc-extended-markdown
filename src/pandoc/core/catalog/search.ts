@@ -7,22 +7,9 @@ export interface OptionSearchResult {
 }
 
 /**
- * Words which people look for although no name says them, with the options in the order in which they
- * help most. Fonts, margins and page sizes are variables of templates, or come from a Word template.
+ * Finds options by words of their names and of the manual, in any order, with the best matches first.
+ * The words which people look for instead are the `words` of the options and variables.
  */
-const SYNONYMS: Array<{ phrases: string[]; options: string[] }> = [
-    { phrases: ['font', 'font size'], options: ['-V', '--reference-doc', '--css', '--epub-embed-font'] },
-    { phrases: ['margin'], options: ['-V', '--reference-doc', '--css'] },
-    { phrases: ['page size', 'paper size', 'landscape'], options: ['-V', '--reference-doc'] },
-    { phrases: ['word template', 'docx template', 'word style'], options: ['--reference-doc'] },
-    { phrases: ['contents', 'outline'], options: ['--toc', '--toc-depth'] },
-    { phrases: ['citation', 'reference list'], options: ['--citeproc', '--bibliography', '--csl'] },
-    { phrases: ['citation style'], options: ['--csl'] },
-    { phrases: ['heading number', 'numbered heading'], options: ['--number-sections'] },
-    { phrases: ['single file', 'include image'], options: ['--embed-resources'] }
-];
-
-/** Finds options by words in any order, with the best matches first. */
 export function searchOptions(
     catalog: PandocOptionCatalog,
     query: string,
@@ -59,7 +46,6 @@ function scoreOption(option: OptionSpec, query: string): number {
 
     return Math.max(
         scoreNames(names, query),
-        scoreSynonyms(option, words),
         scoreNameWords(names, words),
         scoreDescription(names, normalize(option.description), query, words)
     );
@@ -71,21 +57,6 @@ function scoreNames(names: string[], query: string): number {
         if (name.startsWith(query)) return 80;
         return name.includes(query) ? 60 : 0;
     }));
-}
-
-function scoreSynonyms(option: OptionSpec, words: string[]): number {
-    const names = optionNames(option);
-    return Math.max(0, ...SYNONYMS
-        .filter(({ phrases }) => phrases.some(phrase => isAbout(words, phrase.split(' '))))
-        .map(({ options }) => options.findIndex(name => names.includes(name)))
-        .filter(index => index >= 0)
-        .map(index => 79 - index));
-}
-
-/** Whether the query has all words of a phrase, of which the user may have typed only the first letters. */
-function isAbout(words: string[], phrase: string[]): boolean {
-    return phrase.every(part => words.some(word =>
-        word === part || (word.length > 2 && part.startsWith(word))));
 }
 
 function scoreNameWords(names: string[], words: string[]): number {

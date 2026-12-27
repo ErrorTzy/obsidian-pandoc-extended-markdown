@@ -3,8 +3,7 @@ import {
     Component,
     MarkdownPostProcessorContext,
     MarkdownRenderChild,
-    MarkdownRenderer,
-    TFile
+    MarkdownRenderer
 } from 'obsidian';
 
 import { processReadingMode } from '../../../src/reading-mode/processor';
@@ -13,6 +12,7 @@ import {
     PandocExtendedMarkdownSettings,
     normalizeSettings
 } from '../../../src/shared/types/settingsTypes';
+import { createFile } from '../../helpers/obsidianFakes';
 
 interface FakeSection {
     html: string;
@@ -29,7 +29,7 @@ export type SectionInput = [html: string, lineStart: number, lineEnd?: number];
 /** Renders sections like Obsidian, which keeps the elements of those with the same HTML. */
 export class FakePreview extends Component {
     readonly container = document.createElement('div');
-    readonly file = new TFile('note.md');
+    readonly file = createFile('note.md');
     sourcePath = this.file.path;
     readonly app: App;
     /** How often Obsidian had to go through its sections to find one. */

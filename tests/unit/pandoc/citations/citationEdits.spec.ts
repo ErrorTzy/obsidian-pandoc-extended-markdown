@@ -20,7 +20,7 @@ const BASE: PandocExportProfile = { id: 'x', name: 'X', type: 'pandoc', extensio
 describe('changes of citations', () => {
     async function change(change: CitationChange, options: PlanOptions = {}): Promise<PandocExportProfile> {
         const settings = { bibliography: '${vaultDir}/References.bib' };
-        const draft = createProfileDraft({ ...BASE, ...options.profile });
+        const draft = createProfileDraft({ ...BASE, ...options.profile }, BUNDLED_CATALOG);
         changeDraftCitations(draft, change, (await plan('@rudin', { settings, ...options }))!);
         return compileProfileDraft(draft, BUNDLED_CATALOG) as PandocExportProfile;
     }
@@ -55,7 +55,7 @@ describe('changes of citations', () => {
     });
 
     it('set the style of a preset without a note', () => {
-        const draft = createProfileDraft({ ...BASE, metadata: { csl: 'a.csl' }, extraArgs: ['--csl', 'b.csl'] });
+        const draft = createProfileDraft({ ...BASE, metadata: { csl: 'a.csl' }, extraArgs: ['--csl', 'b.csl'] }, BUNDLED_CATALOG);
         expect(readDraftStyle(draft)).toBe('b.csl');
         setDraftStyle(draft, PANDOC_STYLE);
         expect(readDraftStyle(draft)).toBe(PANDOC_STYLE);

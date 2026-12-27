@@ -14,6 +14,11 @@ describe('cited keys', () => {
         ['headings, quotes, lists, and definitions', '# @a\n\n> - @b\n\nTerm\n:   @c', ['a', 'b', 'c']],
         ['cells of tables', '| x | y |\n|---|---|\n| @a | [@b] |', ['a', 'b']],
         ['cells with blocks', '+-----+\n| - @a|\n+-----+', ['a']],
+        [
+            'citations beside web addresses',
+            'https://x.org/@no [@a] (https://x.org/b)[@c] @https://x.org/d [x](https://x.org/@no)[@e] <https://x.org/@no>@f',
+            ['a', 'c', 'https://x.org/d', 'e', 'f']
+        ],
         ['Windows line ends', '---\r\ntitle: "@x"\r\n---\r\n\r\n@a\r\n', ['a']]
     ])('are found in %s', (_name, text, expected) => {
         expect(new Set(sources(text))).toEqual(new Set(expected));
@@ -24,11 +29,22 @@ describe('cited keys', () => {
         ['math', '$@a$ $$[@b]$$'],
         ['addresses', 'mail@example.org and <me@example.org>'],
         ['links to notes', '[[@smith2020]] and [[@smith2020|Smith]] and ![[@b.png]]'],
+        [
+            'web addresses',
+            'See https://mastodon.social/@scott, <https://youtube.com/@channel>, <mailto:me@x.org> and (HTTP://x.org/a,@in).\n\n' +
+            '[ref]: https://x.org/@def'
+        ],
         ['links and escapes', '[x](http://x.org/@a) \\@b'],
         ['HTML comments', '<!-- @a -->'],
         ['the properties', '---\nauthor: "@a"\n---\n\nText']
     ])('are not in %s', (_name, text) => {
         expect(sources(text)).toEqual([]);
+    });
+
+    it('are found in a time which grows with the length of the note', () => {
+        const start = Date.now();
+        for (const part of ['<a', 'https://', '@{https://', '<a:']) sources(part.repeat(100_000));
+        expect(Date.now() - start).toBeLessThan(2000);
     });
 
     it('are no references to fenced divs and examples', () => {

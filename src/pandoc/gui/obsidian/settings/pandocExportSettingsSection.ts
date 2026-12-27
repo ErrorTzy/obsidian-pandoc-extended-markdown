@@ -1,16 +1,11 @@
-import { Notice, Platform, Setting } from 'obsidian';
+import { Platform, Setting } from 'obsidian';
 
-import { askToConfirm } from '../modals/confirmModal';
 import { PandocExportAdvancedSettingsModal } from './PandocExportAdvancedSettingsModal';
 import { addBrowseButton } from '../modals/PandocPathBrowse';
 import { PresetEditorModal } from '../presetEditor/presetEditorModal';
 import { renderCitationSettings } from './citationSettings';
 import { renderPandocStatus } from './pandocStatus';
-import { joinPath } from '../../../core';
-import { getVaultDir } from '../workspace/exportVariables';
-import { WEBODF_ADDON_VERSION } from '../workspace/odtPreviewAddon';
-import type { App } from 'obsidian';
-import type { OdtPreviewAddonSettings, PandocExportSettings } from '../../../core';
+import type { PandocExportSettings } from '../../../core';
 import type { ObsidianPandocGuiDependencies } from '../dependencies';
 import type { PandocExportPlugin } from '../exportPlugin';
 
@@ -22,7 +17,7 @@ export function renderPandocExportSettingsSection(
     new Setting(containerEl)
         .setName('Pandoc export (beta)')
         .setDesc(Platform.isDesktop ?
-            'Optional desktop-only export backend using Pandoc.' :
+            'Exports notes to Word, PDF, and other files with Pandoc. Optional, and only on desktop.' :
             'Pandoc export is available on desktop only.')
         .setHeading();
 
@@ -39,7 +34,6 @@ export function renderPandocExportSettingsSection(
         renderOutputFolderSettings(plugin, detailsEl, dependencies);
         renderOverwriteSetting(plugin, detailsEl);
         renderCitationSettings(plugin, detailsEl, dependencies);
-        renderOdtAddonSettings(plugin, detailsEl, dependencies);
         renderAdvancedSettings(plugin, detailsEl, dependencies);
         renderProfileSettings(plugin, detailsEl, dependencies);
     };
@@ -55,7 +49,7 @@ function renderEnablePandocExportSetting(
     onToggle: () => void
 ): void {
     new Setting(containerEl)
-        .setName('Enable pandoc export')
+        .setName('Enable Pandoc export')
         .addToggle(toggle => toggle
             .setValue(plugin.settings.pandocExport.enabled)
             .onChange(async value => {
@@ -72,7 +66,7 @@ function renderPandocPathSetting(
 ): void {
     new Setting(containerEl)
         .setName('Pandoc path')
-        .setDesc('Leave blank to find pandoc automatically.')
+        .setDesc('Leave blank to find Pandoc automatically.')
         .addText(text => text
             .setPlaceholder('Pandoc')
             .setValue(plugin.settings.pandocExport.pandocPath)
@@ -104,10 +98,10 @@ function renderOutputFolderSettings(
         .setName('Default output folder')
         .addDropdown(dropdown => dropdown
             .addOptions({
-                current: 'Current file folder',
-                last: 'Last export folder',
-                vault: 'Vault root',
-                custom: 'Custom folder'
+                current: 'Folder of the note',
+                last: 'Folder of the last export',
+                vault: 'Vault',
+                custom: 'Another folder'
             })
             .setValue(plugin.settings.pandocExport.defaultOutputFolderMode)
             .onChange(async value => {
@@ -163,79 +157,6 @@ function renderOverwriteSetting(plugin: PandocExportPlugin, containerEl: HTMLEle
             }));
 }
 
-function renderOdtAddonSettings(
-    plugin: PandocExportPlugin,
-    containerEl: HTMLElement,
-    dependencies: ObsidianPandocGuiDependencies
-): void {
-    const settings = plugin.settings.pandocExport;
-
-    const wrapper = document.createElement('div');
-    containerEl.appendChild(wrapper);
-
-    const render = (): void => {
-        wrapper.innerHTML = '';
-        const addon = settings.preview.odtAddon;
-
-        new Setting(wrapper)
-            .setName('ODT preview support')
-            .setDesc(odtAddonStatusText(addon))
-            .addButton(button => button
-                .setButtonText('Install')
-                .setDisabled(addon.status === 'installed')
-                .onClick(async () => {
-                    if (settings.preview.odtAddon.status === 'installed') return;
-                    if (!await confirmOdtAddonInstall(plugin.app)) return;
-                    const result = await dependencies.installOdtPreviewAddon(getAddonInstallDir(plugin));
-                    settings.preview.odtAddon = result;
-                    await plugin.saveSettings();
-                    render();
-                    new Notice(result.status === 'installed' ?
-                        'ODT preview support installed.' :
-                        result.lastError ?? 'ODT preview support install failed.');
-                }))
-            .addButton(button => button
-                .setButtonText('Remove')
-                .setDisabled(addon.status !== 'installed')
-                .onClick(async () => {
-                    const currentAddon = settings.preview.odtAddon;
-                    if (currentAddon.status !== 'installed') return;
-                    settings.preview.odtAddon = await dependencies.removeOdtPreviewAddon(currentAddon);
-                    await plugin.saveSettings();
-                    render();
-                    new Notice('ODT preview support removed.');
-                }));
-    };
-
-    render();
-}
-
-function odtAddonStatusText(addon: OdtPreviewAddonSettings): string {
-    if (addon.status === 'installed') {
-        return `Installed${addon.version ? ` (${addon.version})` : ''}.`;
-    }
-    if (addon.status === 'failed') {
-        return `Install failed${addon.lastError ? `: ${addon.lastError}` : '.'}`;
-    }
-    return 'Not installed. ODT preview falls back to Pandoc-generated HTML.';
-}
-
-function confirmOdtAddonInstall(app: App): Promise<boolean> {
-    return askToConfirm(app, {
-        title: `Install WebODF ${WEBODF_ADDON_VERSION} for enhanced ODT preview support?`,
-        paragraphs: [
-            'WebODF is licensed under the AGPL. It is not bundled with this MIT-licensed plugin.',
-            'The plugin will download the pinned archive, verify its SHA-256 checksum, and store it as add-on data.',
-            'If you do not install it, ODT preview will continue to use the Pandoc fallback.'
-        ],
-        confirmLabel: 'Install'
-    });
-}
-
-function getAddonInstallDir(plugin: PandocExportPlugin): string {
-    return joinPath(getVaultDir(plugin.app), plugin.app.vault.configDir, 'pandoc-preview-addons');
-}
-
 function renderAdvancedSettings(
     plugin: PandocExportPlugin,
     containerEl: HTMLElement,
@@ -243,9 +164,9 @@ function renderAdvancedSettings(
 ): void {
     new Setting(containerEl)
         .setName('Advanced Pandoc settings')
-        .setDesc('Edit process environment variables and template suggestion privacy options.')
+        .setDesc('Environment variables for Pandoc, the delay of the preview, and whether presets can use the variables of your system.')
         .addButton(button => button
-            .setButtonText('Open advanced')
+            .setButtonText('Open')
             .onClick(() => new PandocExportAdvancedSettingsModal(plugin, dependencies).open()));
 }
 

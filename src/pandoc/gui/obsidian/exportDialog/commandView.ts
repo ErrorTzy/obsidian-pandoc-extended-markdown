@@ -1,4 +1,5 @@
-import { createCopyButton, createFold } from './elements';
+import { createCopyButton } from '../modals/controls';
+import { createFold } from './elements';
 import type { ExportDialogPart, OptionsDialog } from './dialog';
 
 const FOLD_ID = 'command';
@@ -18,7 +19,7 @@ export class CommandView implements ExportDialogPart {
         const { body } = createFold(parent, 'Command', folds, FOLD_ID);
         const row = body.createDiv({ cls: 'pem-export-command-note' });
         row.createSpan({ text: note });
-        createCopyButton(row, () => this.dialog.controller.commandLine());
+        createCopyButton(row, 'Copy', () => this.dialog.controller.commandLine(), 'Copy the command');
         this.codeEl = body.createEl('code', { cls: 'pem-pandoc-command-preview' });
         this.update();
     }

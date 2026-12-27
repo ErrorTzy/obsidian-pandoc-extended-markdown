@@ -47,6 +47,7 @@ function createFace(font: LocalFont): FontFace {
     return {
         family: font.family,
         readInfo: async () => {
+            // Chromium copies the whole file into memory for this.
             const file = await font.blob();
             const read = async (offset: number, length: number) =>
                 new DataView(await file.slice(offset, offset + length).arrayBuffer());
